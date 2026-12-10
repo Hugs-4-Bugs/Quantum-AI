@@ -72,7 +72,7 @@ https://console.cloud.google.com/apis/credentials
    the Google account that will authorize it as a test user if the app is in
    Testing.
 4. Create **OAuth client ID → Desktop app**.
-5. Copy the client ID and secret into the local terminal only:
+5. Copy the client ID and secret into the current terminal session only:
 
 ```bash
 export QUANTUM_GOOGLE_CLIENT_ID="YOUR_DESKTOP_CLIENT_ID"
@@ -80,7 +80,8 @@ export QUANTUM_GOOGLE_CLIENT_SECRET="YOUR_DESKTOP_CLIENT_SECRET"
 quantum-ai google auth-login
 ```
 
-6. Complete the Google browser consent flow. Grant only the requested read-only
+The CLI reads these environment variables and prompts only for values that are
+missing. Complete the Google browser consent flow. Grant only the requested read-only
    Meet scopes. Do not paste tokens or secrets into GitHub or chat.
 7. Verify a known meeting URL:
 
@@ -88,7 +89,7 @@ quantum-ai google auth-login
 quantum-ai google resolve --meeting-url "https://meet.google.com/xxx-yyyy-zzz"
 ```
 
-8. After testing, remove shell variables with `unset QUANTUM_GOOGLE_CLIENT_SECRET`.
+8. After testing, remove shell variables with `unset QUANTUM_GOOGLE_CLIENT_ID QUANTUM_GOOGLE_CLIENT_SECRET`.
 
 Google Meet API documentation:
 https://developers.google.com/workspace/meet/api/guides/overview
@@ -128,14 +129,37 @@ Before installing:
 5. Do not deploy if the only zero-cost speech path conflicts with the founder's
    no-additional-model constraint or exceeds the Mac's resource budget.
 6. If resource and privacy review passes, pin the chosen release and configure
-   its API key locally:
+   its local API key and endpoint:
 
 ```bash
 quantum-ai vexa configure-key
+export QUANTUM_VEXA_BASE_URL="http://127.0.0.1:18056"
 ```
 
-No key is printed. The key is stored in the macOS credential vault. The Vexa
-adapter currently supports capture/transcription, not Meet speaking.
+The default local endpoint is `http://127.0.0.1:18056`; override it only when
+Vexa is configured on another loopback port. No key is printed. The key is stored
+in the macOS credential vault. The Vexa adapter currently supports
+capture/transcription, not Meet speaking.
+
+After OAuth, Vexa and local transcription have been independently validated,
+run only a short internal test meeting:
+
+```bash
+quantum-ai meeting capture \
+  --meeting-url "https://meet.google.com/xxx-yyyy-zzz" \
+  --meeting-title "Quantum-AI internal acceptance" \
+  --meeting-started-at "2026-12-10T18:00:00+05:30" \
+  --duration-minutes 15 \
+  --poll-interval-seconds 3 \
+  --output "./quantum-ai-acceptance.pdf" \
+  --format pdf
+```
+
+Replace the URL and start timestamp with your own already scheduled meeting.
+The output path must not already exist. The command requires an explicit
+operator confirmation after AI disclosure, participant consent and zero-cost
+local transcription are verified. It remains CAPTURE_ONLY: it does not speak or
+call a model. Do not run it for a client until internal acceptance passes.
 
 ## 5. Virtual audio loopback — optional driver, manual installation
 
