@@ -16,3 +16,5 @@
 | 2026-12-10 | ADR-0011 | Dependency-free PCM16LE VAD + NLMS AEC primitives — PROPOSED / TEST PENDING | No new dependency or spend; implement testable DSP primitives while requiring actual mic/reference integration before production claims | Acoustic foundation only; no live capture, playback, production AEC or barge-in |
 
 | 2026-12-10 | ADR-0012 | Explicit Vexa meeting supervisor — PROPOSED / CI PENDING | One-shot caller-driven polling, consent recheck per poll, fail-closed cleanup and founder-review report draft | No background scheduler, no hidden reconnect, no live service claim; remote leave failure is surfaced |
+
+| 2026-12-10 | ADR-0013 | Founder presence identity monitor — PROPOSED / CI PENDING | Google Meet participant resources expose signed-in Google user resource IDs; anonymous users only expose display names. Exact ID match plus active latestEndTime=null and consecutive-sample debounce avoids name/voiceprint spoofing | Monitor logic only; Google OAuth, conference lookup, pagination and live polling still required |
