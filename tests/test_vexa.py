@@ -1,5 +1,5 @@
 import unittest
-from quantum_ai.vexa import VexaClient, VexaError, parse_google_meet_url
+from quantum_ai.vexa import VexaClient, VexaError, parse_google_meet_url, _RejectRedirect
 
 
 class VexaAdapterTests(unittest.TestCase):
@@ -15,6 +15,16 @@ class VexaAdapterTests(unittest.TestCase):
     def test_reject_untrusted_endpoint(self):
         with self.assertRaises(VexaError):
             VexaClient("http://example.com:18056", "test-key")
+
+    def test_rejects_credentials_or_query_in_local_endpoint(self):
+        with self.assertRaises(VexaError):
+            VexaClient("http://user:pass@127.0.0.1:18056", "secret")
+        with self.assertRaises(VexaError):
+            VexaClient("http://127.0.0.1:18056/?next=https://evil.example", "secret")
+
+    def test_redirect_handler_never_returns_a_forward_request(self):
+        handler = _RejectRedirect()
+        self.assertIsNone(handler.redirect_request(None, None, 302, "Found", {}, "http://evil.example"))
 
     def test_reject_http_meeting_link(self):
         with self.assertRaises(VexaError):

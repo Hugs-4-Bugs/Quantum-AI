@@ -14,3 +14,7 @@ Status: implemented and unit-tested against the documented Vexa REST transcript 
 
 ## Known limitations
 This adapter handles transcript text, not raw audio. Vexa's speaker attribution is text-level diarization, not isolated audio tracks or biometric identity. Acoustic VAD, echo cancellation, TTS, and live speech injection are separate systems and are not implemented here. A live test requires an available Vexa service, a valid local key, and a founder-controlled meeting with participant consent.
+
+
+## Local endpoint credential safety
+The local Vexa HTTP client rejects non-loopback endpoints, URL user-info/query/fragment/path prefixes, and all HTTP redirects so its API key cannot be forwarded to a redirect destination. Response bodies are capped at 4 MB. Use only a trusted local Vexa process; loopback binding alone does not authenticate the service.
