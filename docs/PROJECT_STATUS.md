@@ -15,14 +15,14 @@ Overall status: FOUNDATION + CONSENTED EVIDENCE INGESTION IMPLEMENTED. Not clien
 | Lobby admission and participant-side verification | POLICY IMPLEMENTED / UNIT-TESTED | No live Meet lobby UI integration |
 | Google Meet join/leave adapter | IMPLEMENTED / UNVERIFIED | Local Vexa adapter; service not installed or live-tested |
 | Transcript evidence ingestion | IMPLEMENTED / CI-TESTED | PR #12, run #126; normalized final segments, consent gate, dedupe, explicit speaker mapping, timestamps, bounded in-memory evidence, withdrawal purge |
-| Vexa transcript schema integration | NOT IMPLEMENTED | No pinned live service/schema validation |
+| Vexa REST transcript bridge | IMPLEMENTED / UNIT-TESTED IN PR | `vexa_transcript.py` validates meeting identity and documented segment shape, ingests completed segments only, anchors relative offsets to aware meeting start, deduplicates snapshots, labels diarization unverified; live service unverified |
 | Live audio capture and speaker diarization | NOT IMPLEMENTED / UNVERIFIED | Requires platform/media integration and consented test |
 | Natural conversational reasoning | BLOCKED | No compliant inference authorization for client-triggered speech |
 | TTS / audio injection | NOT IMPLEMENTED | Stable Vexa speech endpoint not proven; no verified zero-cost speech path |
 | Acoustic VAD, echo cancellation, full-duplex barge-in | NOT IMPLEMENTED | Transcript-level interruption signal is not acoustic interruption |
 | Founder live-presence detection | NOT IMPLEMENTED | State-machine hook exists; no identity-safe live signal |
 | Evidence-backed report export | IMPLEMENTED / UNIT-TESTED | DOCX/PDF from validated JSON; automatic live transcript-to-report not integrated |
-| Evidence-to-report draft builder | IMPLEMENTED / UNIT-TESTED IN PR | `evidence_report.py` preserves transcript lines, timestamps, explicit speaker labels and evidence refs; no semantic claims are invented; active consent required |
+| Evidence-to-report draft builder | IMPLEMENTED / UNIT-TESTED | `evidence_report.py` preserves transcript lines, timestamps, explicit speaker labels and evidence refs; no semantic claims are invented; active consent required |
 | Client deployment | BLOCKED | Critical integration and end-to-end gates not passed |
 
 ## Founder constraints
