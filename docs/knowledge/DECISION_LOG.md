@@ -20,3 +20,5 @@
 | 2026-12-10 | ADR-0013 | Founder presence identity monitor — PROPOSED / CI PENDING | Google Meet participant resources expose signed-in Google user resource IDs; anonymous users only expose display names. Exact ID match plus active latestEndTime=null and consecutive-sample debounce avoids name/voiceprint spoofing | Monitor logic only; Google OAuth, conference lookup, pagination and live polling still required |
 
 | 2026-12-10 | ADR-0014 | Frame-level duplex barge-in controller — IMPLEMENTED / CI PENDING | Compose NLMS AEC, energy VAD and host playback-stop callback in a deterministic PCM16LE frame pipeline | No device capture/output, TTS generation, Google Meet media injection or real-room acoustic validation; host adapter must supply synchronized far-end reference |
+
+| 2026-12-10 | ADR-0015 | Founder-invoked supervisor report export — IMPLEMENTED / CI PENDING | After explicit stop, build evidence-preserving report draft and pass it to existing atomic private DOCX/PDF exporter | No automatic sending/sharing; requires live transcript capture and founder review |
