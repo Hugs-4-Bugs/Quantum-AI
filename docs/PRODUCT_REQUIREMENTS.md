@@ -68,3 +68,9 @@ All critical quality gates must pass on the exact deployment configuration. No s
 - FR-34 Provide an explicit foreground capture command requiring operator attestation of disclosure, participant consent and local zero-cost STT before joining one existing meeting.
 - FR-35 Capture command must use CAPTURE_ONLY, stop remote capture on operator interrupt or any consent/runtime/poll failure, and export only a private founder-review report.
 - FR-36 Capture command must not schedule/invite, invoke a model, speak, respond to participants, make commitments or share reports.
+
+
+## Local audio adapter (ADR-0019)
+- FR-37 Provide an optional macOS audio backend for explicit microphone frame capture and PCM speaker playback, with device enumeration and a host-controlled stop callback. Audio support must remain an optional dependency and must not activate microphone access automatically.
+- FR-38 Provide offline macOS TTS through the built-in system speech engine. Speech output must remain an explicit operator action; local playback is not considered Google Meet injection unless a separately configured and verified loopback route is used.
+- FR-39 Do not claim speaker diarization from a mixed microphone channel. Speaker attribution must remain unverified unless the transcription/media source supplies separately validated speaker tracks or attribution evidence.

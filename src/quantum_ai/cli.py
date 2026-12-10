@@ -45,9 +45,12 @@ def main() -> int:
     export.add_argument("--format", required=True, choices=("docx", "pdf"))
     export.add_argument("--output", required=True, help="New output path; existing files are never overwritten")
 
-    audio = sub.add_parser("audio", help="Inspect local audio devices")
+    audio = sub.add_parser("audio", help="Inspect and use local audio devices")
     audio_sub = audio.add_subparsers(dest="audio_command", required=True)
     audio_sub.add_parser("devices", help="List microphone and speaker devices")
+    speak = audio_sub.add_parser("speak", help="Synthesize offline with macOS speech and play to a local device")
+    speak.add_argument("--text", required=True)
+    speak.add_argument("--device", type=int, default=None, help="Output device index from 'audio devices'")
 
     vexa = sub.add_parser("vexa", help="Configure the local meeting capture service")
     vexa_sub = vexa.add_subparsers(dest="vexa_command", required=True)
@@ -177,6 +180,15 @@ def main() -> int:
                 device["max_output_channels"], device["default_samplerate"]))
         if not devices:
             print("No audio devices were reported.")
+        return 0
+
+    if args.command == "audio" and args.audio_command == "speak":
+        from .macos_tts import MacOSSpeech, MacOSTTSError
+        try:
+            MacOSSpeech().speak(args.text, device=args.device)
+        except MacOSTTSError as exc:
+            print(f"Local speech failed: {exc}", file=sys.stderr)
+            return 2
         return 0
 
     if args.command == "vexa" and args.vexa_command == "configure-key":
