@@ -14,3 +14,5 @@
 
 | 2026-12-10 | ADR-0010 | Vexa REST snapshot bridge — ACCEPTED / CI-PASSED (PR #15, run #132) | Official transcript contract returns completed/draft segments and speaker labels; adapter validates meeting identity, only ingests completed segments, deduplicates snapshots and marks speaker labels unverified | Enables consent-gated transcript-to-evidence bridge; no live Vexa instance validated |
 | 2026-12-10 | ADR-0011 | Dependency-free PCM16LE VAD + NLMS AEC primitives — PROPOSED / TEST PENDING | No new dependency or spend; implement testable DSP primitives while requiring actual mic/reference integration before production claims | Acoustic foundation only; no live capture, playback, production AEC or barge-in |
+
+| 2026-12-10 | ADR-0012 | Explicit Vexa meeting supervisor — PROPOSED / CI PENDING | One-shot caller-driven polling, consent recheck per poll, fail-closed cleanup and founder-review report draft | No background scheduler, no hidden reconnect, no live service claim; remote leave failure is surfaced |
