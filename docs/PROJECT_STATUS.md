@@ -12,7 +12,7 @@ Overall status: FOUNDATION IN PROGRESS. Meeting runtime is not implemented. Not 
 | Security/privacy threat model | DOCUMENTED | security/SECURITY_AND_PRIVACY.md |
 | Agent/developer operating contract | DOCUMENTED | AGENTS.md |
 | Delegation and authority policy | DOCUMENTED | PRD/security docs |
-| ChatGPT Go plan-usage authorization | BLOCKED / UNVERIFIED | Official OAuth client authorization and terms for this app/use case required |
+| ChatGPT Go plan-usage authorization | BLOCKED / UNVERIFIED | SIWC OSS flow documented; Go eligibility requires actual account consent and inference test; audio input is unsupported |
 | Meeting join/leave | NOT IMPLEMENTED | No adapter exists |
 | Live audio capture/transcription | NOT IMPLEMENTED | No media pipeline |
 | Speaker attribution | NOT IMPLEMENTED | Requires platform/audio tests |
@@ -21,7 +21,7 @@ Overall status: FOUNDATION IN PROGRESS. Meeting runtime is not implemented. Not 
 | Barge-in, echo and turn-taking | NOT IMPLEMENTED | Requires full-duplex tests |
 | Founder handover | SPECIFIED | Runtime controller absent |
 | Meeting report | SPECIFIED | No transcript/report pipeline |
-| Google Meet end-to-end | BLOCKED | No proven zero-cost join/listen/reason/speak path |
+| Google Meet end-to-end | BLOCKED | Vexa stable candidate captures/transcribes but self-hosted speech path is unverified/absent |
 | Client deployment | BLOCKED | Critical quality gates not passed |
 
 ## Founder constraints — do not reopen without explicit approval
@@ -45,14 +45,13 @@ Overall status: FOUNDATION IN PROGRESS. Meeting runtime is not implemented. Not 
 Previously reported: Apple M1 MacBook Air, 8 GB RAM, macOS 26.5.2, limited free disk; Docker daemon was not running. Never assume these remain current. Never delete or modify local model files/caches.
 
 ## Active sequence
-1. Bootstrap durable docs and repository policy.
-2. Verify official ChatGPT Go plan-use eligibility and client authorization.
-3. Evaluate pinned meeting runtime releases for actual join, media capture, consent, and speech output.
-4. Check cost, licensing, network egress, and local resource feasibility.
-5. Implement contracts, deterministic policy, context pack loader, audit events and report generator.
-6. Implement one-platform join/listen/reason/speak vertical slice only if gates 2–4 pass.
-7. Run synthetic and founder-controlled consenting test meetings.
-8. Client pilot only after all critical tests pass and founder approves.
+1. Foundation docs and deterministic core implemented; GitHub Actions validation passed on initial PR revision.
+2. Implement local SIWC OSS OAuth/PKCE client and test actual Go account eligibility; no inference until explicit scope is granted.
+3. Evaluate Vexa v0.12.28 as capture-only; no install until local resource and STT egress review.
+4. Implement scoped context-pack loader, source provenance and local credential store.
+5. Prove meeting join/transcription, then separately solve speech injection and interruption handling.
+6. Run synthetic and founder-controlled consenting test meetings.
+7. Client pilot only after all critical tests pass and founder approves.
 
 ## Initial repo history
 - 2026-12-10: Empty repository initialized; foundation branch created. Initial README commit is on main. Foundation changes are being prepared in feature/project-foundation.
