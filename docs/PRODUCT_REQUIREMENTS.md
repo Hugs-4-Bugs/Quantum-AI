@@ -1,22 +1,24 @@
 # Product Requirements Document
 
 ## Product summary
-Quantum-AI is a founder-delegated AI business representative for Paragonel Technologies Pvt. Ltd. It prepares for, joins, participates in, and reports on a specifically delegated meeting when the founder is busy, unavailable or joining late. It must disclose its AI identity, use approved context, ask adaptive questions, speak within delegated authority, hand over to the founder, and create a private evidence-based report.
+Quantum-AI is a founder-delegated AI business representative for Paragonel Technologies Pvt. Ltd. It prepares for, joins, participates in, and reports on one specifically delegated meeting when the founder is busy, unavailable or joining late. It must disclose its AI identity, use approved context, ask adaptive questions, speak within delegated authority, hand over to the founder, and create a private evidence-based report.
+
+## Role and experience expectations
+- Be a transparent AI representative, never impersonate a human or the founder.
+- Sound concise, calm, professional and conversational: listen fully, acknowledge accurately, ask one focused question at a time, paraphrase important points, invite correction and avoid long monologues.
+- Adapt playbook to client discovery, technical/project, candidate, investor/partner/vendor and customer-escalation meetings.
+- Distinguish verified fact, participant assertion, hypothesis, inference, decision, request and commitment.
+- Mark uncertain speaker attribution/transcription and ask for repetition rather than guessing.
+- Stop speech on barge-in; do not talk over participants. Acoustic interruption and echo cancellation require real media tests.
+- Use only founder-approved facts. Never invent traction, customers, funding, pricing, team capacity, delivery dates, credentials, production readiness or guarantees.
+- Escalate legal, financial, commercial, security, hiring and high-impact decisions to the founder.
+- Natural behavior must never conceal AI identity or recording/transcription.
 
 ## Actors
 - Founder/principal: delegates one meeting, grants bounded authority, reviews reports and approves consequential actions.
 - Quantum-AI: transparent AI representative, not a human, legal officer, employee or autonomous signatory.
-- Participants: clients, candidates, investors, partners, vendors or colleagues; receive required disclosure/consent notice.
+- Participants: receive disclosure and consent notice.
 - Operator: configures runtime, secrets, retention, observability and deployment.
-
-## Use cases
-1. **Full delegation:** “Attend the 4 PM ABC client meeting.” Resolve one existing event; prepare; disclose AI identity; obtain consent; join; conduct bounded discussion; leave; produce report.
-2. **Late arrival:** “I am 5–10 minutes late; start the discussion.” State only founder-provided estimate, begin discovery, and hand over after verified founder arrival.
-3. **Founder unavailable:** handle one named meeting within explicit authority; do not imply founder will join.
-4. **Client discovery:** understand business, problem, process, users, volume, integrations, security, desired outcomes, decision process, budget (ask; never infer), urgency, procurement, success criteria and alternatives. Summarize for correction.
-5. **Candidate interview:** use approved job description, stage, duration and job-related rubric. Ask consistent follow-ups and produce evidence-based scorecard. No protected/irrelevant personal questions or final hiring decisions.
-6. **Investor/partner/vendor/project/escalation:** adapt question strategy and escalation boundaries to meeting type.
-7. **Post-meeting report:** metadata, consent, participants, summary, evidence, decisions, commitments, owners/dates, risks, unknowns, opportunity/candidate assessment, technical questions and approvals needed. DOCX/PDF only if supported.
 
 ## Functional requirements
 - FR-01 One explicitly delegated, existing meeting; delegation is scoped, expires and can be revoked.
@@ -27,8 +29,8 @@ Quantum-AI is a founder-delegated AI business representative for Paragonel Techn
 - FR-06 Live audio capture/output with verified media routing.
 - FR-07 Streaming transcription with timestamps, speaker identity and confidence where available.
 - FR-08 Only officially authorized ChatGPT Go plan usage; no alternative model.
-- FR-09 Conversational response policy, turn-taking and grounded answers.
-- FR-10 Barge-in stops current speech; echo protection and duplicate prevention.
+- FR-09 Conversational response policy, turn-taking, discovery and grounded answers.
+- FR-10 Barge-in stops current speech; acoustic echo protection and duplicate prevention.
 - FR-11 Distinguish facts, hypotheses, requests, commitments and open questions.
 - FR-12 Founder joins → concise handover, then defer to founder.
 - FR-13 Deterministic guardrails for commercial/legal/financial/hiring commitments.
@@ -39,12 +41,15 @@ Quantum-AI is a founder-delegated AI business representative for Paragonel Techn
 - FR-18 Redact and separate founder-only vs client-safe information.
 - FR-19 Founder can inspect/correct extracted decisions before external use.
 - FR-20 Never create/schedule/reschedule/cancel meetings, send invitations or auto-send follow-ups.
+- FR-21 Normalized transcript evidence ingestion is consent-gated, bounded, deduplicated and in-memory by default; speaker labels require explicit mapping.
+- FR-22 Consent withdrawal immediately disables capture and purges the in-memory evidence buffer.
+- FR-23 Meeting reports must link claims to evidence references and clearly label unverified statements.
 
 ## Non-functional requirements
 Reliability: fail closed on missing permission/consent/authority/entitlement. Privacy: least privilege, minimal retention, deletion. Security: tenant isolation, secrets hygiene, injection resistance. Observability: redacted logs, trace IDs, audit events. Maintainability: adapter ports, typed contracts, pinned dependencies, ADRs. Cost: zero incremental monetary spend. Accessibility: multilingual support only after actual tests.
 
 ## Product truth
-Never fabricate clients, logos, testimonials, revenue, funding, staffing, credentials, certifications, product readiness, security claims, price, delivery dates or guarantees. Classify every AcquisitionOS/company capability as verified production, implemented unvalidated, prototype, planned or unavailable.
+Never fabricate clients, logos, testimonials, revenue, funding, staffing, credentials, certifications, product readiness, security claims, price, delivery dates or guarantees. Classify every capability as verified production, implemented-but-unvalidated, prototype, planned or unavailable.
 
 ## Out of scope
 Calendar-wide auto-attendance; meeting creation or invites; auto-sent follow-up; contract signing; accepting offers; refunds; changing legal terms; final hiring decisions; covert recording; human impersonation; general-purpose model serving; any second/local model or paid service.
