@@ -25,8 +25,14 @@ class MeetingRuntimeTests(unittest.TestCase):
         self.assertFalse(runtime.snapshot().capture_enabled)
         self.assertFalse(runtime.snapshot().speaking_enabled)
 
-    def test_inference_blocked_by_default(self):
-        self.assertEqual(self.active().authorize_transcript_inference().decision, GateDecision.BLOCK)
+    def test_participant_triggered_inference_is_always_blocked(self):
+        runtime = self.active()
+        self.assertEqual(runtime.authorize_transcript_inference().decision, GateDecision.BLOCK)
+        self.assertFalse(runtime.snapshot().inference_enabled)
+
+    def test_no_runtime_flag_can_enable_participant_triggered_inference(self):
+        with self.assertRaises(TypeError):
+            MeetingRuntime("meet-123", third_party_inference_permitted=True)
 
     def test_handover_requires_founder_presence(self):
         runtime = self.active()
