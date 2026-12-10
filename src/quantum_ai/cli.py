@@ -144,9 +144,11 @@ def main() -> int:
         if not devices: print("No audio devices were reported.")
         return 0
     if args.command == "audio" and args.audio_command == "speak":
-        from .macos_tts import MacOSSpeech, MacOSTTSError
-        try: MacOSSpeech().speak(args.text, device=args.device)
-        except MacOSTTSError as exc:
+        from .macos_audio import MacOSSayTTS, MacOSAudioError, play_pcm16le
+        try:
+            speech = MacOSSayTTS()
+            play_pcm16le(speech.synthesize(args.text), output_device=args.device, sample_rate=speech.sample_rate)
+        except MacOSAudioError as exc:
             print(f"Local speech failed: {exc}", file=sys.stderr); return 2
         return 0
     if args.command == "vexa" and args.vexa_command == "configure-key":

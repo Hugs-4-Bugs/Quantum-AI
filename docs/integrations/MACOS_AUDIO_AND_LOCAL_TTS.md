@@ -1,42 +1,32 @@
-# macOS audio I/O and local TTS
+# macOS audio host and local TTS
 
-## What is implemented
+Status: code implemented; optional dependency and real device/meeting routing unverified.
 
-- Optional microphone capture through the `sounddevice` PortAudio adapter.
-- PCM16LE speaker playback with device selection and an abort callback.
-- Local text-to-speech through macOS `say` and `afconvert`; no hosted API, model download, key, or paid service.
-- The audio host exposes the stop callback needed by `AudioDuplexController`.
+## Implemented code
 
-## Install and inspect (manual, after repository pull)
+- Optional `sounddevice`/PortAudio mono PCM16LE duplex host with explicit input/output device selection.
+- Existing `AudioDuplexController` processes synchronized microphone and far-end frames; speech-start flushes queued output.
+- Bounded playback and cleaned-microphone queues; DSP/device faults silence output and surface a host fault.
+- Offline speech synthesis through macOS `say` and `afconvert`.
+- Output-only PCM playback helper for explicit local speech playback without opening a microphone.
+- No device opens until the operator explicitly calls `MacOSAudioHost.start()`; the output-only helper opens only the selected output stream.
 
-The audio extra is optional and does not install during normal package setup:
+## Install and inspect
 
 ```bash
 python -m pip install -e '.[audio]'
 quantum-ai audio devices
+quantum-ai audio speak --text "Hello. I am Quantum-AI."
 ```
 
-macOS may prompt for microphone permission the first time capture starts. Grant it only to the terminal/application you intend to use. Device indexes can change after reconnecting hardware; inspect the list immediately before selecting an index.
+The `audio` extra is optional. Normal installation does not install audio dependencies or request microphone permission. macOS may prompt for microphone permission when the duplex host is explicitly started.
 
-## Local TTS
+## Device and meeting routing
 
-The built-in macOS speech engine is used:
+Device indexes can change after hardware reconnects. Inspect them immediately before use. Select the intended physical microphone and output explicitly in the host configuration.
 
-```bash
-say -v '?'
-```
+**Local playback is not automatically Google Meet injection.** To make generated speech audible to Meet participants, an operator must configure a trusted virtual loopback audio device, select it as Quantum-AI's output, and select its corresponding input as the Meet microphone. This repository does not install system drivers or modify Meet settings.
 
-The Python API is `MacOSSpeech().synthesize(text)` for PCM16LE generation and `MacOSSpeech().speak(text, device=N)` for local playback. Synthesis writes temporary files under a private temporary directory and removes them when finished. The implementation does not save transcripts or speech output persistently.
+## Verification boundary
 
-## Routing into a meeting
-
-**Local speaker playback is not Google Meet injection.** To route generated speech into a meeting, the operator must install/configure a trusted virtual audio device, select that device as Quantum-AI's output, and select its corresponding input as the Google Meet microphone. This repository does not install a kernel/system audio driver or silently change Meet settings.
-
-Before any real meeting use, test the loopback route in a private test call, verify echo/feedback, latency, sample-rate compatibility, and stop behavior. Never enable recording or transcription without disclosure and consent.
-
-## Known boundaries
-
-- Device discovery/capture/playback and local TTS are code-level implementations; they are not verified on a physical Mac in CI.
-- The audio adapter does not provide speaker diarization. One mixed microphone channel cannot reliably identify multiple speakers. Vexa's transcript speaker labels remain unverified.
-- `AudioDuplexController` can call the audio host's stop callback, but no production real-time pipeline currently connects microphone frames, far-end reference frames, VAD/AEC, TTS chunks, and Meet's virtual microphone.
-- Lobby admission remains a separate authenticated host UI integration.
+Unit tests cover deterministic validation only. Real microphone permission, device selection, sample-rate behavior, queue latency, acoustic echo, interruption, device loss and audibility in a consenting Meet test remain manual acceptance tests. A mixed microphone channel cannot reliably identify multiple speakers; speaker attribution remains unverified unless supplied by a validated separated-track source.
