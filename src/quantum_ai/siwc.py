@@ -83,6 +83,8 @@ def build_authorization_url(
     verifier: str,
     host_id: str,
     client_id: str = "dynamic_agent_client",
+    id_token_hint: str | None = None,
+    login_hint: str | None = None,
 ) -> str:
     challenge = _b64url(hashlib.sha256(verifier.encode("ascii")).digest())
     params: dict[str, str] = {
@@ -99,6 +101,11 @@ def build_authorization_url(
     }
     if client_id == "dynamic_agent_client":
         params["agent_name_hint"] = "Quantum-AI"
+    else:
+        if id_token_hint:
+            params["id_token_hint"] = id_token_hint
+        if login_hint:
+            params["login_hint"] = login_hint
     return AUTH_ENDPOINT + "?" + urllib.parse.urlencode(params)
 
 
@@ -141,7 +148,25 @@ def _validate_identity(id_token: str, client_id: str, nonce: str) -> dict[str, A
     return claims
 
 
+def _assert_secure_keyring() -> None:
+    backend = keyring.get_keyring()
+    module = type(backend).__module__
+    secure_modules = (
+        "keyring.backends.macOS",
+        "keyring.backends.SecretService",
+        "keyring.backends.Windows",
+        "keyring.backends.kwallet",
+    )
+    if getattr(backend, "priority", 0) <= 0 or not module.startswith(secure_modules):
+        raise SIWCError("No supported OS credential vault is active. Credentials were not saved.")
+
+
+def _client_id_path() -> Path:
+    return _secure_config_dir() / "chatgpt-client-id"
+
+
 def _save_credentials(result: OAuthResult, host_id: str) -> None:
+    _assert_secure_keyring()
     record = {
         "client_id": result.client_id,
         "subject": result.subject,
@@ -153,11 +178,15 @@ def _save_credentials(result: OAuthResult, host_id: str) -> None:
         "expires_at": result.expires_at,
         "host_id": host_id,
     }
-    backend = keyring.get_keyring()
-    if getattr(backend, "priority", 0) <= 0:
-        raise SIWCError("No secure OS credential store is available. Credentials were not saved.")
     # keyring delegates encryption and access control to the OS keychain/credential vault.
     keyring.set_password(SERVICE_NAME, result.client_id, json.dumps(record))
+    path = _client_id_path()
+    temp = path.with_suffix(".tmp")
+    fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as handle:
+        handle.write(result.client_id + "\n")
+    os.replace(temp, path)
+    os.chmod(path, 0o600)
 
 
 def load_credentials(client_id: str) -> dict[str, Any]:
@@ -229,7 +258,21 @@ def login(timeout_seconds: int = 300) -> OAuthResult:
     server.timeout = 1
     port = server.server_address[1]
     redirect_uri = f"http://127.0.0.1:{port}/auth/callback"
-    url = build_authorization_url(redirect_uri, state, nonce, verifier, get_host_id())
+    saved_client_id = None
+    previous = None
+    client_id_file = _client_id_path()
+    if client_id_file.exists():
+        saved_client_id = client_id_file.read_text(encoding="utf-8").strip()
+        if not saved_client_id.startswith("oaiapp_"):
+            server.server_close()
+            raise SIWCError("Saved OAuth client ID is invalid. Refusing automatic re-registration.")
+        previous = load_credentials(saved_client_id)
+    selected_client_id = saved_client_id or "dynamic_agent_client"
+    url = build_authorization_url(
+        redirect_uri, state, nonce, verifier, get_host_id(), selected_client_id,
+        previous.get("id_token") if previous else None,
+        previous.get("email") if previous else None,
+    )
     if not webbrowser.open(url):
         server.server_close()
         raise SIWCError("Could not open the system browser. Start login again from a local desktop session.")
@@ -246,9 +289,17 @@ def login(timeout_seconds: int = 300) -> OAuthResult:
     if received.get("error"):
         raise SIWCError("Sign-in or plan-use consent was declined. No inference is enabled.")
     code = received.get("code")
-    client_id = received.get("client_id")
-    if not code or not client_id or client_id == "dynamic_agent_client":
-        raise SIWCError("OpenAI did not return a valid issued client ID and authorization code.")
+    returned_client_id = received.get("client_id")
+    if not code:
+        raise SIWCError("OpenAI did not return an authorization code.")
+    if saved_client_id:
+        if returned_client_id and returned_client_id != saved_client_id:
+            raise SIWCError("OpenAI returned a different client ID for the selected account.")
+        client_id = saved_client_id
+    else:
+        client_id = returned_client_id
+        if not client_id or client_id == "dynamic_agent_client":
+            raise SIWCError("OpenAI did not return a valid issued client ID.")
     token = _post_form(TOKEN_ENDPOINT, {
         "grant_type": "authorization_code",
         "client_id": client_id,
@@ -263,6 +314,8 @@ def login(timeout_seconds: int = 300) -> OAuthResult:
     if not all((id_token, access_token, refresh_token)):
         raise SIWCError("OAuth token response is incomplete. No credentials were saved.")
     claims = _validate_identity(id_token, client_id, nonce)
+    if previous and str(claims["sub"]) != str(previous.get("subject")):
+        raise SIWCError("The reauthorized ChatGPT account does not match the saved account.")
     scopes = tuple(str(token.get("scope", received.get("scope", ""))).split())
     if REQUIRED_SCOPE not in scopes:
         raise SIWCError("This ChatGPT account did not grant plan-usage permission. Identity sign-in alone is insufficient.")
