@@ -34,6 +34,10 @@ def main() -> int:
     export.add_argument("--format", required=True, choices=("docx", "pdf"))
     export.add_argument("--output", required=True, help="New output path; existing files are never overwritten")
 
+    audio = sub.add_parser("audio", help="Inspect local audio devices")
+    audio_sub = audio.add_subparsers(dest="audio_command", required=True)
+    audio_sub.add_parser("devices", help="List microphone and speaker devices")
+
     vexa = sub.add_parser("vexa", help="Configure the local meeting capture service")
     vexa_sub = vexa.add_subparsers(dest="vexa_command", required=True)
     vexa_sub.add_parser("configure-key", help="Save a local self-hosted Vexa key in the OS credential vault")
@@ -136,6 +140,21 @@ def main() -> int:
             print(f"Report export failed: {exc}", file=sys.stderr)
             return 2
         print(f"Private {args.format.upper()} report created: {output}")
+        return 0
+
+    if args.command == "audio" and args.audio_command == "devices":
+        from .macos_audio import MacOSAudioHost, MacOSAudioError
+        try:
+            devices = MacOSAudioHost.list_devices()
+        except MacOSAudioError as exc:
+            print(f"Audio device discovery failed: {exc}", file=sys.stderr)
+            return 2
+        for device in devices:
+            print("{}: {} (input={}, output={}, default_rate={})".format(
+                device["index"], device["name"], device["max_input_channels"],
+                device["max_output_channels"], device["default_samplerate"]))
+        if not devices:
+            print("No audio devices were reported.")
         return 0
 
     if args.command == "vexa" and args.vexa_command == "configure-key":

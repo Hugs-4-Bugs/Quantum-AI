@@ -86,7 +86,7 @@ class AudioDuplexController:
             except Exception:
                 raise AudioDuplexError("Playback cancellation callback failed; host must force-stop audio.") from None
             cancelled = True
-        return DuplexFrame(cleaned, vad_result, cancelled)
+        return DuplexFrame(cleaned_pcm, vad_result, cancelled)
 
     def reset(self) -> None:
         self.vad.reset()
