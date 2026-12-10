@@ -16,6 +16,38 @@ class InferenceBlocked(SIWCError):
     pass
 
 
+def _request_json(access_token: str, url: str) -> dict[str, Any]:
+    request = urllib.request.Request(
+        url,
+        headers={"Authorization": "Bearer " + access_token, "Accept": "application/json"},
+        method="GET",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            data = json.loads(response.read().decode("utf-8"))
+    except Exception:
+        raise InferenceBlocked("Could not retrieve the signed-in account's model catalog.") from None
+    if not isinstance(data, dict):
+        raise InferenceBlocked("The model catalog response was invalid.")
+    return data
+
+
+def list_models(client_id: str) -> list[dict[str, str]]:
+    """Return only models the authenticated ChatGPT account exposes for display."""
+    credentials = load_credentials(client_id)
+    if int(credentials.get("expires_at", 0)) <= int(time.time()) + 60:
+        credentials = refresh_credentials(client_id)
+    data = _request_json(credentials["access_token"], RESOURCE + "/models")
+    models = data.get("models", [])
+    if not isinstance(models, list):
+        raise InferenceBlocked("The model catalog did not contain a models list.")
+    return [
+        {"slug": str(item["slug"]), "display_name": str(item.get("display_name", item["slug"]))}
+        for item in models
+        if isinstance(item, dict) and item.get("visibility") == "list" and item.get("slug")
+    ]
+
+
 def _request_stream(access_token: str, payload: dict[str, Any]):
     request = urllib.request.Request(
         RESPONSES_URL,
@@ -30,7 +62,7 @@ def _request_stream(access_token: str, payload: dict[str, Any]):
     return urllib.request.urlopen(request, timeout=90)
 
 
-def generate_text(client_id: str, instructions: str, input_text: str) -> str:
+def generate_text(client_id: str, instructions: str, input_text: str, model: str | None = None) -> str:
     """Send text only. No audio/video, tool-search, hosted MCP, or model fallback."""
     if not instructions.strip() or not input_text.strip():
         raise ValueError("instructions and input_text must not be empty")
@@ -39,8 +71,15 @@ def generate_text(client_id: str, instructions: str, input_text: str) -> str:
         raise InferenceBlocked("ChatGPT plan-use scope is missing.")
     if int(credentials.get("expires_at", 0)) <= int(time.time()) + 60:
         credentials = refresh_credentials(client_id)
+    available = list_models(client_id)
+    if not available:
+        raise InferenceBlocked("No Responses-compatible models are exposed to this ChatGPT account.")
+    allowed_models = {item["slug"] for item in available}
+    selected_model = model or available[0]["slug"]
+    if selected_model not in allowed_models:
+        raise InferenceBlocked("The selected model is not in this account's available model catalog.")
     payload = {
-        "model": "gpt-6.2-sol",
+        "model": selected_model,
         "instructions": instructions,
         "input": [{"role": "user", "content": input_text}],
         "store": False,
