@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://paragonel.com/quantum-ai/contracts/delegation.schema.json",
+  "title": "Single-meeting founder delegation",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["delegationId", "meetingRef", "mode", "issuedAt", "expiresAt", "founderPrincipal", "authorityProfile", "status"],
+  "properties": {
+    "delegationId": {"type": "string", "minLength": 12},
+    "meetingRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["platform", "meetingId"],
+      "properties": {
+        "platform": {"enum": ["google_meet", "microsoft_teams", "zoom"]},
+        "meetingId": {"type": "string", "minLength": 1},
+        "calendarEventId": {"type": "string"},
+        "urlFingerprint": {"type": "string"}
+      }
+    },
+    "mode": {"enum": ["full_delegation", "late_arrival_cover", "notes_only"]},
+    "arrivalEstimateMinutes": {"type": "integer", "minimum": 0, "maximum": 120},
+    "issuedAt": {"type": "string", "format": "date-time"},
+    "expiresAt": {"type": "string", "format": "date-time"},
+    "founderPrincipal": {"type": "string", "minLength": 1},
+    "authorityProfile": {"type": "string", "minLength": 1},
+    "clientContextRef": {"type": "string"},
+    "consentPolicyRef": {"type": "string"},
+    "status": {"enum": ["active", "revoked", "expired", "consumed"]}
+  },
+  "allOf": [
+    {"if": {"properties": {"mode": {"const": "late_arrival_cover"}}}, "then": {"required": ["arrivalEstimateMinutes"]}}
+  ]
+}
