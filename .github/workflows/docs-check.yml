@@ -20,6 +20,10 @@ jobs:
               json.loads(path.read_text())
               print(f"valid JSON: {path}")
           PY
+      - name: Run deterministic core tests
+        env:
+          PYTHONPATH: src
+        run: python -m unittest discover -s tests -v
       - name: Validate mandatory context files
         run: |
           test -s AGENTS.md
