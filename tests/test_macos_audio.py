@@ -25,4 +25,19 @@ class AudioHostTests(unittest.TestCase):
   tts=MacOSSayTTS()
   with self.assertRaises(MacOSAudioError): tts.synthesize("")
   with self.assertRaises(MacOSAudioError): tts.synthesize("x"*4001)
+
+ def test_playback_state_finishes_after_last_queued_frame(self):
+  host=MacOSAudioHost(self.controller); host._stream=object()
+  host.enqueue_pcm16le(bytes(host.frame_bytes))
+  output=bytearray(host.frame_bytes)
+  host._callback(bytes(host.frame_bytes),output,host.samples_per_frame,None,None)
+  self.assertFalse(self.controller.playback_active)
+ def test_device_status_fault_silences_output(self):
+  host=MacOSAudioHost(self.controller); self.controller.playback_started()
+  output=bytearray([1]*host.frame_bytes)
+  host._callback(bytes(host.frame_bytes),output,host.samples_per_frame,None,"input overflow")
+  self.assertEqual(bytes(output),bytes(host.frame_bytes))
+  self.assertFalse(self.controller.playback_active)
+  self.assertIn("underflow/overflow",host.fault)
+
 if __name__=="__main__": unittest.main()
