@@ -13,6 +13,8 @@ class MacOSAudioHost:
                  sample_rate=16000, frame_ms=10, queue_frames=200):
         if sample_rate < 8000 or frame_ms not in (10,20,30) or queue_frames < 10:
             raise ValueError("Invalid audio configuration.")
+        if controller.sample_rate != sample_rate:
+            raise ValueError("Audio host and duplex controller sample rates must match.")
         self.controller=controller
         self.input_device,self.output_device=input_device,output_device
         self.sample_rate,self.frame_ms=sample_rate,frame_ms
@@ -76,8 +78,10 @@ class MacOSAudioHost:
             self.controller.playback_finished()
 
     def enqueue_pcm16le(self,pcm:bytes)->int:
-        if not isinstance(pcm,bytes) or not pcm or len(pcm)%self.frame_bytes:
-            raise MacOSAudioError("Speech must be frame-aligned mono PCM16LE.")
+        if not isinstance(pcm,bytes) or not pcm or len(pcm)%2:
+            raise MacOSAudioError("Speech must be non-empty mono PCM16LE.")
+        remainder=len(pcm)%self.frame_bytes
+        if remainder: pcm += bytes(self.frame_bytes-remainder)
         if self._stream is None: raise MacOSAudioError("Start audio host before queuing speech.")
         frames=[pcm[i:i+self.frame_bytes] for i in range(0,len(pcm),self.frame_bytes)]
         if self._playback.qsize()+len(frames)>self._playback.maxsize:

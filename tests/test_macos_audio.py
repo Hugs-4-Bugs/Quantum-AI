@@ -13,6 +13,7 @@ class AudioHostTests(unittest.TestCase):
   host=MacOSAudioHost(self.controller)
   with self.assertRaises(MacOSAudioError): host.enqueue_pcm16le(b"\\x00\\x00")
   host._stream=object()
+  self.assertEqual(host.enqueue_pcm16le(b"\\x00\\x00"),1)
   with self.assertRaises(MacOSAudioError): host.enqueue_pcm16le(b"\\x00")
  def test_callback_routes_pcm_through_controller(self):
   host=MacOSAudioHost(self.controller); frame=bytes(host.frame_bytes); output=bytearray(host.frame_bytes)
