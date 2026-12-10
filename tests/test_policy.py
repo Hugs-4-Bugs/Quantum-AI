@@ -1,4 +1,5 @@
 import unittest
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 
 from quantum_ai.policy import (
@@ -36,10 +37,7 @@ class PolicyTests(unittest.TestCase):
         self.assertEqual(result.decision, GateDecision.BLOCK)
 
     def test_expired_delegation_blocks(self):
-        expired = Delegation(**{
-            **self.delegation.__dict__,
-            "expires_at": self.now - timedelta(seconds=1),
-        })
+        expired = replace(self.delegation, expires_at=self.now - timedelta(seconds=1))
         result = evaluate_join(expired, "meet-abc", self.ready, self.now)
         self.assertEqual(result.decision, GateDecision.BLOCK)
 
