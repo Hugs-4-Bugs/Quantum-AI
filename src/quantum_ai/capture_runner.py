@@ -66,9 +66,8 @@ def run_capture_command(*,meeting_url:str,meeting_title:str,meeting_started_at:s
         raise CaptureCommandError(f"Capture stopped safely ({type(exc).__name__}).") from None
     ended=clock()
     try:
-        report=supervisor.build_founder_report_draft(meeting_title=meeting_title,ended_at=ended,ai_disclosure=DISCLOSURE)
-        from .report_export import export_report
-        result=export_report(report,output_path,file_format)
+        result=supervisor.export_founder_report(meeting_title=meeting_title,ended_at=ended,
+            ai_disclosure=DISCLOSURE,output_path=output_path,file_format=file_format)
     except Exception as exc: raise CaptureCommandError(f"Capture stopped, but report export failed ({type(exc).__name__}).") from None
     write(f"Private founder-review report created: {result}")
     write("The report is not shared or sent. Review and correct it before external use.")
