@@ -27,6 +27,17 @@ def main() -> int:
     resolve = google_sub.add_parser("resolve", help="Resolve a meeting URL to its active conference record")
     resolve.add_argument("--meeting-url", required=True)
 
+    meeting = sub.add_parser("meeting", help="Run an explicitly delegated capture-only meeting")
+    meeting_sub = meeting.add_subparsers(dest="meeting_command", required=True)
+    capture = meeting_sub.add_parser("capture", help="Capture a consented transcript and export a founder report")
+    capture.add_argument("--meeting-url", required=True)
+    capture.add_argument("--meeting-title", required=True)
+    capture.add_argument("--meeting-started-at", required=True, help="ISO-8601 timestamp with timezone")
+    capture.add_argument("--duration-minutes", type=int, default=60)
+    capture.add_argument("--poll-interval-seconds", type=int, default=3)
+    capture.add_argument("--output", required=True, help="New report path; existing files are never overwritten")
+    capture.add_argument("--format", required=True, choices=("docx", "pdf"))
+
     report = sub.add_parser("report", help="Create a private meeting report file")
     report_sub = report.add_subparsers(dest="report_command", required=True)
     export = report_sub.add_parser("export", help="Export validated report JSON to DOCX or PDF")
@@ -130,6 +141,17 @@ def main() -> int:
         print(f"Space: {result.space_name}")
         print(f"Active conference: {result.conference_record_name}")
         print(f"Started: {result.start_time or 'not supplied'}")
+        return 0
+
+    if args.command == "meeting" and args.meeting_command == "capture":
+        from .capture_runner import CaptureCommandError, run_capture_command
+        try:
+            run_capture_command(meeting_url=args.meeting_url, meeting_title=args.meeting_title,
+                meeting_started_at=args.meeting_started_at, duration_minutes=args.duration_minutes,
+                poll_interval_seconds=args.poll_interval_seconds, output_path=args.output, file_format=args.format)
+        except CaptureCommandError as exc:
+            print(f"Meeting capture failed: {exc}", file=sys.stderr)
+            return 2
         return 0
 
     if args.command == "report" and args.report_command == "export":

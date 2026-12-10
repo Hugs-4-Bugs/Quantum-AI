@@ -62,3 +62,9 @@ All critical quality gates must pass on the exact deployment configuration. No s
 - FR-31 Quantum-AI may join a specifically delegated meeting in CAPTURE_ONLY mode when platform permission, AI disclosure, participant consent, active consent, approved media routes and zero-cost policy pass, even when ChatGPT Go inference is not authorized.
 - FR-32 CAPTURE_ONLY mode must not trigger any model inference, AI speech, participant response, autonomous action or commitment. It may only capture/transcribe with consent and produce a founder-reviewed evidence report.
 - FR-33 FULL_DELEGATION and LATE_ARRIVAL_COVER modes continue to require verified, officially authorized ChatGPT Go inference before join/speech behavior.
+
+
+## Foreground capture workflow (ADR-0018)
+- FR-34 Provide an explicit foreground capture command requiring operator attestation of disclosure, participant consent and local zero-cost STT before joining one existing meeting.
+- FR-35 Capture command must use CAPTURE_ONLY, stop remote capture on operator interrupt or any consent/runtime/poll failure, and export only a private founder-review report.
+- FR-36 Capture command must not schedule/invite, invoke a model, speak, respond to participants, make commitments or share reports.

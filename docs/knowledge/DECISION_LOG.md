@@ -24,3 +24,5 @@
 | 2026-12-10 | ADR-0015 | Founder-invoked supervisor report export — IMPLEMENTED / CI PENDING | After explicit stop, build evidence-preserving report draft and pass it to existing atomic private DOCX/PDF exporter | No automatic sending/sharing; requires live transcript capture and founder review |
 
 | 2026-12-10 | ADR-0017 | Separate capture-only from conversational inference — ACCEPTED / CI PENDING | Consent-gated transcript capture/reporting does not itself require a reasoning model; client-triggered Go inference remains blocked pending written provider authorization | CAPTURE_ONLY may join and capture only; FULL_DELEGATION/LATE_ARRIVAL_COVER retain the Go authorization gate; no speech or model call in capture-only mode |
+
+| 2026-12-10 | ADR-0018 | Foreground capture-only CLI — ACCEPTED / CI PENDING | Operator attests disclosure, consent and local zero-cost STT; synchronous Vexa polling and founder report export | No inference/speech/automation; manual lobby admission and live STT/Meet validation remain |
