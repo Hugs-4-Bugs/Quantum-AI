@@ -13,6 +13,7 @@ from .meeting_runtime import MeetingRuntime, SessionState, ConsentState
 from .policy import Delegation, RuntimeReadiness
 from .report import MeetingReport
 from .report_export import export_report
+from .audit import AuditEventType, new_audit_event
 from .vexa import VexaClient, VexaError, parse_google_meet_url
 from .vexa_transcript import VexaTranscriptBridge, VexaTranscriptError
 
@@ -30,13 +31,22 @@ class MeetingCaptureSupervisor:
         pipeline: MeetingEvidencePipeline,
         meeting_url: str,
         meeting_started_at: datetime,
+        audit_ledger=None,
+        delegation_id: str = "delegation-unspecified",
+        actor_ref: str = "founder",
     ) -> None:
         self.client, self.runtime, self.pipeline = client, runtime, pipeline
         self.meeting_url, self.meeting_started_at = meeting_url, meeting_started_at
+        self.audit_ledger, self.delegation_id, self.actor_ref = audit_ledger, delegation_id, actor_ref
         self._bridge: VexaTranscriptBridge | None = None
         self._started = False
         self._stopped = False
         self._remote_joined = False
+
+    def _audit(self, event_type: AuditEventType, reason: str) -> None:
+        if self.audit_ledger is not None:
+            event = new_audit_event(event_type, self.delegation_id, self.runtime.meeting_id, self.actor_ref, reason)
+            self.audit_ledger.append(event)
 
     def start(self, delegation: Delegation, readiness: RuntimeReadiness) -> dict:
         if self._started or self._stopped:
@@ -50,8 +60,11 @@ class MeetingCaptureSupervisor:
             raise MeetingCaptureError("Meeting start time must be timezone-aware.")
         ref = parse_google_meet_url(self.meeting_url)
         try:
+            self._audit(AuditEventType.DELEGATION_ACCEPTED, "delegation_validated")
+            self._audit(AuditEventType.CONSENT_GRANTED, "capture_consent_active")
             response = self.client.join_google_meet(delegation, readiness, self.meeting_url)
             self._remote_joined = True
+            self._audit(AuditEventType.BOT_JOINED, "remote_join_confirmed")
             self._bridge = VexaTranscriptBridge(
                 self.client, meeting_ref=ref, pipeline=self.pipeline,
                 meeting_started_at=self.meeting_started_at,
@@ -91,7 +104,10 @@ class MeetingCaptureSupervisor:
         finally:
             self._remote_joined = False
             self.runtime.stop()
+        if not stop_error and self._started:
+            self._audit(AuditEventType.BOT_LEFT, "remote_leave_confirmed")
         if stop_error:
+            self._audit(AuditEventType.RUNTIME_BLOCKED, "remote_leave_unconfirmed")
             raise MeetingCaptureError("Local capture stopped, but remote bot leave could not be confirmed.")
 
     def withdraw_consent(self) -> None:
@@ -99,6 +115,7 @@ class MeetingCaptureSupervisor:
         try:
             self.stop()
         finally:
+            self._audit(AuditEventType.CONSENT_WITHDRAWN, "participant_withdrew_consent")
             self.pipeline.withdraw_consent()
             self.runtime.withdraw_consent("participant withdrew consent")
 
@@ -125,7 +142,9 @@ class MeetingCaptureSupervisor:
             meeting_title=meeting_title, ended_at=ended_at,
             ai_disclosure=ai_disclosure,
         )
-        return export_report(report, output_path, file_format)
+        result = export_report(report, output_path, file_format)
+        self._audit(AuditEventType.REPORT_CREATED, "founder_report_exported")
+        return result
 
     def _abort(self) -> None:
         self._stopped = True
