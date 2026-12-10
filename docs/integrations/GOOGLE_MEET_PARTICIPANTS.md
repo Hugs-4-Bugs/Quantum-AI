@@ -1,0 +1,41 @@
+# Google Meet participant API integration
+
+## Scope
+This adapter performs read-only participant polling for a known Google Meet
+conference record. The caller must supply a valid Google OAuth access token
+with the Google Meet read-only scope required by the API. Token acquisition,
+refresh, revocation and storage are deliberately outside this module.
+
+## Usage
+```python
+from quantum_ai.founder_presence import FounderPresenceMonitor
+from quantum_ai.google_meet_participants import GoogleMeetParticipantsClient
+
+monitor = FounderPresenceMonitor("users/GOOGLE_USER_RESOURCE_ID")
+client = GoogleMeetParticipantsClient(token_provider=my_google_token_provider,
+                                      monitor=monitor)
+snapshot = client.poll_once("conferenceRecords/CONFERENCE_RECORD_ID")
+print(snapshot.observation.state, snapshot.participant_count)
+```
+
+Call `poll_once` only from an explicitly delegated, consented meeting session.
+The caller controls polling cadence; this adapter creates no background task.
+The token provider must refresh expired tokens and return only the access token.
+Never log or persist the token in application logs.
+
+## Safety and limitations
+- HTTPS requests are pinned to `meet.googleapis.com`; bearer tokens are never
+  sent to caller-controlled hosts.
+- Pagination is bounded to 20 pages and 250 participants; malformed/repeated
+  page tokens fail closed.
+- HTTP 401/403/404/429 are surfaced as safe errors. The caller must stop presence
+  decisions on any API failure; it must not interpret an error as founder absence.
+- Presence matches only the exact signed-in Google user resource ID. Display
+  names, anonymous users, phone identities and transcript labels are not proof.
+- This does not discover conference records, perform Google OAuth, operate the
+  Meet waiting room, admit participants, or control browser UI.
+- A successful API response proves only a point-in-time participant snapshot.
+  It does not prove physical presence, attention, speaking availability or
+  founder consent to a particular action.
+- No live Google account/API call has been performed by CI. Local integration
+  testing with a founder-controlled test meeting remains required.
