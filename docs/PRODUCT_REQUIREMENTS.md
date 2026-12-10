@@ -43,7 +43,7 @@ Quantum-AI is a founder-delegated AI business representative for Paragonel Techn
 - FR-20 Never create/schedule/reschedule/cancel meetings, send invitations or auto-send follow-ups.
 - FR-21 Normalized transcript evidence ingestion is consent-gated, bounded, deduplicated and in-memory by default; speaker labels require explicit mapping.
 - FR-22 Consent withdrawal immediately disables capture and purges the in-memory evidence buffer.
-- FR-23 Meeting reports must link claims to evidence references and clearly label unverified statements.
+- FR-23 Meeting reports must link claims to evidence references and clearly label unverified statements.\n- FR-24 Vexa transcript adapters must validate platform/meeting identity, ingest only finalized segments after active consent, deduplicate repeated snapshots, anchor relative timestamps to an explicit timezone-aware meeting start, and mark diarization labels as unverified.\n- FR-25 Audio adapters must validate PCM framing and expose configurable VAD start/continue/end events; acoustic echo cancellation must use an aligned far-end playback reference and freeze adaptation during likely double-talk. DSP primitives are not production-ready until tested on the target live media route.
 
 ## Non-functional requirements
 Reliability: fail closed on missing permission/consent/authority/entitlement. Privacy: least privilege, minimal retention, deletion. Security: tenant isolation, secrets hygiene, injection resistance. Observability: redacted logs, trace IDs, audit events. Maintainability: adapter ports, typed contracts, pinned dependencies, ADRs. Cost: zero incremental monetary spend. Accessibility: multilingual support only after actual tests.
