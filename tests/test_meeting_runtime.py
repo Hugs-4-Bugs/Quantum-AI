@@ -25,6 +25,12 @@ class MeetingRuntimeTests(unittest.TestCase):
         self.assertFalse(runtime.snapshot().capture_enabled)
         self.assertFalse(runtime.snapshot().speaking_enabled)
 
+    def test_meeting_speech_remains_disabled_even_with_consent_and_route(self):
+        runtime = self.active()
+        with self.assertRaisesRegex(RuntimeError, "written provider authorization"):
+            runtime.enable_speaking(output_route_verified=True)
+        self.assertFalse(runtime.snapshot().speaking_enabled)
+
     def test_participant_triggered_inference_is_always_blocked(self):
         runtime = self.active()
         self.assertEqual(runtime.authorize_transcript_inference().decision, GateDecision.BLOCK)

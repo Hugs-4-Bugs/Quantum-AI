@@ -24,7 +24,7 @@ Overall status: deterministic foundation and consented capture/report path imple
 | Local full-duplex/barge-in path | IMPLEMENTED / UNIT-TESTED; HARDWARE UNVERIFIED | AEC -> VAD -> queued TTS cancellation; real acoustic quality and latency unverified |
 | Google Meet speech injection | NOT IMPLEMENTED | Requires verified virtual loopback route and Meet input selection; local speaker playback alone is not injection |
 | Speaker diarization | NOT IMPLEMENTED / UNVERIFIED | Vexa speaker labels are unverified attribution; mixed mic cannot establish identity |
-| Natural conversational reasoning | BLOCKED | Participant-triggered inference via founder's Go plan cannot be enabled without written provider authorization |
+| Natural conversational reasoning and participant-facing speech | BLOCKED / FAIL-CLOSED | Runtime rejects speech enablement; requires written provider authorization and approved inference integration |
 | Evidence-backed founder report draft | IMPLEMENTED / UNIT-TESTED | Transcript preserved with evidence refs; no unsupported semantic extraction |
 | DOCX/PDF report export | IMPLEMENTED / UNIT-TESTED | Founder-only, private atomic export; automatic sending disabled |
 | Append-only audit persistence | IMPLEMENTED / UNIT-TESTS ADDED | Local hash-chained JSONL ledger; detects tampering but is not remote immutable storage |
