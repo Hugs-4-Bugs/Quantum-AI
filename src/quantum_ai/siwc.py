@@ -278,12 +278,15 @@ def parse_callback_query(query_string: str, expected_state: str) -> dict[str, st
         )
     except (ValueError, UnicodeError):
         raise SIWCError("OAuth callback was malformed. No credentials were saved.") from None
-    allowed = {"state", "code", "client_id", "error", "scope"}
+    allowed = {"state", "code", "client_id", "error", "scope", "iss"}
     if set(values) - allowed or any(len(items) != 1 for items in values.values()):
         raise SIWCError("OAuth callback contained unexpected or duplicate parameters. No credentials were saved.")
     state_values = values.get("state", [])
     if len(state_values) != 1 or not secrets.compare_digest(state_values[0], expected_state):
         raise SIWCError("OAuth state mismatch. No credentials were saved.")
+    issuer_values = values.get("iss", [])
+    if issuer_values and issuer_values[0] != ISSUER:
+        raise SIWCError("OAuth issuer mismatch. Expected the official OpenAI authorization server. No credentials were saved.")
     return {key: items[0] for key, items in values.items()}
 
 
