@@ -4,11 +4,10 @@
 |---|---|---|---|---|
 | 2026-12-10 | ADR-0001 | Modular monolith + ports/adapters — ACCEPTED | Empty repo; single-founder prototype; integration uncertainty | Low operational footprint, replaceable adapters |
 | 2026-12-10 | ADR-0002 | ChatGPT Go only, official entitlement only — ACCEPTED / BLOCKED EXTERNALLY | No API billing/other models; identity sign-in is not inference entitlement | Reasoning loop blocked until approval and test |
-| 2026-12-10 | ADR-0003 | Explicit one-meeting delegation + consent — ACCEPTED | Founder selects one existing meeting; transparency required | No calendar-wide attendance or covert capture |
+| 2026-12-10 | ADR-0003 | Explicit one-meeting delegation + consent — ACCEPTED | Founder selects one existing meeting; transparency required | No calendar-wide auto-attendance or covert capture |
 | 2026-12-10 | ADR-0004 | Versioned source-backed context — ACCEPTED | Chat context is transient; source of truth must be in repo | Every material change updates docs/ADR/status |
 | 2026-12-10 | ADR-0005 | ₹0 spend and local-test-only — ACCEPTED | No budget for paid infrastructure | No paid service or auto-charge; uptime limited |
-
-| 2026-12-10 | ADR-0006 | SIWC OSS flow selected, Go plan entitlement unverified — ACCEPTED / BLOCKED | Official OpenAI OSS guide supports local OAuth plan usage, but Go eligibility must be proven for this app/account; audio/video input is unsupported | Text-only inference adapter; explicit user authorization and separate transcription required |
-| 2026-12-10 | ADR-0007 | Vexa v0.12.28 capture-only candidate — ACCEPTED | Stable release has meeting capture/transcript; open-core README says speak/control endpoints return 404; v0.13.1 is alpha | No speech claims; no install until resource review |
-
-| 2026-12-10 | ADR-0008 | Client speech triggering inference under founder's SIWC plan — BLOCKED | SIWC terms prohibit another user's activity triggering requests to authenticated account; client meeting use needs written OpenAI clarification | No client-facing inference until written permission; no circumvention |
+| 2026-12-10 | ADR-0006 | SIWC OSS flow selected, Go plan entitlement unverified — ACCEPTED / BLOCKED | Official OpenAI OSS guide supports local OAuth plan usage, but Go eligibility must be proven | Text-only inference adapter; no audio/video input |
+| 2026-12-10 | ADR-0007 | Vexa v0.12.28 capture-only candidate — ACCEPTED | Stable release candidate; local deployment and transcription egress not tested | No speech claims; install gated on resource review |
+| 2026-12-10 | ADR-0008 | Client speech triggering inference under founder's SIWC plan — BLOCKED | Third-party-triggered requests require written OpenAI clarification | No client-facing inference until written permission |
+| 2026-12-10 | ADR-0009 | Consent-gated in-memory transcript evidence ingestion — PROPOSED | Vendor-neutral normalized transcript port; no Vexa schema verified | Deduped evidence references, no persistence/model call; withdrawal purges memory |
