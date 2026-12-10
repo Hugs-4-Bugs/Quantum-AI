@@ -24,6 +24,19 @@ class MailIntelligenceTests(unittest.TestCase):
         self.assertEqual(brief.attachment_count, 1)
         self.assertEqual(len(brief.resume_candidates), 1)
 
+    def test_brief_extracts_relevant_mail_highlights_and_resume_signals(self):
+        resume = MailAttachment("resume.pdf", "application/pdf", 100,
+            "Java and Spring Boot engineer with 5 years of experience. AWS and Docker.",
+            "extracted_pdf")
+        message = MailMessage("7", "candidate@example.com", "Resume for backend role", "",
+            "We need to discuss the proposal timeline. The budget is approved.", (resume,))
+        brief = build_meeting_brief("contact@prabhat.online", [message], query="backend role")
+        self.assertEqual(len(brief.resume_signals), 1)
+        self.assertIn("java", brief.resume_signals[0].detected_skills)
+        self.assertTrue(brief.highlights)
+        filtered = build_meeting_brief("contact@prabhat.online", [message], query="unrelated client")
+        self.assertEqual(filtered.messages, ())
+
     def test_limits_reject_unbounded_queries(self):
         client = HostingerReadOnlyMailbox(connector=Mock())
         with self.assertRaises(ValueError):
