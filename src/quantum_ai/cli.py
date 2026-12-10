@@ -97,8 +97,13 @@ def main() -> int:
         return 0
     if args.command == "google" and args.google_command == "auth-login":
         from .google_oauth import GoogleTokenProvider
-        client_id = input("Google OAuth Desktop client ID: ").strip()
-        client_secret = getpass.getpass("Google OAuth client secret: ")
+        import os
+        client_id = os.environ.get("QUANTUM_GOOGLE_CLIENT_ID", "").strip()
+        client_secret = os.environ.get("QUANTUM_GOOGLE_CLIENT_SECRET", "")
+        if not client_id:
+            client_id = input("Google OAuth Desktop client ID: ").strip()
+        if not client_secret:
+            client_secret = getpass.getpass("Google OAuth client secret: ")
         try:
             provider = GoogleTokenProvider(client_id, client_secret); print(provider.login())
         except Exception as exc:
