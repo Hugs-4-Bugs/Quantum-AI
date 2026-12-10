@@ -4,7 +4,7 @@
 1. In Google Cloud Console, create/select a project and enable Google Meet REST API.
 2. Configure OAuth consent screen and add the founder account as a test user if the app is in testing.
 3. Create an OAuth Client ID of type **Desktop app**.
-4. Run `quantum-ai google auth-login`, enter the client ID and client secret, and approve read-only Meet access.
+4. Set `QUANTUM_GOOGLE_CLIENT_ID` and `QUANTUM_GOOGLE_CLIENT_SECRET` in the local shell, then run `quantum-ai google auth-login`; the CLI reads these values and prompts only when missing. Approve read-only Meet access.
 5. Google credentials are stored in the macOS Keychain via keyring. No token is written to the repository.
 
 The requested scope is `https://www.googleapis.com/auth/meetings.space.readonly`. Google may require OAuth app verification or test-user configuration depending on account and deployment. This code does not bypass Google's consent or verification requirements.
