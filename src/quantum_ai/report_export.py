@@ -1,0 +1,223 @@
+"""Founder-only DOCX/PDF export for validated meeting reports."""
+from __future__ import annotations
+
+import json
+import os
+import tempfile
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+from .report import ActionItem, Evidence, MeetingReport, render_markdown
+
+
+class ReportExportError(RuntimeError):
+    pass
+
+
+def report_from_dict(data: dict[str, Any]) -> MeetingReport:
+    """Validate a bounded, explicit JSON report payload before rendering."""
+    allowed = {
+        "meeting_title", "platform", "started_at", "ended_at", "ai_disclosure",
+        "consent_status", "participants", "summary", "decisions", "action_items",
+        "risks", "open_questions", "transcript_limitations",
+    }
+    required = {"meeting_title", "platform", "started_at", "ended_at", "ai_disclosure", "consent_status"}
+    if not isinstance(data, dict) or required - set(data) or set(data) - allowed:
+        raise ReportExportError("Report JSON has missing or unexpected fields.")
+    def text_field(value: Any, label: str, *, max_length: int = 4000) -> str:
+        if not isinstance(value, str) or not value.strip() or len(value) > max_length:
+            raise ReportExportError(f"{label} must be a non-empty string of at most {max_length} characters.")
+        return value.strip()
+    def text_list(value: Any, label: str) -> tuple[str, ...]:
+        if value is None:
+            return ()
+        if not isinstance(value, list) or len(value) > 500:
+            raise ReportExportError(f"{label} must be a list with at most 500 entries.")
+        return tuple(text_field(item, label, max_length=4000) for item in value)
+    def timestamp(value: Any, label: str) -> datetime:
+        try:
+            parsed = datetime.fromisoformat(text_field(value, label, max_length=64).replace("Z", "+00:00"))
+        except ValueError:
+            raise ReportExportError(f"{label} must be an ISO-8601 timestamp.") from None
+        if parsed.tzinfo is None or parsed.utcoffset() is None:
+            raise ReportExportError(f"{label} must include a timezone.")
+        return parsed
+    decisions_raw = data.get("decisions", [])
+    actions_raw = data.get("action_items", [])
+    if not isinstance(decisions_raw, list) or len(decisions_raw) > 500:
+        raise ReportExportError("decisions must be a list with at most 500 entries.")
+    if not isinstance(actions_raw, list) or len(actions_raw) > 500:
+        raise ReportExportError("action_items must be a list with at most 500 entries.")
+    decisions = []
+    for item in decisions_raw:
+        if not isinstance(item, dict) or set(item) - {"source_ref", "statement", "confidence"} or not {"source_ref", "statement"}.issubset(item):
+            raise ReportExportError("Each decision must contain source_ref and statement only with optional confidence.")
+        decisions.append(Evidence(
+            source_ref=text_field(item["source_ref"], "decision.source_ref", max_length=500),
+            statement=text_field(item["statement"], "decision.statement"),
+            confidence=text_field(item.get("confidence", "unverified"), "decision.confidence", max_length=100),
+        ))
+    actions = []
+    for item in actions_raw:
+        if not isinstance(item, dict) or set(item) - {"description", "owner", "due_date", "status"} or "description" not in item:
+            raise ReportExportError("Each action item must contain description and optional owner, due_date, status.")
+        actions.append(ActionItem(
+            description=text_field(item["description"], "action.description"),
+            owner=text_field(item.get("owner", "Unassigned"), "action.owner", max_length=500),
+            due_date=text_field(item.get("due_date", "Not specified"), "action.due_date", max_length=200),
+            status=text_field(item.get("status", "Open"), "action.status", max_length=100),
+        ))
+    started = timestamp(data["started_at"], "started_at")
+    ended = timestamp(data["ended_at"], "ended_at")
+    if ended < started:
+        raise ReportExportError("ended_at must not be earlier than started_at.")
+    return MeetingReport(
+        meeting_title=text_field(data["meeting_title"], "meeting_title", max_length=500),
+        platform=text_field(data["platform"], "platform", max_length=100),
+        started_at=started,
+        ended_at=ended,
+        ai_disclosure=text_field(data["ai_disclosure"], "ai_disclosure"),
+        consent_status=text_field(data["consent_status"], "consent_status", max_length=500),
+        participants=text_list(data.get("participants", []), "participants"),
+        summary=text_list(data.get("summary", []), "summary"),
+        decisions=tuple(decisions),
+        action_items=tuple(actions),
+        risks=text_list(data.get("risks", []), "risks"),
+        open_questions=text_list(data.get("open_questions", []), "open_questions"),
+        transcript_limitations=text_list(data.get("transcript_limitations", []), "transcript_limitations"),
+    )
+
+
+def load_report_json(path: str | Path) -> MeetingReport:
+    source = Path(path)
+    try:
+        if source.stat().st_size > 1_000_000:
+            raise ReportExportError("Report JSON exceeds the 1 MB safety limit.")
+        payload = json.loads(source.read_text(encoding="utf-8"))
+    except ReportExportError:
+        raise
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError):
+        raise ReportExportError("Report JSON could not be read or parsed.") from None
+    return report_from_dict(payload)
+
+
+def _sections(report: MeetingReport) -> list[tuple[str, list[str]]]:
+    decisions = [
+        f"{item.statement} (source: {item.source_ref}; confidence: {item.confidence})"
+        for item in report.decisions
+    ]
+    actions = [
+        f"{item.description} — Owner: {item.owner}; Due: {item.due_date}; Status: {item.status}"
+        for item in report.action_items
+    ]
+    return [
+        ("Participants", list(report.participants)),
+        ("Executive summary", list(report.summary)),
+        ("Decisions and evidence", decisions),
+        ("Action items", actions),
+        ("Risks", list(report.risks)),
+        ("Open questions", list(report.open_questions)),
+        ("Transcript limitations", list(report.transcript_limitations)),
+    ]
+
+
+def export_report(report: MeetingReport, output_path: str | Path, file_format: str) -> Path:
+    """Create a new private file atomically; never overwrite an existing report."""
+    output = Path(output_path).expanduser()
+    fmt = file_format.lower()
+    if fmt not in {"docx", "pdf"} or output.suffix.lower() != "." + fmt:
+        raise ReportExportError("Choose format docx or pdf and use the matching file extension.")
+    if not output.parent.exists() or not output.parent.is_dir():
+        raise ReportExportError("Output directory must already exist.")
+    temporary_path: Path | None = None
+    try:
+        fd, temp_name = tempfile.mkstemp(prefix=".quantum-ai-report-", suffix="." + fmt, dir=output.parent)
+        os.close(fd)
+        temporary_path = Path(temp_name)
+        os.chmod(temporary_path, 0o600)
+        if fmt == "docx":
+            _write_docx(report, temporary_path)
+        else:
+            _write_pdf(report, temporary_path)
+        os.chmod(temporary_path, 0o600)
+        # Hard-link creation is atomic and fails rather than replacing an existing file.
+        os.link(temporary_path, output)
+        return output
+    except FileExistsError:
+        raise ReportExportError("Output file already exists; choose a new filename. Nothing was overwritten.") from None
+    except ImportError as exc:
+        raise ReportExportError(f"Optional {fmt.upper()} dependency is missing. Install quantum-ai[reports].") from None
+    except ReportExportError:
+        raise
+    except Exception as exc:
+        raise ReportExportError(f"Could not create {fmt.upper()} report ({type(exc).__name__}).") from None
+    finally:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
+
+
+def _write_docx(report: MeetingReport, path: Path) -> None:
+    from docx import Document
+    document = Document()
+    document.add_heading("Meeting report", 0)
+    document.add_paragraph("FOUNDER-ONLY — review and redact before sharing externally.")
+    document.add_heading(report.meeting_title, level=1)
+    for label, value in (
+        ("Platform", report.platform),
+        ("Start", report.started_at.isoformat()),
+        ("End", report.ended_at.isoformat()),
+        ("AI disclosure", report.ai_disclosure),
+        ("Consent", report.consent_status),
+    ):
+        document.add_paragraph(f"{label}: {value}")
+    for heading, items in _sections(report):
+        document.add_heading(heading, level=2)
+        if not items:
+            document.add_paragraph("None recorded.")
+        else:
+            for item in items:
+                document.add_paragraph(item, style="List Bullet")
+    document.add_paragraph("Generated from available meeting evidence. Unverified statements are not confirmed commitments.")
+    document.save(path)
+
+
+def _write_pdf(report: MeetingReport, path: Path) -> None:
+    from reportlab.lib import colors
+    from reportlab.lib.enums import TA_CENTER
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+    from reportlab.lib.units import mm
+    from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, ListFlowable, ListItem
+    from xml.sax.saxutils import escape
+
+    styles = getSampleStyleSheet()
+    styles.add(ParagraphStyle(name="ReportTitle", parent=styles["Title"], alignment=TA_CENTER, spaceAfter=10))
+    styles.add(ParagraphStyle(name="Confidential", parent=styles["Normal"], textColor=colors.darkred, fontSize=9, spaceAfter=12))
+    story = [
+        Paragraph("Meeting report", styles["ReportTitle"]),
+        Paragraph("FOUNDER-ONLY — review and redact before sharing externally.", styles["Confidential"]),
+        Paragraph(escape(report.meeting_title), styles["Heading1"]),
+    ]
+    for label, value in (
+        ("Platform", report.platform),
+        ("Start", report.started_at.isoformat()),
+        ("End", report.ended_at.isoformat()),
+        ("AI disclosure", report.ai_disclosure),
+        ("Consent", report.consent_status),
+    ):
+        story.append(Paragraph(f"<b>{escape(label)}:</b> {escape(value)}", styles["BodyText"]))
+    story.append(Spacer(1, 5 * mm))
+    for heading, items in _sections(report):
+        story.append(Paragraph(escape(heading), styles["Heading2"]))
+        if not items:
+            story.append(Paragraph("None recorded.", styles["BodyText"]))
+        else:
+            story.append(ListFlowable(
+                [ListItem(Paragraph(escape(item), styles["BodyText"])) for item in items],
+                bulletType="bullet", leftIndent=14,
+            ))
+        story.append(Spacer(1, 3 * mm))
+    story.append(Paragraph("Generated from available meeting evidence. Unverified statements are not confirmed commitments.", styles["Italic"]))
+    document = SimpleDocTemplate(str(path), pagesize=A4, rightMargin=18 * mm, leftMargin=18 * mm, topMargin=18 * mm, bottomMargin=18 * mm)
+    document.build(story)
