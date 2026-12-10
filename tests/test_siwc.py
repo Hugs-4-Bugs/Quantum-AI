@@ -42,6 +42,13 @@ class SIWCTests(unittest.TestCase):
         self.assertEqual(callback["client_id"], "oaiapp_test")
         self.assertIn(REQUIRED_SCOPE, callback["scope"].split())
 
+    def test_callback_accepts_state_bound_oauth_error(self):
+        callback = parse_callback_query(
+            "error=access_denied&state=state-test",
+            "state-test",
+        )
+        self.assertEqual(callback["error"], "access_denied")
+
     def test_callback_rejects_duplicate_state(self):
         with self.assertRaises(SIWCError):
             parse_callback_query("state=state-test&state=attacker&code=abc", "state-test")
