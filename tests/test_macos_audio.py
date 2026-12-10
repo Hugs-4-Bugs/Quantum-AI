@@ -35,7 +35,7 @@ class AudioHostTests(unittest.TestCase):
  def test_enqueue_speech_synthesizes_and_queues_after_start(self):
   class FakeTTS:
    sample_rate=16000
-   def synthesize(self,text): return bytes(MacOSAudioHost(self.controller).frame_bytes)
+   def synthesize(self,text): return bytes(320)
   host=MacOSAudioHost(self.controller); host._stream=object()
   count=host.enqueue_speech("Hello",tts=FakeTTS())
   self.assertEqual(count,1)
