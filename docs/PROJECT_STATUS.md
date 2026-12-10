@@ -27,7 +27,7 @@ Overall status: FOUNDATION IN PROGRESS. Meeting runtime is not implemented. Not 
 | Speech output | BLOCKED | Vexa stable open-core does not ship /speak; no full-duplex audio injection path proven |
 | Barge-in, echo and turn-taking | NOT IMPLEMENTED | Requires full-duplex tests |
 | Founder handover | STATE MACHINE IMPLEMENTED / LIVE DETECTION NOT IMPLEMENTED | Deterministic handover transitions exist; reliable founder identity/presence detection and real-time control are absent |
-| Meeting report | CORE IMPLEMENTED / UNVERIFIED | Evidence-oriented private Markdown renderer; no live transcript integration |
+| Meeting report | MARKDOWN CORE + DOCX/PDF EXPORT IMPLEMENTED / UNIT-TESTED | Strict JSON validation, timezone-aware timestamps, evidence references, private file permissions and no-overwrite export; no live transcript integration |
 | Google Meet end-to-end | BLOCKED | Vexa stable candidate captures/transcribes but self-hosted speech path is unverified/absent |
 | Client deployment | BLOCKED | Critical quality gates not passed |
 
