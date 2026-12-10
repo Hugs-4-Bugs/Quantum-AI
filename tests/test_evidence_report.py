@@ -1,0 +1,51 @@
+import unittest
+from datetime import datetime, timezone, timedelta
+
+from quantum_ai.evidence_pipeline import MeetingEvidencePipeline
+from quantum_ai.evidence_report import EvidenceReportError, build_report_draft
+
+
+class EvidenceReportTests(unittest.TestCase):
+    def setUp(self):
+        self.start = datetime(2026, 12, 10, 10, tzinfo=timezone.utc)
+        self.end = self.start + timedelta(minutes=30)
+        self.pipeline = MeetingEvidencePipeline("meeting-1")
+        self.pipeline.grant_consent()
+        self.pipeline.map_speaker("spk-1", "Founder")
+        self.pipeline.ingest(
+            segment_id="seg-1", speaker_id="spk-1", text="We should review the proposal.",
+            started_at=self.start, ended_at=self.start + timedelta(seconds=4),
+            final=True, confidence=0.98,
+        )
+
+    def test_builds_evidence_linked_draft_without_inventing_decisions(self):
+        report = build_report_draft(
+            self.pipeline, meeting_title="Discovery", platform="google_meet",
+            started_at=self.start, ended_at=self.end,
+            ai_disclosure="I am Quantum-AI, an AI representative.",
+        )
+        self.assertEqual(report.participants, ("Founder",))
+        self.assertIn("evidence: transcript:", report.summary[0])
+        self.assertEqual(report.decisions, ())
+        self.assertEqual(report.action_items, ())
+        self.assertTrue(any("not been inferred" in item for item in report.transcript_limitations))
+
+    def test_refuses_after_consent_withdrawal(self):
+        self.pipeline.withdraw_consent()
+        with self.assertRaises(EvidenceReportError):
+            build_report_draft(
+                self.pipeline, meeting_title="Discovery", platform="google_meet",
+                started_at=self.start, ended_at=self.end, ai_disclosure="AI disclosed.",
+            )
+
+    def test_rejects_naive_timestamps(self):
+        with self.assertRaises(EvidenceReportError):
+            build_report_draft(
+                self.pipeline, meeting_title="Discovery", platform="google_meet",
+                started_at=datetime(2026, 12, 10), ended_at=self.end,
+                ai_disclosure="AI disclosed.",
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()
