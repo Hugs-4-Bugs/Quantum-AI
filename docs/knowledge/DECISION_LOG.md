@@ -18,3 +18,5 @@
 | 2026-12-10 | ADR-0012 | Explicit Vexa meeting supervisor — PROPOSED / CI PENDING | One-shot caller-driven polling, consent recheck per poll, fail-closed cleanup and founder-review report draft | No background scheduler, no hidden reconnect, no live service claim; remote leave failure is surfaced |
 
 | 2026-12-10 | ADR-0013 | Founder presence identity monitor — PROPOSED / CI PENDING | Google Meet participant resources expose signed-in Google user resource IDs; anonymous users only expose display names. Exact ID match plus active latestEndTime=null and consecutive-sample debounce avoids name/voiceprint spoofing | Monitor logic only; Google OAuth, conference lookup, pagination and live polling still required |
+
+| 2026-12-10 | ADR-0014 | Frame-level duplex barge-in controller — IMPLEMENTED / CI PENDING | Compose NLMS AEC, energy VAD and host playback-stop callback in a deterministic PCM16LE frame pipeline | No device capture/output, TTS generation, Google Meet media injection or real-room acoustic validation; host adapter must supply synchronized far-end reference |
