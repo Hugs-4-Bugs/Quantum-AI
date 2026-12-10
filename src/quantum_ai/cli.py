@@ -20,6 +20,13 @@ def main() -> int:
     auth_sub.add_parser("status", help="Show local connection status without network access")
     auth_sub.add_parser("logout", help="Remove this app's local ChatGPT credentials")
 
+    google = sub.add_parser("google", help="Connect and inspect Google Meet using founder authorization")
+    google_sub = google.add_subparsers(dest="google_command", required=True)
+    google_sub.add_parser("auth-login", help="Authorize read-only Google Meet access")
+    google_sub.add_parser("auth-logout", help="Remove local Google Meet credentials")
+    resolve = google_sub.add_parser("resolve", help="Resolve a meeting URL to its active conference record")
+    resolve.add_argument("--meeting-url", required=True)
+
     report = sub.add_parser("report", help="Create a private meeting report file")
     report_sub = report.add_subparsers(dest="report_command", required=True)
     export = report_sub.add_parser("export", help="Export validated report JSON to DOCX or PDF")
@@ -73,6 +80,52 @@ def main() -> int:
         print(f"Account: {result.email or 'email not supplied'}")
         print("Plan-use scope granted: yes")
         print("Credentials stored in the OS credential vault; tokens were not printed.")
+        return 0
+
+    if args.command == "google" and args.google_command == "auth-login":
+        from .google_oauth import GoogleTokenProvider
+        client_id = input("Google OAuth Desktop client ID: ").strip()
+        client_secret = getpass.getpass("Google OAuth client secret: ")
+        try:
+            provider = GoogleTokenProvider(client_id, client_secret)
+            print(provider.login())
+        except Exception as exc:
+            print(f"Google authorization not completed: {exc}", file=sys.stderr)
+            return 2
+        return 0
+
+    if args.command == "google" and args.google_command == "auth-logout":
+        from .google_oauth import SERVICE, ACCOUNT, _secure_vault
+        import keyring
+        try:
+            _secure_vault()
+            keyring.delete_password(SERVICE, ACCOUNT)
+        except keyring.errors.PasswordDeleteError:
+            pass
+        except Exception as exc:
+            print(f"Google local disconnect failed: {type(exc).__name__}", file=sys.stderr)
+            return 2
+        print("Local Google Meet credentials removed. Remote Google OAuth grant was not revoked.")
+        return 0
+
+    if args.command == "google" and args.google_command == "resolve":
+        from .google_oauth import GoogleTokenProvider
+        from .google_meet_conference import GoogleMeetConferenceDiscovery
+        import os
+        client_id = os.environ.get("QUANTUM_GOOGLE_CLIENT_ID", "").strip()
+        client_secret = os.environ.get("QUANTUM_GOOGLE_CLIENT_SECRET", "")
+        if not client_id or not client_secret:
+            print("Set QUANTUM_GOOGLE_CLIENT_ID and QUANTUM_GOOGLE_CLIENT_SECRET first.", file=sys.stderr)
+            return 2
+        try:
+            provider = GoogleTokenProvider(client_id, client_secret)
+            result = GoogleMeetConferenceDiscovery(provider.access_token).discover_active(args.meeting_url)
+        except Exception as exc:
+            print(f"Conference discovery failed: {exc}", file=sys.stderr)
+            return 2
+        print(f"Space: {result.space_name}")
+        print(f"Active conference: {result.conference_record_name}")
+        print(f"Started: {result.start_time or 'not supplied'}")
         return 0
 
     if args.command == "report" and args.report_command == "export":
