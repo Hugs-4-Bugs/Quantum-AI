@@ -1,0 +1,79 @@
+import unittest
+from datetime import datetime, timezone
+from unittest.mock import Mock
+
+from quantum_ai.evidence_pipeline import MeetingEvidencePipeline
+from quantum_ai.vexa import MeetingRef
+from quantum_ai.vexa_transcript import (
+    VexaTranscriptBridge, VexaTranscriptError, ingest_vexa_snapshot,
+)
+
+
+class VexaTranscriptTests(unittest.TestCase):
+    def setUp(self):
+        self.ref = MeetingRef("google_meet", "abc-defg-hij")
+        self.started = datetime(2026, 12, 10, 10, tzinfo=timezone.utc)
+        self.pipeline = MeetingEvidencePipeline("meeting-1")
+        self.pipeline.grant_consent()
+        self.payload = {
+            "platform": "google_meet",
+            "native_meeting_id": "abc-defg-hij",
+            "segments": [
+                {"start_time": 0.0, "end_time": 2.5, "text": "Hello",
+                 "speaker": "Alice", "completed": True, "confidence": 0.91},
+                {"start_time": 2.5, "end_time": 3.0, "text": "draft",
+                 "speaker": "Bob", "completed": False},
+            ],
+        }
+
+    def test_ingests_only_completed_and_labels_diarization_unverified(self):
+        count = ingest_vexa_snapshot(self.payload, self.pipeline,
+                                     meeting_ref=self.ref, meeting_started_at=self.started)
+        items = self.pipeline.evidence_index()
+        self.assertEqual(count, 1)
+        self.assertEqual(len(items), 1)
+        self.assertEqual(items[0].speaker_label, "Unverified Vexa speaker: Alice")
+        self.assertEqual(items[0].started_at, self.started)
+        self.assertAlmostEqual(items[0].confidence, 0.91)
+
+    def test_repeat_snapshot_is_idempotent(self):
+        ingest_vexa_snapshot(self.payload, self.pipeline,
+                             meeting_ref=self.ref, meeting_started_at=self.started)
+        count = ingest_vexa_snapshot(self.payload, self.pipeline,
+                                     meeting_ref=self.ref, meeting_started_at=self.started)
+        self.assertEqual(count, 0)
+        self.assertEqual(len(self.pipeline.evidence_index()), 1)
+
+    def test_wrong_meeting_rejected(self):
+        payload = dict(self.payload, native_meeting_id="wrong-wrong-wrong")
+        with self.assertRaises(VexaTranscriptError):
+            ingest_vexa_snapshot(payload, self.pipeline,
+                                 meeting_ref=self.ref, meeting_started_at=self.started)
+
+    def test_invalid_offsets_rejected(self):
+        payload = dict(self.payload)
+        payload["segments"] = [dict(self.payload["segments"][0], start_time=-1)]
+        with self.assertRaises(VexaTranscriptError):
+            ingest_vexa_snapshot(payload, self.pipeline,
+                                 meeting_ref=self.ref, meeting_started_at=self.started)
+
+    def test_consent_withdrawal_blocks_ingestion(self):
+        self.pipeline.withdraw_consent()
+        with self.assertRaises(VexaTranscriptError):
+            ingest_vexa_snapshot(self.payload, self.pipeline,
+                                 meeting_ref=self.ref, meeting_started_at=self.started)
+
+    def test_bridge_polls_and_stops_remote_bot(self):
+        client = Mock()
+        client.get_transcript.return_value = self.payload
+        bridge = VexaTranscriptBridge(client, meeting_ref=self.ref,
+                                      pipeline=self.pipeline, meeting_started_at=self.started)
+        self.assertEqual(bridge.poll_once(), 1)
+        bridge.stop()
+        client.leave_google_meet.assert_called_once_with(self.ref.native_meeting_id)
+        with self.assertRaises(VexaTranscriptError):
+            bridge.poll_once()
+
+
+if __name__ == "__main__":
+    unittest.main()
