@@ -15,10 +15,11 @@ class AdmissionPolicyTests(unittest.TestCase):
         self.assertEqual(result.action, AdmissionAction.HOLD)
         self.assertTrue(result.requires_founder_approval)
 
-    def test_open_admission_admits_unlisted_guest(self):
+    def test_open_admission_still_requires_side_confirmation(self):
         result = decide_admission(JoinRequest("r3", "Unexpected Guest"), open_admission_policy())
-        self.assertEqual(result.action, AdmissionAction.ADMIT)
-        self.assertFalse(result.requires_founder_approval)
+        self.assertEqual(result.action, AdmissionAction.HOLD)
+        self.assertTrue(result.ask_existing_participant)
+        self.assertTrue(result.requires_founder_approval)
 
     def test_open_admission_still_respects_explicit_block(self):
         result = decide_admission(
