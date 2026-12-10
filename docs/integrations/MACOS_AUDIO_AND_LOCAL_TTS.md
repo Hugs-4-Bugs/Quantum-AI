@@ -28,6 +28,22 @@ Device indexes can change after hardware reconnects. Inspect them immediately be
 
 **Local playback is not automatically Google Meet injection.** To make generated speech audible to Meet participants, an operator must configure a trusted virtual loopback audio device, select it as Quantum-AI's output, and select its corresponding input as the Meet microphone. This repository does not install system drivers or modify Meet settings.
 
+## Candidate virtual loopback validation
+
+After installing a trusted macOS loopback driver such as BlackHole 2ch, inspect
+devices and validate that the selected route exposes both input and output:
+
+```bash
+quantum-ai audio devices
+quantum-ai audio route-check --output-device OUTPUT_INDEX --meet-input-device INPUT_INDEX
+quantum-ai audio speak --device OUTPUT_INDEX --text "Quantum-AI routing test."
+```
+
+Select the same virtual device as the Google Meet microphone. This is only a
+device-presence/configuration check. A second consenting participant must confirm
+that the test phrase is audible and free of echo. The route checker does not
+control the Meet UI or prove remote audibility.
+
 ## Verification boundary
 
 Unit tests cover deterministic validation only. Real microphone permission, device selection, sample-rate behavior, queue latency, acoustic echo, interruption, device loss and audibility in a consenting Meet test remain manual acceptance tests. A mixed microphone channel cannot reliably identify multiple speakers; speaker attribution remains unverified unless supplied by a validated separated-track source.

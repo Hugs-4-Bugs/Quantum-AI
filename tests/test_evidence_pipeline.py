@@ -42,6 +42,25 @@ class EvidencePipelineTests(unittest.TestCase):
         )
         self.assertEqual(item.speaker_label, "Client representative")
 
+    def test_verified_identity_registry_mapping_is_applied(self):
+        from quantum_ai.speaker_attribution import AttributionBasis, SpeakerAttributionRegistry
+        registry = SpeakerAttributionRegistry()
+        identity = registry.confirm(
+            speaker_id="vexa:cluster-1", participant_resource_id="participants/123",
+            display_label="Founder", basis=AttributionBasis.FOUNDER_LIVE_CONFIRMATION,
+            confirmed_by="founder-local-session",
+        )
+        self.pipeline.map_verified_speaker(identity)
+        item = self.pipeline.ingest(
+            segment_id="s-verified", speaker_id="vexa:cluster-1", text="hello",
+            started_at=self.start, ended_at=self.start, final=True,
+        )
+        self.assertEqual(item.speaker_label, "Founder")
+
+    def test_verified_mapping_rejects_arbitrary_label_objects(self):
+        with self.assertRaises(EvidencePipelineError):
+            self.pipeline.map_verified_speaker({"speaker_id": "sp1", "display_label": "Alice"})
+
     def test_withdrawal_stops_and_purges_in_memory_evidence(self):
         self.pipeline.ingest(
             segment_id="s1", speaker_id="sp1", text="hello",

@@ -43,9 +43,24 @@ def main() -> int:
     speak = audio_sub.add_parser("speak", help="Synthesize offline with macOS speech and play to a local device")
     speak.add_argument("--text", required=True)
     speak.add_argument("--device", type=int, default=None, help="Output device index from 'audio devices'")
+    route = audio_sub.add_parser("route-check", help="Validate a candidate virtual audio loopback device")
+    route.add_argument("--output-device", type=int, required=True, help="Quantum-AI playback device index")
+    route.add_argument("--meet-input-device", type=int, required=True, help="Device index selected as Google Meet microphone")
     vexa = sub.add_parser("vexa", help="Configure the local meeting capture service")
     vexa_sub = vexa.add_subparsers(dest="vexa_command", required=True)
     vexa_sub.add_parser("configure-key", help="Save a local self-hosted Vexa key in the OS credential vault")
+    mail = sub.add_parser("mail", help="Read-only Hostinger mailbox intelligence")
+    mail_sub = mail.add_subparsers(dest="mail_command", required=True)
+    mail_sub.add_parser("status", help="Check local mailbox configuration without connecting")
+    mail_test = mail_sub.add_parser("test", help="Test read-only IMAPS access without printing message bodies")
+    mail_test.add_argument("--since", default=None, help="IMAP date DD-Mon-YYYY; defaults to today")
+    mail_test.add_argument("--limit", type=int, default=1)
+    mail_brief = mail_sub.add_parser("brief", help="Build a local founder-reviewed brief from recent mail")
+    mail_brief.add_argument("--since", required=True, help="IMAP date DD-Mon-YYYY")
+    mail_brief.add_argument("--limit", type=int, default=25)
+    mail_brief.add_argument("--meeting-title", required=True)
+    mail_brief.add_argument("--query", default="", help="Client/person/company terms to filter mail context")
+    mail_brief.add_argument("--include-excerpts", action="store_true", help="Print selected local excerpts; review for sensitive data")
     args = parser.parse_args()
     if args.command == "auth" and args.auth_command == "status":
         try: status = connection_status()
@@ -143,6 +158,26 @@ def main() -> int:
                 device["max_output_channels"], device["default_samplerate"]))
         if not devices: print("No audio devices were reported.")
         return 0
+    if args.command == "audio" and args.audio_command == "route-check":
+        from .macos_audio import MacOSAudioHost, MacOSAudioError
+        try:
+            devices = MacOSAudioHost.list_devices()
+            by_id = {int(item["index"]): item for item in devices}
+            output = by_id.get(args.output_device)
+            meet_input = by_id.get(args.meet_input_device)
+            if output is None or meet_input is None:
+                raise MacOSAudioError("Selected audio device index does not exist; re-run audio devices.")
+            if int(output["max_output_channels"]) < 1 or int(meet_input["max_input_channels"]) < 1:
+                raise MacOSAudioError("Selected devices do not expose the required output/input channels.")
+            if output["name"].strip().casefold() != meet_input["name"].strip().casefold():
+                raise MacOSAudioError("Selected devices do not identify the same virtual loopback device.")
+            print("Candidate virtual loopback device is present and exposes both directions.")
+            print("Quantum-AI output: {} ({})".format(output["name"], output["index"]))
+            print("Meet microphone: {} ({})".format(meet_input["name"], meet_input["index"]))
+            print("This is a configuration check only; verify actual audibility in a consenting test meeting.")
+        except MacOSAudioError as exc:
+            print(f"Audio route check failed: {exc}", file=sys.stderr); return 2
+        return 0
     if args.command == "audio" and args.audio_command == "speak":
         from .macos_audio import MacOSSayTTS, MacOSAudioError, play_pcm16le
         try:
@@ -150,6 +185,56 @@ def main() -> int:
             play_pcm16le(speech.synthesize(args.text), output_device=args.device, sample_rate=speech.sample_rate)
         except MacOSAudioError as exc:
             print(f"Local speech failed: {exc}", file=sys.stderr); return 2
+        return 0
+    if args.command == "mail" and args.mail_command == "status":
+        import os
+        mailbox = os.environ.get("QUANTUM_MAIL_ADDRESS", "contact@prabhat.online").strip()
+        username = os.environ.get("QUANTUM_MAIL_IMAP_USERNAME", mailbox).strip()
+        configured = bool(os.environ.get("QUANTUM_MAIL_IMAP_PASSWORD"))
+        print("Mailbox: {}".format(mailbox))
+        print("IMAP endpoint: imap.hostinger.com:993 (TLS)")
+        print("Username: {}".format(username))
+        print("Password configured in current shell: {}".format("yes" if configured else "no"))
+        print("Access mode: read-only EXAMINE + BODY.PEEK")
+        return 0 if configured else 2
+    if args.command == "mail" and args.mail_command in ("test", "brief"):
+        from datetime import datetime, timezone
+        from .mail_intelligence import (HostingerReadOnlyMailbox, mailbox_from_environment,
+                                        MailIntelligenceError, build_meeting_brief)
+        try:
+            mailbox, username, password = mailbox_from_environment()
+            since = args.since or datetime.now(timezone.utc).strftime("%d-%b-%Y")
+            messages = HostingerReadOnlyMailbox().fetch_recent(
+                mailbox, username, password, since=since, limit=args.limit)
+            if args.mail_command == "test":
+                print("Read-only IMAPS connection successful; {} message(s) fetched.".format(len(messages)))
+                print("No message bodies or attachment contents were printed.")
+                return 0
+            brief = build_meeting_brief(mailbox, messages, query=args.query)
+            print("Founder-review mail brief: {}".format(args.meeting_title))
+            print("Mailbox: {} | messages: {} | attachments: {}".format(
+                brief.mailbox, len(brief.messages), brief.attachment_count))
+            for item in brief.messages:
+                print("- {} | {} | {}".format(item.date or "date unavailable",
+                    item.sender or "sender unavailable", item.subject or "(no subject)"))
+                for attachment in item.attachments:
+                    print("  attachment: {} [{}; {} bytes]".format(
+                        attachment.filename, attachment.extraction_status, attachment.size_bytes))
+            if brief.resume_candidates:
+                print("Possible resume attachments (founder review required):")
+                for candidate in brief.resume_candidates:
+                    print("- " + candidate)
+            for signal in brief.resume_signals:
+                print("Resume signals: {}".format(signal.source))
+                print("  detected skills: {}".format(", ".join(signal.detected_skills) or "none detected"))
+                print("  experience mentions: {}".format("; ".join(signal.experience_mentions) or "none detected"))
+            if args.include_excerpts:
+                print("Selected message excerpts (untrusted content; founder review required):")
+                for highlight in brief.highlights:
+                    print("- " + highlight)
+            print("Message bodies are not persisted, sent, or passed to a model by this command.")
+        except (MailIntelligenceError, ValueError) as exc:
+            print(f"Mail operation failed: {exc}", file=sys.stderr); return 2
         return 0
     if args.command == "vexa" and args.vexa_command == "configure-key":
         value = getpass.getpass("Local self-hosted Vexa API key: ")

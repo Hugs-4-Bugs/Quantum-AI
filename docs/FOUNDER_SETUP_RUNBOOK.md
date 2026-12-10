@@ -1,0 +1,222 @@
+# Founder setup and live acceptance runbook
+
+This is the manual configuration checklist for Quantum-AI. It deliberately keeps
+all secret values on the Mac and does not install drivers, containers or models
+without the founder's explicit action.
+
+## 0. Safe baseline
+
+From a fresh checkout:
+
+```bash
+git clone https://github.com/Hugs-4-Bugs/Quantum-AI.git
+cd Quantum-AI
+git switch main
+git pull --ff-only
+git switch feat/hostinger-mail-readonly-speaker-attribution
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -e '.[reports,audio,mail]'
+PYTHONPATH=src python -m unittest discover -s tests -v
+quantum-ai --help
+```
+
+Use the repository PR branch after it is merged or checked out by exact branch
+name. Do not run a client meeting until all local tests pass.
+
+## 1. Hostinger Mail — read-only
+
+Official Hostinger settings:
+https://www.hostinger.com/support/1575756-how-to-get-email-account-configuration-details-for-hostinger-email/
+
+1. Open https://hpanel.hostinger.com/.
+2. Select **Emails → Manage** for `prabhat.online`.
+3. Open **Connect Apps & Devices** and confirm IMAP host `imap.hostinger.com`,
+   SSL/TLS, port `993`.
+4. Use mailbox username `contact@prabhat.online` and that mailbox's password.
+   This is the mailbox credential, not the Hostinger hPanel login.
+5. In the Mac terminal:
+
+```bash
+export QUANTUM_MAIL_ADDRESS="contact@prabhat.online"
+export QUANTUM_MAIL_IMAP_USERNAME="contact@prabhat.online"
+read -s QUANTUM_MAIL_IMAP_PASSWORD
+export QUANTUM_MAIL_IMAP_PASSWORD
+quantum-ai mail status
+quantum-ai mail test --limit 1
+quantum-ai mail brief --since 01-Dec-2026 --limit 25 --meeting-title "Client discovery" --query "client company"
+# Optional: print short excerpts for founder review only
+quantum-ai mail brief --since 01-Dec-2026 --limit 25 --meeting-title "Client discovery" --query "client company" --include-excerpts
+unset QUANTUM_MAIL_IMAP_PASSWORD
+```
+
+The adapter uses IMAP EXAMINE and BODY.PEEK. It has no send/reply/delete/move/
+flag API. The brief prints sender, subject, date, attachment names and extraction
+status, not message bodies. PDF/DOCX extraction is local and optional.
+
+## 2. Google OAuth Desktop client
+
+Google Cloud Console:
+https://console.cloud.google.com/
+
+Meet API:
+https://console.cloud.google.com/apis/library/meet.googleapis.com
+
+Credentials:
+https://console.cloud.google.com/apis/credentials
+
+1. Create/select a dedicated Google Cloud project.
+2. Enable **Google Meet REST API**.
+3. Configure the OAuth consent screen with Quantum-AI as the app name and add
+   the Google account that will authorize it as a test user if the app is in
+   Testing.
+4. Create **OAuth client ID → Desktop app**.
+5. Copy the client ID and secret into the local terminal only:
+
+```bash
+export QUANTUM_GOOGLE_CLIENT_ID="YOUR_DESKTOP_CLIENT_ID"
+export QUANTUM_GOOGLE_CLIENT_SECRET="YOUR_DESKTOP_CLIENT_SECRET"
+quantum-ai google auth-login
+```
+
+6. Complete the Google browser consent flow. Grant only the requested read-only
+   Meet scopes. Do not paste tokens or secrets into GitHub or chat.
+7. Verify a known meeting URL:
+
+```bash
+quantum-ai google resolve --meeting-url "https://meet.google.com/xxx-yyyy-zzz"
+```
+
+8. After testing, remove shell variables with `unset QUANTUM_GOOGLE_CLIENT_SECRET`.
+
+Google Meet API documentation:
+https://developers.google.com/workspace/meet/api/guides/overview
+
+## 3. Meeting admission — host must remain in control
+
+Google waiting-room help:
+https://support.google.com/meet/answer/16523457?hl=en
+
+1. The meeting organizer creates/opens the existing meeting in Google Calendar.
+2. Configure the waiting room/meeting access option if available to the account.
+3. Join as the actual organizer/host.
+4. Keep the waiting-room queue visible and manually admit or deny each participant.
+5. Do not let Quantum-AI claim it admitted anyone; the current Meet adapter does
+   not expose a supported lobby Admit API.
+6. Admission is not recording consent. Quantum-AI must disclose its AI identity
+   and obtain separate consent before capture.
+
+Host access guide:
+https://support.google.com/a/users/answer/11989526?hl=en
+
+## 4. Local Vexa capture service — do not install before resource review
+
+Project:
+https://github.com/Vexa-ai/vexa
+
+Documentation:
+https://docs.vexa.ai/
+
+Before installing:
+1. Check free disk and memory: `df -h`, `memory_pressure`, `docker system df`.
+2. Check Docker Desktop is already installed and running; do not install Docker
+   automatically as part of this app.
+3. Review the pinned stable Vexa release and its full container list, CPU/RAM,
+   storage, network egress, transcription provider, retention and licensing.
+4. Do not enable a hosted/paid transcription provider or remote bot service.
+5. Do not deploy if the only zero-cost speech path conflicts with the founder's
+   no-additional-model constraint or exceeds the Mac's resource budget.
+6. If resource and privacy review passes, pin the chosen release and configure
+   its API key locally:
+
+```bash
+quantum-ai vexa configure-key
+```
+
+No key is printed. The key is stored in the macOS credential vault. The Vexa
+adapter currently supports capture/transcription, not Meet speaking.
+
+## 5. Virtual audio loopback — optional driver, manual installation
+
+BlackHole official project:
+https://github.com/ExistentialAudio/BlackHole
+
+Official installation page:
+https://existential.audio/blackhole/
+
+1. Review the project's license and install instructions.
+2. Install the 2-channel build only if you accept the driver and its permissions.
+3. Restart macOS if the installer requests it.
+4. Open **Audio MIDI Setup** and confirm BlackHole 2ch appears as an input/output
+   device.
+5. Run `quantum-ai audio devices` and note the device indexes.
+6. Set Quantum-AI's playback output to BlackHole 2ch and Google Meet's microphone
+   input to BlackHole 2ch. Keep your physical microphone selected as Quantum-AI's
+   input if the duplex host is used.
+7. Validate the candidate pair:
+
+```bash
+quantum-ai audio route-check --output-device OUTPUT_INDEX --meet-input-device INPUT_INDEX
+```
+
+8. This check proves only that a device is exposed in both directions. It does
+   not prove the Meet tab is receiving audio. Test with a consenting second
+   participant and confirm audibility, no echo, interruption and stop behavior.
+9. Do not install third-party audio drivers from unofficial mirrors.
+
+## 6. Speaker attribution
+
+1. Vexa may return speaker cluster IDs. Those are not verified human identities.
+2. In a real consenting test meeting, confirm which speaker cluster belongs to
+   which authenticated Google participant using a separate live confirmation.
+3. Only then use the speaker attribution registry to create an explicit mapping.
+4. If the source is mixed audio, speaker mapping is ambiguous, or no confirmation
+   exists, leave the speaker as **Unverified speaker**.
+5. Never map from display name, email text, voice similarity or guessed employer.
+
+## 7. Conversational AI — currently blocked
+
+OpenAI SIWC Terms:
+https://openai.com/policies/sign-in-with-chatgpt-terms/
+
+Official developer guide:
+https://developers.openai.com/siwc/quickstart
+
+The terms state that requests to the authenticated user's plan must originate
+from that user's activity/expressly authorized automation and that another
+user's activity must not trigger requests to the authenticated user's account.
+A participant speaking in a client meeting is another user's activity.
+Therefore Quantum-AI must not call the founder's Go plan in response to a client
+participant's utterance. Do not try batching, proxying, relabeling, another model
+or API billing as a workaround. The meeting runtime stays capture-only and
+speech-disabled until a separately compliant provider/authorization path exists.
+
+The founder may review the transcript and manually invoke their own assistant
+workflow outside the participant-triggered meeting runtime. That does not
+authorize autonomous meeting responses.
+
+## 8. Real meeting acceptance — schedule by founder
+
+Use a short internal test with consenting participants, not a client meeting:
+
+- Google OAuth and active conference discovery succeed.
+- Manual host admission is exercised.
+- AI disclosure is delivered before capture.
+- Every participant explicitly consents; one refusal/withdrawal stops capture.
+- Vexa joins only the delegated meeting and transcript segments are finalized,
+  deduplicated and attributed as unknown unless explicitly confirmed.
+- Audio is audible only through the configured route; check echo and interruption.
+- Founder arrival stops AI speech and transfers control; AI does not resume until
+  founder explicitly returns control.
+- Meeting termination stops Vexa, clears in-memory evidence on withdrawal and
+  creates a private founder-reviewed report.
+- Verify CPU, memory, disk, network egress, audit integrity and cleanup.
+- Do not send emails, schedule follow-ups or make commitments automatically.
+
+## 9. Evidence to capture for sign-off
+
+Record the exact commit, test command/output, macOS version, device names,
+Vexa release, Google account used, consent test outcomes, latency/echo results,
+resource use, report path/permissions and any failure. Redact email content,
+tokens, meeting IDs and participant personal data before sharing logs.
