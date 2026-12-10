@@ -72,7 +72,7 @@ https://console.cloud.google.com/apis/credentials
    the Google account that will authorize it as a test user if the app is in
    Testing.
 4. Create **OAuth client ID → Desktop app**.
-5. Copy the client ID and secret into the local terminal only:
+5. Copy the client ID and secret into the current terminal session only:
 
 ```bash
 export QUANTUM_GOOGLE_CLIENT_ID="YOUR_DESKTOP_CLIENT_ID"
@@ -80,7 +80,8 @@ export QUANTUM_GOOGLE_CLIENT_SECRET="YOUR_DESKTOP_CLIENT_SECRET"
 quantum-ai google auth-login
 ```
 
-6. Complete the Google browser consent flow. Grant only the requested read-only
+The CLI reads these environment variables and prompts only for values that are
+missing. Complete the Google browser consent flow. Grant only the requested read-only
    Meet scopes. Do not paste tokens or secrets into GitHub or chat.
 7. Verify a known meeting URL:
 
@@ -88,7 +89,7 @@ quantum-ai google auth-login
 quantum-ai google resolve --meeting-url "https://meet.google.com/xxx-yyyy-zzz"
 ```
 
-8. After testing, remove shell variables with `unset QUANTUM_GOOGLE_CLIENT_SECRET`.
+8. After testing, remove shell variables with `unset QUANTUM_GOOGLE_CLIENT_ID QUANTUM_GOOGLE_CLIENT_SECRET`.
 
 Google Meet API documentation:
 https://developers.google.com/workspace/meet/api/guides/overview
