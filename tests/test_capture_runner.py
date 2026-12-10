@@ -1,15 +1,21 @@
 import unittest
-from quantum_ai.capture_runner import CaptureCommandError,parse_aware_datetime
+from datetime import datetime, timezone
+from quantum_ai.capture_runner import CaptureCommandError, parse_aware_datetime, run_capture_command
+
 class CaptureRunnerTests(unittest.TestCase):
- def test_parse_timezone_aware_datetime(self):
-  self.assertEqual(parse_aware_datetime("2026-12-10T10:00:00+05:30").utcoffset().total_seconds(),19800)
- def test_parse_rejects_naive_datetime(self):
-  with self.assertRaises(CaptureCommandError): parse_aware_datetime("2026-12-10T10:00:00")
- def test_parse_rejects_invalid_datetime(self):
-  with self.assertRaises(CaptureCommandError): parse_aware_datetime("not-a-date")
+    def test_parse_timezone_aware_datetime(self):
+        value = parse_aware_datetime("2026-12-10T10:00:00+05:30")
+        self.assertEqual(value.utcoffset().total_seconds(), 19800)
+
+    def test_parse_rejects_naive_datetime(self):
+        with self.assertRaises(CaptureCommandError):
+            parse_aware_datetime("2026-12-10T10:00:00")
+
+    def test_parse_rejects_invalid_datetime(self):
+        with self.assertRaises(CaptureCommandError):
+            parse_aware_datetime("not-a-date")
+
     def test_capture_refuses_without_operator_consent_confirmation(self):
-        from datetime import datetime, timezone
-        from quantum_ai.capture_runner import run_capture_command
         with self.assertRaisesRegex(CaptureCommandError, "cancelled"):
             run_capture_command(
                 meeting_url="https://meet.google.com/abc-defg-hij",
@@ -21,7 +27,8 @@ class CaptureRunnerTests(unittest.TestCase):
                 file_format="pdf",
                 confirm=lambda _prompt: "NO",
                 write=lambda _message: None,
-                clock=lambda: datetime(2026,12,10,10,0,tzinfo=timezone.utc),
+                clock=lambda: datetime(2026, 12, 10, 10, 0, tzinfo=timezone.utc),
             )
 
-if __name__=="__main__": unittest.main()
+if __name__ == "__main__":
+    unittest.main()
