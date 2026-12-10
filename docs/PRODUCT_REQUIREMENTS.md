@@ -58,7 +58,7 @@ Calendar-wide auto-attendance; meeting creation or invites; auto-sent follow-up;
 All critical quality gates must pass on the exact deployment configuration. No severity-1/2 security/privacy issue may remain. Founder must explicitly approve client pilot.
 
 
-## Additional audio-host acceptance criteria (PR #23)
-- FR-28 Optional macOS device adapter must open no microphone/speaker until explicit operator start, require explicit input/output device selection, use bounded PCM16LE queues, and silence output on DSP/device faults.
-- FR-29 Local speech synthesis must be offline, bounded, return validated mono PCM16LE, and never bypass disclosure, consent, authority, founder-presence or inference-entitlement gates.
-- FR-30 Audio routing to Google Meet must be verified on the actual selected virtual device and Meet microphone configuration; local speaker playback alone does not satisfy meeting injection.
+## Capture-only operation (ADR-0017)
+- FR-31 Quantum-AI may join a specifically delegated meeting in CAPTURE_ONLY mode when platform permission, AI disclosure, participant consent, active consent, approved media routes and zero-cost policy pass, even when ChatGPT Go inference is not authorized.
+- FR-32 CAPTURE_ONLY mode must not trigger any model inference, AI speech, participant response, autonomous action or commitment. It may only capture/transcribe with consent and produce a founder-reviewed evidence report.
+- FR-33 FULL_DELEGATION and LATE_ARRIVAL_COVER modes continue to require verified, officially authorized ChatGPT Go inference before join/speech behavior.

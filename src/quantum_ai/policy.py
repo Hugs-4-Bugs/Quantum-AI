@@ -10,6 +10,7 @@ class MeetingMode(StrEnum):
     FULL_DELEGATION = "full_delegation"
     LATE_ARRIVAL_COVER = "late_arrival_cover"
     NOTES_ONLY = "notes_only"
+    CAPTURE_ONLY = "capture_only"
 
 
 class DelegationStatus(StrEnum):
@@ -79,10 +80,11 @@ def evaluate_join(
         "AI disclosure": readiness.ai_disclosure_delivered,
         "participant consent": readiness.consent_granted,
         "consent remains active": readiness.consent_not_withdrawn,
-        "authorized ChatGPT Go inference": readiness.go_inference_authorized,
         "approved media routes": readiness.media_routes_approved,
         "zero-cost policy": readiness.cost_within_limit,
     }
+    if delegation.mode is not MeetingMode.CAPTURE_ONLY:
+        required["authorized ChatGPT Go inference"] = readiness.go_inference_authorized
     missing = [name for name, ok in required.items() if not ok]
     if missing:
         return PolicyResult(GateDecision.BLOCK, "readiness gate failed: " + ", ".join(missing))
