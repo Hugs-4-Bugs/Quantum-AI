@@ -63,5 +63,38 @@ Optional macOS audio/TTS support is installed separately with `python -m pip ins
 
 The capture CLI writes a local, hash-chained metadata-only audit ledger. See `docs/security/SECURITY_AND_PRIVACY.md`. Do not run `quantum-ai auth login` for client-meeting inference until the SIWC terms and Go-plan eligibility blockers in `docs/integrations/CHATGPT_PLAN_USAGE.md` are resolved in writing.
 
+## Read-only Hostinger Mail and local audio route checks
+
+The optional mail integration reads `contact@prabhat.online` through Hostinger
+IMAPS using read-only `EXAMINE` and `BODY.PEEK`. It cannot send, reply, move,
+delete or flag mail. Set `QUANTUM_MAIL_ADDRESS`,
+`QUANTUM_MAIL_IMAP_USERNAME` and `QUANTUM_MAIL_IMAP_PASSWORD` in the current
+shell, then run:
+
+```bash
+quantum-ai mail status
+quantum-ai mail test --limit 1
+quantum-ai mail brief --since 01-Dec-2026 --limit 25 --meeting-title "Client discovery"
+```
+
+Install `.[mail]` to enable optional local PDF/DOCX extraction. No email body or
+attachment text is sent to a model or written to the audit ledger. See
+`docs/integrations/HOSTINGER_MAIL_READ_ONLY.md`.
+
+A virtual audio route candidate can be checked after the founder installs a
+trusted loopback device:
+
+```bash
+quantum-ai audio devices
+quantum-ai audio route-check --output-device OUTPUT_INDEX --meet-input-device INPUT_INDEX
+quantum-ai audio speak --device OUTPUT_INDEX --text "Quantum-AI audio routing test."
+```
+
+This does not establish real Meet audibility; the second participant must confirm
+audio in a consented test. Speaker IDs remain unknown unless explicitly mapped
+through the speaker attribution registry. See
+`docs/FOUNDER_SETUP_RUNBOOK.md` for Google, Hostinger, audio, Vexa and live-test
+configuration.
+
 ## Release rule
 No client deployment until all critical quality gates pass on the exact deployed configuration and the founder explicitly approves the pilot.
