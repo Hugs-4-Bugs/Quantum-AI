@@ -70,7 +70,10 @@ All critical quality gates must pass on the exact deployment configuration. No s
 - FR-36 Capture command must not schedule/invite, invoke a model, speak, respond to participants, make commitments or share reports.
 
 
-## Local audio adapter (ADR-0019)
-- FR-37 Provide an optional macOS audio backend for explicit microphone frame capture and PCM speaker playback, with device enumeration and a host-controlled stop callback. Audio support must remain an optional dependency and must not activate microphone access automatically.
-- FR-38 Provide offline macOS TTS through the built-in system speech engine. Speech output must remain an explicit operator action; local playback is not considered Google Meet injection unless a separately configured and verified loopback route is used.
-- FR-39 Do not claim speaker diarization from a mixed microphone channel. Speaker attribution must remain unverified unless the transcription/media source supplies separately validated speaker tracks or attribution evidence.
+## Local audio host (ADR-0019)
+- FR-37 Provide optional macOS microphone capture and PCM speaker playback with explicit device selection and no automatic device activation.
+- FR-38 Provide offline macOS TTS using built-in system tools. Local playback is not Google Meet injection without a separately verified loopback route.
+- FR-39 Do not claim speaker diarization from a mixed microphone channel. Speaker attribution requires a validated source-separated provider and must remain unverified otherwise.
+
+## Audit persistence
+- FR-40 Persist privacy-minimized audit events in append-only, hash-chained form; never include raw audio, transcript content, credentials or unnecessary personal data. Detect tampering and fail closed on an invalid ledger.
