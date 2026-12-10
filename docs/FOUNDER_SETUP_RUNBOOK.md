@@ -45,7 +45,9 @@ read -s QUANTUM_MAIL_IMAP_PASSWORD
 export QUANTUM_MAIL_IMAP_PASSWORD
 quantum-ai mail status
 quantum-ai mail test --limit 1
-quantum-ai mail brief --since 01-Dec-2026 --limit 25 --meeting-title "Client discovery"
+quantum-ai mail brief --since 01-Dec-2026 --limit 25 --meeting-title "Client discovery" --query "client company"
+# Optional: print short excerpts for founder review only
+quantum-ai mail brief --since 01-Dec-2026 --limit 25 --meeting-title "Client discovery" --query "client company" --include-excerpts
 unset QUANTUM_MAIL_IMAP_PASSWORD
 ```
 
