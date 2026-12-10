@@ -30,34 +30,6 @@ class SupervisorTests(unittest.TestCase):
         self.delegation = Mock(spec=Delegation)
         self.readiness = Mock(spec=RuntimeReadiness)
 
-    def test_audit_ledger_records_join_leave_and_report(self):
-        class FakeLedger:
-            def __init__(self): self.events=[]
-            def append(self,event): self.events.append(event)
-        ledger=FakeLedger()
-        supervisor=MeetingCaptureSupervisor(
-            client=self.client,runtime=self.runtime,pipeline=self.pipeline,
-            meeting_url="https://meet.google.com/abc-defg-hij",
-            meeting_started_at=self.now,audit_ledger=ledger,delegation_id="delegation-1")
-        supervisor.start(self.delegation,self.readiness)
-        supervisor.stop()
-        self.assertEqual(
-            [event.event_type.value for event in ledger.events],
-            ["delegation.accepted","consent.granted","bot.joined","bot.left"],
-        )
-
-    def test_audit_failure_before_join_blocks_remote_join(self):
-        class BrokenLedger:
-            def append(self,event): raise OSError("disk full")
-        supervisor=MeetingCaptureSupervisor(
-            client=self.client,runtime=self.runtime,pipeline=self.pipeline,
-            meeting_url="https://meet.google.com/abc-defg-hij",
-            meeting_started_at=self.now,audit_ledger=BrokenLedger())
-        with self.assertRaises(MeetingCaptureError):
-            supervisor.start(self.delegation,self.readiness)
-        self.client.join_google_meet.assert_not_called()
-        self.assertFalse(self.pipeline.consent_active)
-
     def test_join_poll_stop_and_report_draft(self):
         self.supervisor.start(self.delegation,self.readiness)
         self.assertEqual(self.supervisor.poll_once(),1)

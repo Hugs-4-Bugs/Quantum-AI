@@ -44,3 +44,7 @@ Before media processing, document notice requirements, consent evidence/withdraw
 
 ## Incident response
 On suspected token/media/context leak: stop affected session, revoke/rotate credential, preserve redacted evidence, determine data/recipients, notify founder and document remediation. Never paste live secrets into GitHub.
+
+
+## Local audit ledger
+The capture-only CLI writes metadata-only events to the local append-only hash-chained JSONL ledger at `~/.local/share/quantum-ai/audit.jsonl` by default. Override with `QUANTUM_AUDIT_PATH`. Files are created with owner-only permissions; each append verifies the existing chain, locks the file, appends one record and fsyncs. A malformed or modified ledger blocks the next append. The chain detects local edits/deletions but is not remote immutable storage, a digital signature, or a substitute for backups and access control. Never include transcript text, audio, participant PII, prompts or secrets in audit events.
