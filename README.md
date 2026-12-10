@@ -2,7 +2,7 @@
 
 Founder-delegated AI meeting representative for Paragonel Technologies Pvt. Ltd.
 
-> **Status: foundation only. Not ready for autonomous or client meetings.** Joining, listening, reasoning, speaking, interruption handling, and reporting are separate capabilities requiring end-to-end evidence.
+> **Status: deterministic capture/report foundation implemented; not ready for autonomous or client meetings.** Local macOS audio/TTS and a consented Vexa capture path have code and automated tests, but live platform, hardware, inference-policy and end-to-end acceptance gates remain.
 
 ## Non-negotiable principles
 - Explicit founder delegation for one existing meeting only; no calendar-wide auto-join.
@@ -57,7 +57,11 @@ quantum-ai report export --input examples/meeting-report.example.json --format p
 
 The example is synthetic. DOCX/PDF export is local-only and never overwrites an existing file.
 
-This validates the deterministic foundation only. It does not join a meeting, authorize ChatGPT Go inference, capture audio, transcribe, speak, control the Google Meet lobby, or generate reports from live meeting content. Do not run `quantum-ai auth login` for client-meeting use until the SIWC terms and Go-plan eligibility blockers in `docs/integrations/CHATGPT_PLAN_USAGE.md` are resolved in writing.
+The deterministic suite validates code contracts and mocked integrations. It does not prove a live Google Meet session, physical audio hardware, Meet loopback injection, speaker diarization, or authorized ChatGPT Go inference. The foreground `quantum-ai meeting capture` workflow is CAPTURE_ONLY: it requires operator attestation, joins through a local Vexa service, ingests finalized transcript segments, stops capture and exports a private founder-review report. It does not speak, call a model, or respond to participants.
+
+Optional macOS audio/TTS support is installed separately with `python -m pip install -e '.[audio]'`. Inspect devices with `quantum-ai audio devices`; local offline speech playback is available through `quantum-ai audio speak --text "I am Quantum-AI."`. This is local playback only, not Google Meet injection. See `docs/integrations/MACOS_AUDIO_AND_LOCAL_TTS.md`.
+
+The capture CLI writes a local, hash-chained metadata-only audit ledger. See `docs/security/SECURITY_AND_PRIVACY.md`. Do not run `quantum-ai auth login` for client-meeting inference until the SIWC terms and Go-plan eligibility blockers in `docs/integrations/CHATGPT_PLAN_USAGE.md` are resolved in writing.
 
 ## Release rule
 No client deployment until all critical quality gates pass on the exact deployed configuration and the founder explicitly approves the pilot.

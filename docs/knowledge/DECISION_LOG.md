@@ -27,4 +27,4 @@
 
 | 2026-12-10 | ADR-0018 | Foreground capture-only CLI — ACCEPTED / CI PENDING | Operator attests disclosure, consent and local zero-cost STT; synchronous Vexa polling and founder report export | No inference/speech/automation; manual lobby admission and live STT/Meet validation remain |
 
-| 2026-12-10 | ADR-0019 | Optional macOS audio I/O + built-in offline TTS — ACCEPTED FOR CODE IMPLEMENTATION | No paid service or extra model; optional PortAudio adapter and macOS say/afconvert | Local device I/O and TTS only; loopback-to-Meet, live duplex and diarization remain separate acceptance gates |
+| 2026-12-10 | ADR-0020 | Local append-only audit ledger — ACCEPTED | Hash-chained JSONL, file locking, owner-only permissions, fsync and integrity checks | Local tamper detection only; not remote immutable or signed audit storage |
