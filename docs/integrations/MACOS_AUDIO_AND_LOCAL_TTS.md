@@ -1,14 +1,42 @@
-# macOS audio host and local TTS
+# macOS audio I/O and local TTS
 
-Status: code implemented; optional dependency and real device/meeting routing unverified. Run quantum-ai audio devices after installing the optional audio extra to inspect device indexes.
+## What is implemented
 
-- Optional sounddevice/PortAudio mono PCM16LE duplex host with explicit input/output selection.
-- Existing AEC → VAD → playback-cancel controller processes synchronized frames.
-- Offline speech synthesis uses macOS say and afconvert; no cloud API.
-- No device opens until explicit start(). Install with python -m pip install -e '.[audio]'.
-- Enumerate devices, select physical microphone and intended output, and manually configure a virtual audio device if Meet injection is required.
-- Select the matching virtual device as the Google Meet microphone and configure monitoring separately.
-- Quantum-AI does not install virtual drivers, alter macOS audio settings, or operate Meet UI.
-- TTS bytes can be queued with enqueue_pcm16le after start; content must pass existing policy gates.
-- Device permission, stream stability, echo, latency, interruption, device loss and actual Meet audibility require a consenting local test.
-- Queue overflow and DSP errors fail explicitly; DSP errors silence output. This is not proof of production AEC or live diarization.
+- Optional microphone capture through the `sounddevice` PortAudio adapter.
+- PCM16LE speaker playback with device selection and an abort callback.
+- Local text-to-speech through macOS `say` and `afconvert`; no hosted API, model download, key, or paid service.
+- The audio host exposes the stop callback needed by `AudioDuplexController`.
+
+## Install and inspect (manual, after repository pull)
+
+The audio extra is optional and does not install during normal package setup:
+
+```bash
+python -m pip install -e '.[audio]'
+quantum-ai audio devices
+```
+
+macOS may prompt for microphone permission the first time capture starts. Grant it only to the terminal/application you intend to use. Device indexes can change after reconnecting hardware; inspect the list immediately before selecting an index.
+
+## Local TTS
+
+The built-in macOS speech engine is used:
+
+```bash
+say -v '?'
+```
+
+The Python API is `MacOSSpeech().synthesize(text)` for PCM16LE generation and `MacOSSpeech().speak(text, device=N)` for local playback. Synthesis writes temporary files under a private temporary directory and removes them when finished. The implementation does not save transcripts or speech output persistently.
+
+## Routing into a meeting
+
+**Local speaker playback is not Google Meet injection.** To route generated speech into a meeting, the operator must install/configure a trusted virtual audio device, select that device as Quantum-AI's output, and select its corresponding input as the Google Meet microphone. This repository does not install a kernel/system audio driver or silently change Meet settings.
+
+Before any real meeting use, test the loopback route in a private test call, verify echo/feedback, latency, sample-rate compatibility, and stop behavior. Never enable recording or transcription without disclosure and consent.
+
+## Known boundaries
+
+- Device discovery/capture/playback and local TTS are code-level implementations; they are not verified on a physical Mac in CI.
+- The audio adapter does not provide speaker diarization. One mixed microphone channel cannot reliably identify multiple speakers. Vexa's transcript speaker labels remain unverified.
+- `AudioDuplexController` can call the audio host's stop callback, but no production real-time pipeline currently connects microphone frames, far-end reference frames, VAD/AEC, TTS chunks, and Meet's virtual microphone.
+- Lobby admission remains a separate authenticated host UI integration.
