@@ -1,6 +1,6 @@
 # macOS audio host and local TTS
 
-Status: code implemented; optional dependency and real device/meeting routing unverified.
+Status: code implemented; optional dependency and real device/meeting routing unverified. Run quantum-ai audio devices after installing the optional audio extra to inspect device indexes.
 
 - Optional sounddevice/PortAudio mono PCM16LE duplex host with explicit input/output selection.
 - Existing AEC → VAD → playback-cancel controller processes synchronized frames.
