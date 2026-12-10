@@ -62,7 +62,7 @@ class MailIntelligenceTests(unittest.TestCase):
         self.assertEqual(len(rows), 1)
         fake.examine.assert_called_once_with("INBOX")
         fake.uid.assert_any_call("FETCH", b"1", "(BODY.PEEK[])")
-        commands = [str(call.args[0]).upper() for call in fake.method_calls]
+        commands = [str(call[0]).upper() for call in fake.method_calls]
         self.assertFalse(any(command in {"STORE", "COPY", "MOVE", "DELETE", "APPEND", "EXPUNGE"}
                              for command in commands))
 
