@@ -61,6 +61,17 @@ class MeetingEvidencePipeline:
             raise ValueError("speaker label must contain 1–120 characters")
         self._speaker_labels[speaker_id] = label.strip()
 
+    def map_verified_speaker(self, identity) -> None:
+        """Apply a validated identity mapping; display-name-only mappings are rejected."""
+        self._require_consent()
+        from .speaker_attribution import SpeakerIdentity, AttributionBasis
+        if not isinstance(identity, SpeakerIdentity):
+            raise EvidencePipelineError("A verified SpeakerIdentity mapping is required.")
+        if identity.basis not in (AttributionBasis.FOUNDER_LIVE_CONFIRMATION,
+                                  AttributionBasis.AUTHENTICATED_PLATFORM_RESOURCE):
+            raise EvidencePipelineError("Speaker identity verification basis is not accepted.")
+        self.map_speaker(identity.speaker_id, identity.display_label)
+
     def ingest(
         self,
         *,
