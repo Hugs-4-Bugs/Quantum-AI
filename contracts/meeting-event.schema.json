@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://paragonel.com/quantum-ai/contracts/meeting-event.schema.json",
+  "title": "Meeting runtime event",
+  "type": "object",
+  "required": ["eventId", "delegationId", "meetingId", "occurredAt", "eventType"],
+  "properties": {
+    "eventId": {"type": "string"},
+    "delegationId": {"type": "string"},
+    "meetingId": {"type": "string"},
+    "occurredAt": {"type": "string", "format": "date-time"},
+    "eventType": {"enum": ["delegation.accepted", "meeting.resolved", "consent.requested", "consent.granted", "consent.denied", "consent.withdrawn", "bot.joining", "bot.joined", "participant.joined", "participant.left", "transcript.segment", "speech.started", "speech.interrupted", "founder.detected", "handover.completed", "bot.left", "report.created", "runtime.blocked", "runtime.failed"]},
+    "actorRef": {"type": "string"},
+    "sourceRef": {"type": "string"},
+    "payload": {"type": "object"}
+  },
+  "additionalProperties": false
+}
