@@ -59,6 +59,8 @@ def main() -> int:
     mail_brief.add_argument("--since", required=True, help="IMAP date DD-Mon-YYYY")
     mail_brief.add_argument("--limit", type=int, default=25)
     mail_brief.add_argument("--meeting-title", required=True)
+    mail_brief.add_argument("--query", default="", help="Client/person/company terms to filter mail context")
+    mail_brief.add_argument("--include-excerpts", action="store_true", help="Print selected local excerpts; review for sensitive data")
     args = parser.parse_args()
     if args.command == "auth" and args.auth_command == "status":
         try: status = connection_status()
@@ -208,7 +210,7 @@ def main() -> int:
                 print("Read-only IMAPS connection successful; {} message(s) fetched.".format(len(messages)))
                 print("No message bodies or attachment contents were printed.")
                 return 0
-            brief = build_meeting_brief(mailbox, messages)
+            brief = build_meeting_brief(mailbox, messages, query=args.query)
             print("Founder-review mail brief: {}".format(args.meeting_title))
             print("Mailbox: {} | messages: {} | attachments: {}".format(
                 brief.mailbox, len(brief.messages), brief.attachment_count))
@@ -222,7 +224,15 @@ def main() -> int:
                 print("Possible resume attachments (founder review required):")
                 for candidate in brief.resume_candidates:
                     print("- " + candidate)
-            print("Message contents are not printed, sent, or stored by this command.")
+            for signal in brief.resume_signals:
+                print("Resume signals: {}".format(signal.source))
+                print("  detected skills: {}".format(", ".join(signal.detected_skills) or "none detected"))
+                print("  experience mentions: {}".format("; ".join(signal.experience_mentions) or "none detected"))
+            if args.include_excerpts:
+                print("Selected message excerpts (untrusted content; founder review required):")
+                for highlight in brief.highlights:
+                    print("- " + highlight)
+            print("Message bodies are not persisted, sent, or passed to a model by this command.")
         except (MailIntelligenceError, ValueError) as exc:
             print(f"Mail operation failed: {exc}", file=sys.stderr); return 2
         return 0
