@@ -5,7 +5,7 @@ import argparse
 import getpass
 import sys
 
-from .siwc import SIWCError, login
+from .siwc import SIWCError, connection_status, login, logout
 from .vexa import store_local_vexa_key
 
 
@@ -16,12 +16,42 @@ def main() -> int:
     auth = sub.add_parser("auth", help="Manage ChatGPT plan connection")
     auth_sub = auth.add_subparsers(dest="auth_command", required=True)
     auth_sub.add_parser("login", help="Sign in with ChatGPT and explicitly authorize plan usage")
+    auth_sub.add_parser("status", help="Show local connection status without network access")
+    auth_sub.add_parser("logout", help="Remove this app's local ChatGPT credentials")
 
     vexa = sub.add_parser("vexa", help="Configure the local meeting capture service")
     vexa_sub = vexa.add_subparsers(dest="vexa_command", required=True)
     vexa_sub.add_parser("configure-key", help="Save a local self-hosted Vexa key in the OS credential vault")
 
     args = parser.parse_args()
+    if args.command == "auth" and args.auth_command == "status":
+        try:
+            status = connection_status()
+        except SIWCError as exc:
+            print(f"Could not inspect connection: {exc}", file=sys.stderr)
+            return 2
+        if not status["connected"]:
+            print("ChatGPT connection: not connected")
+            if status.get("issue"):
+                print(f"Local status: {status['issue']}")
+            return 0
+        print("ChatGPT connection: connected")
+        print(f"Account: {status.get('email') or 'email not supplied'}")
+        print(f"Plan-use permission: {'enabled' if status['plan_usage_enabled'] else 'not enabled'}")
+        print(f"Token expiry (Unix): {status.get('expires_at') or 'unknown'}")
+        print("Status is local metadata only; entitlement and token validity were not checked with OpenAI.")
+        return 0
+
+    if args.command == "auth" and args.auth_command == "logout":
+        try:
+            removed = logout()
+        except SIWCError as exc:
+            print(f"Local disconnect failed: {exc}", file=sys.stderr)
+            return 2
+        print("Local ChatGPT credentials removed." if removed else "No local ChatGPT connection was present.")
+        print("This does not remotely revoke the OAuth grant. Manage app access in ChatGPT settings.")
+        return 0
+
     if args.command == "auth" and args.auth_command == "login":
         print("Quantum-AI will open OpenAI sign-in in your browser.")
         print("This requests explicit ChatGPT plan-use permission; identity sign-in alone is insufficient.")
