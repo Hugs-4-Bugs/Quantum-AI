@@ -145,13 +145,13 @@ After OAuth, Vexa and local transcription have been independently validated,
 run only a short internal test meeting:
 
 ```bash
-quantum-ai meeting capture \\
-  --meeting-url "https://meet.google.com/xxx-yyyy-zzz" \\
-  --meeting-title "Quantum-AI internal acceptance" \\
-  --meeting-started-at "2026-12-10T18:00:00+05:30" \\
-  --duration-minutes 15 \\
-  --poll-interval-seconds 3 \\
-  --output "./quantum-ai-acceptance.pdf" \\
+quantum-ai meeting capture \
+  --meeting-url "https://meet.google.com/xxx-yyyy-zzz" \
+  --meeting-title "Quantum-AI internal acceptance" \
+  --meeting-started-at "2026-12-10T18:00:00+05:30" \
+  --duration-minutes 15 \
+  --poll-interval-seconds 3 \
+  --output "./quantum-ai-acceptance.pdf" \
   --format pdf
 ```
 
