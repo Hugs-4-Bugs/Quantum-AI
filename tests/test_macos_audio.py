@@ -1,44 +1,34 @@
 import unittest
 from unittest.mock import patch
-from quantum_ai.macos_audio import MacOSAudioError,MacOSAudioHost,MacOSSayTTS
-from quantum_ai.acoustics import EnergyVAD,NLMSAEC
-from quantum_ai.audio_duplex import AudioDuplexController
 
-class AudioHostTests(unittest.TestCase):
- def setUp(self):
-  self.controller=AudioDuplexController(vad=EnergyVAD(sample_rate=16000),aec=NLMSAEC(taps=16),stop_playback=lambda:None)
- def test_invalid_frame_configuration(self):
-  with self.assertRaises(ValueError): MacOSAudioHost(self.controller,frame_ms=15)
- def test_enqueue_requires_running_host_and_aligned_pcm(self):
-  host=MacOSAudioHost(self.controller)
-  with self.assertRaises(MacOSAudioError): host.enqueue_pcm16le(b"\\x00\\x00")
-  host._stream=object()
-  self.assertEqual(host.enqueue_pcm16le(b"\\x00\\x00"),1)
-  with self.assertRaises(MacOSAudioError): host.enqueue_pcm16le(b"x")
- def test_callback_routes_pcm_through_controller(self):
-  host=MacOSAudioHost(self.controller); frame=bytes(host.frame_bytes); output=bytearray(host.frame_bytes)
-  host._callback(frame,output,host.samples_per_frame,None,None)
-  self.assertEqual(bytes(output),frame)
-  cleaned=host.read_clean_microphone_frame(timeout=.01)
-  self.assertEqual(len(cleaned),host.frame_bytes)
-  self.assertEqual(cleaned,frame)
- def test_tts_rejects_invalid_text(self):
-  tts=MacOSSayTTS()
-  with self.assertRaises(MacOSAudioError): tts.synthesize("")
-  with self.assertRaises(MacOSAudioError): tts.synthesize("x"*4001)
+from quantum_ai.macos_audio import MacOSAudioError, MacOSAudioHost
 
- def test_playback_state_finishes_after_last_queued_frame(self):
-  host=MacOSAudioHost(self.controller); host._stream=object()
-  host.enqueue_pcm16le(bytes(host.frame_bytes))
-  output=bytearray(host.frame_bytes)
-  host._callback(bytes(host.frame_bytes),output,host.samples_per_frame,None,None)
-  self.assertFalse(self.controller.playback_active)
- def test_device_status_fault_silences_output(self):
-  host=MacOSAudioHost(self.controller); self.controller.playback_started()
-  output=bytearray([1]*host.frame_bytes)
-  host._callback(bytes(host.frame_bytes),output,host.samples_per_frame,None,"input overflow")
-  self.assertEqual(bytes(output),bytes(host.frame_bytes))
-  self.assertFalse(self.controller.playback_active)
-  self.assertIn("underflow/overflow",host.fault)
 
-if __name__=="__main__": unittest.main()
+class MacOSAudioTests(unittest.TestCase):
+    def test_device_listing_is_lazy_and_uses_sounddevice(self):
+        class FakeSD:
+            @staticmethod
+            def query_devices():
+                return [{"name": "Built-in Mic", "max_input_channels": 1,
+                         "max_output_channels": 0, "default_samplerate": 48000}]
+        with patch("quantum_ai.macos_audio._sounddevice", return_value=FakeSD):
+            self.assertEqual(MacOSAudioHost.list_devices(), [{
+                "index": 0, "name": "Built-in Mic", "max_input_channels": 1,
+                "max_output_channels": 0, "default_samplerate": 48000,
+            }])
+
+    def test_invalid_microphone_configuration_rejected_before_device_open(self):
+        with self.assertRaises(MacOSAudioError):
+            MacOSAudioHost().capture_input(lambda *_: None, sample_rate=4000)
+
+    def test_invalid_pcm_rejected_before_device_open(self):
+        with self.assertRaises(MacOSAudioError):
+            MacOSAudioHost().play_pcm16le(b"\x00", sample_rate=16000)
+
+    def test_empty_playback_rejected(self):
+        with self.assertRaises(MacOSAudioError):
+            MacOSAudioHost().play_pcm16le(b"")
+
+
+if __name__ == "__main__":
+    unittest.main()
