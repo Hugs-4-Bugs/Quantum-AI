@@ -90,6 +90,19 @@ class MacOSAudioHost:
         self.controller.playback_started()
         return len(frames)
 
+    def enqueue_speech(self, text: str, tts=None) -> int:
+        """Synthesize offline speech and queue it through the live duplex host.
+
+        The host must already be started. The caller is responsible for checking
+        meeting consent, delegation and speech authority before invoking this.
+        """
+        if self._stream is None:
+            raise MacOSAudioError("Start audio host before queuing speech.")
+        engine = tts or MacOSSayTTS(sample_rate=self.sample_rate)
+        if getattr(engine, "sample_rate", self.sample_rate) != self.sample_rate:
+            raise MacOSAudioError("TTS and audio host sample rates must match.")
+        return self.enqueue_pcm16le(engine.synthesize(text))
+
     def read_clean_microphone_frame(self,timeout=None):
         if self._fault: raise MacOSAudioError(self._fault)
         try: return self._cleaned.get(timeout=timeout)

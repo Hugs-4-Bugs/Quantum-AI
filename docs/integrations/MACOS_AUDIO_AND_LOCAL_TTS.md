@@ -8,6 +8,7 @@ Status: code implemented; optional dependency and real device/meeting routing un
 - Existing `AudioDuplexController` processes synchronized microphone and far-end frames; speech-start flushes queued output.
 - Bounded playback and cleaned-microphone queues; DSP/device faults silence output and surface a host fault.
 - Offline speech synthesis through macOS `say` and `afconvert`.
+- `MacOSAudioHost.enqueue_speech()` synthesizes and queues TTS through the live duplex path so the existing AEC/VAD/barge-in controller can interrupt it.
 - Output-only PCM playback helper for explicit local speech playback without opening a microphone.
 - No device opens until the operator explicitly calls `MacOSAudioHost.start()`; the output-only helper opens only the selected output stream.
 
