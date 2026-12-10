@@ -12,15 +12,15 @@ Overall status: FOUNDATION IN PROGRESS. Meeting runtime is not implemented. Not 
 | Security/privacy threat model | DOCUMENTED | security/SECURITY_AND_PRIVACY.md |
 | Agent/developer operating contract | DOCUMENTED | AGENTS.md |
 | Delegation and authority policy | DOCUMENTED | PRD/security docs |
-| SIWC OAuth + text reasoning client | IMPLEMENTED / TESTING | Local PKCE login, dynamic client registration, ID-token validation, Keychain-backed credential store, refresh and Responses stream; account entitlement not tested |\n| ChatGPT Go plan-usage authorization | BLOCKED / UNVERIFIED | OSS guide vs commercial Help Center plan eligibility ambiguity; actual founder account consent/inference test required |
-| Meeting join/leave | NOT IMPLEMENTED | Vexa v0.12.28 candidate only; no runtime adapter |
-| Live audio capture/transcription | NOT IMPLEMENTED | Vexa candidate reviewed; not installed; local STT not configured |
+| SIWC OAuth + text reasoning client | IMPLEMENTED / UNIT-TESTED | Local PKCE login, dynamic client registration, ID-token validation, OS credential-vault storage, refresh and model discovery/Responses stream; account entitlement not tested |\n| ChatGPT Go plan-usage authorization | BLOCKED / UNVERIFIED | OSS guide vs commercial Help Center plan eligibility ambiguity; actual founder account consent/inference test required |
+| Meeting join/leave | ADAPTER IMPLEMENTED / UNVERIFIED | Google Meet-only local Vexa HTTP adapter; Vexa service not installed or tested |
+| Live audio capture/transcription | BLOCKED / UNVERIFIED | Adapter can request bot and fetch transcript; no running Vexa/STT service or live media test |
 | Speaker attribution | NOT IMPLEMENTED | Requires platform/audio tests |
-| Go-powered live reasoning loop | IMPLEMENTED / UNVERIFIED | Text-only SIWC adapter; not yet authorized/tested with founder's Go account; SIWC preview excludes audio/video input |
+| Go-powered live reasoning loop | ADAPTER IMPLEMENTED / UNVERIFIED | Text-only SIWC OAuth/Responses adapter and model discovery; founder's Go entitlement not tested; audio/video input unsupported |
 | Speech output | BLOCKED | Vexa stable open-core does not ship /speak; no full-duplex audio injection path proven |
 | Barge-in, echo and turn-taking | NOT IMPLEMENTED | Requires full-duplex tests |
-| Founder handover | SPECIFIED | Runtime controller absent |
-| Meeting report | SPECIFIED | No transcript/report pipeline |
+| Founder handover | SPECIFIED / NOT IMPLEMENTED | Runtime controller and live founder presence detection absent |
+| Meeting report | CORE IMPLEMENTED / UNVERIFIED | Evidence-oriented private Markdown renderer; no live transcript integration |
 | Google Meet end-to-end | BLOCKED | Vexa stable candidate captures/transcribes but self-hosted speech path is unverified/absent |
 | Client deployment | BLOCKED | Critical quality gates not passed |
 
@@ -45,7 +45,7 @@ Overall status: FOUNDATION IN PROGRESS. Meeting runtime is not implemented. Not 
 Previously reported: Apple M1 MacBook Air, 8 GB RAM, macOS 26.5.2, limited free disk; Docker daemon was not running. Never assume these remain current. Never delete or modify local model files/caches.
 
 ## Active sequence
-1. Foundation docs and deterministic core implemented; CI passed on foundation revision. SIWC code added; latest PR CI is running.
+1. Foundation docs, deterministic policy/state machine, audit/report core, context-pack loader, SIWC OAuth/text adapter, and Google Meet Vexa adapter implemented. CI passes on tested revisions; final CLI revision CI pending.
 2. Implement local SIWC OSS OAuth/PKCE client and test actual Go account eligibility; no inference until explicit scope is granted.
 3. Evaluate Vexa v0.12.28 as capture-only; no install until local resource and STT egress review.
 4. Implement scoped context-pack loader, source provenance and local credential store.
