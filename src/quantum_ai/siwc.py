@@ -189,17 +189,98 @@ def _save_credentials(result: OAuthResult, host_id: str) -> None:
     os.chmod(path, 0o600)
 
 
+def _read_saved_client_id() -> str | None:
+    path = _client_id_path()
+    if not path.exists():
+        return None
+    try:
+        client_id = path.read_text(encoding="utf-8").strip()
+    except OSError:
+        raise SIWCError("Could not read the local ChatGPT connection reference.") from None
+    if not client_id.startswith("oaiapp_"):
+        raise SIWCError("Saved OAuth client ID is invalid.")
+    return client_id
+
+
+def connection_status() -> dict[str, Any]:
+    """Return non-secret local connection metadata; never refresh or make network calls."""
+    client_id = _read_saved_client_id()
+    if not client_id:
+        return {"connected": False, "plan_usage_enabled": False}
+    raw = keyring.get_password(SERVICE_NAME, client_id)
+    if not raw:
+        return {"connected": False, "plan_usage_enabled": False, "issue": "credential_missing"}
+    try:
+        record = json.loads(raw)
+    except (json.JSONDecodeError, TypeError):
+        return {"connected": False, "plan_usage_enabled": False, "issue": "credential_invalid"}
+    if not isinstance(record, dict) or record.get("client_id") != client_id:
+        return {"connected": False, "plan_usage_enabled": False, "issue": "credential_invalid"}
+    scopes = record.get("scopes", [])
+    if not isinstance(scopes, list):
+        scopes = []
+    return {
+        "connected": True,
+        "plan_usage_enabled": REQUIRED_SCOPE in scopes,
+        "email": record.get("email"),
+        "expires_at": record.get("expires_at"),
+        "issue": None if REQUIRED_SCOPE in scopes else "plan_usage_not_authorized",
+    }
+
+
+def logout() -> bool:
+    """Remove this app's local credential record. Does not remotely revoke the OAuth grant."""
+    client_id = _read_saved_client_id()
+    if not client_id:
+        return False
+    try:
+        keyring.delete_password(SERVICE_NAME, client_id)
+    except keyring.errors.PasswordDeleteError:
+        # Idempotent local disconnect: the reference is still removed below.
+        pass
+    except Exception:
+        raise SIWCError("Could not remove the credential from the OS vault. Local connection reference was retained.") from None
+    path = _client_id_path()
+    try:
+        path.unlink(missing_ok=True)
+    except OSError:
+        raise SIWCError("Credential was removed from the OS vault, but the local connection reference could not be removed.") from None
+    return True
+
+
 def load_credentials(client_id: str) -> dict[str, Any]:
     raw = keyring.get_password(SERVICE_NAME, client_id)
     if not raw:
         raise SIWCError("No saved ChatGPT connection. Run quantum-ai auth login.")
     try:
         record = json.loads(raw)
-    except json.JSONDecodeError:
+    except (json.JSONDecodeError, TypeError):
         raise SIWCError("Saved credential record is invalid.") from None
-    if record.get("client_id") != client_id or REQUIRED_SCOPE not in record.get("scopes", []):
+    if not isinstance(record, dict):
+        raise SIWCError("Saved credential record is invalid.")
+    scopes = record.get("scopes", [])
+    if record.get("client_id") != client_id or not isinstance(scopes, list) or REQUIRED_SCOPE not in scopes:
         raise SIWCError("Saved connection is not authorized for ChatGPT plan usage.")
+    if not all(isinstance(record.get(key), str) and record.get(key) for key in ("access_token", "refresh_token")):
+        raise SIWCError("Saved credential record is incomplete.")
     return record
+
+
+def parse_callback_query(query_string: str, expected_state: str) -> dict[str, str]:
+    """Parse one OAuth callback; reject duplicate, malformed, or mismatched parameters."""
+    try:
+        values = urllib.parse.parse_qs(
+            query_string, keep_blank_values=True, strict_parsing=True, max_num_fields=12
+        )
+    except (ValueError, UnicodeError):
+        raise SIWCError("OAuth callback was malformed. No credentials were saved.") from None
+    allowed = {"state", "code", "client_id", "error", "scope"}
+    if set(values) - allowed or any(len(items) != 1 for items in values.values()):
+        raise SIWCError("OAuth callback contained unexpected or duplicate parameters. No credentials were saved.")
+    state_values = values.get("state", [])
+    if len(state_values) != 1 or not secrets.compare_digest(state_values[0], expected_state):
+        raise SIWCError("OAuth state mismatch. No credentials were saved.")
+    return {key: items[0] for key, items in values.items()}
 
 
 def refresh_credentials(client_id: str) -> dict[str, Any]:
@@ -211,18 +292,25 @@ def refresh_credentials(client_id: str) -> dict[str, Any]:
         "resource": RESOURCE,
     })
     scopes = tuple(str(payload.get("scope", " ".join(current["scopes"]))).split())
+    access_token = payload.get("access_token")
+    expires_in = payload.get("expires_in")
     if REQUIRED_SCOPE not in scopes:
         raise SIWCError("Refreshed grant no longer includes ChatGPT plan usage. Reauthorize.")
+    if not isinstance(access_token, str) or not access_token:
+        raise SIWCError("Token refresh returned no access token.")
+    if not isinstance(expires_in, int) or isinstance(expires_in, bool) or expires_in <= 0:
+        raise SIWCError("Token refresh returned an invalid expiry. Existing credentials were retained.")
+    refresh_token = payload.get("refresh_token", current["refresh_token"])
+    if not isinstance(refresh_token, str) or not refresh_token:
+        raise SIWCError("Token refresh returned an invalid refresh token. Existing credentials were retained.")
     refreshed = dict(current)
     refreshed.update({
-        "access_token": payload.get("access_token"),
-        "refresh_token": payload.get("refresh_token", current["refresh_token"]),
+        "access_token": access_token,
+        "refresh_token": refresh_token,
         "id_token": payload.get("id_token", current["id_token"]),
-        "expires_at": int(time.time()) + int(payload.get("expires_in", 0)),
+        "expires_at": int(time.time()) + expires_in,
         "scopes": list(scopes),
     })
-    if not refreshed["access_token"]:
-        raise SIWCError("Token refresh returned no access token.")
     keyring.set_password(SERVICE_NAME, client_id, json.dumps(refreshed))
     return refreshed
 
@@ -238,15 +326,19 @@ def login(timeout_seconds: int = 300) -> OAuthResult:
     class CallbackHandler(BaseHTTPRequestHandler):
         def do_GET(self) -> None:
             parsed = urllib.parse.urlparse(self.path)
-            query = urllib.parse.parse_qs(parsed.query)
             if parsed.path != "/auth/callback":
                 self.send_error(404)
                 return
-            for key in ("state", "code", "client_id", "error"):
-                if key in query and query[key]:
-                    received[key] = query[key][0]
+            try:
+                callback = parse_callback_query(parsed.query, state)
+            except SIWCError:
+                self.send_error(400, "Invalid OAuth callback")
+                return
+            received.update(callback)
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Referrer-Policy", "no-referrer")
             self.end_headers()
             self.wfile.write(b"<html><body><h2>Quantum-AI sign-in response received.</h2><p>You may close this tab and return to Quantum-AI.</p></body></html>")
             ready.set()
@@ -284,8 +376,6 @@ def login(timeout_seconds: int = 300) -> OAuthResult:
         server.server_close()
     if not ready.is_set():
         raise SIWCError("Sign-in timed out. No credentials were saved.")
-    if not secrets.compare_digest(received.get("state", ""), state):
-        raise SIWCError("OAuth state mismatch. No credentials were saved.")
     if received.get("error"):
         raise SIWCError("Sign-in or plan-use consent was declined. No inference is enabled.")
     code = received.get("code")
@@ -316,9 +406,15 @@ def login(timeout_seconds: int = 300) -> OAuthResult:
     claims = _validate_identity(id_token, client_id, nonce)
     if previous and str(claims["sub"]) != str(previous.get("subject")):
         raise SIWCError("The reauthorized ChatGPT account does not match the saved account.")
-    scopes = tuple(str(token.get("scope", received.get("scope", ""))).split())
+    scopes_value = token.get("scope") or received.get("scope", "")
+    if not isinstance(scopes_value, str):
+        raise SIWCError("OAuth returned invalid permission metadata. No credentials were saved.")
+    scopes = tuple(scopes_value.split())
     if REQUIRED_SCOPE not in scopes:
         raise SIWCError("This ChatGPT account did not grant plan-usage permission. Identity sign-in alone is insufficient.")
+    expires_in = token.get("expires_in")
+    if not isinstance(expires_in, int) or isinstance(expires_in, bool) or expires_in <= 0:
+        raise SIWCError("OAuth token response has an invalid expiry. No credentials were saved.")
     result = OAuthResult(
         client_id=client_id,
         subject=str(claims["sub"]),
@@ -327,7 +423,7 @@ def login(timeout_seconds: int = 300) -> OAuthResult:
         access_token=access_token,
         refresh_token=refresh_token,
         id_token=id_token,
-        expires_at=int(time.time()) + int(token.get("expires_in", 0)),
+        expires_at=int(time.time()) + expires_in,
     )
     _save_credentials(result, get_host_id())
     return result
