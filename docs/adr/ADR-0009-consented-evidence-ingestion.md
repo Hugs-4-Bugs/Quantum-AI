@@ -1,7 +1,7 @@
 # ADR-0009: Consent-gated in-memory transcript evidence ingestion
 
 - Date: 2026-12-10
-- Status: PROPOSED — merge only after CI and founder review
+- Status: ACCEPTED — implemented in PR #12; CI passed
 
 ## Context
 Quantum-AI needs a reliable bridge between a future transcription adapter and evidence-based founder-only meeting reports. Vexa's live deployment and transcript payload contract are not yet verified. Participant-triggered SIWC inference remains blocked pending written OpenAI clarification.
@@ -17,4 +17,4 @@ Introduce a vendor-neutral evidence ingestion port that accepts normalized final
 - A future Vexa adapter must normalize the exact upstream schema and pass integration tests before this port is called live.
 
 ## Validation
-Unit tests cover consent, partial segments, deduplication, explicit speaker mapping, timestamp validation and withdrawal purge. CI evidence is required before merge.
+PR #12: GitHub Actions run #126 passed all steps, including project install, deterministic core tests and mandatory context-file validation. Local Mac integration test remains pending.
