@@ -22,12 +22,13 @@ Overall status: deterministic foundation and consented capture/report path imple
 | Local macOS duplex audio host | IMPLEMENTED / UNIT-TESTED; HARDWARE UNVERIFIED | Optional PortAudio adapter; physical device, permission, clock alignment and acoustic behavior need Mac testing |
 | Offline macOS TTS | IMPLEMENTED / UNIT-TESTED; MAC UNVERIFIED | Built-in say and afconvert; no paid API/model |
 | Local full-duplex/barge-in path | IMPLEMENTED / UNIT-TESTED; HARDWARE UNVERIFIED | AEC -> VAD -> queued TTS cancellation; real acoustic quality and latency unverified |
-| Google Meet speech injection | PARTIAL / MANUAL ROUTE REQUIRED | Existing duplex host can output TTS; this branch adds a virtual loopback candidate check. Actual Meet injection remains a Mac + Meet manual acceptance test |
-| Speaker attribution | PARTIAL / LIVE DIARIZATION UNVERIFIED | Vexa speaker IDs remain unverified clusters; this branch adds an explicit founder/platform-confirmed identity registry. No identity is inferred from display names |
+| Google Meet speech injection | PARTIAL / MANUAL ROUTE REQUIRED | Existing duplex host can output TTS; the merged integration adds a virtual loopback candidate check. Actual Meet injection remains a Mac + Meet manual acceptance test |
+| Speaker attribution | PARTIAL / LIVE DIARIZATION UNVERIFIED | Vexa speaker IDs remain unverified clusters; the merged integration adds an explicit founder/platform-confirmed identity registry. No identity is inferred from display names |
 | Natural conversational reasoning and participant-facing speech | BLOCKED / FAIL-CLOSED | SIWC terms prohibit another user's activity from triggering requests to the founder's account; participant-triggered inference cannot be enabled under this plan-use route. Keep speech disabled |
 | Evidence-backed founder report draft | IMPLEMENTED / UNIT-TESTED | Transcript preserved with evidence refs; no unsupported semantic extraction |
 | DOCX/PDF report export | IMPLEMENTED / UNIT-TESTED | Founder-only, private atomic export; automatic sending disabled |
-| Hostinger Mail intelligence | IMPLEMENTED / MOCK-TEST PENDING; LIVE CONFIG REQUIRED | Read-only IMAPS EXAMINE + BODY.PEEK adapter, bounded local attachment extraction and founder-reviewed metadata brief; live mailbox login remains manual |\n| Append-only audit persistence | IMPLEMENTED / UNIT-TESTS ADDED | Local hash-chained JSONL ledger; detects tampering but is not remote immutable storage |
+| Hostinger Mail intelligence | IMPLEMENTED / CI-TESTED; LIVE CONFIG REQUIRED | Read-only IMAPS EXAMINE + BODY.PEEK adapter, bounded local attachment extraction and founder-reviewed metadata brief; 151-test CI suite passed; live mailbox login remains manual |
+| Append-only audit persistence | IMPLEMENTED / UNIT-TESTS ADDED | Local hash-chained JSONL ledger; detects tampering but is not remote immutable storage |
 | Client deployment | BLOCKED | Live service, platform, audio, policy and end-to-end acceptance gates remain |
 
 ## Founder constraints
