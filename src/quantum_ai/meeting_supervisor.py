@@ -79,17 +79,19 @@ class MeetingCaptureSupervisor:
         if self._stopped:
             return
         self._stopped = True
-        if self._bridge is not None:
-            try:
+        stop_error = False
+        try:
+            if self._bridge is not None:
                 self._bridge.stop(stop_remote_bot=True)
-            finally:
-                self._remote_joined = False
-        elif self._remote_joined:
-            try:
+            elif self._remote_joined:
                 self.client.leave_google_meet(parse_google_meet_url(self.meeting_url).native_meeting_id)
-            finally:
-                self._remote_joined = False
-        self.runtime.stop()
+        except Exception:
+            stop_error = True
+        finally:
+            self._remote_joined = False
+            self.runtime.stop()
+        if stop_error:
+            raise MeetingCaptureError("Local capture stopped, but remote bot leave could not be confirmed.")
 
     def withdraw_consent(self) -> None:
         """Stop remote capture and purge all in-memory transcript evidence."""
