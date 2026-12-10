@@ -22,7 +22,7 @@ Overall status: FOUNDATION + CONSENTED EVIDENCE INGESTION IMPLEMENTED. Not clien
 | Acoustic VAD, echo cancellation, full-duplex barge-in | NOT IMPLEMENTED | Transcript-level interruption signal is not acoustic interruption |
 | Founder live-presence detection | NOT IMPLEMENTED | State-machine hook exists; no identity-safe live signal |
 | Evidence-backed report export | IMPLEMENTED / UNIT-TESTED | DOCX/PDF from validated JSON; automatic live transcript-to-report not integrated |
-| Automatic meeting-to-report pipeline | PARTIAL | In-memory evidence ingestion exists; extraction, founder review UI and export integration remain |
+| Evidence-to-report draft builder | IMPLEMENTED / UNIT-TESTED IN PR | `evidence_report.py` preserves transcript lines, timestamps, explicit speaker labels and evidence refs; no semantic claims are invented; active consent required |
 | Client deployment | BLOCKED | Critical integration and end-to-end gates not passed |
 
 ## Founder constraints
@@ -38,7 +38,7 @@ Overall status: FOUNDATION + CONSENTED EVIDENCE INGESTION IMPLEMENTED. Not clien
 ## Durable project memory
 Authoritative sources: AGENTS.md, PRODUCT_REQUIREMENTS.md, SYSTEM_ARCHITECTURE.md, CONTEXT_AND_MEMORY.md, DECISION_LOG.md, ADRs, and REPRESENTATIVE_OPERATING_PLAYBOOK.md. Update these after every material decision.
 
-## Next sequence
+## Latest implementation batch — PR pending\n- Added `evidence_report.build_report_draft`: consent-gated, evidence-linked, deterministic draft generation from in-memory transcript segments. It intentionally does not infer decisions or commitments.\n- Added unit tests for evidence references, no-inference behavior, consent withdrawal and timestamp validation.\n- Added `docs/REPORT_PIPELINE.md`.\n- This remains disconnected from Vexa/live meeting capture and does not make reports automatic.\n\n## Next sequence
 1. Founder pulls PR #12 merge and runs the complete local suite.
 2. Pin and validate a zero-cost, local-only transcription path; do not install containers or large dependencies until fresh disk/RAM/daemon check and explicit approval.
 3. Build a Vexa adapter only against an observed/pinned transcript contract; test join, leave, reconnect and consent stop.
