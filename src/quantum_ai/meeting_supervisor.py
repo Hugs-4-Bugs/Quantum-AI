@@ -111,13 +111,18 @@ class MeetingCaptureSupervisor:
             raise MeetingCaptureError("Local capture stopped, but remote bot leave could not be confirmed.")
 
     def withdraw_consent(self) -> None:
-        """Stop remote capture and purge all in-memory transcript evidence."""
+        """Stop remote capture and purge evidence even if stop/audit fails."""
+        stop_error = None
         try:
             self.stop()
+        except Exception as exc:
+            stop_error = exc
         finally:
-            self._audit(AuditEventType.CONSENT_WITHDRAWN, "participant_withdrew_consent")
             self.pipeline.withdraw_consent()
             self.runtime.withdraw_consent("participant withdrew consent")
+        self._audit(AuditEventType.CONSENT_WITHDRAWN, "participant_withdrew_consent")
+        if stop_error is not None:
+            raise stop_error
 
     def build_founder_report_draft(
         self, *, meeting_title: str, ended_at: datetime, ai_disclosure: str

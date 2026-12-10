@@ -17,8 +17,6 @@ class AuditEventType(StrEnum):
     RUNTIME_BLOCKED = "runtime.blocked"
     HANDOVER_COMPLETED = "handover.completed"
     REPORT_CREATED = "report.created"
-    FOUNDER_APPROVAL_RECORDED = "founder_approval.recorded"
-    SPEECH_STARTED = "speech.started"
 
 
 @dataclass(frozen=True, slots=True)
