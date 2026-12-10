@@ -22,3 +22,5 @@
 | 2026-12-10 | ADR-0014 | Frame-level duplex barge-in controller — IMPLEMENTED / CI PENDING | Compose NLMS AEC, energy VAD and host playback-stop callback in a deterministic PCM16LE frame pipeline | No device capture/output, TTS generation, Google Meet media injection or real-room acoustic validation; host adapter must supply synchronized far-end reference |
 
 | 2026-12-10 | ADR-0015 | Founder-invoked supervisor report export — IMPLEMENTED / CI PENDING | After explicit stop, build evidence-preserving report draft and pass it to existing atomic private DOCX/PDF exporter | No automatic sending/sharing; requires live transcript capture and founder review |
+
+| 2026-12-10 | ADR-0017 | Separate capture-only from conversational inference — ACCEPTED / CI PENDING | Consent-gated transcript capture/reporting does not itself require a reasoning model; client-triggered Go inference remains blocked pending written provider authorization | CAPTURE_ONLY may join and capture only; FULL_DELEGATION/LATE_ARRIVAL_COVER retain the Go authorization gate; no speech or model call in capture-only mode |

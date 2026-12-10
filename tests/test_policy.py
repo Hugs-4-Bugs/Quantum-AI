@@ -47,6 +47,19 @@ class PolicyTests(unittest.TestCase):
         self.assertEqual(result.decision, GateDecision.BLOCK)
         self.assertIn("ChatGPT Go", result.reason)
 
+    def test_capture_only_allows_consented_capture_without_inference_entitlement(self):
+        capture_only = replace(self.delegation, mode=MeetingMode.CAPTURE_ONLY)
+        no_inference = RuntimeReadiness(True, True, True, True, False, True, True)
+        result = evaluate_join(capture_only, "meet-abc", no_inference, self.now)
+        self.assertEqual(result.decision, GateDecision.ALLOW)
+        self.assertIn("all readiness gates passed", result.reason)
+
+    def test_full_delegation_still_requires_go_inference_authorization(self):
+        no_inference = RuntimeReadiness(True, True, True, True, False, True, True)
+        result = evaluate_join(self.delegation, "meet-abc", no_inference, self.now)
+        self.assertEqual(result.decision, GateDecision.BLOCK)
+        self.assertIn("ChatGPT Go", result.reason)
+
     def test_consent_withdrawal_blocks(self):
         withdrawn = RuntimeReadiness(True, True, True, False, True, True, True)
         result = evaluate_join(self.delegation, "meet-abc", withdrawn, self.now)

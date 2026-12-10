@@ -58,12 +58,8 @@ Authoritative sources: AGENTS.md, PRODUCT_REQUIREMENTS.md, SYSTEM_ARCHITECTURE.m
 - Live OAuth and API access remain unverified; Google Cloud Desktop OAuth client and consent-screen setup are founder prerequisites. This integration is read-only and does not operate lobby or media.
 
 
-## macOS device audio and local TTS — PR #23
-| Capability | Status | Evidence / remaining gate |
-|---|---|---|
-| macOS microphone/speaker device adapter | IMPLEMENTED / UNIT TESTS ADDED | Optional sounddevice RawStream host in macos_audio.py; device permission, device selection and physical hardware validation pending |
-| Offline local TTS | IMPLEMENTED / UNIT TESTS ADDED | MacOSSayTTS uses built-in say + afconvert; macOS command availability and generated audio quality pending local validation |
-| PCM output queue and cleaned microphone frames | IMPLEMENTED / UNIT TESTS ADDED | Bounded mono PCM16LE queues and existing AEC/VAD/duplex controller; no live audio route verified |
-| Google Meet audio injection | NOT VERIFIED / MANUAL ROUTING REQUIRED | Founder must configure virtual audio routing and select it in Meet; actual remote audibility test pending |
-
-PR #23 adds the optional audio extra but does not install it. It does not implement diarization, lobby admission, Meet UI automation, or participant-triggered reasoning. Do not mark this as end-to-end meeting audio until the real device and Meet route pass the quality gates.
+## Capture-only policy split — PR #24
+- Added MeetingMode.CAPTURE_ONLY. It allows consented, explicitly delegated capture/reporting without ChatGPT Go inference authorization.
+- FULL_DELEGATION and LATE_ARRIVAL_COVER still require the ChatGPT Go inference readiness gate. NOTES_ONLY still cannot join.
+- Capture-only mode does not grant model inference, speech, participant response, or external action authority. It is a transcript/report path only.
+- Local Vexa deployment and live capture verification remain pending; this change is policy/unit-tested only.
