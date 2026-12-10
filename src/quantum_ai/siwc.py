@@ -207,7 +207,10 @@ def connection_status() -> dict[str, Any]:
     client_id = _read_saved_client_id()
     if not client_id:
         return {"connected": False, "plan_usage_enabled": False}
-    raw = keyring.get_password(SERVICE_NAME, client_id)
+    try:
+        raw = keyring.get_password(SERVICE_NAME, client_id)
+    except Exception:
+        raise SIWCError("Could not access the OS credential vault.") from None
     if not raw:
         return {"connected": False, "plan_usage_enabled": False, "issue": "credential_missing"}
     try:
