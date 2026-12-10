@@ -1,6 +1,8 @@
 # Project Status & Capability Ledger
 
 Last updated: 2026-12-10
+
+PRs #1–#4 were merged to `main` on 2026-12-10 after the deterministic CI suite passed. This merge establishes the local-test foundation only; it does not certify a live meeting runtime.
 Overall status: FOUNDATION IN PROGRESS. Meeting runtime is not implemented. Not client-ready.
 
 ## Capability ledger
@@ -24,7 +26,7 @@ Overall status: FOUNDATION IN PROGRESS. Meeting runtime is not implemented. Not 
 | Go-powered live reasoning loop | ADAPTER IMPLEMENTED / UNVERIFIED | Text-only SIWC OAuth/Responses adapter and model discovery; founder's Go entitlement not tested; audio/video input unsupported |
 | Speech output | BLOCKED | Vexa stable open-core does not ship /speak; no full-duplex audio injection path proven |
 | Barge-in, echo and turn-taking | NOT IMPLEMENTED | Requires full-duplex tests |
-| Founder handover | SPECIFIED / NOT IMPLEMENTED | Runtime controller and live founder presence detection absent |
+| Founder handover | STATE MACHINE IMPLEMENTED / LIVE DETECTION NOT IMPLEMENTED | Deterministic handover transitions exist; reliable founder identity/presence detection and real-time control are absent |
 | Meeting report | CORE IMPLEMENTED / UNVERIFIED | Evidence-oriented private Markdown renderer; no live transcript integration |
 | Google Meet end-to-end | BLOCKED | Vexa stable candidate captures/transcribes but self-hosted speech path is unverified/absent |
 | Client deployment | BLOCKED | Critical quality gates not passed |
