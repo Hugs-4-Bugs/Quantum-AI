@@ -1,6 +1,6 @@
 # ChatGPT Plan Usage Integration — Official SIWC OSS Flow
 
-Last reviewed: 2026-12-10. Design/evaluation only; not proof of account eligibility.
+Last reviewed: 2026-12-10. OAuth client implementation is experimental; not proof of account eligibility or permission for autonomous client-meeting use.
 
 ## Supported flow
 OpenAI documents Sign in with ChatGPT for open-source/local apps. The app registers a user-defined agent, uses a stable opaque host ID, requests PKCE authorization, receives an issued dynamic client ID, validates the ID token and granted scopes, then sends eligible text requests to the public Responses API using the OAuth access token.
