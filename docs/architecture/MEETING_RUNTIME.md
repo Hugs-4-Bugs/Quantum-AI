@@ -21,9 +21,9 @@ Vexa transcript snapshots are validated against the delegated meeting and only f
 
 ## Not implemented or verified
 - Google Meet waiting-room UI automation/admit action.
-- Live speaker diarization or independently verified speaker identity.
-- Compliant participant-triggered inference and conversational response generation.
-- Verified virtual audio loopback and speech injection into Meet.
+- Live speaker diarization remains unverified; a separate registry now supports only explicit founder-confirmed or authenticated-platform mappings.
+- Participant-triggered inference and conversational response generation remain blocked: current SIWC terms prohibit another user's activity from triggering requests to the founder's plan.
+- Actual Meet audio injection remains unverified; a candidate loopback device check is available, but a real Meet test is required.
 - Full live session with real devices, Vexa, Google OAuth, participant consent, barge-in and report export.
 
 Do not describe the system as an autonomous meeting representative or client-ready until all critical live acceptance gates pass.
