@@ -50,11 +50,20 @@ class MailMessage:
 
 
 @dataclass(frozen=True, slots=True)
+class ResumeSignal:
+    source: str
+    detected_skills: tuple[str, ...]
+    experience_mentions: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class MailBrief:
     mailbox: str
     messages: tuple[MailMessage, ...]
     attachment_count: int
     resume_candidates: tuple[str, ...]
+    resume_signals: tuple[ResumeSignal, ...]
+    highlights: tuple[str, ...]
 
 
 class _HTMLText(HTMLParser):
@@ -211,9 +220,17 @@ class HostingerReadOnlyMailbox:
                     pass
 
 
-def build_meeting_brief(mailbox: str, messages: Iterable[MailMessage]) -> MailBrief:
-    """Build a deterministic evidence digest; no model call and no outbound action."""
+def build_meeting_brief(mailbox: str, messages: Iterable[MailMessage], *, query: str = "") -> MailBrief:
+    """Build deterministic, source-linked context; no model call or outbound action."""
     rows = tuple(messages)
+    query_terms = {term.casefold() for term in re.findall(r"[A-Za-z0-9+#.]{3,}", query)}
+    if query_terms:
+        matched = tuple(m for m in rows if query_terms.intersection(
+            set(re.findall(r"[A-Za-z0-9+#.]{3,}", " ".join(
+                [m.sender, m.subject, m.body_text] +
+                [a.filename + " " + a.extracted_text for a in m.attachments]
+            ).casefold()))))
+        rows = matched
     attachments = tuple(a for m in rows for a in m.attachments)
     resumes = tuple(
         f"{m.subject or '(no subject)'} — {a.filename}"
@@ -221,7 +238,31 @@ def build_meeting_brief(mailbox: str, messages: Iterable[MailMessage]) -> MailBr
         if any(token in (a.filename + " " + a.extracted_text[:2000]).lower()
                for token in ("resume", "cv", "curriculum vitae"))
     )
-    return MailBrief(mailbox, rows, len(attachments), resumes)
+    skill_terms = ("java", "spring boot", "spring", "python", "javascript", "typescript",
+                   "react", "angular", "sql", "postgresql", "mysql", "aws", "azure",
+                   "docker", "kubernetes", "git", "rest api", "microservices", "hibernate")
+    signals: list[ResumeSignal] = []
+    highlights: list[str] = []
+    for message in rows:
+        source = f"mail UID {message.uid}: {message.subject or '(no subject)'}"
+        text_material = message.body_text
+        sentences = [part.strip() for part in re.split(r"(?<=[.!?])\\s+", text_material) if part.strip()]
+        selected = [sentence for sentence in sentences if any(
+            key in sentence.casefold() for key in ("budget", "proposal", "deadline", "timeline",
+                "requirement", "issue", "meeting", "interview", "scope", "price", "delivery"))]
+        if not selected:
+            selected = sentences[:1]
+        for sentence in selected[:2]:
+            highlights.append(f"{source} — {sentence[:320]}")
+        for attachment in message.attachments:
+            combined = (attachment.filename + " " + attachment.extracted_text).casefold()
+            if any(token in combined for token in ("resume", "cv", "curriculum vitae")):
+                skills = tuple(skill for skill in skill_terms if skill in combined)
+                exp = tuple(dict.fromkeys(re.findall(
+                    r"\\b(?:over\\s+)?\\d{1,2}\\+?\\s+years?\\b[^.\\n]{0,100}",
+                    attachment.extracted_text, flags=re.IGNORECASE)))[:5]
+                signals.append(ResumeSignal(f"{source} / {attachment.filename}", skills, exp))
+    return MailBrief(mailbox, rows, len(attachments), resumes, tuple(signals), tuple(highlights))
 
 
 def mailbox_from_environment() -> tuple[str, str, str]:
