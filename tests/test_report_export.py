@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from quantum_ai.report_export import ReportExportError, export_report, report_from_dict
+from quantum_ai.report_export import ReportExportError, export_report, load_report_json, report_from_dict
 
 
 SAMPLE = {
@@ -62,6 +62,26 @@ class ReportExportTests(unittest.TestCase):
             self.assertEqual(output.stat().st_mode & 0o777, 0o600)
             with self.assertRaises(ReportExportError):
                 export_report(report, output, "pdf")
+
+    def test_rejects_mismatched_extension(self):
+        report = report_from_dict(SAMPLE)
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaises(ReportExportError):
+                export_report(report, Path(directory) / "meeting.docx", "pdf")
+
+    def test_loads_json_from_file(self):
+        import json
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "meeting.json"
+            source.write_text(json.dumps(SAMPLE), encoding="utf-8")
+            self.assertEqual(load_report_json(source).meeting_title, "Client discovery")
+
+    def test_rejects_oversized_json_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "large.json"
+            source.write_text(" " * 1_000_001, encoding="utf-8")
+            with self.assertRaises(ReportExportError):
+                load_report_json(source)
 
 
 if __name__ == "__main__":
