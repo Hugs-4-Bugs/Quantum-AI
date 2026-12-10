@@ -56,3 +56,9 @@ Calendar-wide auto-attendance; meeting creation or invites; auto-sent follow-up;
 
 ## Acceptance
 All critical quality gates must pass on the exact deployment configuration. No severity-1/2 security/privacy issue may remain. Founder must explicitly approve client pilot.
+
+
+## Additional audio-host acceptance criteria (PR #23)
+- FR-28 Optional macOS device adapter must open no microphone/speaker until explicit operator start, require explicit input/output device selection, use bounded PCM16LE queues, and silence output on DSP/device faults.
+- FR-29 Local speech synthesis must be offline, bounded, return validated mono PCM16LE, and never bypass disclosure, consent, authority, founder-presence or inference-entitlement gates.
+- FR-30 Audio routing to Google Meet must be verified on the actual selected virtual device and Meet microphone configuration; local speaker playback alone does not satisfy meeting injection.
