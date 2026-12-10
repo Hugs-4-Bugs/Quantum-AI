@@ -44,8 +44,20 @@ cd Quantum-AI
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
-python -m pip install -e .
+python -m pip install -e ".[reports]"
 PYTHONPATH=src python -m unittest discover -s tests -v
+quantum-ai --help
+```
+
+Optional report export usage is documented in `docs/REPORT_EXPORT.md`.
+
+```bash
+quantum-ai report export --input examples/meeting-report.example.json --format pdf --output ./meeting-report.pdf
+```
+
+The example is synthetic. DOCX/PDF export is local-only and never overwrites an existing file.
+
+```bash
 quantum-ai --help
 ```
 
