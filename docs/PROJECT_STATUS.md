@@ -27,7 +27,8 @@ Overall status: deterministic foundation and consented capture/report path imple
 | Natural conversational reasoning and participant-facing speech | BLOCKED / FAIL-CLOSED | SIWC terms prohibit another user's activity from triggering requests to the founder's account; participant-triggered inference cannot be enabled under this plan-use route. Keep speech disabled |
 | Evidence-backed founder report draft | IMPLEMENTED / UNIT-TESTED | Transcript preserved with evidence refs; no unsupported semantic extraction |
 | DOCX/PDF report export | IMPLEMENTED / UNIT-TESTED | Founder-only, private atomic export; automatic sending disabled |
-| Hostinger Mail intelligence | IMPLEMENTED / MOCK-TEST PENDING; LIVE CONFIG REQUIRED | Read-only IMAPS EXAMINE + BODY.PEEK adapter, bounded local attachment extraction and founder-reviewed metadata brief; live mailbox login remains manual |\n| Append-only audit persistence | IMPLEMENTED / UNIT-TESTS ADDED | Local hash-chained JSONL ledger; detects tampering but is not remote immutable storage |
+| Hostinger Mail intelligence | IMPLEMENTED / CI-TESTED; LIVE CONFIG REQUIRED | Read-only IMAPS EXAMINE + BODY.PEEK adapter, bounded local attachment extraction and founder-reviewed metadata brief; 151-test CI suite passed; live mailbox login remains manual |
+| Append-only audit persistence | IMPLEMENTED / UNIT-TESTS ADDED | Local hash-chained JSONL ledger; detects tampering but is not remote immutable storage |
 | Client deployment | BLOCKED | Live service, platform, audio, policy and end-to-end acceptance gates remain |
 
 ## Founder constraints
