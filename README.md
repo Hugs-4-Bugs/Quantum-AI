@@ -29,5 +29,9 @@ Founder-delegated AI meeting representative for Paragonel Technologies Pvt. Ltd.
 
 Every stage is separately testable. Critical failures fail closed.
 
+## Local SIWC authorization prototype
+
+The repository includes an experimental local OAuth client and text-only Responses adapter. After installing the project, use `quantum-ai auth login` to start OpenAI's official Sign in with ChatGPT OSS flow. This has not yet been tested with the founder's Go account. Do not run it until reviewing `docs/integrations/CHATGPT_PLAN_USAGE.md`. It requests explicit plan-use permission and stores credentials in the OS credential store.
+
 ## Release rule
 No client deployment until all critical quality gates pass on the exact deployed configuration and the founder explicitly approves the pilot.

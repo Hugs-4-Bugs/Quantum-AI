@@ -1,0 +1,333 @@
+"""Official Sign in with ChatGPT OSS OAuth flow.
+
+This module intentionally implements no API-key or alternate-model fallback.
+Tokens are stored in the operating-system credential store, never in files.
+"""
+from __future__ import annotations
+
+import base64
+import hashlib
+import json
+import os
+import secrets
+import threading
+import time
+import urllib.parse
+import urllib.request
+import webbrowser
+from dataclasses import dataclass
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+from typing import Any
+from uuid import uuid4
+
+import keyring
+import jwt
+from jwt import PyJWKClient
+
+AUTH_ENDPOINT = "https://auth.openai.com/api/accounts/authorize"
+TOKEN_ENDPOINT = "https://auth.openai.com/api/accounts/oauth/token"
+JWKS_URL = "https://auth.openai.com/.well-known/jwks.json"
+ISSUER = "https://auth.openai.com"
+RESOURCE = "https://api.openai.com/v1"
+REQUIRED_SCOPE = "chatgpt.tokens.use.direct"
+SCOPES = "openid profile email offline_access resource.invoke chatgpt.tokens.use.direct"
+SERVICE_NAME = "quantum-ai-siwc"
+
+
+class SIWCError(RuntimeError):
+    """Safe-to-display SIWC error without credential material."""
+
+
+@dataclass(frozen=True, slots=True)
+class OAuthResult:
+    client_id: str
+    subject: str
+    email: str | None
+    scopes: tuple[str, ...]
+    access_token: str
+    refresh_token: str
+    id_token: str
+    expires_at: int
+
+
+def _b64url(data: bytes) -> str:
+    return base64.urlsafe_b64encode(data).rstrip(b"=").decode("ascii")
+
+
+def _secure_config_dir() -> Path:
+    path = Path.home() / ".config" / "quantum-ai"
+    path.mkdir(mode=0o700, parents=True, exist_ok=True)
+    os.chmod(path, 0o700)
+    return path
+
+
+def get_host_id() -> str:
+    path = _secure_config_dir() / "host-id"
+    if path.exists():
+        value = path.read_text(encoding="utf-8").strip()
+        if value.startswith("urn:uuid:"):
+            return value
+        raise SIWCError("Invalid local host ID. Refusing to replace it automatically.")
+    value = "urn:uuid:" + str(uuid4())
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as handle:
+        handle.write(value + "\n")
+    return value
+
+
+def build_authorization_url(
+    redirect_uri: str,
+    state: str,
+    nonce: str,
+    verifier: str,
+    host_id: str,
+    client_id: str = "dynamic_agent_client",
+    id_token_hint: str | None = None,
+    login_hint: str | None = None,
+) -> str:
+    challenge = _b64url(hashlib.sha256(verifier.encode("ascii")).digest())
+    params: dict[str, str] = {
+        "client_id": client_id,
+        "response_type": "code",
+        "redirect_uri": redirect_uri,
+        "scope": SCOPES,
+        "resource": RESOURCE,
+        "state": state,
+        "nonce": nonce,
+        "code_challenge_method": "S256",
+        "code_challenge": challenge,
+        "ext_agent_host_id": host_id,
+    }
+    if client_id == "dynamic_agent_client":
+        params["agent_name_hint"] = "Quantum-AI"
+    else:
+        if id_token_hint:
+            params["id_token_hint"] = id_token_hint
+        if login_hint:
+            params["login_hint"] = login_hint
+    return AUTH_ENDPOINT + "?" + urllib.parse.urlencode(params)
+
+
+def _post_form(url: str, data: dict[str, str]) -> dict[str, Any]:
+    request = urllib.request.Request(
+        url,
+        data=urllib.parse.urlencode(data).encode("utf-8"),
+        headers={"Content-Type": "application/x-www-form-urlencoded"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+    except Exception as exc:
+        # Never include request headers, form body, tokens, or raw exception data.
+        raise SIWCError(f"OAuth request failed ({type(exc).__name__}). Check connectivity and retry once.") from None
+    if not isinstance(payload, dict):
+        raise SIWCError("OAuth server returned an invalid response.")
+    return payload
+
+
+def _validate_identity(id_token: str, client_id: str, nonce: str) -> dict[str, Any]:
+    try:
+        jwks = PyJWKClient(JWKS_URL, cache_jwk_set=True)
+        signing_key = jwks.get_signing_key_from_jwt(id_token)
+        claims = jwt.decode(
+            id_token,
+            signing_key.key,
+            algorithms=["RS256", "ES256"],
+            audience=client_id,
+            issuer=ISSUER,
+            options={"require": ["exp", "iat", "iss", "sub", "aud", "nonce"]},
+        )
+    except Exception:
+        raise SIWCError("OpenAI identity token validation failed. No credentials were saved.") from None
+    if not secrets.compare_digest(str(claims.get("nonce", "")), nonce):
+        raise SIWCError("OAuth nonce mismatch. No credentials were saved.")
+    if not claims.get("sub"):
+        raise SIWCError("OpenAI identity token has no subject. No credentials were saved.")
+    return claims
+
+
+def _assert_secure_keyring() -> None:
+    backend = keyring.get_keyring()
+    module = type(backend).__module__
+    secure_modules = (
+        "keyring.backends.macOS",
+        "keyring.backends.SecretService",
+        "keyring.backends.Windows",
+        "keyring.backends.kwallet",
+    )
+    if getattr(backend, "priority", 0) <= 0 or not module.startswith(secure_modules):
+        raise SIWCError("No supported OS credential vault is active. Credentials were not saved.")
+
+
+def _client_id_path() -> Path:
+    return _secure_config_dir() / "chatgpt-client-id"
+
+
+def _save_credentials(result: OAuthResult, host_id: str) -> None:
+    _assert_secure_keyring()
+    record = {
+        "client_id": result.client_id,
+        "subject": result.subject,
+        "email": result.email,
+        "scopes": list(result.scopes),
+        "access_token": result.access_token,
+        "refresh_token": result.refresh_token,
+        "id_token": result.id_token,
+        "expires_at": result.expires_at,
+        "host_id": host_id,
+    }
+    # keyring delegates encryption and access control to the OS keychain/credential vault.
+    keyring.set_password(SERVICE_NAME, result.client_id, json.dumps(record))
+    path = _client_id_path()
+    temp = path.with_suffix(".tmp")
+    fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as handle:
+        handle.write(result.client_id + "\n")
+    os.replace(temp, path)
+    os.chmod(path, 0o600)
+
+
+def load_credentials(client_id: str) -> dict[str, Any]:
+    raw = keyring.get_password(SERVICE_NAME, client_id)
+    if not raw:
+        raise SIWCError("No saved ChatGPT connection. Run quantum-ai auth login.")
+    try:
+        record = json.loads(raw)
+    except json.JSONDecodeError:
+        raise SIWCError("Saved credential record is invalid.") from None
+    if record.get("client_id") != client_id or REQUIRED_SCOPE not in record.get("scopes", []):
+        raise SIWCError("Saved connection is not authorized for ChatGPT plan usage.")
+    return record
+
+
+def refresh_credentials(client_id: str) -> dict[str, Any]:
+    current = load_credentials(client_id)
+    payload = _post_form(TOKEN_ENDPOINT, {
+        "grant_type": "refresh_token",
+        "client_id": client_id,
+        "refresh_token": current["refresh_token"],
+        "resource": RESOURCE,
+    })
+    scopes = tuple(str(payload.get("scope", " ".join(current["scopes"]))).split())
+    if REQUIRED_SCOPE not in scopes:
+        raise SIWCError("Refreshed grant no longer includes ChatGPT plan usage. Reauthorize.")
+    refreshed = dict(current)
+    refreshed.update({
+        "access_token": payload.get("access_token"),
+        "refresh_token": payload.get("refresh_token", current["refresh_token"]),
+        "id_token": payload.get("id_token", current["id_token"]),
+        "expires_at": int(time.time()) + int(payload.get("expires_in", 0)),
+        "scopes": list(scopes),
+    })
+    if not refreshed["access_token"]:
+        raise SIWCError("Token refresh returned no access token.")
+    keyring.set_password(SERVICE_NAME, client_id, json.dumps(refreshed))
+    return refreshed
+
+
+def login(timeout_seconds: int = 300) -> OAuthResult:
+    """Run first-time dynamic registration and explicit plan-use consent."""
+    state = secrets.token_urlsafe(32)
+    nonce = secrets.token_urlsafe(32)
+    verifier = _b64url(secrets.token_bytes(48))
+    received: dict[str, str] = {}
+    ready = threading.Event()
+
+    class CallbackHandler(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            parsed = urllib.parse.urlparse(self.path)
+            query = urllib.parse.parse_qs(parsed.query)
+            if parsed.path != "/auth/callback":
+                self.send_error(404)
+                return
+            for key in ("state", "code", "client_id", "error"):
+                if key in query and query[key]:
+                    received[key] = query[key][0]
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.end_headers()
+            self.wfile.write(b"<html><body><h2>Quantum-AI sign-in response received.</h2><p>You may close this tab and return to Quantum-AI.</p></body></html>")
+            ready.set()
+
+        def log_message(self, _format: str, *_args: object) -> None:
+            return  # Authorization query parameters must never enter logs.
+
+    server = HTTPServer(("127.0.0.1", 0), CallbackHandler)
+    server.timeout = 1
+    port = server.server_address[1]
+    redirect_uri = f"http://127.0.0.1:{port}/auth/callback"
+    saved_client_id = None
+    previous = None
+    client_id_file = _client_id_path()
+    if client_id_file.exists():
+        saved_client_id = client_id_file.read_text(encoding="utf-8").strip()
+        if not saved_client_id.startswith("oaiapp_"):
+            server.server_close()
+            raise SIWCError("Saved OAuth client ID is invalid. Refusing automatic re-registration.")
+        previous = load_credentials(saved_client_id)
+    selected_client_id = saved_client_id or "dynamic_agent_client"
+    url = build_authorization_url(
+        redirect_uri, state, nonce, verifier, get_host_id(), selected_client_id,
+        previous.get("id_token") if previous else None,
+        previous.get("email") if previous else None,
+    )
+    if not webbrowser.open(url):
+        server.server_close()
+        raise SIWCError("Could not open the system browser. Start login again from a local desktop session.")
+    deadline = time.monotonic() + timeout_seconds
+    try:
+        while not ready.is_set() and time.monotonic() < deadline:
+            server.handle_request()
+    finally:
+        server.server_close()
+    if not ready.is_set():
+        raise SIWCError("Sign-in timed out. No credentials were saved.")
+    if not secrets.compare_digest(received.get("state", ""), state):
+        raise SIWCError("OAuth state mismatch. No credentials were saved.")
+    if received.get("error"):
+        raise SIWCError("Sign-in or plan-use consent was declined. No inference is enabled.")
+    code = received.get("code")
+    returned_client_id = received.get("client_id")
+    if not code:
+        raise SIWCError("OpenAI did not return an authorization code.")
+    if saved_client_id:
+        if returned_client_id and returned_client_id != saved_client_id:
+            raise SIWCError("OpenAI returned a different client ID for the selected account.")
+        client_id = saved_client_id
+    else:
+        client_id = returned_client_id
+        if not client_id or client_id == "dynamic_agent_client":
+            raise SIWCError("OpenAI did not return a valid issued client ID.")
+    token = _post_form(TOKEN_ENDPOINT, {
+        "grant_type": "authorization_code",
+        "client_id": client_id,
+        "code": code,
+        "code_verifier": verifier,
+        "redirect_uri": redirect_uri,
+        "resource": RESOURCE,
+    })
+    id_token = token.get("id_token")
+    access_token = token.get("access_token")
+    refresh_token = token.get("refresh_token")
+    if not all((id_token, access_token, refresh_token)):
+        raise SIWCError("OAuth token response is incomplete. No credentials were saved.")
+    claims = _validate_identity(id_token, client_id, nonce)
+    if previous and str(claims["sub"]) != str(previous.get("subject")):
+        raise SIWCError("The reauthorized ChatGPT account does not match the saved account.")
+    scopes = tuple(str(token.get("scope", received.get("scope", ""))).split())
+    if REQUIRED_SCOPE not in scopes:
+        raise SIWCError("This ChatGPT account did not grant plan-usage permission. Identity sign-in alone is insufficient.")
+    result = OAuthResult(
+        client_id=client_id,
+        subject=str(claims["sub"]),
+        email=claims.get("email"),
+        scopes=scopes,
+        access_token=access_token,
+        refresh_token=refresh_token,
+        id_token=id_token,
+        expires_at=int(time.time()) + int(token.get("expires_in", 0)),
+    )
+    _save_credentials(result, get_host_id())
+    return result

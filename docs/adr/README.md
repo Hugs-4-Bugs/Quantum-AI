@@ -1,0 +1,8 @@
+# Architecture Decision Records
+
+Accepted ADRs are immutable historical decisions. Supersede with a new numbered ADR; do not silently rewrite.
+- [ADR-0001 Modular monolith](0001-modular-monolith.md)
+- [ADR-0002 ChatGPT Go only](0002-chatgpt-go-only.md)
+- [ADR-0003 Delegation and consent](0003-delegation-and-consent.md)
+- [ADR-0004 Durable context and memory](0004-context-and-memory.md)
+- [ADR-0005 Zero-cost local-first testing](0005-zero-cost-local-first.md)

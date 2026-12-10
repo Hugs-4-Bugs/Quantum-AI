@@ -1,0 +1,30 @@
+name: Feature / capability proposal
+description: Propose a scoped Quantum-AI capability with evidence-based acceptance criteria.
+title: "[FEATURE] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: User problem and desired outcome
+    validations:
+      required: true
+  - type: textarea
+    id: constraints
+    attributes:
+      label: Constraints, trust boundary, data and cost implications
+      description: Address zero cost, ChatGPT Go-only reasoning, consent, privacy and authority.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Testable acceptance criteria
+    validations:
+      required: true
+  - type: textarea
+    id: failure
+    attributes:
+      label: Failure modes and safe behavior
+    validations:
+      required: true

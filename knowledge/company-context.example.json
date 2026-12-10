@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "facts": [
+    {
+      "fact_id": "company-name-001",
+      "statement": "The company is Paragonel Technologies Pvt. Ltd.",
+      "classification": "PUBLIC",
+      "source_type": "founder_assertion",
+      "source_ref": "founder-approved-company-profile",
+      "verified_at": "2026-12-10T00:00:00Z",
+      "confidence": "founder_asserted",
+      "approved_for_client": false
+    },
+    {
+      "fact_id": "product-overview-001",
+      "statement": "AcquisitionOS is described by its founder as an AI-native client acquisition operating system.",
+      "classification": "PUBLIC",
+      "source_type": "founder_assertion",
+      "source_ref": "founder-approved-product-profile",
+      "verified_at": "2026-12-10T00:00:00Z",
+      "confidence": "founder_asserted",
+      "approved_for_client": false
+    }
+  ]
+}

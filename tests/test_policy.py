@@ -1,0 +1,63 @@
+import unittest
+from dataclasses import replace
+from datetime import datetime, timedelta, timezone
+
+from quantum_ai.policy import (
+    Delegation, DelegationStatus, GateDecision, MeetingMode,
+    RuntimeReadiness, evaluate_join, may_make_commitment,
+)
+
+
+class PolicyTests(unittest.TestCase):
+    def setUp(self):
+        now = datetime.now(timezone.utc)
+        self.now = now
+        self.delegation = Delegation(
+            delegation_id="delegation-0001",
+            meeting_id="meet-abc",
+            platform="google_meet",
+            mode=MeetingMode.FULL_DELEGATION,
+            issued_at=now - timedelta(minutes=1),
+            expires_at=now + timedelta(minutes=20),
+            founder_principal="founder",
+            authority_profile="discovery-only",
+        )
+        self.ready = RuntimeReadiness(True, True, True, True, True, True, True)
+
+    def test_all_gates_allow_exact_meeting(self):
+        result = evaluate_join(self.delegation, "meet-abc", self.ready, self.now)
+        self.assertEqual(result.decision, GateDecision.ALLOW)
+
+    def test_missing_delegation_blocks(self):
+        result = evaluate_join(None, "meet-abc", self.ready, self.now)
+        self.assertEqual(result.decision, GateDecision.BLOCK)
+
+    def test_wrong_meeting_blocks(self):
+        result = evaluate_join(self.delegation, "other-meeting", self.ready, self.now)
+        self.assertEqual(result.decision, GateDecision.BLOCK)
+
+    def test_expired_delegation_blocks(self):
+        expired = replace(self.delegation, expires_at=self.now - timedelta(seconds=1))
+        result = evaluate_join(expired, "meet-abc", self.ready, self.now)
+        self.assertEqual(result.decision, GateDecision.BLOCK)
+
+    def test_missing_go_authorization_blocks(self):
+        not_authorized = RuntimeReadiness(True, True, True, True, False, True, True)
+        result = evaluate_join(self.delegation, "meet-abc", not_authorized, self.now)
+        self.assertEqual(result.decision, GateDecision.BLOCK)
+        self.assertIn("ChatGPT Go", result.reason)
+
+    def test_consent_withdrawal_blocks(self):
+        withdrawn = RuntimeReadiness(True, True, True, False, True, True, True)
+        result = evaluate_join(self.delegation, "meet-abc", withdrawn, self.now)
+        self.assertEqual(result.decision, GateDecision.BLOCK)
+
+    def test_restricted_commitment_requires_founder_approval(self):
+        result = may_make_commitment("pricing")
+        self.assertEqual(result.decision, GateDecision.BLOCK)
+        approved = may_make_commitment("pricing", explicit_founder_approval=True)
+        self.assertEqual(approved.decision, GateDecision.ALLOW)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "meeting_modes": {
+    "client_discovery": {
+      "allowed": ["introduce_ai_identity", "ask_discovery_questions", "summarize_needs", "explain_approved_public_facts", "record_proposed_next_steps"],
+      "approval_required": ["pricing", "discount", "scope", "delivery_date", "sla", "legal_terms", "refund", "spend", "resource_allocation"]
+    },
+    "candidate_interview": {
+      "allowed": ["ask_job_related_questions", "request_role_relevant_examples", "summarize_evidence"],
+      "approval_required": ["final_hiring_decision", "employment_offer", "compensation_commitment"]
+    },
+    "investor_partner_vendor": {
+      "allowed": ["present_approved_facts", "ask_qualification_questions", "capture_interest_and_open_questions"],
+      "approval_required": ["valuation", "fundraising_terms", "exclusivity", "contract", "pricing", "spend"]
+    }
+  },
+  "never_allowed": ["impersonate_founder", "hide_ai_identity", "record_without_required_consent", "send_follow_up_automatically", "create_or_modify_meetings", "disclose_secrets", "fabricate_company_facts"]
+}

@@ -1,0 +1,128 @@
+"""Local Vexa capture adapter for Google Meet. Capture/transcription only; no speech API."""
+from __future__ import annotations
+
+import ipaddress
+import json
+import urllib.error
+import urllib.parse
+import urllib.request
+from dataclasses import dataclass
+from urllib.parse import urlparse
+
+from .policy import Delegation, RuntimeReadiness, GateDecision, evaluate_join
+from .siwc import SIWCError
+
+VEXA_SERVICE = "quantum-ai-vexa"
+VEXA_ACCOUNT = "local-self-host"
+
+
+class VexaError(RuntimeError):
+    pass
+
+
+@dataclass(frozen=True, slots=True)
+class MeetingRef:
+    platform: str
+    native_meeting_id: str
+
+
+def parse_google_meet_url(url: str) -> MeetingRef:
+    parsed = urlparse(url)
+    if parsed.scheme != "https" or parsed.hostname != "meet.google.com":
+        raise VexaError("Only an HTTPS Google Meet URL is supported by this adapter.")
+    meeting_id = parsed.path.strip("/").split("/")[0]
+    if len(meeting_id) != 12 or meeting_id.count("-") != 2:
+        raise VexaError("Google Meet URL does not contain a valid meeting ID.")
+    if not all(part.isalpha() and part.islower() for part in meeting_id.split("-")):
+        raise VexaError("Google Meet ID format is invalid.")
+    return MeetingRef("google_meet", meeting_id)
+
+
+class VexaClient:
+    def __init__(self, base_url: str, api_key: str, timeout: int = 20):
+        parsed = urlparse(base_url)
+        if parsed.scheme != "http" or not parsed.hostname:
+            raise VexaError("Vexa must use a local HTTP endpoint for this prototype.")
+        host = parsed.hostname
+        if host != "localhost":
+            try:
+                if not ipaddress.ip_address(host).is_loopback:
+                    raise VexaError("Remote Vexa endpoints are disabled by the zero-cost/local-only policy.")
+            except ValueError:
+                raise VexaError("Only localhost or a loopback IP is allowed for Vexa.") from None
+        if not api_key or not api_key.strip():
+            raise VexaError("Local Vexa API key is not configured.")
+        self.base_url = base_url.rstrip("/")
+        self.api_key = api_key
+        self.timeout = timeout
+
+    def _request(self, method: str, path: str, payload: dict | None = None):
+        data = json.dumps(payload).encode("utf-8") if payload is not None else None
+        request = urllib.request.Request(
+            self.base_url + path,
+            data=data,
+            headers={
+                "X-API-Key": self.api_key,
+                "Content-Type": "application/json",
+                "Accept": "application/json",
+            },
+            method=method,
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=self.timeout) as response:
+                body = response.read()
+                return json.loads(body.decode("utf-8")) if body else {}
+        except urllib.error.HTTPError as exc:
+            raise VexaError(f"Local Vexa request failed (HTTP {exc.code}).") from None
+        except Exception as exc:
+            raise VexaError(f"Local Vexa is unavailable ({type(exc).__name__}).") from None
+
+    def join_google_meet(
+        self,
+        delegation: Delegation,
+        readiness: RuntimeReadiness,
+        meeting_url: str,
+    ) -> dict:
+        ref = parse_google_meet_url(meeting_url)
+        gate = evaluate_join(delegation, ref.native_meeting_id, readiness)
+        if gate.decision is GateDecision.BLOCK:
+            raise VexaError("Join blocked by Quantum-AI policy: " + gate.reason)
+        return self._request("POST", "/bots", {
+            "platform": ref.platform,
+            "native_meeting_id": ref.native_meeting_id,
+            "bot_name": "Quantum-AI | Paragonel AI Representative",
+            "language": "en",
+            "task": "Join only this explicitly delegated meeting and provide live speaker-attributed transcription. Identify as an AI representative when permitted. Do not make commitments.",
+            "transcribe_enabled": True,
+            "recording_enabled": False,
+        })
+
+    def get_transcript(self, meeting_id: str) -> dict:
+        if not meeting_id or "/" in meeting_id:
+            raise VexaError("Invalid meeting ID.")
+        return self._request("GET", "/transcripts/google_meet/" + urllib.parse.quote(meeting_id, safe=""))
+
+    def leave_google_meet(self, meeting_id: str) -> dict:
+        if not meeting_id or "/" in meeting_id:
+            raise VexaError("Invalid meeting ID.")
+        return self._request("DELETE", "/bots/google_meet/" + urllib.parse.quote(meeting_id, safe=""))
+
+
+def store_local_vexa_key(api_key: str) -> None:
+    """Store self-hosted Vexa key in the same OS credential vault as SIWC tokens."""
+    import keyring
+    from .siwc import _assert_secure_keyring
+
+    if not api_key.strip():
+        raise ValueError("API key must not be empty.")
+    _assert_secure_keyring()
+    keyring.set_password(VEXA_SERVICE, VEXA_ACCOUNT, api_key)
+
+
+def load_local_vexa_key() -> str:
+    import keyring
+
+    value = keyring.get_password(VEXA_SERVICE, VEXA_ACCOUNT)
+    if not value:
+        raise SIWCError("Local Vexa key is not configured.")
+    return value

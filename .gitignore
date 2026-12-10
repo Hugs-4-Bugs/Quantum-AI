@@ -1,0 +1,21 @@
+# Secrets and local runtime data
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+data/
+recordings/
+transcripts/
+reports/private/
+.venv/
+venv/
+node_modules/
+dist/
+build/
+coverage/
+.DS_Store
+.idea/
+.vscode/
+*.log
