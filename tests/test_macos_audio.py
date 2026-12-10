@@ -18,8 +18,9 @@ class AudioHostTests(unittest.TestCase):
   host=MacOSAudioHost(self.controller); frame=bytes(host.frame_bytes); output=bytearray(host.frame_bytes)
   host._callback(frame,output,host.samples_per_frame,None,None)
   self.assertEqual(bytes(output),frame)
-  self.assertEqual(len(host.read_clean_microphone_frame(timeout=.01)),host.samples_per_frame)
-  self.assertTrue(all(sample==0.0 for sample in host.read_clean_microphone_frame(timeout=.01)))
+  cleaned=host.read_clean_microphone_frame(timeout=.01)
+  self.assertEqual(len(cleaned),host.samples_per_frame)
+  self.assertTrue(all(sample==0.0 for sample in cleaned))
  def test_tts_rejects_invalid_text(self):
   tts=MacOSSayTTS()
   with self.assertRaises(MacOSAudioError): tts.synthesize("")
