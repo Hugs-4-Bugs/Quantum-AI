@@ -33,5 +33,23 @@ Every stage is separately testable. Critical failures fail closed.
 
 The repository includes an experimental local OAuth client and text-only Responses adapter. After installing the project, use `quantum-ai auth login` to start OpenAI's official Sign in with ChatGPT OSS flow. This has not yet been tested with the founder's Go account. Do not run it until reviewing `docs/integrations/CHATGPT_PLAN_USAGE.md`. It requests explicit plan-use permission and stores credentials in the OS credential store.
 
+
+## Local foundation test (no meeting connection)
+
+Requirements: Python 3.11 or newer. These commands install only the project's declared Python dependencies; they do not install Docker, Vexa, a speech engine, a model, or any paid service.
+
+```bash
+git clone https://github.com/Hugs-4-Bugs/Quantum-AI.git
+cd Quantum-AI
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -e .
+PYTHONPATH=src python -m unittest discover -s tests -v
+quantum-ai --help
+```
+
+This validates the deterministic foundation only. It does not join a meeting, authorize ChatGPT Go inference, capture audio, transcribe, speak, control the Google Meet lobby, or create DOCX/PDF reports. Do not run `quantum-ai auth login` for client-meeting use until the SIWC terms and Go-plan eligibility blockers in `docs/integrations/CHATGPT_PLAN_USAGE.md` are resolved in writing.
+
 ## Release rule
 No client deployment until all critical quality gates pass on the exact deployed configuration and the founder explicitly approves the pilot.
