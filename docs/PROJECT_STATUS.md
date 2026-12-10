@@ -18,11 +18,18 @@ Overall status: FOUNDATION + CONSENTED EVIDENCE INGESTION IMPLEMENTED. Not clien
 | Vexa REST transcript bridge | IMPLEMENTED / CI-PASSED (PR #15, run #132) | `vexa_transcript.py` validates meeting identity and documented segment shape, ingests completed segments only, anchors relative offsets to aware meeting start, deduplicates snapshots, labels diarization unverified; live service unverified |
 | Local macOS duplex audio host | IMPLEMENTED / UNIT-TESTS ADDED; HARDWARE UNVERIFIED | Existing `macos_audio.py` host connects synchronized mic/far-end PCM frames to AEC/VAD and bounded speaker queue; explicit start/stop; no live hardware test |
 | Natural conversational reasoning | BLOCKED | No compliant inference authorization for client-triggered speech |
-| Local macOS TTS | IMPLEMENTED / UNIT-TESTS ADDED; MAC UNVERIFIED | Existing `MacOSSayTTS` uses built-in `say` + `afconvert`; explicit local playback helper added; no model/API |\n| TTS injection into Google Meet | NOT IMPLEMENTED / MANUAL ROUTE REQUIRED | Requires a configured virtual loopback device and verified Meet microphone selection; no direct Meet media injection API |\n| Live speaker diarization | NOT IMPLEMENTED | Mixed-channel audio cannot reliably identify speakers; source-separated/validated diarization remains required |
-| Acoustic VAD / NLMS echo primitives | IMPLEMENTED / UNIT-TESTED | `acoustics.py`: PCM16LE frame validation, adaptive RMS VAD with hangover, NLMS echo cancellation with double-talk guard |\n| Frame-level duplex barge-in controller | IMPLEMENTED / UNIT-TESTED IN PR | `audio_duplex.py` and existing `MacOSAudioHost` compose synchronized mic/far-end frames, AEC -> VAD, bounded playback queue flush on speech-start; physical device and loopback validation pending |\n| Full-duplex barge-in | NOT IMPLEMENTED / UNVERIFIED | VAD event primitives exist; no TTS stream or real-time media cancellation route |
-| Founder presence identity monitor | IMPLEMENTED / UNIT-TESTED | `founder_presence.py` matches exact signed-in Google user resource ID and active participant state with consecutive-sample debounce |\n| Google Meet read-only participant API | IMPLEMENTED / UNIT-TESTED IN PR | `google_meet_participants.py` performs bounded HTTPS pagination using an injected Google OAuth token provider and feeds the identity monitor; no OAuth/token lifecycle or live account verification |
+| Local macOS TTS | IMPLEMENTED / UNIT-TESTS ADDED; MAC UNVERIFIED | Existing `MacOSSayTTS` uses built-in `say` + `afconvert`; explicit local playback helper added; no model/API |
+| TTS injection into Google Meet | NOT IMPLEMENTED / MANUAL ROUTE REQUIRED | Requires a configured virtual loopback device and verified Meet microphone selection; no direct Meet media injection API |
+| Live speaker diarization | NOT IMPLEMENTED | Mixed-channel audio cannot reliably identify speakers; source-separated/validated diarization remains required |
+| Acoustic VAD / NLMS echo primitives | IMPLEMENTED / UNIT-TESTED | `acoustics.py`: PCM16LE frame validation, adaptive RMS VAD with hangover, NLMS echo cancellation with double-talk guard |
+| Frame-level duplex barge-in controller | IMPLEMENTED / UNIT-TESTED IN PR | `audio_duplex.py` and existing `MacOSAudioHost` compose synchronized mic/far-end frames, AEC -> VAD, bounded playback queue flush on speech-start; physical device and loopback validation pending |
+| Full-duplex barge-in | NOT IMPLEMENTED / UNVERIFIED | VAD event primitives exist; no TTS stream or real-time media cancellation route |
+| Founder presence identity monitor | IMPLEMENTED / UNIT-TESTED | `founder_presence.py` matches exact signed-in Google user resource ID and active participant state with consecutive-sample debounce |
+| Google Meet read-only participant API | IMPLEMENTED / UNIT-TESTED IN PR | `google_meet_participants.py` performs bounded HTTPS pagination using an injected Google OAuth token provider and feeds the identity monitor; no OAuth/token lifecycle or live account verification |
 | Evidence-backed report export | IMPLEMENTED / UNIT-TESTED | DOCX/PDF from validated JSON; automatic live transcript-to-report not integrated |
-| Meeting capture supervisor | IMPLEMENTED / UNIT-TESTED IN PR | `meeting_supervisor.py` gates join on runtime consent, explicitly polls Vexa, stops remote bot, fail-closes/purges on errors, retains evidence only on normal stop and builds founder report draft |\n| Evidence-to-report draft builder | IMPLEMENTED / UNIT-TESTED | `evidence_report.py` preserves transcript lines, timestamps, explicit speaker labels and evidence refs; no semantic claims are invented; active consent required |\n| Supervisor-to-DOCX/PDF export | IMPLEMENTED / UNIT-TESTED IN PR | Founder-invoked `export_founder_report` builds report from stopped consented capture and passes it to private atomic exporter; never sends/shares report |
+| Meeting capture supervisor | IMPLEMENTED / UNIT-TESTED IN PR | `meeting_supervisor.py` gates join on runtime consent, explicitly polls Vexa, stops remote bot, fail-closes/purges on errors, retains evidence only on normal stop and builds founder report draft |
+| Evidence-to-report draft builder | IMPLEMENTED / UNIT-TESTED | `evidence_report.py` preserves transcript lines, timestamps, explicit speaker labels and evidence refs; no semantic claims are invented; active consent required |
+| Supervisor-to-DOCX/PDF export | IMPLEMENTED / UNIT-TESTED IN PR | Founder-invoked `export_founder_report` builds report from stopped consented capture and passes it to private atomic exporter; never sends/shares report |
 | Client deployment | BLOCKED | Critical integration and end-to-end gates not passed |
 
 ## Founder constraints
@@ -38,7 +45,13 @@ Overall status: FOUNDATION + CONSENTED EVIDENCE INGESTION IMPLEMENTED. Not clien
 ## Durable project memory
 Authoritative sources: AGENTS.md, PRODUCT_REQUIREMENTS.md, SYSTEM_ARCHITECTURE.md, CONTEXT_AND_MEMORY.md, DECISION_LOG.md, ADRs, and REPRESENTATIVE_OPERATING_PLAYBOOK.md. Update these after every material decision.
 
-## Latest implementation batch — PR pending\n- Added `evidence_report.build_report_draft`: consent-gated, evidence-linked, deterministic draft generation from in-memory transcript segments. It intentionally does not infer decisions or commitments.\n- Added unit tests for evidence references, no-inference behavior, consent withdrawal and timestamp validation.\n- Added `docs/REPORT_PIPELINE.md`.\n- This remains disconnected from Vexa/live meeting capture and does not make reports automatic.\n\n## Next sequence
+## Latest implementation batch — PR pending
+- Added `evidence_report.build_report_draft`: consent-gated, evidence-linked, deterministic draft generation from in-memory transcript segments. It intentionally does not infer decisions or commitments.
+- Added unit tests for evidence references, no-inference behavior, consent withdrawal and timestamp validation.
+- Added `docs/REPORT_PIPELINE.md`.
+- This remains disconnected from Vexa/live meeting capture and does not make reports automatic.
+
+## Next sequence
 1. Founder pulls PR #12 merge and runs the complete local suite.
 2. Pin and validate a zero-cost, local-only transcription path; do not install containers or large dependencies until fresh disk/RAM/daemon check and explicit approval.
 3. Build a Vexa adapter only against an observed/pinned transcript contract; test join, leave, reconnect and consent stop.
