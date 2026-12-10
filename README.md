@@ -57,11 +57,7 @@ quantum-ai report export --input examples/meeting-report.example.json --format p
 
 The example is synthetic. DOCX/PDF export is local-only and never overwrites an existing file.
 
-```bash
-quantum-ai --help
-```
-
-This validates the deterministic foundation only. It does not join a meeting, authorize ChatGPT Go inference, capture audio, transcribe, speak, control the Google Meet lobby, or create DOCX/PDF reports. Do not run `quantum-ai auth login` for client-meeting use until the SIWC terms and Go-plan eligibility blockers in `docs/integrations/CHATGPT_PLAN_USAGE.md` are resolved in writing.
+This validates the deterministic foundation only. It does not join a meeting, authorize ChatGPT Go inference, capture audio, transcribe, speak, control the Google Meet lobby, or generate reports from live meeting content. Do not run `quantum-ai auth login` for client-meeting use until the SIWC terms and Go-plan eligibility blockers in `docs/integrations/CHATGPT_PLAN_USAGE.md` are resolved in writing.
 
 ## Release rule
 No client deployment until all critical quality gates pass on the exact deployed configuration and the founder explicitly approves the pilot.
