@@ -29,6 +29,30 @@ class MailIntelligenceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             client.fetch_recent("contact@prabhat.online", "u", "p", since="10-Dec-2026", limit=1000)
 
+    def test_imap_uses_examine_and_body_peek_only(self):
+        from email.message import EmailMessage
+        import email.policy
+        message = EmailMessage()
+        message["From"] = "client@example.com"
+        message["Subject"] = "Project requirements"
+        message.set_content("Please share the proposal timeline.")
+        raw = message.as_bytes(policy=email.policy.default)
+        fake = Mock()
+        fake.login.return_value = ("OK", [])
+        fake.examine.return_value = ("OK", [b"1"])
+        fake.uid.side_effect = [("OK", [b"1"]), ("OK", [(b"1 (BODY[])", raw)])]
+        fake.logout.return_value = ("BYE", [])
+        connector = Mock(return_value=fake)
+        client = HostingerReadOnlyMailbox(connector=connector)
+        rows = client.fetch_recent("contact@prabhat.online", "mailbox", "secret",
+                                   since="10-Dec-2026", limit=5)
+        self.assertEqual(len(rows), 1)
+        fake.examine.assert_called_once_with("INBOX")
+        fake.uid.assert_any_call("FETCH", b"1", "(BODY.PEEK[])")
+        commands = [str(call.args[0]).upper() for call in fake.method_calls]
+        self.assertFalse(any(command in {"STORE", "COPY", "MOVE", "DELETE", "APPEND", "EXPUNGE"}
+                             for command in commands))
+
     def test_credentials_required_before_connection(self):
         connector = Mock()
         client = HostingerReadOnlyMailbox(connector=connector)
