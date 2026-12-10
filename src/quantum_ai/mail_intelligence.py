@@ -115,8 +115,13 @@ def _extract_attachment(filename: str, content_type: str, payload: bytes) -> tup
             return "", "unreadable_pdf"
     if suffix == "docx":
         try:
-            from docx import Document
             import io
+            import zipfile
+            with zipfile.ZipFile(io.BytesIO(payload)) as archive:
+                members = archive.infolist()
+                if len(members) > 500 or sum(item.file_size for item in members) > 15 * 1024 * 1024:
+                    return "", "skipped_expanded_size_limit"
+            from docx import Document
             document = Document(io.BytesIO(payload))
             text = "\n".join(p.text for p in document.paragraphs)
             return text[:MAX_TEXT_CHARS], "extracted_docx"
