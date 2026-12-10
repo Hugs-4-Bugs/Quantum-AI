@@ -1,6 +1,6 @@
 import unittest
 from datetime import datetime, timezone
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from quantum_ai.evidence_pipeline import MeetingEvidencePipeline
 from quantum_ai.meeting_runtime import MeetingRuntime, ConsentState
@@ -39,6 +39,22 @@ class SupervisorTests(unittest.TestCase):
             meeting_title="Discovery",ended_at=self.now,ai_disclosure="AI disclosed.")
         self.assertIn("Hi",report.summary[0])
         self.assertEqual(report.decisions,())
+
+
+    def test_export_founder_report_connects_live_evidence_to_exporter(self):
+        self.supervisor.start(self.delegation,self.readiness)
+        self.supervisor.poll_once()
+        self.supervisor.stop()
+        with patch("quantum_ai.meeting_supervisor.export_report", return_value="private-report.pdf") as exporter:
+            result = self.supervisor.export_founder_report(
+                meeting_title="Discovery", ended_at=self.now,
+                ai_disclosure="AI disclosed.", output_path="/private/report.pdf",
+                file_format="pdf",
+            )
+        self.assertEqual(result, "private-report.pdf")
+        report = exporter.call_args.args[0]
+        self.assertIn("Hi", report.summary[0])
+        self.assertEqual(exporter.call_args.args[1:], ("/private/report.pdf", "pdf"))
 
     def test_requires_consent_before_join(self):
         runtime=MeetingRuntime("no-consent")

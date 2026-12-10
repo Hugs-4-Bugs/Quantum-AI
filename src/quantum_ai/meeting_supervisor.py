@@ -12,6 +12,7 @@ from .evidence_report import build_report_draft
 from .meeting_runtime import MeetingRuntime, SessionState, ConsentState
 from .policy import Delegation, RuntimeReadiness
 from .report import MeetingReport
+from .report_export import export_report
 from .vexa import VexaClient, VexaError, parse_google_meet_url
 from .vexa_transcript import VexaTranscriptBridge, VexaTranscriptError
 
@@ -111,6 +112,20 @@ class MeetingCaptureSupervisor:
             started_at=self.meeting_started_at, ended_at=ended_at,
             ai_disclosure=ai_disclosure,
         )
+
+    def export_founder_report(
+        self, *, meeting_title: str, ended_at: datetime, ai_disclosure: str,
+        output_path: str, file_format: str,
+    ):
+        """Build and export a private report from stopped, consented live evidence.
+
+        This is founder-invoked only. It never sends or shares the report.
+        """
+        report = self.build_founder_report_draft(
+            meeting_title=meeting_title, ended_at=ended_at,
+            ai_disclosure=ai_disclosure,
+        )
+        return export_report(report, output_path, file_format)
 
     def _abort(self) -> None:
         self._stopped = True
