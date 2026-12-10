@@ -1,7 +1,7 @@
 import unittest
 from urllib.parse import parse_qs, urlparse
 
-from quantum_ai.siwc import build_authorization_url, REQUIRED_SCOPE
+from quantum_ai.siwc import build_authorization_url, parse_callback_query, REQUIRED_SCOPE, SIWCError
 
 
 class SIWCTests(unittest.TestCase):
@@ -32,6 +32,31 @@ class SIWCTests(unittest.TestCase):
         params = parse_qs(urlparse(url).query)
         self.assertEqual(params["client_id"], ["oaiapp_test-issued-id"])
         self.assertNotIn("agent_name_hint", params)
+
+    def test_callback_accepts_expected_state_and_granted_scope(self):
+        callback = parse_callback_query(
+            "code=one-time-code&state=state-test&client_id=oaiapp_test&scope=openid+chatgpt.tokens.use.direct",
+            "state-test",
+        )
+        self.assertEqual(callback["code"], "one-time-code")
+        self.assertEqual(callback["client_id"], "oaiapp_test")
+        self.assertIn(REQUIRED_SCOPE, callback["scope"].split())
+
+    def test_callback_rejects_duplicate_state(self):
+        with self.assertRaises(SIWCError):
+            parse_callback_query("state=state-test&state=attacker&code=abc", "state-test")
+
+    def test_callback_rejects_state_mismatch(self):
+        with self.assertRaises(SIWCError):
+            parse_callback_query("state=attacker&code=abc", "state-test")
+
+    def test_callback_rejects_unexpected_parameters(self):
+        with self.assertRaises(SIWCError):
+            parse_callback_query("state=state-test&code=abc&access_token=secret", "state-test")
+
+    def test_callback_rejects_malformed_query(self):
+        with self.assertRaises(SIWCError):
+            parse_callback_query("state=state-test&broken", "state-test")
 
 
 if __name__ == "__main__":
