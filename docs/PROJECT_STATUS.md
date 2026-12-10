@@ -2,7 +2,7 @@
 
 Last updated: 2026-12-10
 
-Overall status: FOUNDATION + CONSENTED EVIDENCE INGESTION IN PROGRESS. Not client-ready.
+Overall status: FOUNDATION + CONSENTED EVIDENCE INGESTION IMPLEMENTED. Not client-ready.
 
 ## Capability ledger
 | Capability | Status | Evidence / blocker |
@@ -14,7 +14,7 @@ Overall status: FOUNDATION + CONSENTED EVIDENCE INGESTION IN PROGRESS. Not clien
 | Meeting lifecycle, disclosure, consent, withdrawal, handover, commitment gate | IMPLEMENTED / UNIT-TESTED | meeting_runtime.py |
 | Lobby admission and participant-side verification | POLICY IMPLEMENTED / UNIT-TESTED | No live Meet lobby UI integration |
 | Google Meet join/leave adapter | IMPLEMENTED / UNVERIFIED | Local Vexa adapter; service not installed or live-tested |
-| Transcript evidence ingestion | IMPLEMENTED / UNIT-TESTED PENDING CI | evidence_pipeline.py; normalized final segments, consent gate, dedupe, explicit speaker mapping, timestamps, bounded in-memory evidence, withdrawal purge |
+| Transcript evidence ingestion | IMPLEMENTED / CI-TESTED | PR #12, run #126; normalized final segments, consent gate, dedupe, explicit speaker mapping, timestamps, bounded in-memory evidence, withdrawal purge |
 | Vexa transcript schema integration | NOT IMPLEMENTED | No pinned live service/schema validation |
 | Live audio capture and speaker diarization | NOT IMPLEMENTED / UNVERIFIED | Requires platform/media integration and consented test |
 | Natural conversational reasoning | BLOCKED | No compliant inference authorization for client-triggered speech |
@@ -39,12 +39,11 @@ Overall status: FOUNDATION + CONSENTED EVIDENCE INGESTION IN PROGRESS. Not clien
 Authoritative sources: AGENTS.md, PRODUCT_REQUIREMENTS.md, SYSTEM_ARCHITECTURE.md, CONTEXT_AND_MEMORY.md, DECISION_LOG.md, ADRs, and REPRESENTATIVE_OPERATING_PLAYBOOK.md. Update these after every material decision.
 
 ## Next sequence
-1. Merge evidence-ingestion batch only after CI and review.
-2. Verify local test suite on founder Mac.
-3. Pin and validate a zero-cost, local-only transcription path; do not install containers or large dependencies until fresh disk/RAM/daemon check and explicit approval.
-4. Build a Vexa adapter only against an observed/pinned transcript contract; test join, leave, reconnect and consent stop.
-5. Resolve written OpenAI authorization before any client-triggered SIWC inference.
-6. Evaluate lawful, zero-cost speech output; otherwise keep speech disabled.
-7. Implement founder presence only using explicit, reliable platform identity signals; no voiceprint guessing.
-8. End-to-end test in a founder-controlled meeting with consenting test participants.
-9. Client pilot only after all gates pass and founder signs off.
+1. Founder pulls PR #12 merge and runs the complete local suite.
+2. Pin and validate a zero-cost, local-only transcription path; do not install containers or large dependencies until fresh disk/RAM/daemon check and explicit approval.
+3. Build a Vexa adapter only against an observed/pinned transcript contract; test join, leave, reconnect and consent stop.
+4. Resolve written OpenAI authorization before any client-triggered SIWC inference.
+5. Evaluate lawful, zero-cost speech output; otherwise keep speech disabled.
+6. Implement founder presence only using explicit, reliable platform identity signals; no voiceprint guessing.
+7. End-to-end test in a founder-controlled meeting with consenting test participants.
+8. Client pilot only after all gates pass and founder signs off.
