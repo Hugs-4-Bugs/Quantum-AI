@@ -1,0 +1,105 @@
+"""Deterministic safety and authority policy. No LLM output can override this module."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from enum import StrEnum
+
+
+class MeetingMode(StrEnum):
+    FULL_DELEGATION = "full_delegation"
+    LATE_ARRIVAL_COVER = "late_arrival_cover"
+    NOTES_ONLY = "notes_only"
+
+
+class DelegationStatus(StrEnum):
+    ACTIVE = "active"
+    REVOKED = "revoked"
+    EXPIRED = "expired"
+    CONSUMED = "consumed"
+
+
+class GateDecision(StrEnum):
+    ALLOW = "allow"
+    BLOCK = "block"
+
+
+@dataclass(frozen=True, slots=True)
+class Delegation:
+    delegation_id: str
+    meeting_id: str
+    platform: str
+    mode: MeetingMode
+    issued_at: datetime
+    expires_at: datetime
+    founder_principal: str
+    authority_profile: str
+    status: DelegationStatus = DelegationStatus.ACTIVE
+
+
+@dataclass(frozen=True, slots=True)
+class RuntimeReadiness:
+    platform_supported: bool
+    ai_disclosure_delivered: bool
+    consent_granted: bool
+    consent_not_withdrawn: bool
+    go_inference_authorized: bool
+    media_routes_approved: bool
+    cost_within_limit: bool
+
+
+@dataclass(frozen=True, slots=True)
+class PolicyResult:
+    decision: GateDecision
+    reason: str
+
+
+def evaluate_join(
+    delegation: Delegation | None,
+    requested_meeting_id: str,
+    readiness: RuntimeReadiness,
+    now: datetime | None = None,
+) -> PolicyResult:
+    """Fail closed. Join permission is never inferred from model-generated text."""
+    now = now or datetime.now(timezone.utc)
+    if delegation is None:
+        return PolicyResult(GateDecision.BLOCK, "explicit delegation is required")
+    if delegation.status is not DelegationStatus.ACTIVE:
+        return PolicyResult(GateDecision.BLOCK, f"delegation is {delegation.status.value}")
+    if now.tzinfo is None or delegation.expires_at.tzinfo is None:
+        return PolicyResult(GateDecision.BLOCK, "timezone-aware timestamps are required")
+    if now >= delegation.expires_at:
+        return PolicyResult(GateDecision.BLOCK, "delegation has expired")
+    if requested_meeting_id != delegation.meeting_id:
+        return PolicyResult(GateDecision.BLOCK, "meeting does not match delegated meeting")
+    if delegation.mode is MeetingMode.NOTES_ONLY:
+        return PolicyResult(GateDecision.BLOCK, "notes-only delegation cannot join or speak")
+    required = {
+        "platform support": readiness.platform_supported,
+        "AI disclosure": readiness.ai_disclosure_delivered,
+        "participant consent": readiness.consent_granted,
+        "consent remains active": readiness.consent_not_withdrawn,
+        "authorized ChatGPT Go inference": readiness.go_inference_authorized,
+        "approved media routes": readiness.media_routes_approved,
+        "zero-cost policy": readiness.cost_within_limit,
+    }
+    missing = [name for name, ok in required.items() if not ok]
+    if missing:
+        return PolicyResult(GateDecision.BLOCK, "readiness gate failed: " + ", ".join(missing))
+    return PolicyResult(GateDecision.ALLOW, "delegation and all readiness gates passed")
+
+
+def may_make_commitment(
+    commitment_type: str,
+    explicit_founder_approval: bool = False,
+) -> PolicyResult:
+    """High-impact commitments require a separately recorded founder approval."""
+    restricted = {
+        "pricing", "discount", "scope", "delivery_date", "sla", "legal_terms",
+        "refund", "hiring_decision", "offer", "spend", "resource_allocation",
+    }
+    if commitment_type not in restricted:
+        return PolicyResult(GateDecision.ALLOW, "within ordinary discovery authority")
+    if explicit_founder_approval:
+        return PolicyResult(GateDecision.ALLOW, "explicit founder approval supplied")
+    return PolicyResult(GateDecision.BLOCK, f"{commitment_type} requires founder approval")
