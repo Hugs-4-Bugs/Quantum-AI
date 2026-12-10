@@ -22,12 +22,12 @@ Overall status: deterministic foundation and consented capture/report path imple
 | Local macOS duplex audio host | IMPLEMENTED / UNIT-TESTED; HARDWARE UNVERIFIED | Optional PortAudio adapter; physical device, permission, clock alignment and acoustic behavior need Mac testing |
 | Offline macOS TTS | IMPLEMENTED / UNIT-TESTED; MAC UNVERIFIED | Built-in say and afconvert; no paid API/model |
 | Local full-duplex/barge-in path | IMPLEMENTED / UNIT-TESTED; HARDWARE UNVERIFIED | AEC -> VAD -> queued TTS cancellation; real acoustic quality and latency unverified |
-| Google Meet speech injection | NOT IMPLEMENTED | Requires verified virtual loopback route and Meet input selection; local speaker playback alone is not injection |
-| Speaker diarization | NOT IMPLEMENTED / UNVERIFIED | Vexa speaker labels are unverified attribution; mixed mic cannot establish identity |
-| Natural conversational reasoning and participant-facing speech | BLOCKED / FAIL-CLOSED | Runtime rejects speech enablement; requires written provider authorization and approved inference integration |
+| Google Meet speech injection | PARTIAL / MANUAL ROUTE REQUIRED | Existing duplex host can output TTS; this branch adds a virtual loopback candidate check. Actual Meet injection remains a Mac + Meet manual acceptance test |
+| Speaker attribution | PARTIAL / LIVE DIARIZATION UNVERIFIED | Vexa speaker IDs remain unverified clusters; this branch adds an explicit founder/platform-confirmed identity registry. No identity is inferred from display names |
+| Natural conversational reasoning and participant-facing speech | BLOCKED / FAIL-CLOSED | SIWC terms prohibit another user's activity from triggering requests to the founder's account; participant-triggered inference cannot be enabled under this plan-use route. Keep speech disabled |
 | Evidence-backed founder report draft | IMPLEMENTED / UNIT-TESTED | Transcript preserved with evidence refs; no unsupported semantic extraction |
 | DOCX/PDF report export | IMPLEMENTED / UNIT-TESTED | Founder-only, private atomic export; automatic sending disabled |
-| Append-only audit persistence | IMPLEMENTED / UNIT-TESTS ADDED | Local hash-chained JSONL ledger; detects tampering but is not remote immutable storage |
+| Hostinger Mail intelligence | IMPLEMENTED / MOCK-TEST PENDING; LIVE CONFIG REQUIRED | Read-only IMAPS EXAMINE + BODY.PEEK adapter, bounded local attachment extraction and founder-reviewed metadata brief; live mailbox login remains manual |\n| Append-only audit persistence | IMPLEMENTED / UNIT-TESTS ADDED | Local hash-chained JSONL ledger; detects tampering but is not remote immutable storage |
 | Client deployment | BLOCKED | Live service, platform, audio, policy and end-to-end acceptance gates remain |
 
 ## Founder constraints
@@ -50,3 +50,11 @@ Overall status: deterministic foundation and consented capture/report path imple
 5. Obtain written OpenAI clarification and confirm Go eligibility before any participant-triggered inference. Until then, conversational response and speech remain disabled.
 6. Verify speaker attribution with a supported, validated diarization source; never treat a display label as identity.
 7. Run complete founder-controlled end-to-end acceptance tests and approve client pilot explicitly.
+
+
+## Latest implementation branch: feat/hostinger-mail-readonly-speaker-attribution
+
+- Hostinger IMAPS adapter and CLI are implemented in code on this branch; automated tests are added but have not yet been executed in a local checkout.
+- Speaker identity registry requires explicit founder live confirmation or an authenticated platform participant resource; Vexa diarization clusters alone remain unverified.
+- Audio route-check validates device availability and duplex channel presence only. It does not prove Meet receives speech.
+- Conversational inference stays disabled. Current SIWC terms state that another user's activity must not trigger requests to the authenticated user's account. Do not treat a plan-usage scope or Go subscription as permission for participant-triggered responses.
