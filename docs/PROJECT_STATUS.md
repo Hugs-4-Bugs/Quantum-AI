@@ -45,7 +45,7 @@ Overall status: FOUNDATION IN PROGRESS. Meeting runtime is not implemented. Not 
 Previously reported: Apple M1 MacBook Air, 8 GB RAM, macOS 26.5.2, limited free disk; Docker daemon was not running. Never assume these remain current. Never delete or modify local model files/caches.
 
 ## Active sequence
-1. Foundation docs, deterministic policy/state machine, audit/report core, context-pack loader, SIWC OAuth/text adapter, and Google Meet Vexa adapter implemented. CI passes on tested revisions; final CLI revision CI pending.
+1. Foundation docs, deterministic policy/state machine, audit/report core, context-pack loader, SIWC OAuth/text adapter, and Google Meet Vexa adapter implemented. CI passes on tested revisions; latest PR head CI passed.
 2. Implement local SIWC OSS OAuth/PKCE client and test actual Go account eligibility; no inference until explicit scope is granted.
 3. Evaluate Vexa v0.12.28 as capture-only; no install until local resource and STT egress review.
 4. Implement scoped context-pack loader, source provenance and local credential store.
