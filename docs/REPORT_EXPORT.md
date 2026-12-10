@@ -27,4 +27,4 @@ Optional fields: `participants`, `summary`, `decisions`, `action_items`, `risks`
 
 Timestamps must be ISO-8601 with an explicit timezone. Decision items require `source_ref` and `statement`, with optional `confidence`. Action items require `description`, with optional `owner`, `due_date`, and `status`. Unknown fields are rejected; the exporter never interprets input text as instructions.
 
-See `examples/meeting-report.example.json` for a synthetic fixture. Reports are marked founder-only; review and redact before sharing. Export does not prove that the underlying meeting transcript, consent, decisions, or commitments are accurate.
+See `examples/meeting-report.example.json` for a synthetic fixture. Reports are marked founder-only; review and redact before sharing. Export does not prove that the underlying meeting transcript, consent, decisions, or commitments are accurate. The exporter does not invent missing evidence, infer action owners, or turn tentative discussion into a confirmed decision.
