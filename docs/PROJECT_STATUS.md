@@ -12,12 +12,12 @@ Overall status: FOUNDATION IN PROGRESS. Meeting runtime is not implemented. Not 
 | Security/privacy threat model | DOCUMENTED | security/SECURITY_AND_PRIVACY.md |
 | Agent/developer operating contract | DOCUMENTED | AGENTS.md |
 | Delegation and authority policy | DOCUMENTED | PRD/security docs |
-| ChatGPT Go plan-usage authorization | BLOCKED / UNVERIFIED | SIWC OSS flow documented; Go eligibility requires actual account consent and inference test; audio input is unsupported |
-| Meeting join/leave | NOT IMPLEMENTED | No adapter exists |
-| Live audio capture/transcription | NOT IMPLEMENTED | No media pipeline |
+| SIWC OAuth + text reasoning client | IMPLEMENTED / TESTING | Local PKCE login, dynamic client registration, ID-token validation, Keychain-backed credential store, refresh and Responses stream; account entitlement not tested |\n| ChatGPT Go plan-usage authorization | BLOCKED / UNVERIFIED | OSS guide vs commercial Help Center plan eligibility ambiguity; actual founder account consent/inference test required |
+| Meeting join/leave | NOT IMPLEMENTED | Vexa v0.12.28 candidate only; no runtime adapter |
+| Live audio capture/transcription | NOT IMPLEMENTED | Vexa candidate reviewed; not installed; local STT not configured |
 | Speaker attribution | NOT IMPLEMENTED | Requires platform/audio tests |
-| Go-powered live reasoning loop | NOT IMPLEMENTED | No authorized inference transport |
-| Speech output | NOT IMPLEMENTED | No permitted tested speech bridge |
+| Go-powered live reasoning loop | IMPLEMENTED / UNVERIFIED | Text-only SIWC adapter; not yet authorized/tested with founder's Go account; SIWC preview excludes audio/video input |
+| Speech output | BLOCKED | Vexa stable open-core does not ship /speak; no full-duplex audio injection path proven |
 | Barge-in, echo and turn-taking | NOT IMPLEMENTED | Requires full-duplex tests |
 | Founder handover | SPECIFIED | Runtime controller absent |
 | Meeting report | SPECIFIED | No transcript/report pipeline |
@@ -45,7 +45,7 @@ Overall status: FOUNDATION IN PROGRESS. Meeting runtime is not implemented. Not 
 Previously reported: Apple M1 MacBook Air, 8 GB RAM, macOS 26.5.2, limited free disk; Docker daemon was not running. Never assume these remain current. Never delete or modify local model files/caches.
 
 ## Active sequence
-1. Foundation docs and deterministic core implemented; GitHub Actions validation passed on initial PR revision.
+1. Foundation docs and deterministic core implemented; CI passed on foundation revision. SIWC code added; latest PR CI is running.
 2. Implement local SIWC OSS OAuth/PKCE client and test actual Go account eligibility; no inference until explicit scope is granted.
 3. Evaluate Vexa v0.12.28 as capture-only; no install until local resource and STT egress review.
 4. Implement scoped context-pack loader, source provenance and local credential store.
