@@ -47,7 +47,8 @@ python -m pip install -e '.[mail]'
 
 ```bash
 quantum-ai mail status
-quantum-ai mail brief --since 01-Dec-2026 --limit 25 --meeting-title "Client discovery"
+quantum-ai mail brief --since 01-Dec-2026 --limit 25 --meeting-title "Client discovery" --query "client company"
+quantum-ai mail brief --since 01-Dec-2026 --limit 25 --meeting-title "Client discovery" --query "client company" --include-excerpts
 ```
 
 The CLI must not print message bodies or attachment contents by default. Review
@@ -57,6 +58,10 @@ specific meeting. Remove the shell variables when finished with `unset`.
 ## Current boundary
 
 This adapter is read-only mailbox retrieval and local deterministic context
-extraction. It does not send email, infer hiring decisions, score candidates, or
-automatically disclose personal data in a client meeting. Founder review is
-mandatory before any email-derived information is included in a meeting brief.
+extraction. Query filtering uses literal token overlap; highlights use simple
+extractive rules, and resume signals list detected skill terms and experience
+phrases. They are not AI conclusions, candidate scores, or verified qualifications.
+Excerpts are printed only when `--include-excerpts` is explicitly supplied.
+It does not send email, infer hiring decisions, rank candidates, or automatically
+disclose personal data in a client meeting. Founder review is mandatory before
+any email-derived information is included in a meeting brief.
