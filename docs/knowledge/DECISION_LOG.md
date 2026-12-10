@@ -7,3 +7,6 @@
 | 2026-12-10 | ADR-0003 | Explicit one-meeting delegation + consent — ACCEPTED | Founder selects one existing meeting; transparency required | No calendar-wide attendance or covert capture |
 | 2026-12-10 | ADR-0004 | Versioned source-backed context — ACCEPTED | Chat context is transient; source of truth must be in repo | Every material change updates docs/ADR/status |
 | 2026-12-10 | ADR-0005 | ₹0 spend and local-test-only — ACCEPTED | No budget for paid infrastructure | No paid service or auto-charge; uptime limited |
+
+| 2026-12-10 | ADR-0006 | SIWC OSS flow selected, Go plan entitlement unverified — ACCEPTED / BLOCKED | Official OpenAI OSS guide supports local OAuth plan usage, but Go eligibility must be proven for this app/account; audio/video input is unsupported | Text-only inference adapter; explicit user authorization and separate transcription required |
+| 2026-12-10 | ADR-0007 | Vexa v0.12.28 capture-only candidate — ACCEPTED | Stable release has meeting capture/transcript; open-core README says speak/control endpoints return 404; v0.13.1 is alpha | No speech claims; no install until resource review |
