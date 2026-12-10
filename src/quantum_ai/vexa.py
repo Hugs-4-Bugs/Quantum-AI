@@ -6,7 +6,6 @@ import json
 import urllib.error
 import urllib.parse
 import urllib.request
-from urllib.parse import urlparse
 from dataclasses import dataclass
 from urllib.parse import urlparse
 
