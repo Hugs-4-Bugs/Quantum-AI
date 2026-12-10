@@ -61,7 +61,6 @@ class MeetingRuntime:
             raise ValueError("meeting_id is required")
         self.meeting_id = meeting_id
         self._now = now or (lambda: datetime.now(timezone.utc))
-        self._inference_permitted = third_party_inference_permitted
         self._state = SessionState.CREATED
         self._consent = ConsentState.UNKNOWN
         self._capture = False
