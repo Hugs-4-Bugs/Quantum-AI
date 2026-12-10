@@ -1,0 +1,125 @@
+"""Consent-gated, in-memory transcript evidence ingestion.
+
+This module deliberately does not infer speaker identity, summarize content, call an
+LLM, persist raw transcripts, or produce audio. It creates stable evidence references
+for a founder-reviewed report pipeline.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from hashlib import sha256
+from typing import Iterable
+
+
+class EvidencePipelineError(RuntimeError):
+    pass
+
+
+@dataclass(frozen=True, slots=True)
+class TranscriptEvidence:
+    evidence_ref: str
+    segment_id: str
+    speaker_id: str
+    speaker_label: str
+    text: str
+    started_at: datetime
+    ended_at: datetime
+    confidence: float | None
+
+
+class MeetingEvidencePipeline:
+    """Collect final transcript segments only while consent is active."""
+
+    def __init__(self, meeting_id: str, *, max_segments: int = 20_000) -> None:
+        if not meeting_id or len(meeting_id) > 200:
+            raise ValueError("meeting_id must contain 1–200 characters")
+        if not 1 <= max_segments <= 100_000:
+            raise ValueError("max_segments must be between 1 and 100000")
+        self.meeting_id = meeting_id
+        self.max_segments = max_segments
+        self._consent_active = False
+        self._closed = False
+        self._seen: set[str] = set()
+        self._evidence: list[TranscriptEvidence] = []
+        self._speaker_labels: dict[str, str] = {}
+
+    @property
+    def consent_active(self) -> bool:
+        return self._consent_active and not self._closed
+
+    def grant_consent(self) -> None:
+        if self._closed:
+            raise EvidencePipelineError("pipeline is closed; create a new meeting session")
+        self._consent_active = True
+
+    def map_speaker(self, speaker_id: str, label: str) -> None:
+        self._require_consent()
+        if not speaker_id or len(speaker_id) > 200:
+            raise ValueError("speaker_id must contain 1–200 characters")
+        if not label or len(label.strip()) > 120:
+            raise ValueError("speaker label must contain 1–120 characters")
+        self._speaker_labels[speaker_id] = label.strip()
+
+    def ingest(
+        self,
+        *,
+        segment_id: str,
+        speaker_id: str,
+        text: str,
+        started_at: datetime,
+        ended_at: datetime,
+        final: bool,
+        confidence: float | None = None,
+    ) -> TranscriptEvidence | None:
+        self._require_consent()
+        if not final:
+            return None
+        if not segment_id or len(segment_id) > 200 or not speaker_id or len(speaker_id) > 200:
+            raise EvidencePipelineError("segment and speaker identifiers must contain 1–200 characters")
+        if segment_id in self._seen:
+            return None
+        if not isinstance(text, str) or not text.strip() or len(text) > 8_000:
+            raise EvidencePipelineError("transcript text must contain 1–8000 characters")
+        if started_at.tzinfo is None or ended_at.tzinfo is None:
+            raise EvidencePipelineError("transcript timestamps must be timezone-aware")
+        if ended_at < started_at:
+            raise EvidencePipelineError("segment end cannot precede segment start")
+        if confidence is not None and not 0.0 <= confidence <= 1.0:
+            raise EvidencePipelineError("confidence must be between 0 and 1")
+        if len(self._evidence) >= self.max_segments:
+            raise EvidencePipelineError("meeting transcript segment limit reached; stop capture safely")
+        digest = sha256(f"{self.meeting_id}:{segment_id}".encode()).hexdigest()[:16]
+        item = TranscriptEvidence(
+            evidence_ref=f"transcript:{digest}",
+            segment_id=segment_id,
+            speaker_id=speaker_id,
+            speaker_label=self._speaker_labels.get(speaker_id, "Unverified speaker"),
+            text=text.strip(),
+            started_at=started_at.astimezone(timezone.utc),
+            ended_at=ended_at.astimezone(timezone.utc),
+            confidence=confidence,
+        )
+        self._seen.add(segment_id)
+        self._evidence.append(item)
+        return item
+
+    def evidence_index(self) -> tuple[TranscriptEvidence, ...]:
+        self._require_consent()
+        return tuple(self._evidence)
+
+    def withdraw_consent(self) -> None:
+        self._consent_active = False
+        self._closed = True
+        self._seen.clear()
+        self._evidence.clear()
+        self._speaker_labels.clear()
+
+    def close(self) -> None:
+        self._consent_active = False
+        self._closed = True
+        self._speaker_labels.clear()
+
+    def _require_consent(self) -> None:
+        if not self.consent_active:
+            raise EvidencePipelineError("active participant consent is required; capture is disabled")
