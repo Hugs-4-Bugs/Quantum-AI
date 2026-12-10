@@ -1,0 +1,71 @@
+"""Founder-operated, consent-gated capture-only CLI workflow."""
+from __future__ import annotations
+import os,time,uuid
+from datetime import datetime,timedelta,timezone
+from typing import Callable
+DISCLOSURE=("I am Quantum-AI, an AI representative of Paragonel Technologies, authorized by the founder. "
+"I am joining only to capture a transcript for a founder-reviewed meeting report. Audio recording is disabled. "
+"The transcript is processed by our self-hosted transcription service and stored by that service according to its local retention configuration. "
+"I will not speak, make decisions, or make commitments.")
+class CaptureCommandError(RuntimeError): pass
+def parse_aware_datetime(value:str)->datetime:
+    try: parsed=datetime.fromisoformat(value.replace("Z","+00:00"))
+    except (TypeError,ValueError): raise CaptureCommandError("Meeting start must be ISO-8601 with an explicit timezone.") from None
+    if parsed.tzinfo is None or parsed.utcoffset() is None: raise CaptureCommandError("Meeting start must include an explicit timezone offset.")
+    return parsed
+def run_capture_command(*,meeting_url:str,meeting_title:str,meeting_started_at:str,duration_minutes:int,
+ poll_interval_seconds:int,output_path:str,file_format:str,confirm:Callable[[str],str]=input,
+ write:Callable[[str],None]=print,clock:Callable[[],datetime]=lambda:datetime.now(timezone.utc),
+ monotonic:Callable[[],float]=time.monotonic,sleep:Callable[[float],None]=time.sleep)->str:
+    from .evidence_pipeline import MeetingEvidencePipeline
+    from .meeting_runtime import MeetingRuntime,ConsentState
+    from .meeting_supervisor import MeetingCaptureSupervisor,MeetingCaptureError
+    from .policy import Delegation,MeetingMode,RuntimeReadiness
+    from .vexa import VexaClient,parse_google_meet_url,load_local_vexa_key
+    if not meeting_title.strip() or len(meeting_title)>500: raise CaptureCommandError("Meeting title must contain 1-500 characters.")
+    if not 1<=duration_minutes<=240: raise CaptureCommandError("Capture duration must be between 1 and 240 minutes.")
+    if not 1<=poll_interval_seconds<=15: raise CaptureCommandError("Poll interval must be between 1 and 15 seconds.")
+    if file_format not in ("docx","pdf"): raise CaptureCommandError("Report format must be docx or pdf.")
+    started=parse_aware_datetime(meeting_started_at); now=clock()
+    if now.tzinfo is None or now.utcoffset() is None: raise CaptureCommandError("System clock must be timezone-aware.")
+    if started>now+timedelta(minutes=5) or now-started>timedelta(hours=8): raise CaptureCommandError("Meeting start must be within the last 8 hours and not in the future.")
+    ref=parse_google_meet_url(meeting_url)
+    write("Read this disclosure aloud to every participant before continuing:")
+    write(DISCLOSURE)
+    write("Verify Vexa transcription is local/self-hosted and zero-cost; obtain explicit consent from every required participant.")
+    if confirm("Type YES only after disclosure, consent, and local zero-cost transcription are confirmed: ").strip()!="YES":
+        raise CaptureCommandError("Capture cancelled; explicit operator confirmation was not supplied.")
+    base_url=os.environ.get("QUANTUM_VEXA_BASE_URL","http://127.0.0.1:18056").strip()
+    try: client=VexaClient(base_url,load_local_vexa_key())
+    except Exception as exc: raise CaptureCommandError(f"Local Vexa credentials or endpoint unavailable ({type(exc).__name__}).") from None
+    delegation=Delegation("capture-"+uuid.uuid4().hex,ref.native_meeting_id,"google_meet",MeetingMode.CAPTURE_ONLY,
+        now,now+timedelta(minutes=duration_minutes+5),"founder","capture-only-no-inference-no-speech")
+    readiness=RuntimeReadiness(True,True,True,True,False,True,True)
+    runtime=MeetingRuntime(ref.native_meeting_id); runtime.begin_disclosure(); runtime.disclosure_delivered(); runtime.record_consent(ConsentState.GRANTED)
+    pipeline=MeetingEvidencePipeline(ref.native_meeting_id); pipeline.grant_consent()
+    supervisor=MeetingCaptureSupervisor(client=client,runtime=runtime,pipeline=pipeline,meeting_url=meeting_url,meeting_started_at=started)
+    try:
+        supervisor.start(delegation,readiness)
+        write("Vexa bot join requested. Confirm it is admitted in the meeting host UI.")
+        write("CAPTURE_ONLY active: no model inference, AI speech, participant response or commitments.")
+        deadline=monotonic()+duration_minutes*60
+        while monotonic()<deadline:
+            count=supervisor.poll_once()
+            if count: write(f"New finalized transcript segments accepted: {count}")
+            sleep(min(poll_interval_seconds,max(0.0,deadline-monotonic())))
+        supervisor.stop()
+    except KeyboardInterrupt:
+        write("Operator requested stop; stopping remote bot.")
+        try: supervisor.stop()
+        except MeetingCaptureError as exc: raise CaptureCommandError(str(exc)) from None
+    except Exception as exc:
+        raise CaptureCommandError(f"Capture stopped safely ({type(exc).__name__}).") from None
+    ended=clock()
+    try:
+        report=supervisor.build_founder_report_draft(meeting_title=meeting_title,ended_at=ended,ai_disclosure=DISCLOSURE)
+        from .report_export import export_report
+        result=export_report(report,output_path,file_format)
+    except Exception as exc: raise CaptureCommandError(f"Capture stopped, but report export failed ({type(exc).__name__}).") from None
+    write(f"Private founder-review report created: {result}")
+    write("The report is not shared or sent. Review and correct it before external use.")
+    return str(result)

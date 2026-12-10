@@ -63,3 +63,11 @@ Authoritative sources: AGENTS.md, PRODUCT_REQUIREMENTS.md, SYSTEM_ARCHITECTURE.m
 - FULL_DELEGATION and LATE_ARRIVAL_COVER still require the ChatGPT Go inference readiness gate. NOTES_ONLY still cannot join.
 - Capture-only mode does not grant model inference, speech, participant response, or external action authority. It is a transcript/report path only.
 - Local Vexa deployment and live capture verification remain pending; this change is policy/unit-tested only.
+
+
+## Foreground capture-only CLI — PR #25
+- Added quantum-ai meeting capture with exact meeting URL, title, timezone-aware start, bounded duration/poll interval and private DOCX/PDF output.
+- Requires operator attestation after reading disclosure aloud, obtaining required participant consent and verifying local zero-cost transcription.
+- Creates CAPTURE_ONLY delegation; no Go inference, model call, AI speech, participant response or commitment.
+- Joins through loopback-only Vexa client, polls synchronously, stops on Ctrl+C/failure and exports founder-review evidence report.
+- Lobby admission remains manual host/UI action; live Vexa/STT/Meet validation remains pending.
