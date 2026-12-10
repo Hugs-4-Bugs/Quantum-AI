@@ -184,6 +184,7 @@ def _write_docx(report: MeetingReport, path: Path) -> None:
 
 def _write_pdf(report: MeetingReport, path: Path) -> None:
     from reportlab.lib import colors
+    from reportlab.lib.enums import TA_CENTER
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
     from reportlab.lib.units import mm
