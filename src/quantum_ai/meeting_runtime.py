@@ -103,11 +103,20 @@ class MeetingRuntime:
         self.stop()
 
     def enable_speaking(self, *, output_route_verified: bool) -> None:
+        """Fail closed: participant-facing speech is disabled pending provider authorization.
+
+        Consent and an audio route are necessary but not sufficient. The current
+        approved runtime has no authorized participant-triggered inference path.
+        Local offline TTS remains available only through the explicit local audio
+        test command, not through this meeting runtime.
+        """
         self._require_active_consent()
         if not output_route_verified:
             raise RuntimeError("Speech output route has not been verified.")
-        self._speaking = True
-        self._event("speech_enabled", "Verified speech output route enabled.")
+        raise RuntimeError(
+            "Meeting speech is disabled pending written provider authorization "
+            "and an approved inference integration for this exact workflow."
+        )
 
     def authorize_transcript_inference(self) -> PolicyResult:
         self._require_active_consent()

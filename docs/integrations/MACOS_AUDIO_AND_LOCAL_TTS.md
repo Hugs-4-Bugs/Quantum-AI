@@ -1,14 +1,33 @@
 # macOS audio host and local TTS
 
-Status: code implemented; optional dependency and real device/meeting routing unverified. Run quantum-ai audio devices after installing the optional audio extra to inspect device indexes.
+Status: code implemented; optional dependency and real device/meeting routing unverified.
 
-- Optional sounddevice/PortAudio mono PCM16LE duplex host with explicit input/output selection.
-- Existing AEC → VAD → playback-cancel controller processes synchronized frames.
-- Offline speech synthesis uses macOS say and afconvert; no cloud API.
-- No device opens until explicit start(). Install with python -m pip install -e '.[audio]'.
-- Enumerate devices, select physical microphone and intended output, and manually configure a virtual audio device if Meet injection is required.
-- Select the matching virtual device as the Google Meet microphone and configure monitoring separately.
-- Quantum-AI does not install virtual drivers, alter macOS audio settings, or operate Meet UI.
-- TTS bytes can be queued with enqueue_pcm16le after start; content must pass existing policy gates.
-- Device permission, stream stability, echo, latency, interruption, device loss and actual Meet audibility require a consenting local test.
-- Queue overflow and DSP errors fail explicitly; DSP errors silence output. This is not proof of production AEC or live diarization.
+## Implemented code
+
+- Optional `sounddevice`/PortAudio mono PCM16LE duplex host with explicit input/output device selection.
+- Existing `AudioDuplexController` processes synchronized microphone and far-end frames; speech-start flushes queued output.
+- Bounded playback and cleaned-microphone queues; DSP/device faults silence output and surface a host fault.
+- Offline speech synthesis through macOS `say` and `afconvert`.
+- `MacOSAudioHost.enqueue_speech()` synthesizes and queues TTS through the live duplex path so the existing AEC/VAD/barge-in controller can interrupt it.
+- Output-only PCM playback helper for explicit local speech playback without opening a microphone.
+- No device opens until the operator explicitly calls `MacOSAudioHost.start()`; the output-only helper opens only the selected output stream.
+
+## Install and inspect
+
+```bash
+python -m pip install -e '.[audio]'
+quantum-ai audio devices
+quantum-ai audio speak --text "Hello. I am Quantum-AI."
+```
+
+The `audio` extra is optional. Normal installation does not install audio dependencies or request microphone permission. macOS may prompt for microphone permission when the duplex host is explicitly started.
+
+## Device and meeting routing
+
+Device indexes can change after hardware reconnects. Inspect them immediately before use. Select the intended physical microphone and output explicitly in the host configuration.
+
+**Local playback is not automatically Google Meet injection.** To make generated speech audible to Meet participants, an operator must configure a trusted virtual loopback audio device, select it as Quantum-AI's output, and select its corresponding input as the Meet microphone. This repository does not install system drivers or modify Meet settings.
+
+## Verification boundary
+
+Unit tests cover deterministic validation only. Real microphone permission, device selection, sample-rate behavior, queue latency, acoustic echo, interruption, device loss and audibility in a consenting Meet test remain manual acceptance tests. A mixed microphone channel cannot reliably identify multiple speakers; speaker attribution remains unverified unless supplied by a validated separated-track source.

@@ -1,6 +1,6 @@
 import unittest
 from unittest.mock import patch
-from quantum_ai.macos_audio import MacOSAudioError,MacOSAudioHost,MacOSSayTTS
+from quantum_ai.macos_audio import MacOSAudioError,MacOSAudioHost,MacOSSayTTS,play_pcm16le
 from quantum_ai.acoustics import EnergyVAD,NLMSAEC
 from quantum_ai.audio_duplex import AudioDuplexController
 
@@ -27,6 +27,19 @@ class AudioHostTests(unittest.TestCase):
   with self.assertRaises(MacOSAudioError): tts.synthesize("")
   with self.assertRaises(MacOSAudioError): tts.synthesize("x"*4001)
 
+
+ def test_enqueue_speech_requires_running_host(self):
+  host=MacOSAudioHost(self.controller)
+  with self.assertRaises(MacOSAudioError): host.enqueue_speech("Hello")
+
+ def test_enqueue_speech_synthesizes_and_queues_after_start(self):
+  class FakeTTS:
+   sample_rate=16000
+   def synthesize(self,text): return bytes(320)
+  host=MacOSAudioHost(self.controller); host._stream=object()
+  count=host.enqueue_speech("Hello",tts=FakeTTS())
+  self.assertEqual(count,1)
+
  def test_playback_state_finishes_after_last_queued_frame(self):
   host=MacOSAudioHost(self.controller); host._stream=object()
   host.enqueue_pcm16le(bytes(host.frame_bytes))
@@ -42,3 +55,15 @@ class AudioHostTests(unittest.TestCase):
   self.assertIn("underflow/overflow",host.fault)
 
 if __name__=="__main__": unittest.main()
+
+
+class OutputOnlyPlaybackTests(unittest.TestCase):
+    def test_rejects_malformed_pcm_before_opening_device(self):
+        with self.assertRaises(MacOSAudioError):
+            play_pcm16le(bytes([0]))
+
+    def test_rejects_empty_pcm_before_opening_device(self):
+        with self.assertRaises(MacOSAudioError):
+            play_pcm16le(bytes())
+
+

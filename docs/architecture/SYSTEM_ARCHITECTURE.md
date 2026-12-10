@@ -16,7 +16,7 @@ Start with a modular monolith and strict ports/adapters for a single-founder pro
 10. Conversation Controller — turn-taking, discovery, uncertainty, interruption cancellation and echo protection.
 11. Handover Controller — founder-arrival detection and transfer of floor/authority.
 12. Report Service — source-linked report and structured action register.
-13. Audit Ledger — append-only, privacy-minimized events.
+13. Audit Ledger — append-only, privacy-minimized, hash-chained local events with integrity verification and owner-only permissions.
 14. Runtime Supervisor — health, resource budget, reconnect, watchdog and shutdown.
 
 ## Data flow

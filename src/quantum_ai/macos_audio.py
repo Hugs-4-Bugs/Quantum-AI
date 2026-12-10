@@ -90,6 +90,19 @@ class MacOSAudioHost:
         self.controller.playback_started()
         return len(frames)
 
+    def enqueue_speech(self, text: str, tts=None) -> int:
+        """Synthesize offline speech and queue it through the live duplex host.
+
+        The host must already be started. The caller is responsible for checking
+        meeting consent, delegation and speech authority before invoking this.
+        """
+        if self._stream is None:
+            raise MacOSAudioError("Start audio host before queuing speech.")
+        engine = tts or MacOSSayTTS(sample_rate=self.sample_rate)
+        if getattr(engine, "sample_rate", self.sample_rate) != self.sample_rate:
+            raise MacOSAudioError("TTS and audio host sample rates must match.")
+        return self.enqueue_pcm16le(engine.synthesize(text))
+
     def read_clean_microphone_frame(self,timeout=None):
         if self._fault: raise MacOSAudioError(self._fault)
         try: return self._cleaned.get(timeout=timeout)
@@ -137,3 +150,30 @@ class MacOSSayTTS:
             except (OSError,wave.Error): raise MacOSAudioError("Could not read generated speech.") from None
         if not pcm or len(pcm)%2: raise MacOSAudioError("Speech synthesis returned malformed audio.")
         return pcm
+
+
+def play_pcm16le(pcm: bytes, *, output_device=None, sample_rate: int = 16000,
+                 frame_samples: int = 320) -> None:
+    """Play mono PCM16LE to one explicitly selected local output device.
+
+    This output-only helper does not open a microphone and does not imply a
+    Google Meet route. The caller must use a verified virtual loopback device
+    if the audio is intended to enter another application's microphone input.
+    """
+    if not isinstance(pcm, bytes) or not pcm or len(pcm) % 2:
+        raise MacOSAudioError("Speech must be non-empty mono PCM16LE.")
+    if sample_rate < 8000 or frame_samples < 1:
+        raise MacOSAudioError("Invalid speaker playback configuration.")
+    sd = MacOSAudioHost._module()
+    frame_bytes = frame_samples * 2
+    try:
+        with sd.RawOutputStream(
+            samplerate=sample_rate, blocksize=frame_samples,
+            dtype="int16", channels=1, device=output_device,
+        ) as stream:
+            for offset in range(0, len(pcm), frame_bytes):
+                stream.write(pcm[offset:offset + frame_bytes])
+    except Exception as exc:
+        raise MacOSAudioError(
+            f"Speaker playback failed ({type(exc).__name__})."
+        ) from None

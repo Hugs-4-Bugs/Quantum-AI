@@ -20,6 +20,14 @@ class VexaError(RuntimeError):
     pass
 
 
+class _RejectRedirect(urllib.request.HTTPRedirectHandler):
+    """Never forward the local Vexa API key to a redirect target."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+
 @dataclass(frozen=True, slots=True)
 class MeetingRef:
     platform: str
@@ -41,7 +49,7 @@ def parse_google_meet_url(url: str) -> MeetingRef:
 class VexaClient:
     def __init__(self, base_url: str, api_key: str, timeout: int = 20):
         parsed = urlparse(base_url)
-        if parsed.scheme != "http" or not parsed.hostname:
+        if parsed.scheme != "http" or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment:
             raise VexaError("Vexa must use a local HTTP endpoint for this prototype.")
         host = parsed.hostname
         if host != "localhost":
@@ -52,7 +60,11 @@ class VexaClient:
                 raise VexaError("Only localhost or a loopback IP is allowed for Vexa.") from None
         if not api_key or not api_key.strip():
             raise VexaError("Local Vexa API key is not configured.")
+        if parsed.path not in ("", "/"):
+            raise VexaError("Vexa base URL must not contain a path prefix.")
         self.base_url = base_url.rstrip("/")
+        self._opener = urllib.request.build_opener(_RejectRedirect)
+        self.max_response_bytes = 4 * 1024 * 1024
         self.api_key = api_key
         self.timeout = timeout
 
@@ -69,11 +81,20 @@ class VexaClient:
             method=method,
         )
         try:
-            with urllib.request.urlopen(request, timeout=self.timeout) as response:
-                body = response.read()
+            with self._opener.open(request, timeout=self.timeout) as response:
+                declared = response.headers.get("Content-Length")
+                if declared is not None and int(declared) > self.max_response_bytes:
+                    raise VexaError("Local Vexa response exceeds the 4 MB safety limit.")
+                body = response.read(self.max_response_bytes + 1)
+                if len(body) > self.max_response_bytes:
+                    raise VexaError("Local Vexa response exceeds the 4 MB safety limit.")
                 return json.loads(body.decode("utf-8")) if body else {}
+        except VexaError:
+            raise
         except urllib.error.HTTPError as exc:
             raise VexaError(f"Local Vexa request failed (HTTP {exc.code}).") from None
+        except (ValueError, UnicodeDecodeError, json.JSONDecodeError):
+            raise VexaError("Local Vexa returned an invalid response.") from None
         except Exception as exc:
             raise VexaError(f"Local Vexa is unavailable ({type(exc).__name__}).") from None
 

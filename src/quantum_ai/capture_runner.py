@@ -1,6 +1,7 @@
 """Founder-operated, consent-gated capture-only CLI workflow."""
 from __future__ import annotations
 import os,time,uuid
+from pathlib import Path
 from datetime import datetime,timedelta,timezone
 from typing import Callable
 DISCLOSURE=("I am Quantum-AI, an AI representative of Paragonel Technologies, authorized by the founder. "
@@ -22,6 +23,7 @@ def run_capture_command(*,meeting_url:str,meeting_title:str,meeting_started_at:s
     from .meeting_supervisor import MeetingCaptureSupervisor,MeetingCaptureError
     from .policy import Delegation,MeetingMode,RuntimeReadiness
     from .vexa import VexaClient,parse_google_meet_url,load_local_vexa_key
+    from .audit_ledger import AppendOnlyAuditLedger
     if not meeting_title.strip() or len(meeting_title)>500: raise CaptureCommandError("Meeting title must contain 1-500 characters.")
     if not 1<=duration_minutes<=240: raise CaptureCommandError("Capture duration must be between 1 and 240 minutes.")
     if not 1<=poll_interval_seconds<=15: raise CaptureCommandError("Poll interval must be between 1 and 15 seconds.")
@@ -43,7 +45,9 @@ def run_capture_command(*,meeting_url:str,meeting_title:str,meeting_started_at:s
     readiness=RuntimeReadiness(True,True,True,True,False,True,True)
     runtime=MeetingRuntime(ref.native_meeting_id); runtime.begin_disclosure(); runtime.disclosure_delivered(); runtime.record_consent(ConsentState.GRANTED)
     pipeline=MeetingEvidencePipeline(ref.native_meeting_id); pipeline.grant_consent()
-    supervisor=MeetingCaptureSupervisor(client=client,runtime=runtime,pipeline=pipeline,meeting_url=meeting_url,meeting_started_at=started)
+    audit_path=os.environ.get("QUANTUM_AUDIT_PATH", str(Path.home()/".local"/"share"/"quantum-ai"/"audit.jsonl"))
+    supervisor=MeetingCaptureSupervisor(client=client,runtime=runtime,pipeline=pipeline,meeting_url=meeting_url,meeting_started_at=started,
+        audit_ledger=AppendOnlyAuditLedger(audit_path),delegation_id=delegation.delegation_id)
     try:
         supervisor.start(delegation,readiness)
         write("Vexa bot join requested. Confirm it is admitted in the meeting host UI.")
@@ -62,9 +66,8 @@ def run_capture_command(*,meeting_url:str,meeting_title:str,meeting_started_at:s
         raise CaptureCommandError(f"Capture stopped safely ({type(exc).__name__}).") from None
     ended=clock()
     try:
-        report=supervisor.build_founder_report_draft(meeting_title=meeting_title,ended_at=ended,ai_disclosure=DISCLOSURE)
-        from .report_export import export_report
-        result=export_report(report,output_path,file_format)
+        result=supervisor.export_founder_report(meeting_title=meeting_title,ended_at=ended,
+            ai_disclosure=DISCLOSURE,output_path=output_path,file_format=file_format)
     except Exception as exc: raise CaptureCommandError(f"Capture stopped, but report export failed ({type(exc).__name__}).") from None
     write(f"Private founder-review report created: {result}")
     write("The report is not shared or sent. Review and correct it before external use.")
