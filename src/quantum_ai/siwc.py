@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import html
 import json
 import os
 import secrets
@@ -324,6 +325,7 @@ def login(timeout_seconds: int = 300) -> OAuthResult:
     nonce = secrets.token_urlsafe(32)
     verifier = _b64url(secrets.token_bytes(48))
     received: dict[str, str] = {}
+    callback_errors: list[str] = []
     ready = threading.Event()
 
     class CallbackHandler(BaseHTTPRequestHandler):
@@ -334,8 +336,27 @@ def login(timeout_seconds: int = 300) -> OAuthResult:
                 return
             try:
                 callback = parse_callback_query(parsed.query, state)
-            except SIWCError:
-                self.send_error(400, "Invalid OAuth callback")
+            except SIWCError as exc:
+                # Report only the static validation reason and parameter NAMES.
+                # Never log or render callback values (code, state, tokens).
+                keys = sorted(set(urllib.parse.parse_qs(
+                    parsed.query, keep_blank_values=True
+                ).keys()))
+                callback_errors.append(str(exc))
+                self.send_response(400)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Referrer-Policy", "no-referrer")
+                self.end_headers()
+                reason = html.escape(str(exc))
+                names = html.escape(", ".join(keys) if keys else "(none)")
+                self.wfile.write(
+                    ("<html><body><h2>Quantum-AI OAuth callback rejected</h2>"
+                     f"<p>{reason}</p><p>Received parameter names: {names}</p>"
+                     "<p>No authorization code or credentials were saved. "
+                     "Return to Terminal for the next safe diagnostic.</p></body></html>").encode("utf-8")
+                )
+                ready.set()
                 return
             received.update(callback)
             self.send_response(200)
@@ -379,6 +400,8 @@ def login(timeout_seconds: int = 300) -> OAuthResult:
         server.server_close()
     if not ready.is_set():
         raise SIWCError("Sign-in timed out. No credentials were saved.")
+    if callback_errors:
+        raise SIWCError("Callback rejected: " + callback_errors[0])
     if received.get("error"):
         raise SIWCError("Sign-in or plan-use consent was declined. No inference is enabled.")
     code = received.get("code")
