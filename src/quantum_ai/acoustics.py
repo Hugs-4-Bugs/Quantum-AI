@@ -105,7 +105,7 @@ class NLMSAEC:
             estimate = sum(w*x for w, x in zip(self._weights, self._history))
             error = mic - estimate
             norm = self.epsilon + sum(x*x for x in self._history)
-            if abs(error) <= max(0.02, abs(estimate)*2.5):
+            if abs(estimate) < 0.01 or abs(error) <= abs(estimate)*2.5:
                 gain = self.step_size * error / norm
                 for i, sample in enumerate(self._history):
                     self._weights[i] += gain * sample
