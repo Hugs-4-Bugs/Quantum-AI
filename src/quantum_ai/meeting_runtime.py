@@ -55,14 +55,12 @@ class MeetingRuntime:
         self,
         meeting_id: str,
         *,
-        third_party_inference_permitted: bool = False,
         now: Callable[[], datetime] | None = None,
     ) -> None:
         if not meeting_id.strip():
             raise ValueError("meeting_id is required")
         self.meeting_id = meeting_id
         self._now = now or (lambda: datetime.now(timezone.utc))
-        self._inference_permitted = third_party_inference_permitted
         self._state = SessionState.CREATED
         self._consent = ConsentState.UNKNOWN
         self._capture = False
@@ -113,10 +111,14 @@ class MeetingRuntime:
 
     def authorize_transcript_inference(self) -> PolicyResult:
         self._require_active_consent()
-        if not self._inference_permitted:
-            self._event("inference_blocked", "Provider authorization for participant-triggered inference is absent.")
-            return PolicyResult(GateDecision.BLOCK, "participant-triggered inference blocked pending written provider authorization")
-        return PolicyResult(GateDecision.ALLOW, "provider authorization recorded")
+        self._event(
+            "inference_blocked",
+            "Participant-triggered inference is disabled by the SIWC terms compliance gate.",
+        )
+        return PolicyResult(
+            GateDecision.BLOCK,
+            "participant-triggered inference is disabled pending written provider authorization for this exact workflow",
+        )
 
     def observe_founder_presence(self, present: bool) -> None:
         self._founder_present = present
@@ -163,7 +165,7 @@ class MeetingRuntime:
     def snapshot(self) -> RuntimeSnapshot:
         return RuntimeSnapshot(
             self._state, self._consent, self._capture, self._speaking,
-            self._state is SessionState.ACTIVE and self._inference_permitted,
+            False,
             self._founder_present, self._handover_reason, tuple(self._events),
         )
 
