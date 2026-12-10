@@ -1,0 +1,32 @@
+name: Foundation validation
+on:
+  push:
+    branches: [main, "feature/**"]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate JSON contracts
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          for path in Path("contracts").glob("*.json"):
+              json.loads(path.read_text())
+              print(f"valid JSON: {path}")
+          PY
+      - name: Validate mandatory context files
+        run: |
+          test -s AGENTS.md
+          test -s README.md
+          test -s docs/PROJECT_STATUS.md
+          test -s docs/PRODUCT_REQUIREMENTS.md
+          test -s docs/architecture/SYSTEM_ARCHITECTURE.md
+          test -s docs/knowledge/CONTEXT_AND_MEMORY.md
+          test -s docs/security/SECURITY_AND_PRIVACY.md
+          test -s docs/testing/QUALITY_GATES.md
