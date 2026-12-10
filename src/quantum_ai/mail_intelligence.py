@@ -246,7 +246,7 @@ def build_meeting_brief(mailbox: str, messages: Iterable[MailMessage], *, query:
     for message in rows:
         source = f"mail UID {message.uid}: {message.subject or '(no subject)'}"
         text_material = message.body_text
-        sentences = [part.strip() for part in re.split(r"(?<=[.!?])\\s+", text_material) if part.strip()]
+        sentences = [part.strip() for part in re.split(r"(?<=[.!?])\s+", text_material) if part.strip()]
         selected = [sentence for sentence in sentences if any(
             key in sentence.casefold() for key in ("budget", "proposal", "deadline", "timeline",
                 "requirement", "issue", "meeting", "interview", "scope", "price", "delivery"))]
@@ -259,7 +259,7 @@ def build_meeting_brief(mailbox: str, messages: Iterable[MailMessage], *, query:
             if any(token in combined for token in ("resume", "cv", "curriculum vitae")):
                 skills = tuple(skill for skill in skill_terms if skill in combined)
                 exp = tuple(dict.fromkeys(re.findall(
-                    r"\\b(?:over\\s+)?\\d{1,2}\\+?\\s+years?\\b[^.\\n]{0,100}",
+                    r"\b(?:over\s+)?\d{1,2}\+?\s+years?\b[^.\n]{0,100}",
                     attachment.extracted_text, flags=re.IGNORECASE)))[:5]
                 signals.append(ResumeSignal(f"{source} / {attachment.filename}", skills, exp))
     return MailBrief(mailbox, rows, len(attachments), resumes, tuple(signals), tuple(highlights))
