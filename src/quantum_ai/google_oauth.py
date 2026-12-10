@@ -1,0 +1,173 @@
+"""Google OAuth installed-app authorization and refresh-token vault.
+
+Requires a Google OAuth Desktop application client ID/secret supplied by the
+operator. Secrets and tokens are stored in the OS keychain, never in project files.
+"""
+from __future__ import annotations
+
+import base64
+import hashlib
+import json
+import secrets
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import webbrowser
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from threading import Event
+from typing import Any
+
+import keyring
+
+SERVICE = "quantum-ai-google-meet"
+ACCOUNT = "founder"
+AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
+TOKEN_URL = "https://oauth2.googleapis.com/token"
+SCOPE = "https://www.googleapis.com/auth/meetings.space.readonly openid email"
+MAX_RESPONSE = 1_000_000
+
+
+class GoogleOAuthError(RuntimeError):
+    pass
+
+
+def _secure_vault() -> None:
+    from .siwc import _assert_secure_keyring
+    _assert_secure_keyring()
+
+
+def _post_form(data: dict[str, str]) -> dict[str, Any]:
+    request = urllib.request.Request(
+        TOKEN_URL, data=urllib.parse.urlencode(data).encode(),
+        headers={"Content-Type": "application/x-www-form-urlencoded"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=20) as response:
+            raw = response.read(MAX_RESPONSE + 1)
+        if len(raw) > MAX_RESPONSE:
+            raise GoogleOAuthError("Google OAuth response exceeded size limit.")
+        value = json.loads(raw)
+    except urllib.error.HTTPError as exc:
+        raise GoogleOAuthError(f"Google OAuth token endpoint rejected the request (HTTP {exc.code}).") from None
+    except GoogleOAuthError:
+        raise
+    except Exception as exc:
+        raise GoogleOAuthError(f"Google OAuth unavailable ({type(exc).__name__}).") from None
+    if not isinstance(value, dict):
+        raise GoogleOAuthError("Google OAuth returned an invalid response.")
+    if value.get("error"):
+        raise GoogleOAuthError("Google OAuth token exchange failed: " + str(value["error"])[:80])
+    return value
+
+
+class GoogleTokenProvider:
+    def __init__(self, client_id: str, client_secret: str, *, opener=None):
+        if not client_id or not client_id.endswith(".apps.googleusercontent.com"):
+            raise ValueError("A valid Google OAuth Desktop client ID is required.")
+        if not client_secret:
+            raise ValueError("Google OAuth client secret is required.")
+        _secure_vault()
+        self.client_id, self.client_secret = client_id, client_secret
+        self._opener = opener
+
+    def _load(self) -> dict[str, Any]:
+        raw = keyring.get_password(SERVICE, ACCOUNT)
+        if not raw:
+            raise GoogleOAuthError("Google Meet account is not connected. Run quantum-ai google auth login.")
+        try:
+            value = json.loads(raw)
+        except Exception:
+            raise GoogleOAuthError("Stored Google OAuth credentials are invalid.") from None
+        if value.get("client_id") != self.client_id:
+            raise GoogleOAuthError("Stored Google OAuth account belongs to a different client ID.")
+        return value
+
+    def _save(self, value: dict[str, Any]) -> None:
+        keyring.set_password(SERVICE, ACCOUNT, json.dumps(value, separators=(",", ":")))
+
+    def access_token(self) -> str:
+        saved = self._load()
+        if int(saved.get("expires_at", 0)) > int(time.time()) + 60:
+            return saved["access_token"]
+        refresh = saved.get("refresh_token")
+        if not refresh:
+            raise GoogleOAuthError("Google refresh token is missing; reconnect the account.")
+        result = _post_form({
+            "client_id": self.client_id, "client_secret": self.client_secret,
+            "refresh_token": refresh, "grant_type": "refresh_token",
+        })
+        token = result.get("access_token")
+        expires = result.get("expires_in")
+        if not isinstance(token, str) or not isinstance(expires, int):
+            raise GoogleOAuthError("Google refresh response is incomplete.")
+        saved.update(access_token=token, expires_at=int(time.time()) + expires)
+        self._save(saved)
+        return token
+
+    def login(self, *, timeout_seconds: int = 180) -> str:
+        state = secrets.token_urlsafe(32)
+        verifier = secrets.token_urlsafe(64)
+        challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
+        ready, received = Event(), {}
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                parsed = urllib.parse.urlparse(self.path)
+                params = urllib.parse.parse_qs(parsed.query, keep_blank_values=True, strict_parsing=True)
+                if parsed.path != "/oauth2callback" or any(len(v) != 1 for v in params.values()):
+                    self.send_error(400); ready.set(); return
+                if params.get("state", [None])[0] != state:
+                    self.send_error(400); ready.set(); return
+                received.update({k: v[0] for k, v in params.items()})
+                self.send_response(200); self.send_header("Cache-Control", "no-store")
+                self.send_header("Content-Type", "text/plain; charset=utf-8"); self.end_headers()
+                self.wfile.write(b"Google authorization received. Return to Quantum-AI.")
+                ready.set()
+            def log_message(self, *_args):
+                return
+        server = HTTPServer(("127.0.0.1", 0), Handler)
+        server.timeout = 1
+        redirect = f"http://127.0.0.1:{server.server_port}/oauth2callback"
+        query = urllib.parse.urlencode({
+            "client_id": self.client_id, "redirect_uri": redirect,
+            "response_type": "code", "scope": SCOPE, "state": state,
+            "code_challenge": challenge, "code_challenge_method": "S256",
+            "access_type": "offline", "prompt": "consent",
+        })
+        if not webbrowser.open(AUTH_URL + "?" + query):
+            server.server_close()
+            raise GoogleOAuthError("Could not open browser for Google authorization.")
+        deadline = time.monotonic() + timeout_seconds
+        try:
+            while not ready.is_set() and time.monotonic() < deadline:
+                server.handle_request()
+        finally:
+            server.server_close()
+        if not ready.is_set():
+            raise GoogleOAuthError("Google authorization timed out.")
+        if received.get("error"):
+            raise GoogleOAuthError("Google authorization was declined.")
+        code = received.get("code")
+        if not code:
+            raise GoogleOAuthError("Google did not return an authorization code.")
+        result = _post_form({
+            "client_id": self.client_id, "client_secret": self.client_secret,
+            "code": code, "code_verifier": verifier,
+            "redirect_uri": redirect, "grant_type": "authorization_code",
+        })
+        access, refresh, expires = result.get("access_token"), result.get("refresh_token"), result.get("expires_in")
+        if not isinstance(access, str) or not isinstance(refresh, str) or not isinstance(expires, int):
+            raise GoogleOAuthError("Google did not grant offline access; no credentials saved.")
+        granted = set(str(result.get("scope", "")).split())
+        if "https://www.googleapis.com/auth/meetings.space.readonly" not in granted:
+            raise GoogleOAuthError("Google Meet read-only permission was not granted.")
+        self._save({
+            "client_id": self.client_id, "access_token": access,
+            "refresh_token": refresh, "expires_at": int(time.time()) + expires,
+            "scope": sorted(granted),
+        })
+        return "Google Meet read-only authorization saved in the OS credential vault."
+
+    def logout(self) -> None:
+        keyring.delete_password(SERVICE, ACCOUNT)
