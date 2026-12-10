@@ -47,3 +47,12 @@ Authoritative sources: AGENTS.md, PRODUCT_REQUIREMENTS.md, SYSTEM_ARCHITECTURE.m
 6. Implement founder presence only using explicit, reliable platform identity signals; no voiceprint guessing.
 7. End-to-end test in a founder-controlled meeting with consenting test participants.
 8. Client pilot only after all gates pass and founder signs off.
+
+
+## Google OAuth and conference discovery batch — PR pending
+- Added Google installed-app OAuth authorization-code + PKCE flow with loopback callback, state validation, offline refresh token, and OS keychain storage.
+- Added refresh-token provider; access tokens refresh on demand and are not printed.
+- Added Google Meet space lookup by meeting-code alias and active conference-record resolution, with exact-one-active-record fail-closed behavior.
+- Added CLI commands: `quantum-ai google auth-login`, `quantum-ai google resolve --meeting-url ...`, and `quantum-ai google auth-logout`.
+- Added mocked HTTP tests and `docs/integrations/GOOGLE_OAUTH_AND_CONFERENCE_DISCOVERY.md`.
+- Live OAuth and API access remain unverified; Google Cloud Desktop OAuth client and consent-screen setup are founder prerequisites. This integration is read-only and does not operate lobby or media.
