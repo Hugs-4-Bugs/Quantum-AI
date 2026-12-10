@@ -1,0 +1,31 @@
+{
+  "meeting_title": "Synthetic client discovery",
+  "platform": "google_meet",
+  "started_at": "2026-12-10T10:00:00+05:30",
+  "ended_at": "2026-12-10T10:30:00+05:30",
+  "ai_disclosure": "Quantum-AI identified itself as an AI representative.",
+  "consent_status": "Synthetic test fixture; no real meeting or recording.",
+  "participants": ["Client representative (synthetic)", "Quantum-AI"],
+  "summary": [
+    "The client described a manual lead qualification workflow.",
+    "No pricing, delivery date, or purchase commitment was agreed."
+  ],
+  "decisions": [
+    {
+      "source_ref": "synthetic-transcript:00:12",
+      "statement": "A technical discovery session should be considered.",
+      "confidence": "medium"
+    }
+  ],
+  "action_items": [
+    {
+      "description": "Client to provide a sanitized sample workflow.",
+      "owner": "Client",
+      "due_date": "Not specified",
+      "status": "Open"
+    }
+  ],
+  "risks": ["Budget and procurement authority remain unknown."],
+  "open_questions": ["Who owns the final buying decision?"],
+  "transcript_limitations": ["Synthetic fixture; not evidence from a real meeting."]
+}

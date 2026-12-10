@@ -4,7 +4,7 @@
 Use NOT STARTED, IN PROGRESS, BLOCKED, PASS, FAIL. PASS must link exact commit/config, command, timestamp and evidence. Documentation alone never marks runtime capability PASS.
 
 ## Test layers
-- Unit: state machine, policy engine, delegation expiry/revocation, context classification, authorization, transcript normalization and reports.
+- Unit: state machine, policy engine, delegation expiry/revocation, context classification, authorization, transcript normalization, report schema validation and DOCX/PDF export.
 - Contract: calendar, meeting, transcription, Go reasoning and speech adapters against pinned schemas/mocks.
 - Integration: OAuth scopes/refresh/revocation, join/lobby/leave/reconnect, media routes, storage and retention.
 - Adversarial: prompt injection in speech/chat/email/PDF; spoofed links; cross-client retrieval; consent withdrawal; ambiguous meeting; replay; transcript negation errors; tool escalation.

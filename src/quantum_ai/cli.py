@@ -7,6 +7,7 @@ import sys
 
 from .siwc import SIWCError, connection_status, login, logout
 from .vexa import store_local_vexa_key
+from .report_export import ReportExportError, export_report, load_report_json
 
 
 def main() -> int:
@@ -18,6 +19,13 @@ def main() -> int:
     auth_sub.add_parser("login", help="Sign in with ChatGPT and explicitly authorize plan usage")
     auth_sub.add_parser("status", help="Show local connection status without network access")
     auth_sub.add_parser("logout", help="Remove this app's local ChatGPT credentials")
+
+    report = sub.add_parser("report", help="Create a private meeting report file")
+    report_sub = report.add_subparsers(dest="report_command", required=True)
+    export = report_sub.add_parser("export", help="Export validated report JSON to DOCX or PDF")
+    export.add_argument("--input", required=True, help="Path to report JSON")
+    export.add_argument("--format", required=True, choices=("docx", "pdf"))
+    export.add_argument("--output", required=True, help="New output path; existing files are never overwritten")
 
     vexa = sub.add_parser("vexa", help="Configure the local meeting capture service")
     vexa_sub = vexa.add_subparsers(dest="vexa_command", required=True)
@@ -65,6 +73,16 @@ def main() -> int:
         print(f"Account: {result.email or 'email not supplied'}")
         print("Plan-use scope granted: yes")
         print("Credentials stored in the OS credential vault; tokens were not printed.")
+        return 0
+
+    if args.command == "report" and args.report_command == "export":
+        try:
+            report_data = load_report_json(args.input)
+            output = export_report(report_data, args.output, args.format)
+        except ReportExportError as exc:
+            print(f"Report export failed: {exc}", file=sys.stderr)
+            return 2
+        print(f"Private {args.format.upper()} report created: {output}")
         return 0
 
     if args.command == "vexa" and args.vexa_command == "configure-key":

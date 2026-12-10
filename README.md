@@ -44,12 +44,20 @@ cd Quantum-AI
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
-python -m pip install -e .
+python -m pip install -e ".[reports]"
 PYTHONPATH=src python -m unittest discover -s tests -v
 quantum-ai --help
 ```
 
-This validates the deterministic foundation only. It does not join a meeting, authorize ChatGPT Go inference, capture audio, transcribe, speak, control the Google Meet lobby, or create DOCX/PDF reports. Do not run `quantum-ai auth login` for client-meeting use until the SIWC terms and Go-plan eligibility blockers in `docs/integrations/CHATGPT_PLAN_USAGE.md` are resolved in writing.
+Optional report export usage is documented in `docs/REPORT_EXPORT.md`.
+
+```bash
+quantum-ai report export --input examples/meeting-report.example.json --format pdf --output ./meeting-report.pdf
+```
+
+The example is synthetic. DOCX/PDF export is local-only and never overwrites an existing file.
+
+This validates the deterministic foundation only. It does not join a meeting, authorize ChatGPT Go inference, capture audio, transcribe, speak, control the Google Meet lobby, or generate reports from live meeting content. Do not run `quantum-ai auth login` for client-meeting use until the SIWC terms and Go-plan eligibility blockers in `docs/integrations/CHATGPT_PLAN_USAGE.md` are resolved in writing.
 
 ## Release rule
 No client deployment until all critical quality gates pass on the exact deployed configuration and the founder explicitly approves the pilot.

@@ -21,7 +21,7 @@ jobs:
               print(f"valid JSON: {path}")
           PY
       - name: Install project and dependencies
-        run: python -m pip install -e .
+        run: python -m pip install -e ".[reports]"
       - name: Run deterministic core tests
         env:
           PYTHONPATH: src
