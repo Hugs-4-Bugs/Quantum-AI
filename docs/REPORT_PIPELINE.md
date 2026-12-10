@@ -19,7 +19,3 @@ This is not speech recognition, diarization, semantic summarization, a live Vexa
 or automatic export. The caller must supply verified meeting metadata and explicitly invoke
 the export command after founder review. Raw audio and transcript evidence remain in memory
 until the process ends or consent withdrawal clears the pipeline.
-
-
-## Audit integration
-The foreground capture supervisor records delegation validation, consent activation, bot join/leave, blocked stop conditions and report creation in the local audit ledger. Audit persistence is fail-closed before remote join: if the ledger cannot be verified or appended, the bot is not started. Consent withdrawal purges transcript evidence even if remote leave or audit persistence reports an error. The ledger stores opaque identifiers and reason codes only.
