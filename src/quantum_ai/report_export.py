@@ -146,7 +146,7 @@ def export_report(report: MeetingReport, output_path: str | Path, file_format: s
         return output
     except FileExistsError:
         raise ReportExportError("Output file already exists; choose a new filename. Nothing was overwritten.") from None
-    except ImportError as exc:
+    except ImportError:
         raise ReportExportError(f"Optional {fmt.upper()} dependency is missing. Install quantum-ai[reports].") from None
     except ReportExportError:
         raise
@@ -184,7 +184,6 @@ def _write_docx(report: MeetingReport, path: Path) -> None:
 
 def _write_pdf(report: MeetingReport, path: Path) -> None:
     from reportlab.lib import colors
-    from reportlab.lib.enums import TA_CENTER
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
     from reportlab.lib.units import mm
