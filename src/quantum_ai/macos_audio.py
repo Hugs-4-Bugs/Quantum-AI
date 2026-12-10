@@ -1,6 +1,6 @@
 """Optional macOS duplex audio host and offline speech synthesis."""
 from __future__ import annotations
-import os, queue, shutil, subprocess, tempfile, threading, wave
+import os, queue, shutil, subprocess, sys, tempfile, threading, wave
 from pathlib import Path
 from .audio_duplex import AudioDuplexController, AudioDuplexError
 
@@ -57,7 +57,9 @@ class MacOSAudioHost:
             except queue.Empty: break
 
     def _callback(self,indata,outdata,frames,_time_info,status):
-        if status: self._fault="Audio device underflow/overflow."
+        if status:
+            self._fault="Audio device underflow/overflow; stream must be stopped."
+            outdata[:]=bytes(len(outdata)); self._flush(); self.controller.playback_finished(); return
         if frames!=self.samples_per_frame:
             outdata[:]=bytes(len(outdata)); self._fault="Unexpected audio frame size."; return
         try: far=self._playback.get_nowait()
@@ -68,6 +70,7 @@ class MacOSAudioHost:
             if result.speech_cancelled: self._flush()
             try: self._cleaned.put_nowait(result.cleaned_microphone_pcm16le)
             except queue.Full: self._fault="Clean microphone consumer too slow; frame dropped."
+            if self._playback.empty(): self.controller.playback_finished()
         except (AudioDuplexError,ValueError):
             outdata[:]=bytes(len(outdata)); self._fault="DSP failed; output silenced."
             self.controller.playback_finished()
@@ -108,13 +111,15 @@ class MacOSSayTTS:
     def synthesize(self,text):
         if not isinstance(text,str) or not text.strip() or len(text)>4000:
             raise MacOSAudioError("Speech text must contain 1-4000 characters.")
-        if os.name!="posix" or not shutil.which("say") or not shutil.which("afconvert"):
+        if sys.platform!="darwin" or not shutil.which("say") or not shutil.which("afconvert"):
             raise MacOSAudioError("macOS say and afconvert commands are required.")
         with tempfile.TemporaryDirectory(prefix="quantum-ai-tts-") as directory:
             source,target=Path(directory)/"speech.aiff",Path(directory)/"speech.wav"
-            cmd=["say","-o",str(source)]
+            text_file=Path(directory)/"speech.txt"
+            text_file.write_text(text,encoding="utf-8")
+            text_file.chmod(0o600)
+            cmd=["say","-f",str(text_file),"-o",str(source)]
             if self.voice: cmd.extend(["-v",self.voice])
-            cmd.append(text)
             convert=["afconvert","-f","WAVE","-d",f"LEI16@{self.sample_rate}","-c","1",str(source),str(target)]
             try:
                 subprocess.run(cmd,check=True,capture_output=True,timeout=self.timeout)
