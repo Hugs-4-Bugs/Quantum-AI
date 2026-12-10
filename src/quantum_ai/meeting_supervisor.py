@@ -1,0 +1,129 @@
+"""Explicitly driven meeting capture supervisor for Vexa + evidence + report draft.
+
+No background threads, scheduling, inference, audio playback or lobby automation.
+The host application must call poll_once; every poll rechecks consent.
+"""
+from __future__ import annotations
+
+from datetime import datetime
+
+from .evidence_pipeline import MeetingEvidencePipeline
+from .evidence_report import build_report_draft
+from .meeting_runtime import MeetingRuntime, SessionState, ConsentState
+from .policy import Delegation, RuntimeReadiness
+from .report import MeetingReport
+from .vexa import VexaClient, VexaError, parse_google_meet_url
+from .vexa_transcript import VexaTranscriptBridge, VexaTranscriptError
+
+
+class MeetingCaptureError(RuntimeError):
+    pass
+
+
+class MeetingCaptureSupervisor:
+    def __init__(
+        self,
+        *,
+        client: VexaClient,
+        runtime: MeetingRuntime,
+        pipeline: MeetingEvidencePipeline,
+        meeting_url: str,
+        meeting_started_at: datetime,
+    ) -> None:
+        self.client, self.runtime, self.pipeline = client, runtime, pipeline
+        self.meeting_url, self.meeting_started_at = meeting_url, meeting_started_at
+        self._bridge: VexaTranscriptBridge | None = None
+        self._started = False
+        self._stopped = False
+        self._remote_joined = False
+
+    def start(self, delegation: Delegation, readiness: RuntimeReadiness) -> dict:
+        if self._started or self._stopped:
+            raise MeetingCaptureError("Meeting supervisor cannot be restarted.")
+        snapshot = self.runtime.snapshot()
+        if snapshot.state is not SessionState.ACTIVE or snapshot.consent is not ConsentState.GRANTED or not snapshot.capture_enabled:
+            raise MeetingCaptureError("Runtime must be active with participant consent before joining.")
+        if not self.pipeline.consent_active:
+            raise MeetingCaptureError("Transcript evidence pipeline consent is inactive.")
+        if self.meeting_started_at.tzinfo is None:
+            raise MeetingCaptureError("Meeting start time must be timezone-aware.")
+        ref = parse_google_meet_url(self.meeting_url)
+        try:
+            response = self.client.join_google_meet(delegation, readiness, self.meeting_url)
+            self._remote_joined = True
+            self._bridge = VexaTranscriptBridge(
+                self.client, meeting_ref=ref, pipeline=self.pipeline,
+                meeting_started_at=self.meeting_started_at,
+            )
+            self._started = True
+            return response
+        except Exception as exc:
+            self._abort()
+            raise MeetingCaptureError(f"Meeting join failed closed ({type(exc).__name__}).") from None
+
+    def poll_once(self) -> int:
+        if not self._started or self._stopped or self._bridge is None:
+            raise MeetingCaptureError("Meeting capture is not active.")
+        snapshot = self.runtime.snapshot()
+        if snapshot.state is not SessionState.ACTIVE or snapshot.consent is not ConsentState.GRANTED or not snapshot.capture_enabled or not self.pipeline.consent_active:
+            self._abort()
+            raise MeetingCaptureError("Consent or runtime state changed; remote capture stopped.")
+        try:
+            return self._bridge.poll_once()
+        except Exception as exc:
+            self._abort()
+            raise MeetingCaptureError(f"Transcript polling failed closed ({type(exc).__name__}).") from None
+
+    def stop(self) -> None:
+        """Stop remote capture but retain consented in-memory evidence for founder report."""
+        if self._stopped:
+            return
+        self._stopped = True
+        stop_error = False
+        try:
+            if self._bridge is not None:
+                self._bridge.stop(stop_remote_bot=True)
+            elif self._remote_joined:
+                self.client.leave_google_meet(parse_google_meet_url(self.meeting_url).native_meeting_id)
+        except Exception:
+            stop_error = True
+        finally:
+            self._remote_joined = False
+            self.runtime.stop()
+        if stop_error:
+            raise MeetingCaptureError("Local capture stopped, but remote bot leave could not be confirmed.")
+
+    def withdraw_consent(self) -> None:
+        """Stop remote capture and purge all in-memory transcript evidence."""
+        try:
+            self.stop()
+        finally:
+            self.pipeline.withdraw_consent()
+            self.runtime.withdraw_consent("participant withdrew consent")
+
+    def build_founder_report_draft(
+        self, *, meeting_title: str, ended_at: datetime, ai_disclosure: str
+    ) -> MeetingReport:
+        if not self._stopped:
+            raise MeetingCaptureError("Stop capture before building the founder report draft.")
+        return build_report_draft(
+            self.pipeline, meeting_title=meeting_title, platform="google_meet",
+            started_at=self.meeting_started_at, ended_at=ended_at,
+            ai_disclosure=ai_disclosure,
+        )
+
+    def _abort(self) -> None:
+        self._stopped = True
+        if self._bridge is not None:
+            try:
+                self._bridge.stop(stop_remote_bot=True)
+            except Exception:
+                pass
+        elif self._remote_joined:
+            try:
+                self.client.leave_google_meet(parse_google_meet_url(self.meeting_url).native_meeting_id)
+            except Exception:
+                pass
+        self._remote_joined = False
+        self.pipeline.withdraw_consent()
+        self.runtime.stop()

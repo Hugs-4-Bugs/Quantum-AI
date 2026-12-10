@@ -22,7 +22,7 @@ Overall status: FOUNDATION + CONSENTED EVIDENCE INGESTION IMPLEMENTED. Not clien
 | Acoustic VAD / NLMS echo primitives | IMPLEMENTED / UNIT-TESTED IN PR | `acoustics.py`: PCM16LE frame validation, adaptive RMS VAD with hangover, NLMS echo cancellation with double-talk guard; no live mic/output integration or acoustic certification |\n| Full-duplex barge-in | NOT IMPLEMENTED / UNVERIFIED | VAD event primitives exist; no TTS stream or real-time media cancellation route |
 | Founder live-presence detection | NOT IMPLEMENTED | State-machine hook exists; no identity-safe live signal |
 | Evidence-backed report export | IMPLEMENTED / UNIT-TESTED | DOCX/PDF from validated JSON; automatic live transcript-to-report not integrated |
-| Evidence-to-report draft builder | IMPLEMENTED / UNIT-TESTED | `evidence_report.py` preserves transcript lines, timestamps, explicit speaker labels and evidence refs; no semantic claims are invented; active consent required |
+| Meeting capture supervisor | IMPLEMENTED / UNIT-TESTED IN PR | `meeting_supervisor.py` gates join on runtime consent, explicitly polls Vexa, stops remote bot, fail-closes/purges on errors, retains evidence only on normal stop and builds founder report draft |\n| Evidence-to-report draft builder | IMPLEMENTED / UNIT-TESTED | `evidence_report.py` preserves transcript lines, timestamps, explicit speaker labels and evidence refs; no semantic claims are invented; active consent required |
 | Client deployment | BLOCKED | Critical integration and end-to-end gates not passed |
 
 ## Founder constraints
