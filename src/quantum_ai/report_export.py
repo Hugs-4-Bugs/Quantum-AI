@@ -8,7 +8,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from .report import ActionItem, Evidence, MeetingReport, render_markdown
+from .report import ActionItem, Evidence, MeetingReport
 
 
 class ReportExportError(RuntimeError):
