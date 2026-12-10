@@ -1,0 +1,38 @@
+# Example only. Never put real secrets/tokens here.
+app:
+  environment: development
+  timezone: Asia/Kolkata
+  log_level: info
+  incremental_cost_limit_inr: 0
+identity:
+  agent_name: Quantum-AI
+  organization: Paragonel Technologies Pvt. Ltd.
+  disclosure_required: true
+reasoning:
+  provider: chatgpt_go_plan_usage
+  enabled: false
+  authorization_status: unverified
+  fallback_model: null
+  api_billing_allowed: false
+meeting:
+  enabled: false
+  platforms: [google_meet]
+  require_explicit_delegation: true
+  one_meeting_per_delegation: true
+  auto_join_calendar_events: false
+  require_consent: true
+  recording_enabled: false
+  transcript_enabled: false
+speech:
+  input_enabled: false
+  output_enabled: false
+  barge_in_required: true
+privacy:
+  raw_audio_retention: none_by_default
+  transcript_retention_days: 30
+  client_context_isolation: true
+  founder_private_context_to_participants: false
+operations:
+  max_concurrent_meetings: 1
+  local_host_only_for_prototype: true
+  allow_paid_services: false
