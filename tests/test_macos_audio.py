@@ -51,6 +51,6 @@ class OutputOnlyPlaybackTests(unittest.TestCase):
 
     def test_rejects_empty_pcm_before_opening_device(self):
         with self.assertRaises(MacOSAudioError):
-            play_pcm16le(b"")
+            play_pcm16le(bytes())
 
 
