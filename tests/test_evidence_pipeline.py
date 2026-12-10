@@ -1,0 +1,68 @@
+import unittest
+from datetime import datetime, timedelta, timezone
+
+from quantum_ai.evidence_pipeline import EvidencePipelineError, MeetingEvidencePipeline
+
+
+class EvidencePipelineTests(unittest.TestCase):
+    def setUp(self):
+        self.pipeline = MeetingEvidencePipeline("meeting-1")
+        self.start = datetime(2026, 12, 10, 12, tzinfo=timezone.utc)
+        self.pipeline.grant_consent()
+
+    def test_ingests_final_segment_and_creates_stable_reference(self):
+        item = self.pipeline.ingest(
+            segment_id="s1", speaker_id="sp1", text="We need a proposal.",
+            started_at=self.start, ended_at=self.start + timedelta(seconds=2),
+            final=True, confidence=0.98,
+        )
+        self.assertTrue(item.evidence_ref.startswith("transcript:"))
+        self.assertEqual(item.speaker_label, "Unverified speaker")
+
+    def test_partial_segments_are_not_retained(self):
+        item = self.pipeline.ingest(
+            segment_id="s1", speaker_id="sp1", text="partial",
+            started_at=self.start, ended_at=self.start, final=False,
+        )
+        self.assertIsNone(item)
+        self.assertEqual(self.pipeline.evidence_index(), ())
+
+    def test_duplicate_segment_is_ignored(self):
+        args = dict(segment_id="s1", speaker_id="sp1", text="hello",
+                    started_at=self.start, ended_at=self.start, final=True)
+        self.assertIsNotNone(self.pipeline.ingest(**args))
+        self.assertIsNone(self.pipeline.ingest(**args))
+        self.assertEqual(len(self.pipeline.evidence_index()), 1)
+
+    def test_speaker_mapping_requires_explicit_mapping(self):
+        self.pipeline.map_speaker("sp1", "Client representative")
+        item = self.pipeline.ingest(
+            segment_id="s1", speaker_id="sp1", text="hello",
+            started_at=self.start, ended_at=self.start, final=True,
+        )
+        self.assertEqual(item.speaker_label, "Client representative")
+
+    def test_withdrawal_stops_and_purges_in_memory_evidence(self):
+        self.pipeline.ingest(
+            segment_id="s1", speaker_id="sp1", text="hello",
+            started_at=self.start, ended_at=self.start, final=True,
+        )
+        self.pipeline.withdraw_consent()
+        with self.assertRaises(EvidencePipelineError):
+            self.pipeline.ingest(
+                segment_id="s2", speaker_id="sp1", text="no",
+                started_at=self.start, ended_at=self.start, final=True,
+            )
+        self.assertEqual(self.pipeline._evidence, [])
+
+    def test_naive_timestamp_is_rejected(self):
+        with self.assertRaises(EvidencePipelineError):
+            self.pipeline.ingest(
+                segment_id="s1", speaker_id="sp1", text="hello",
+                started_at=datetime(2026, 12, 10), ended_at=datetime(2026, 12, 10),
+                final=True,
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()
