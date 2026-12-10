@@ -12,7 +12,7 @@ Overall status: FOUNDATION IN PROGRESS. Meeting runtime is not implemented. Not 
 | Security/privacy threat model | DOCUMENTED | security/SECURITY_AND_PRIVACY.md |
 | Agent/developer operating contract | DOCUMENTED | AGENTS.md |
 | Delegation and authority policy | DOCUMENTED | PRD/security docs |
-| SIWC OAuth + text reasoning client | IMPLEMENTED / UNIT-TESTED | Local PKCE login, dynamic client registration, ID-token validation, OS credential-vault storage, refresh and model discovery/Responses stream; account entitlement not tested |\n| ChatGPT Go plan-usage authorization | BLOCKED / UNVERIFIED | OSS guide vs commercial Help Center plan eligibility ambiguity; actual founder account consent/inference test required |
+| SIWC OAuth + text reasoning client | IMPLEMENTED / UNIT-TESTED | Local PKCE login, dynamic client registration, ID-token validation, OS credential-vault storage, refresh and model discovery/Responses stream; account entitlement not tested |\n| ChatGPT Go plan-usage authorization | BLOCKED / UNVERIFIED | Go eligibility for OSS client unclear; actual account test required |\n| SIWC client-meeting terms permission | BLOCKED — WRITTEN CLARIFICATION REQUIRED | Participant speech may trigger inference under founder's plan; SIWC terms restrict third-party-triggered requests; see ADR-0008 |
 | Meeting join/leave | ADAPTER IMPLEMENTED / UNVERIFIED | Google Meet-only local Vexa HTTP adapter; Vexa service not installed or tested |
 | Live audio capture/transcription | BLOCKED / UNVERIFIED | Adapter can request bot and fetch transcript; no running Vexa/STT service or live media test |
 | Speaker attribution | NOT IMPLEMENTED | Requires platform/audio tests |
