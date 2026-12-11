@@ -22,6 +22,26 @@ class AudioHostTests(unittest.TestCase):
   cleaned=host.read_clean_microphone_frame(timeout=.01)
   self.assertEqual(len(cleaned),host.frame_bytes)
   self.assertEqual(cleaned,frame)
+
+ def test_long_speech_streams_through_bounded_queue(self):
+  host=MacOSAudioHost(self.controller,queue_frames=10); host._stream=object()
+  pcm=bytes(host.frame_bytes*50)
+  count=host.enqueue_pcm16le(pcm)
+  self.assertEqual(count,50)
+  self.assertIsNotNone(host._producer_thread)
+  self.assertLessEqual(host._playback.maxsize,10)
+  host.stop()
+  self.assertFalse(self.controller.playback_active)
+
+ def test_capture_queue_overrun_fails_closed(self):
+  host=MacOSAudioHost(self.controller,queue_frames=10)
+  host._cleaned=__import__("queue").Queue(maxsize=1)
+  frame=bytes(host.frame_bytes); output=bytearray(host.frame_bytes)
+  host._callback(frame,output,host.samples_per_frame,None,None)
+  host._callback(frame,output,host.samples_per_frame,None,None)
+  self.assertIn("capture integrity lost",host.fault)
+  self.assertEqual(bytes(output),bytes(host.frame_bytes))
+
  def test_tts_rejects_invalid_text(self):
   tts=MacOSSayTTS()
   with self.assertRaises(MacOSAudioError): tts.synthesize("")
@@ -39,10 +59,13 @@ class AudioHostTests(unittest.TestCase):
   host=MacOSAudioHost(self.controller); host._stream=object()
   count=host.enqueue_speech("Hello",tts=FakeTTS())
   self.assertEqual(count,1)
+  host._producer_thread.join(timeout=1)
+  self.assertEqual(host._playback.qsize(),1)
 
  def test_playback_state_finishes_after_last_queued_frame(self):
   host=MacOSAudioHost(self.controller); host._stream=object()
   host.enqueue_pcm16le(bytes(host.frame_bytes))
+  host._producer_thread.join(timeout=1)
   output=bytearray(host.frame_bytes)
   host._callback(bytes(host.frame_bytes),output,host.samples_per_frame,None,None)
   self.assertFalse(self.controller.playback_active)
