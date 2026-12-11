@@ -2,6 +2,7 @@ import json
 import os
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 from quantum_ai.audit import AuditEventType, new_audit_event
@@ -46,7 +47,7 @@ class AppendOnlyAuditLedgerTests(unittest.TestCase):
         def short_write(fd, payload):
             calls.append(len(payload))
             return real_write(fd, payload[:7])
-        with unittest.mock.patch.object(ledger_module.os, "write", side_effect=short_write):
+        with mock.patch.object(ledger_module.os, "write", side_effect=short_write):
             digest = self.ledger.append(self.event("consent_granted"))
         self.assertGreater(len(calls), 1)
         self.assertEqual(self.ledger.verify(), (1, digest))
