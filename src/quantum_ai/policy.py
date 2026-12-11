@@ -80,10 +80,12 @@ def evaluate_join(
         "AI disclosure": readiness.ai_disclosure_delivered,
         "participant consent": readiness.consent_granted,
         "consent remains active": readiness.consent_not_withdrawn,
-        "approved media routes": readiness.media_routes_approved,
         "zero-cost policy": readiness.cost_within_limit,
     }
+    # Capture-only relies on Vexa transcript transport, not a local Meet
+    # microphone/speaker route. Duplex media remains mandatory for speaking modes.
     if delegation.mode is not MeetingMode.CAPTURE_ONLY:
+        required["approved media routes"] = readiness.media_routes_approved
         required["authorized ChatGPT Go inference"] = readiness.go_inference_authorized
     missing = [name for name, ok in required.items() if not ok]
     if missing:
