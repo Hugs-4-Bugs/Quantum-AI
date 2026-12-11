@@ -8,6 +8,7 @@ from __future__ import annotations
 import hashlib
 import re
 import sqlite3
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -261,10 +262,15 @@ class MeetingRegistry:
         except OSError:
             pass
 
+    @contextmanager
     def _connect(self):
         db = sqlite3.connect(self.path, timeout=10)
         db.row_factory = sqlite3.Row
-        return db
+        try:
+            with db:
+                yield db
+        finally:
+            db.close()
 
     def upsert(self, invitation: MeetingInvitation) -> str:
         now = datetime.now(timezone.utc).isoformat()
@@ -315,7 +321,10 @@ class MeetingRegistry:
                 raise KeyError("Meeting record was not found.")
             if row["status"] == "cancelled" or not row["starts_at"]:
                 raise MeetingInvitationError("Cannot approve a cancelled or unscheduled meeting.")
-            db.execute("UPDATE meetings SET status='approved', approval_state='approved', updated_at=? WHERE event_key=?",
+            start = datetime.fromisoformat(row["starts_at"].replace("Z", "+00:00"))
+            if start < datetime.now(timezone.utc) - timedelta(minutes=10):
+                raise MeetingInvitationError("This meeting has already passed its attendance window.")
+            db.execute("UPDATE meetings SET status='approved', approval_state='approved', updated_at=?",
                        (datetime.now(timezone.utc).isoformat(), event_key))
 
     def list(self) -> tuple[StoredMeeting, ...]:
