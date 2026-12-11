@@ -74,6 +74,33 @@ class EvidencePipelineTests(unittest.TestCase):
             )
         self.assertEqual(self.pipeline._evidence, [])
 
+    def test_timestamp_with_tzinfo_but_no_utc_offset_is_rejected(self):
+        from datetime import tzinfo
+
+        class InvalidTimezone(tzinfo):
+            def utcoffset(self, dt):
+                return None
+
+        invalid = datetime(2026, 12, 10, tzinfo=InvalidTimezone())
+        with self.assertRaises(EvidencePipelineError):
+            self.pipeline.ingest(
+                segment_id="s-invalid-tz", speaker_id="sp1", text="hello",
+                started_at=invalid, ended_at=invalid, final=True,
+            )
+
+    def test_non_finite_or_non_numeric_confidence_is_rejected(self):
+        for index, confidence in enumerate((float("nan"), float("inf"), float("-inf"), True, "0.9")):
+            with self.subTest(confidence=confidence), self.assertRaises(EvidencePipelineError):
+                self.pipeline.ingest(
+                    segment_id=f"s-confidence-{index}", speaker_id="sp1", text="hello",
+                    started_at=self.start, ended_at=self.start, final=True,
+                    confidence=confidence,
+                )
+
+    def test_blank_speaker_label_is_rejected(self):
+        with self.assertRaises(ValueError):
+            self.pipeline.map_speaker("sp1", "   ")
+
     def test_naive_timestamp_is_rejected(self):
         with self.assertRaises(EvidencePipelineError):
             self.pipeline.ingest(

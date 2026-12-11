@@ -9,6 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from hashlib import sha256
+import math
 from typing import Iterable
 
 
@@ -57,7 +58,7 @@ class MeetingEvidencePipeline:
         self._require_consent()
         if not speaker_id or len(speaker_id) > 200:
             raise ValueError("speaker_id must contain 1–200 characters")
-        if not label or len(label.strip()) > 120:
+        if not isinstance(label, str) or not label.strip() or len(label.strip()) > 120:
             raise ValueError("speaker label must contain 1–120 characters")
         self._speaker_labels[speaker_id] = label.strip()
 
@@ -92,12 +93,17 @@ class MeetingEvidencePipeline:
             return None
         if not isinstance(text, str) or not text.strip() or len(text) > 8_000:
             raise EvidencePipelineError("transcript text must contain 1–8000 characters")
-        if started_at.tzinfo is None or ended_at.tzinfo is None:
-            raise EvidencePipelineError("transcript timestamps must be timezone-aware")
+        if (not isinstance(started_at, datetime) or not isinstance(ended_at, datetime)
+                or started_at.tzinfo is None or started_at.utcoffset() is None
+                or ended_at.tzinfo is None or ended_at.utcoffset() is None):
+            raise EvidencePipelineError("transcript timestamps must be timezone-aware with a valid UTC offset")
         if ended_at < started_at:
             raise EvidencePipelineError("segment end cannot precede segment start")
-        if confidence is not None and not 0.0 <= confidence <= 1.0:
-            raise EvidencePipelineError("confidence must be between 0 and 1")
+        if confidence is not None:
+            if isinstance(confidence, bool) or not isinstance(confidence, (int, float)):
+                raise EvidencePipelineError("confidence must be a finite number between 0 and 1")
+            if not math.isfinite(confidence) or not 0.0 <= confidence <= 1.0:
+                raise EvidencePipelineError("confidence must be a finite number between 0 and 1")
         if len(self._evidence) >= self.max_segments:
             raise EvidencePipelineError("meeting transcript segment limit reached; stop capture safely")
         digest = sha256(f"{self.meeting_id}:{segment_id}".encode()).hexdigest()[:16]

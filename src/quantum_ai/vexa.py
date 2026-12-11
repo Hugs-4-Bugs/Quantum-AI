@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import ipaddress
 import json
+import math
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -35,10 +36,16 @@ class MeetingRef:
 
 
 def parse_google_meet_url(url: str) -> MeetingRef:
-    parsed = urlparse(url)
+    if not isinstance(url, str):
+        raise VexaError("Google Meet URL must be a string.")
+    try:
+        parsed = urlparse(url)
+        port = parsed.port
+    except ValueError:
+        raise VexaError("Google Meet URL contains an invalid port.") from None
     if (parsed.scheme != "https" or parsed.hostname != "meet.google.com"
             or parsed.username is not None or parsed.password is not None
-            or parsed.port not in (None, 443) or parsed.query or parsed.fragment):
+            or port not in (None, 443) or parsed.query or parsed.fragment):
         raise VexaError("Only a canonical HTTPS Google Meet URL is supported by this adapter.")
     meeting_id = parsed.path.strip("/")
     parts = meeting_id.split("-")
@@ -51,7 +58,15 @@ def parse_google_meet_url(url: str) -> MeetingRef:
 
 class VexaClient:
     def __init__(self, base_url: str, api_key: str, timeout: int = 20):
-        parsed = urlparse(base_url)
+        if not isinstance(base_url, str):
+            raise VexaError("Vexa base URL must be a string.")
+        try:
+            parsed = urlparse(base_url)
+            parsed.port
+        except ValueError:
+            raise VexaError("Vexa base URL contains an invalid port.") from None
+        if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not math.isfinite(timeout) or timeout <= 0:
+            raise VexaError("Vexa timeout must be a positive number of seconds.")
         if parsed.scheme != "http" or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment:
             raise VexaError("Vexa must use a local HTTP endpoint for this prototype.")
         host = parsed.hostname
@@ -91,7 +106,10 @@ class VexaClient:
                 body = response.read(self.max_response_bytes + 1)
                 if len(body) > self.max_response_bytes:
                     raise VexaError("Local Vexa response exceeds the 4 MB safety limit.")
-                return json.loads(body.decode("utf-8")) if body else {}
+                result = json.loads(body.decode("utf-8")) if body else {}
+                if not isinstance(result, dict):
+                    raise VexaError("Local Vexa response must be a JSON object.")
+                return result
         except VexaError:
             raise
         except urllib.error.HTTPError as exc:

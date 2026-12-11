@@ -40,6 +40,41 @@ class VexaAdapterTests(unittest.TestCase):
             with self.subTest(url=url), self.assertRaises(VexaError):
                 parse_google_meet_url(url)
 
+    def test_reject_malformed_port_without_leaking_value_error(self):
+        for url in (
+            "https://meet.google.com:abc/abc-defg-hij",
+            "https://meet.google.com:99999/abc-defg-hij",
+        ):
+            with self.subTest(url=url), self.assertRaises(VexaError):
+                parse_google_meet_url(url)
+
+    def test_reject_malformed_local_endpoint_port(self):
+        with self.assertRaises(VexaError):
+            VexaClient("http://127.0.0.1:invalid", "test-key")
+
+    def test_reject_non_positive_timeout(self):
+        for timeout in (0, -1, float("inf"), True):
+            with self.subTest(timeout=timeout), self.assertRaises(VexaError):
+                VexaClient("http://127.0.0.1:18056", "test-key", timeout=timeout)
+
+    def test_reject_non_object_json_response(self):
+        import json
+        from unittest.mock import patch
+
+        class Response:
+            headers = {}
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                return False
+            def read(self, size):
+                return json.dumps(["unexpected", "array"]).encode()
+
+        client = VexaClient("http://127.0.0.1:18056", "test-key")
+        with patch.object(client._opener, "open", return_value=Response()):
+            with self.assertRaises(VexaError):
+                client._request("GET", "/health")
+
     def test_reject_non_ascii_meeting_id(self):
         with self.assertRaises(VexaError):
             parse_google_meet_url("https://meet.google.com/åbc-defg-hij")
