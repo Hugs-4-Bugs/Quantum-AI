@@ -30,6 +30,21 @@ class VexaAdapterTests(unittest.TestCase):
         with self.assertRaises(VexaError):
             parse_google_meet_url("http://meet.google.com/abc-defg-hij")
 
+    def test_reject_meeting_url_with_query_fragment_or_nonstandard_port(self):
+        for url in (
+            "https://meet.google.com/abc-defg-hij?authuser=0",
+            "https://meet.google.com/abc-defg-hij#fragment",
+            "https://meet.google.com:8443/abc-defg-hij",
+            "https://meet.google.com/abc-defg-hij/extra",
+        ):
+            with self.subTest(url=url), self.assertRaises(VexaError):
+                parse_google_meet_url(url)
+
+    def test_reject_non_ascii_meeting_id(self):
+        with self.assertRaises(VexaError):
+            parse_google_meet_url("https://meet.google.com/åbc-defg-hij")
+
+
 
 if __name__ == "__main__":
     unittest.main()
