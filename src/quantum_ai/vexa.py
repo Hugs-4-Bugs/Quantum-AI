@@ -126,6 +126,8 @@ class VexaClient:
         meeting_url: str,
     ) -> dict:
         ref = parse_google_meet_url(meeting_url)
+        if delegation.platform != ref.platform:
+            raise VexaError("Delegation platform does not match the requested meeting platform.")
         gate = evaluate_join(delegation, ref.native_meeting_id, readiness)
         if gate.decision is GateDecision.BLOCK:
             raise VexaError("Join blocked by Quantum-AI policy: " + gate.reason)

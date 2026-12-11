@@ -27,8 +27,9 @@ def build_report_draft(
     """Create a private transcript-backed draft; caller must review before sharing."""
     if not pipeline.consent_active:
         raise EvidenceReportError("Active consent is required to build a report.")
-    if started_at.tzinfo is None or ended_at.tzinfo is None:
-        raise EvidenceReportError("Report timestamps must be timezone-aware.")
+    if (started_at.tzinfo is None or started_at.utcoffset() is None
+            or ended_at.tzinfo is None or ended_at.utcoffset() is None):
+        raise EvidenceReportError("Report timestamps must be timezone-aware with valid UTC offsets.")
     if ended_at < started_at:
         raise EvidenceReportError("Meeting end cannot precede meeting start.")
     for name, value, limit in (
