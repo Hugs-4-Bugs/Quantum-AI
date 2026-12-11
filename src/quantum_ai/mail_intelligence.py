@@ -173,11 +173,13 @@ class HostingerReadOnlyMailbox:
 
     def __init__(self, host: str = DEFAULT_HOST, port: int = DEFAULT_PORT,
                  timeout: int = 20, connector=None) -> None:
-        if not host or any(c in host for c in "/@\r\n"):
-            raise ValueError("Invalid IMAP host.")
-        if port != 993:
+        if not isinstance(host, str) or host.strip().lower() != DEFAULT_HOST:
+            raise ValueError("Only the official Hostinger IMAP endpoint is permitted.")
+        if isinstance(port, bool) or port != DEFAULT_PORT:
             raise ValueError("Hostinger mailbox access requires IMAPS port 993.")
-        self.host, self.port, self.timeout = host, port, timeout
+        if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not 1 <= timeout <= 60:
+            raise ValueError("IMAP timeout must be between 1 and 60 seconds.")
+        self.host, self.port, self.timeout = DEFAULT_HOST, DEFAULT_PORT, float(timeout)
         self._connector = connector or imaplib.IMAP4_SSL
 
     def fetch_recent(self, mailbox: str, username: str, password: str,
