@@ -39,7 +39,7 @@ def ingest_vexa_snapshot(
     """
     if not pipeline.consent_active:
         raise VexaTranscriptError("Consent is inactive; Vexa transcript ingestion stopped.")
-    if meeting_started_at.tzinfo is None:
+    if meeting_started_at.tzinfo is None or meeting_started_at.utcoffset() is None:
         raise VexaTranscriptError("meeting_started_at must be timezone-aware.")
     if not isinstance(payload, dict):
         raise VexaTranscriptError("Vexa transcript response must be an object.")
@@ -79,6 +79,8 @@ def ingest_vexa_snapshot(
             if isinstance(confidence, bool) or not isinstance(confidence, (int, float)):
                 raise VexaTranscriptError("Vexa confidence must be numeric.")
             confidence = float(confidence)
+            if not math.isfinite(confidence) or not 0.0 <= confidence <= 1.0:
+                raise VexaTranscriptError("Vexa confidence must be finite and between 0 and 1.")
         stable_material = f"{start:.6f}|{end:.6f}|{speaker_id}|{text}"
         segment_id = "vexa-" + hashlib.sha256(stable_material.encode()).hexdigest()[:32]
         try:
