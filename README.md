@@ -112,3 +112,17 @@ chmod +x scripts/start-vexa-self-hosted.sh
 ```
 
 The script clones the upstream Vexa repository outside this checkout and starts its prebuilt Docker Compose stack. It will not overwrite or update an existing Vexa checkout. The Vexa API key is shown once by Vexa; store it with `quantum-ai vexa configure-key` in the macOS credential vault. Keep the local gateway at `http://127.0.0.1:18056`.
+
+
+## Email-driven dynamic meeting scheduling
+
+Quantum-AI can discover per-client Google Meet invitations from the read-only Hostinger mailbox, store each calendar event separately, and require explicit founder approval before the local watcher starts capture. It does not use a fixed meeting URL. See [the meeting scheduler runbook](docs/integrations/EMAIL_DRIVEN_MEETING_SCHEDULER.md).
+
+Quick commands:
+
+```bash
+quantum-ai meetings sync
+quantum-ai meetings list
+quantum-ai meetings approve <full-event-key>
+quantum-ai meetings watch
+```
