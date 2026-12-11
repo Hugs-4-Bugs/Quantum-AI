@@ -57,6 +57,21 @@ class VexaTranscriptTests(unittest.TestCase):
             ingest_vexa_snapshot(payload, self.pipeline,
                                  meeting_ref=self.ref, meeting_started_at=self.started)
 
+    def test_invalid_confidence_rejected(self):
+        for confidence in (-0.1, 1.1, float("nan"), float("inf")):
+            payload = dict(self.payload)
+            payload["segments"] = [dict(self.payload["segments"][0], confidence=confidence)]
+            with self.subTest(confidence=confidence), self.assertRaises(VexaTranscriptError):
+                ingest_vexa_snapshot(payload, self.pipeline,
+                                     meeting_ref=self.ref, meeting_started_at=self.started)
+
+    def test_timezone_without_offset_rejected(self):
+        with self.assertRaises(VexaTranscriptError):
+            ingest_vexa_snapshot(self.payload, self.pipeline,
+                                 meeting_ref=self.ref,
+                                 meeting_started_at=datetime(2026, 12, 10, 10, tzinfo=__import__("datetime").timezone.utc).replace(tzinfo=None))
+
+
     def test_consent_withdrawal_blocks_ingestion(self):
         self.pipeline.withdraw_consent()
         with self.assertRaises(VexaTranscriptError):
