@@ -314,7 +314,7 @@ class MeetingRegistry:
                   invitation.mailbox, invitation.source_uid, status, approval, now))
         return status
 
-    def approve(self, event_key: str) -> None:
+    def approve(self, event_key: str, *, now: datetime | None = None) -> None:
         with self._connect() as db:
             row = db.execute("SELECT starts_at,status FROM meetings WHERE event_key=?", (event_key,)).fetchone()
             if not row:
@@ -322,7 +322,10 @@ class MeetingRegistry:
             if row["status"] == "cancelled" or not row["starts_at"]:
                 raise MeetingInvitationError("Cannot approve a cancelled or unscheduled meeting.")
             start = datetime.fromisoformat(row["starts_at"].replace("Z", "+00:00"))
-            if start < datetime.now(timezone.utc) - timedelta(minutes=10):
+            approval_time = now or datetime.now(timezone.utc)
+            if approval_time.tzinfo is None or approval_time.utcoffset() is None:
+                raise ValueError("Approval time must be timezone-aware.")
+            if start < approval_time.astimezone(timezone.utc) - timedelta(minutes=10):
                 raise MeetingInvitationError("This meeting has already passed its attendance window.")
             db.execute("UPDATE meetings SET status='approved', approval_state='approved', updated_at=? WHERE event_key=?",
                        (datetime.now(timezone.utc).isoformat(), event_key))
