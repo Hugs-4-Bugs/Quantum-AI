@@ -68,7 +68,8 @@ class MacOSAudioHost:
                 self._producer_active=False
 
     def _flush(self):
-        self._cancel_producer()
+        # Called from the real-time audio callback: never join or block here.
+        self._producer_cancel.set()
         while True:
             try: self._playback.get_nowait()
             except queue.Empty: break
@@ -159,6 +160,7 @@ class MacOSAudioHost:
     def stop(self):
         with self._lock:
             stream,self._stream=self._stream,None
+            self._cancel_producer()
             self._flush(); self.controller.playback_finished()
             if stream is not None:
                 try: stream.stop()
