@@ -15,7 +15,7 @@ quantum-ai meetings approve <full-event-key>
 quantum-ai meetings watch
 ```
 
-- `sync` reads up to 100 messages from the last 30 days using IMAP EXAMINE and BODY.PEEK, extracts calendar VEVENTs, and persists bounded invitation metadata.
+- `sync` reads up to 100 messages from the last 30 days using IMAP EXAMINE and BODY.PEEK, extracts calendar VEVENTs, and persists bounded invitation metadata. It checks read-only `RFC822.SIZE` metadata first and skips messages larger than 8 MB (or with unverifiable size) without aborting the remaining batch; skip counts are printed.
 - `list` displays the separate event records, sender, organizer, schedule, state and actual Meet URL.
 - `approve` authorizes only the exact event key. New events and reschedules require approval. Cancelled or unscheduled events cannot be approved.
 - `watch` continuously polls read-only email and starts an approved event at its scheduled time. Keep the Mac awake and the watcher running. Stop with Ctrl-C.

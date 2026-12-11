@@ -144,6 +144,21 @@ def _extract_attachment(filename: str, content_type: str, payload: bytes) -> tup
     return "", "unsupported_attachment_type"
 
 
+def _imap_rfc822_size(rows) -> int | None:
+    """Return RFC822.SIZE from an IMAP UID FETCH response, without reading bodies."""
+    for row in rows or ():
+        metadata = row[0] if isinstance(row, tuple) and row else row
+        if not isinstance(metadata, bytes):
+            continue
+        match = re.search(rb"\bRFC822\.SIZE\s+(\d+)\b", metadata, re.IGNORECASE)
+        if match:
+            try:
+                return int(match.group(1))
+            except (TypeError, ValueError, OverflowError):
+                return None
+    return None
+
+
 def _message_from_bytes(uid: str, raw: bytes) -> MailMessage:
     if len(raw) > MAX_MESSAGE_BYTES:
         raise MailIntelligenceError("A message exceeded the configured size limit.")
@@ -203,6 +218,8 @@ class HostingerReadOnlyMailbox:
             raise ValueError("IMAP timeout must be between 1 and 60 seconds.")
         self.host, self.port, self.timeout = DEFAULT_HOST, DEFAULT_PORT, float(timeout)
         self._connector = connector or imaplib.IMAP4_SSL
+        self.last_skipped_oversize = 0
+        self.last_skipped_size_unavailable = 0
 
     def fetch_recent(self, mailbox: str, username: str, password: str,
                      *, since: str, limit: int = 25) -> tuple[MailMessage, ...]:
@@ -214,6 +231,8 @@ class HostingerReadOnlyMailbox:
             raise ValueError("since must use IMAP date format DD-Mon-YYYY.")
         if not 1 <= limit <= 100:
             raise ValueError("limit must be between 1 and 100.")
+        self.last_skipped_oversize = 0
+        self.last_skipped_size_unavailable = 0
         client = None
         try:
             client = self._connector(self.host, self.port, ssl_context=ssl.create_default_context(),
@@ -229,13 +248,34 @@ class HostingerReadOnlyMailbox:
                 return ()
             uids = data[0].split()[-limit:]
             results: list[MailMessage] = []
+            self.last_skipped_oversize = 0
+            self.last_skipped_size_unavailable = 0
             for uid in reversed(uids):
+                # Read RFC822.SIZE metadata first so a large attachment-heavy message
+                # is rejected before its body is downloaded. This is a read-only fetch.
+                status, size_rows = client.uid("FETCH", uid, "(RFC822.SIZE)")
+                if status != "OK":
+                    self.last_skipped_size_unavailable += 1
+                    continue
+                message_size = _imap_rfc822_size(size_rows)
+                if message_size is None:
+                    self.last_skipped_size_unavailable += 1
+                    continue
+                if message_size > MAX_MESSAGE_BYTES:
+                    self.last_skipped_oversize += 1
+                    continue
+
                 # BODY.PEEK[] does not set the Seen flag; no STORE or mutation command exists.
                 status, rows = client.uid("FETCH", uid, "(BODY.PEEK[])")
                 if status != "OK":
                     continue
                 raw = next((row[1] for row in rows if isinstance(row, tuple) and isinstance(row[1], bytes)), None)
                 if raw is not None:
+                    # Re-check the actual payload in case the message changed after
+                    # RFC822.SIZE was queried or the server returned inconsistent metadata.
+                    if len(raw) > MAX_MESSAGE_BYTES:
+                        self.last_skipped_oversize += 1
+                        continue
                     results.append(_message_from_bytes(uid.decode("ascii", "ignore"), raw))
             return tuple(results)
         except MailIntelligenceError:

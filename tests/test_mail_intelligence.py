@@ -53,7 +53,11 @@ class MailIntelligenceTests(unittest.TestCase):
         fake = Mock()
         fake.login.return_value = ("OK", [])
         fake.select.return_value = ("OK", [b"1"])
-        fake.uid.side_effect = [("OK", [b"1"]), ("OK", [(b"1 (BODY[])", raw)])]
+        fake.uid.side_effect = [
+            ("OK", [b"1"]),
+            ("OK", [(f"1 (RFC822.SIZE {len(raw)})".encode(), None)]),
+            ("OK", [(b"1 (BODY[])", raw)]),
+        ]
         fake.logout.return_value = ("BYE", [])
         connector = Mock(return_value=fake)
         client = HostingerReadOnlyMailbox(connector=connector)
@@ -61,6 +65,7 @@ class MailIntelligenceTests(unittest.TestCase):
                                    since="10-Dec-2026", limit=5)
         self.assertEqual(len(rows), 1)
         fake.select.assert_called_once_with("INBOX", readonly=True)
+        fake.uid.assert_any_call("FETCH", b"1", "(RFC822.SIZE)")
         fake.uid.assert_any_call("FETCH", b"1", "(BODY.PEEK[])")
         commands = [call[0][0].upper() for call in fake.method_calls if call[0]]
         self.assertNotIn("STORE", commands)
@@ -69,6 +74,59 @@ class MailIntelligenceTests(unittest.TestCase):
         self.assertNotIn("DELETE", commands)
         self.assertNotIn("APPEND", commands)
         self.assertNotIn("EXPUNGE", commands)
+
+    def test_oversized_message_is_skipped_before_body_fetch_and_other_messages_continue(self):
+        from email.message import EmailMessage
+        import email.policy
+        message = EmailMessage()
+        message["From"] = "client@example.com"
+        message["Subject"] = "Meeting invitation"
+        message.set_content("Please see the invitation.")
+        raw = message.as_bytes(policy=email.policy.default)
+        fake = Mock()
+        fake.login.return_value = ("OK", [])
+        fake.select.return_value = ("OK", [b"2"])
+        fake.uid.side_effect = [
+            ("OK", [b"1 2"]),
+            ("OK", [(f"2 (RFC822.SIZE {8 * 1024 * 1024 + 1})".encode(), None)]),
+            ("OK", [(f"1 (RFC822.SIZE {len(raw)})".encode(), None)]),
+            ("OK", [(b"1 (BODY[])", raw)]),
+        ]
+        fake.logout.return_value = ("BYE", [])
+        client = HostingerReadOnlyMailbox(connector=Mock(return_value=fake))
+
+        rows = client.fetch_recent("contact@prabhat.online", "mailbox", "secret",
+                                   since="10-Dec-2026", limit=5)
+
+        self.assertEqual([item.uid for item in rows], ["1"])
+        self.assertEqual(client.last_skipped_oversize, 1)
+        self.assertEqual(client.last_skipped_size_unavailable, 0)
+        fetch_calls = [call.args for call in fake.uid.call_args_list if call.args[0] == "FETCH"]
+        self.assertEqual(fetch_calls, [
+            ("FETCH", b"2", "(RFC822.SIZE)"),
+            ("FETCH", b"1", "(RFC822.SIZE)"),
+            ("FETCH", b"1", "(BODY.PEEK[])"),
+        ])
+
+    def test_message_with_unavailable_size_metadata_is_skipped_safely(self):
+        fake = Mock()
+        fake.login.return_value = ("OK", [])
+        fake.select.return_value = ("OK", [b"1"])
+        fake.uid.side_effect = [
+            ("OK", [b"1"]),
+            ("OK", [b"1 (UID 1)"]),
+        ]
+        fake.logout.return_value = ("BYE", [])
+        client = HostingerReadOnlyMailbox(connector=Mock(return_value=fake))
+
+        rows = client.fetch_recent("contact@prabhat.online", "mailbox", "secret",
+                                   since="10-Dec-2026", limit=5)
+
+        self.assertEqual(rows, ())
+        self.assertEqual(client.last_skipped_oversize, 0)
+        self.assertEqual(client.last_skipped_size_unavailable, 1)
+        fake.uid.assert_any_call("FETCH", b"1", "(RFC822.SIZE)")
+        self.assertEqual(fake.uid.call_count, 2)  # SEARCH plus one metadata FETCH; no body FETCH.
 
     def test_calendar_mime_part_is_extracted_as_bounded_ics_text(self):
         from email.message import EmailMessage

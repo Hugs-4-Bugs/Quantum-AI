@@ -219,13 +219,20 @@ def main() -> int:
         try:
             mailbox, username, password = mailbox_from_environment()
             since = args.since or datetime.now(timezone.utc).strftime("%d-%b-%Y")
-            messages = HostingerReadOnlyMailbox().fetch_recent(
+            mailbox_client = HostingerReadOnlyMailbox()
+            messages = mailbox_client.fetch_recent(
                 mailbox, username, password, since=since, limit=args.limit)
             if args.mail_command == "test":
                 print("Read-only IMAPS connection successful; {} message(s) fetched.".format(len(messages)))
+                print("Oversized messages skipped: {}".format(mailbox_client.last_skipped_oversize))
+                print("Messages skipped (size metadata unavailable): {}".format(
+                    mailbox_client.last_skipped_size_unavailable))
                 print("No message bodies or attachment contents were printed.")
                 return 0
             brief = build_meeting_brief(mailbox, messages, query=args.query)
+            print("Oversized messages skipped: {}".format(mailbox_client.last_skipped_oversize))
+            print("Messages skipped (size metadata unavailable): {}".format(
+                mailbox_client.last_skipped_size_unavailable))
             print("Founder-review mail brief: {}".format(args.meeting_title))
             print("Mailbox: {} | messages: {} | attachments: {}".format(
                 brief.mailbox, len(brief.messages), brief.attachment_count))
@@ -256,12 +263,14 @@ def main() -> int:
         from .meeting_scheduler import MeetingEmailScheduler
         registry = MeetingRegistry()
         if args.meetings_command == "sync":
+            scheduler = MeetingEmailScheduler(registry=registry)
             try:
-                messages, invitations = MeetingEmailScheduler(registry=registry).sync(
-                    since=args.since, limit=args.limit)
+                messages, invitations = scheduler.sync(since=args.since, limit=args.limit)
             except Exception as exc:
                 print(f"Meeting email sync failed: {type(exc).__name__}: {exc}", file=sys.stderr); return 2
             print(f"Read-only sync complete: {messages} message(s), {invitations} invitation event(s) processed.")
+            print(f"Oversized messages skipped: {scheduler.last_skipped_oversize}")
+            print(f"Messages skipped (size metadata unavailable): {scheduler.last_skipped_size_unavailable}")
             print("New or changed events remain pending founder approval; no bot was started.")
             return 0
         if args.meetings_command == "list":
