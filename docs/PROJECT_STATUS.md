@@ -1,6 +1,6 @@
 # Project Status & Capability Ledger
 
-Last updated: 2026-12-11
+Last updated: 2026-12-11 (post PR #45)
 
 Overall status: deterministic foundation and consented capture/report path implemented; NOT client-ready.
 
@@ -19,7 +19,7 @@ Overall status: deterministic foundation and consented capture/report path imple
 | Google Meet participant API and founder identity monitor | IMPLEMENTED / MOCK-TESTED | Exact signed-in Google user resource matching; live account and identity semantics unverified |
 | Transcript evidence pipeline | IMPLEMENTED / CI-TESTED | Consent-gated, bounded, in-memory, deduplicated final segments; withdrawal purges buffer |
 | Vexa transcript bridge | IMPLEMENTED / CI-TESTED | Validates meeting identity and completed segments; live Vexa contract/service unverified |
-| Local macOS duplex audio host | IMPLEMENTED / UNIT-TESTED; HARDWARE UNVERIFIED | Terminal stop/fault lifecycle; subsequent callbacks stay silent after fault. Python callback/queue is not hard-real-time; physical device, permission, clock alignment and acoustic behavior need Mac testing |
+| Local macOS duplex audio host | IMPLEMENTED / UNIT-TESTED; HARDWARE UNVERIFIED | Fault and stop are terminal; late callbacks after stop emit silence and skip DSP. Python callback/queue is not hard-real-time; physical device, permission, clock alignment and acoustic behavior need Mac testing |
 | Offline macOS TTS | IMPLEMENTED / UNIT-TESTED; MAC UNVERIFIED | Built-in say and afconvert; no paid API/model |
 | Local full-duplex/barge-in path | IMPLEMENTED / UNIT-TESTED; HARDWARE UNVERIFIED | AEC -> VAD -> queued TTS cancellation; real acoustic quality and latency unverified |
 | Google Meet speech injection | PARTIAL / MANUAL ROUTE REQUIRED | Existing duplex host can output TTS; the merged integration adds a virtual loopback candidate check. Actual Meet injection remains a Mac + Meet manual acceptance test |
@@ -27,8 +27,8 @@ Overall status: deterministic foundation and consented capture/report path imple
 | Natural conversational reasoning and participant-facing speech | BLOCKED / FAIL-CLOSED | SIWC terms prohibit another user's activity from triggering requests to the founder's account; participant-triggered inference cannot be enabled under this plan-use route. Keep speech disabled |
 | Evidence-backed founder report draft | IMPLEMENTED / UNIT-TESTED | Transcript preserved with evidence refs; no unsupported semantic extraction |
 | DOCX/PDF report export | IMPLEMENTED / UNIT-TESTED | Founder-only, private atomic export; automatic sending disabled |
-| Hostinger Mail intelligence | IMPLEMENTED / CI-TESTED; LIVE CONFIG REQUIRED | Read-only IMAPS EXAMINE + BODY.PEEK adapter, bounded local attachment extraction and founder-reviewed metadata brief; 151-test CI suite passed; live mailbox login remains manual |
-| Append-only audit persistence | IMPLEMENTED / CI-TESTED | Local hash-chained JSONL ledger; handles partial writes, locks verification, validates record shape and detects tampering; not remote immutable storage |
+| Hostinger Mail intelligence | IMPLEMENTED / CI-TESTED; LIVE CONFIG REQUIRED | Read-only IMAPS EXAMINE + BODY.PEEK adapter; message/attachment bounds, MIME part cap, script/style filtering and founder-reviewed extractive brief; live mailbox login and account separation remain manual |
+| Append-only audit persistence | IMPLEMENTED / CI-TESTED | Local hash-chained JSONL ledger; handles partial writes, lock-protected verification and strict record validation. It is not tamper-proof against an attacker rewriting the entire local ledger; not remote immutable storage |
 | Client deployment | BLOCKED | Live service, platform, audio, policy and end-to-end acceptance gates remain |
 
 ## Recent verified code changes (2026-12-11)
@@ -36,8 +36,11 @@ Overall status: deterministic foundation and consented capture/report path imple
 - PR #38 merged: strict delegation validity, meeting-platform matching and report timestamp validation.
 - PR #39 merged: fixed capture-runner runtime initialization before readiness snapshot; regression test covers mocked capture/poll/stop/report path.
 - PR #40 merged: audit ledger completes partial writes, verifies under shared lock and rejects malformed records; CI passed.
-- PR #41 merged: audio host treats callback faults and stop as terminal; later callbacks remain silent and do not run DSP; CI passed.
-- PR #42 is open: restricts read-only mail adapter to Hostinger IMAPS and bounds connection timeout; CI pending.
+- PR #41 merged: audio host callback faults are terminal and fail silent; CI passed.
+- PR #42 merged: Hostinger-only IMAPS endpoint and bounded connection timeout; CI passed.
+- PR #43 merged: unconfirmed remote Meet leave purges transcript evidence, blocks report generation, and preserves a retry path for remote leave; CI passed (183 deterministic tests).
+- PR #44 merged: MIME part-count bound and HTML script/style filtering; CI passed.
+- PR #45 merged: callbacks arriving after audio host stop remain silent and skip DSP/microphone queue writes; CI passed.
 
 These are code/CI results only. They do not establish live Vexa service health, Google Meet admission, participant consent, diarization, physical AEC/barge-in, virtual audio routing, or authorized ChatGPT Go inference.
 
@@ -63,9 +66,9 @@ These are code/CI results only. They do not establish live Vexa service health, 
 7. Run complete founder-controlled end-to-end acceptance tests and approve client pilot explicitly.
 
 
-## Latest implementation branch: feat/hostinger-mail-readonly-speaker-attribution
+## Latest merged implementation status (main)
 
-- Hostinger IMAPS adapter and CLI are implemented in code on this branch; automated tests are added but have not yet been executed in a local checkout.
+- Hostinger IMAPS adapter and CLI are merged; deterministic CI covers the adapter, but live mailbox login and real account separation have not been verified.
 - Speaker identity registry requires explicit founder live confirmation or an authenticated platform participant resource; Vexa diarization clusters alone remain unverified.
-- Audio route-check validates device availability and duplex channel presence only. It does not prove Meet receives speech.
+- Audio route-check validates device availability and duplex channel presence only. It does not prove Meet receives speech; the stopped-callback guard is unit-tested only.
 - Conversational inference stays disabled. Current SIWC terms state that another user's activity must not trigger requests to the authenticated user's account. Do not treat a plan-usage scope or Go subscription as permission for participant-triggered responses.
