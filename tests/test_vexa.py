@@ -26,6 +26,22 @@ class VexaAdapterTests(unittest.TestCase):
         handler = _RejectRedirect()
         self.assertIsNone(handler.redirect_request(None, None, 302, "Found", {}, "http://evil.example"))
 
+    def test_delegation_platform_must_match_meet_platform(self):
+        from datetime import datetime, timedelta, timezone
+        from quantum_ai.policy import Delegation, MeetingMode, RuntimeReadiness
+        client = VexaClient("http://127.0.0.1:18056", "test-key")
+        now = datetime.now(timezone.utc)
+        delegation = Delegation(
+            "delegation-1", "abc-defg-hij", "zoom", MeetingMode.CAPTURE_ONLY,
+            now - timedelta(minutes=1), now + timedelta(minutes=5),
+            "founder", "capture-only",
+        )
+        with self.assertRaisesRegex(VexaError, "platform"):
+            client.join_google_meet(
+                delegation, RuntimeReadiness(True, True, True, True, False, False, True),
+                "https://meet.google.com/abc-defg-hij",
+            )
+
     def test_reject_http_meeting_link(self):
         with self.assertRaises(VexaError):
             parse_google_meet_url("http://meet.google.com/abc-defg-hij")
