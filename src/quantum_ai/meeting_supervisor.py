@@ -155,6 +155,8 @@ class MeetingCaptureSupervisor:
     ) -> MeetingReport:
         if not self._stopped:
             raise MeetingCaptureError("Stop capture before building the founder report draft.")
+        if not self.pipeline.consent_active:
+            raise MeetingCaptureError("Active consent is unavailable; report generation is blocked.")
         return build_report_draft(
             self.pipeline, meeting_title=meeting_title, platform="google_meet",
             started_at=self.meeting_started_at, ended_at=ended_at,
