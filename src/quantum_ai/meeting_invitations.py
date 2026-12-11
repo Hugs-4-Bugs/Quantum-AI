@@ -122,7 +122,10 @@ def _ical_events(text: str) -> list[dict[str, tuple[str, dict[str, str]]]]:
 def _ical_datetime(raw: str, params: dict[str, str]) -> datetime:
     value = raw.strip()
     if value.endswith("Z"):
-        return datetime.strptime(value, "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc)
+        try:
+            return datetime.strptime(value, "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc)
+        except ValueError:
+            raise MeetingInvitationError("Calendar event contains an invalid UTC date-time.") from None
     if "T" not in value:
         raise MeetingInvitationError("All-day calendar events are not meeting start times.")
     fmt = "%Y%m%dT%H%M%S" if len(value) == 15 else "%Y%m%dT%H%M"
@@ -324,8 +327,8 @@ class MeetingRegistry:
             row = db.execute("SELECT starts_at,status FROM meetings WHERE event_key=?", (event_key,)).fetchone()
             if not row:
                 raise KeyError("Meeting record was not found.")
-            if row["status"] == "cancelled" or not row["starts_at"]:
-                raise MeetingInvitationError("Cannot approve a cancelled or unscheduled meeting.")
+            if row["status"] not in {"pending_approval", "approved"} or not row["starts_at"]:
+                raise MeetingInvitationError("Only a pending, scheduled meeting can be approved.")
             start = datetime.fromisoformat(row["starts_at"].replace("Z", "+00:00"))
             approval_time = now or datetime.now(timezone.utc)
             if approval_time.tzinfo is None or approval_time.utcoffset() is None:
