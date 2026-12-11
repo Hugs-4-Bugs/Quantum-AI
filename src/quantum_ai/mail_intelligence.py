@@ -110,7 +110,7 @@ def _extract_attachment(filename: str, content_type: str, payload: bytes) -> tup
     if len(payload) > MAX_ATTACHMENT_BYTES:
         return "", "skipped_size_limit"
     suffix = filename.lower().rsplit(".", 1)[-1] if "." in filename else ""
-    if suffix in {"txt", "csv", "md", "log"} or content_type.startswith("text/"):
+    if suffix in {"txt", "csv", "md", "log", "ics"} or content_type.startswith("text/"):
         return payload.decode("utf-8", errors="replace")[:MAX_TEXT_CHARS], "extracted_text"
     if suffix == "pdf" or content_type == "application/pdf":
         try:
@@ -172,6 +172,13 @@ def _message_from_bytes(uid: str, raw: bytes) -> MailMessage:
             extracted, status = _extract_attachment(filename or "attachment", content_type, payload)
             attachments.append(MailAttachment(filename or "attachment", content_type,
                                                len(payload), extracted, status))
+        elif part.get_content_type() == "text/calendar":
+            # Calendar invitations are untrusted data; keep bounded text for the
+            # deterministic VEVENT parser, never execute calendar instructions.
+            attachments.append(MailAttachment(
+                filename or "invite.ics", "text/calendar", len(payload),
+                _decode_part(part), "extracted_text",
+            ))
         elif part.get_content_type() == "text/plain":
             body_parts.append(_decode_part(part))
         elif part.get_content_type() == "text/html" and not body_parts:

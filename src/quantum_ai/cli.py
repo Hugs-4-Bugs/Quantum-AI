@@ -61,6 +61,16 @@ def main() -> int:
     mail_brief.add_argument("--meeting-title", required=True)
     mail_brief.add_argument("--query", default="", help="Client/person/company terms to filter mail context")
     mail_brief.add_argument("--include-excerpts", action="store_true", help="Print selected local excerpts; review for sensitive data")
+    meetings = sub.add_parser("meetings", help="Discover, approve and schedule client meetings from read-only email")
+    meetings_sub = meetings.add_subparsers(dest="meetings_command", required=True)
+    meetings_sync = meetings_sub.add_parser("sync", help="Read recent mail and upsert calendar invitations")
+    meetings_sync.add_argument("--since", default=None, help="IMAP date DD-Mon-YYYY; defaults to the last 30 days")
+    meetings_sync.add_argument("--limit", type=int, default=100)
+    meetings_sub.add_parser("list", help="List locally discovered meeting records")
+    meetings_approve = meetings_sub.add_parser("approve", help="Founder-approve one exact meeting event")
+    meetings_approve.add_argument("event_key", help="Full event key shown by 'meetings list'")
+    meetings_watch = meetings_sub.add_parser("watch", help="Poll mail and run approved meetings at their scheduled time")
+    meetings_watch.add_argument("--poll-seconds", type=int, default=30)
     args = parser.parse_args()
     if args.command == "auth" and args.auth_command == "status":
         try: status = connection_status()
@@ -241,6 +251,47 @@ def main() -> int:
         except (MailIntelligenceError, ValueError) as exc:
             print(f"Mail operation failed: {exc}", file=sys.stderr); return 2
         return 0
+    if args.command == "meetings":
+        from .meeting_invitations import MeetingRegistry, MeetingInvitationError
+        from .meeting_scheduler import MeetingEmailScheduler
+        registry = MeetingRegistry()
+        if args.meetings_command == "sync":
+            try:
+                messages, invitations = MeetingEmailScheduler(registry=registry).sync(
+                    since=args.since, limit=args.limit)
+            except Exception as exc:
+                print(f"Meeting email sync failed: {type(exc).__name__}: {exc}", file=sys.stderr); return 2
+            print(f"Read-only sync complete: {messages} message(s), {invitations} invitation event(s) processed.")
+            print("New or changed events remain pending founder approval; no bot was started.")
+            return 0
+        if args.meetings_command == "list":
+            rows = registry.list()
+            if not rows:
+                print("No meeting invitations are registered.")
+                return 0
+            for item in rows:
+                print("{} | {} | {} | {} | {} | {} | {} | {}".format(
+                    item.event_key, item.starts_at or "time needs review",
+                    item.status, item.approval_state, item.sender or "sender unavailable",
+                    item.organizer or "organizer unavailable", item.title or item.meeting_id,
+                    item.meeting_url or "Meet URL unavailable"))
+            return 0
+        if args.meetings_command == "approve":
+            try:
+                registry.approve(args.event_key)
+            except (KeyError, MeetingInvitationError, ValueError) as exc:
+                print(f"Meeting approval failed: {exc}", file=sys.stderr); return 2
+            print("Founder approval recorded for this exact meeting event.")
+            return 0
+        if args.meetings_command == "watch":
+            try:
+                MeetingEmailScheduler(registry=registry).watch(poll_seconds=args.poll_seconds)
+            except KeyboardInterrupt:
+                print("\nMeeting watcher stopped by founder.")
+                return 0
+            except Exception as exc:
+                print(f"Meeting watcher stopped safely: {type(exc).__name__}: {exc}", file=sys.stderr); return 2
+            return 0
     if args.command == "vexa" and args.vexa_command == "configure-key":
         value = getpass.getpass("Self-hosted Vexa Docker API key (hidden): ")
         try: store_local_vexa_key(value)
