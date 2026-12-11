@@ -93,26 +93,48 @@ class MeetingCaptureSupervisor:
             raise MeetingCaptureError(f"Transcript polling failed closed ({type(exc).__name__}).") from None
 
     def stop(self) -> None:
-        """Stop remote capture but retain consented in-memory evidence for founder report."""
-        if self._stopped:
-            return
-        self._stopped = True
+        """Stop remote capture; retain evidence only after confirmed remote leave."""
         stop_error = False
+        if self._stopped:
+            # A previous leave request may have failed. Keep the remote-joined
+            # flag and allow an explicit retry instead of silently abandoning it.
+            if self._remote_joined:
+                try:
+                    self.client.leave_google_meet(
+                        parse_google_meet_url(self.meeting_url).native_meeting_id
+                    )
+                    self._remote_joined = False
+                    self._audit(AuditEventType.BOT_LEFT, "remote_leave_confirmed_on_retry")
+                except Exception:
+                    raise MeetingCaptureError(
+                        "Remote bot leave remains unconfirmed; transcript evidence is purged."
+                    ) from None
+            return
+
+        self._stopped = True
         try:
             if self._bridge is not None:
                 self._bridge.stop(stop_remote_bot=True)
             elif self._remote_joined:
                 self.client.leave_google_meet(parse_google_meet_url(self.meeting_url).native_meeting_id)
+            self._remote_joined = False
         except Exception:
             stop_error = True
         finally:
-            self._remote_joined = False
             self.runtime.stop()
+
         if not stop_error and self._started:
             self._audit(AuditEventType.BOT_LEFT, "remote_leave_confirmed")
         if stop_error:
-            self._audit(AuditEventType.RUNTIME_BLOCKED, "remote_leave_unconfirmed")
-            raise MeetingCaptureError("Local capture stopped, but remote bot leave could not be confirmed.")
+            # Preserve _remote_joined so stop() can retry the remote leave.
+            # A remote participant may still be present, so purge transcript
+            # evidence and block all report generation immediately.
+            self.pipeline.withdraw_consent()
+            self.runtime.withdraw_consent("remote bot leave could not be confirmed")
+            self._audit(AuditEventType.RUNTIME_BLOCKED, "remote_leave_unconfirmed_evidence_purged")
+            raise MeetingCaptureError(
+                "Remote bot leave could not be confirmed; transcript evidence was purged and report generation is blocked."
+            )
 
     def withdraw_consent(self) -> None:
         """Stop remote capture and purge all in-memory transcript evidence."""
@@ -133,6 +155,8 @@ class MeetingCaptureSupervisor:
     ) -> MeetingReport:
         if not self._stopped:
             raise MeetingCaptureError("Stop capture before building the founder report draft.")
+        if not self.pipeline.consent_active:
+            raise MeetingCaptureError("Active consent is unavailable; report generation is blocked.")
         return build_report_draft(
             self.pipeline, meeting_title=meeting_title, platform="google_meet",
             started_at=self.meeting_started_at, ended_at=ended_at,

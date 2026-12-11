@@ -133,5 +133,28 @@ class SupervisorTests(unittest.TestCase):
         self.client.leave_google_meet.assert_called_once_with("abc-defg-hij")
         self.assertFalse(self.pipeline.consent_active)
 
+    def test_unconfirmed_remote_leave_purges_evidence_and_blocks_report(self):
+        self.supervisor.start(self.delegation,self.readiness)
+        self.supervisor.poll_once()
+        self.client.leave_google_meet.side_effect = RuntimeError("network")
+        with self.assertRaisesRegex(MeetingCaptureError, "evidence was purged"):
+            self.supervisor.stop()
+        self.assertFalse(self.pipeline.consent_active)
+        self.assertEqual(self.pipeline._evidence, [])
+        with self.assertRaises(MeetingCaptureError):
+            self.supervisor.build_founder_report_draft(
+                meeting_title="Discovery", ended_at=self.now, ai_disclosure="AI disclosed."
+            )
+
+    def test_remote_leave_can_be_retried_after_first_failure(self):
+        self.supervisor.start(self.delegation,self.readiness)
+        self.supervisor.poll_once()
+        self.client.leave_google_meet.side_effect = [RuntimeError("temporary"), {"left": True}]
+        with self.assertRaises(MeetingCaptureError):
+            self.supervisor.stop()
+        self.supervisor.stop()
+        self.assertEqual(self.client.leave_google_meet.call_count, 2)
+        self.assertFalse(self.pipeline.consent_active)
+
 
 if __name__=="__main__": unittest.main()
