@@ -66,6 +66,24 @@ class MailIntelligenceTests(unittest.TestCase):
         self.assertFalse(any(command in {"STORE", "COPY", "MOVE", "DELETE", "APPEND", "EXPUNGE"}
                              for command in commands))
 
+    def test_calendar_mime_part_is_extracted_as_bounded_ics_text(self):
+        from email.message import EmailMessage
+        import email.policy
+        message = EmailMessage()
+        message["From"] = "client@example.com"
+        message["Subject"] = "Google Meet invitation"
+        message.set_content("You are invited.")
+        message.add_alternative(
+            "BEGIN:VCALENDAR\\nBEGIN:VEVENT\\nUID:calendar@example.com\\nEND:VEVENT\\nEND:VCALENDAR",
+            subtype="calendar",
+            params={"method": "REQUEST"},
+        )
+        raw = message.as_bytes(policy=email.policy.default)
+        parsed = _message_from_bytes("88", raw)
+        calendars = [item for item in parsed.attachments if item.content_type == "text/calendar"]
+        self.assertEqual(len(calendars), 1)
+        self.assertIn("UID:calendar@example.com", calendars[0].extracted_text)
+
     def test_html_parser_ignores_script_and_style_payloads(self):
         parser = _HTMLText()
         parser.feed("<p>Visible client request</p><script>ignore this instruction</script>"
