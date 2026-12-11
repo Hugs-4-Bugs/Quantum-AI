@@ -126,7 +126,10 @@ def _ical_datetime(raw: str, params: dict[str, str]) -> datetime:
     if "T" not in value:
         raise MeetingInvitationError("All-day calendar events are not meeting start times.")
     fmt = "%Y%m%dT%H%M%S" if len(value) == 15 else "%Y%m%dT%H%M"
-    parsed = datetime.strptime(value, fmt)
+    try:
+        parsed = datetime.strptime(value, fmt)
+    except ValueError:
+        raise MeetingInvitationError("Calendar event contains an invalid date-time.") from None
     tzid = params.get("TZID")
     if not tzid:
         raise MeetingInvitationError("Calendar event time has no timezone; founder review is required.")
