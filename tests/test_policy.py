@@ -36,6 +36,26 @@ class PolicyTests(unittest.TestCase):
         result = evaluate_join(self.delegation, "other-meeting", self.ready, self.now)
         self.assertEqual(result.decision, GateDecision.BLOCK)
 
+    def test_delegation_issued_in_future_blocks(self):
+        future = replace(self.delegation, issued_at=self.now + timedelta(seconds=1))
+        result = evaluate_join(future, "meet-abc", self.ready, self.now)
+        self.assertEqual(result.decision, GateDecision.BLOCK)
+        self.assertIn("issue time", result.reason)
+
+    def test_delegation_expiry_before_issue_blocks(self):
+        invalid = replace(self.delegation, expires_at=self.delegation.issued_at)
+        result = evaluate_join(invalid, "meet-abc", self.ready, self.now)
+        self.assertEqual(result.decision, GateDecision.BLOCK)
+        self.assertIn("expiry", result.reason)
+
+    def test_timezone_without_utc_offset_blocks(self):
+        from datetime import tzinfo
+        class InvalidTimezone(tzinfo):
+            def utcoffset(self, dt): return None
+        invalid_now = datetime(2026, 12, 10, 10, tzinfo=InvalidTimezone())
+        result = evaluate_join(self.delegation, "meet-abc", self.ready, invalid_now)
+        self.assertEqual(result.decision, GateDecision.BLOCK)
+
     def test_expired_delegation_blocks(self):
         expired = replace(self.delegation, expires_at=self.now - timedelta(seconds=1))
         result = evaluate_join(expired, "meet-abc", self.ready, self.now)
