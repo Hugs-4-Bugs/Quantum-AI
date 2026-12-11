@@ -142,7 +142,7 @@ END:VCALENDAR"""
             registry = MeetingRegistry(Path(tmp) / "meetings.sqlite3")
             registry.upsert(item)
             self.assertIsNone(registry.claim_due(datetime(2026, 12, 11, 11, 30, tzinfo=timezone.utc)))
-            registry.approve(item.event_key)
+            registry.approve(item.event_key, now=datetime(2026, 12, 11, 11, 30, tzinfo=timezone.utc))
             claimed = registry.claim_due(datetime(2026, 12, 11, 11, 30, tzinfo=timezone.utc))
             self.assertIsNotNone(claimed)
             self.assertEqual(claimed.meeting_id, "abc-defg-hij")
