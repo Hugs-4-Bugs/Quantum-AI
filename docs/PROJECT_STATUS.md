@@ -66,6 +66,12 @@ These are code/CI results only. They do not establish live Vexa service health, 
 7. Run complete founder-controlled end-to-end acceptance tests and approve client pilot explicitly.
 
 
+## Vexa self-hosted Docker work (PR branch)
+
+- Added a guarded bootstrap script that clones upstream Vexa outside this repository and starts its prebuilt Docker Compose stack; it does not overwrite existing Vexa data or configure hosted credentials.
+- Added a deployment runbook documenting the Apache-2.0 licence boundary, local API-key vault setup, and the requirement to point `TRANSCRIPTION_SERVICE_URL` at an operator-owned STT service before enabling transcription.
+- Docker startup, local STT performance, and live Google Meet capture have not been run or verified on the founder's Mac. The Mac has limited memory/disk headroom; use prebuilt images and do not use the contributor build target.
+
 ## Latest merged implementation status (main)
 
 - Hostinger IMAPS adapter and CLI are merged; deterministic CI covers the adapter, but live mailbox login and real account separation have not been verified.

@@ -46,9 +46,9 @@ def main() -> int:
     route = audio_sub.add_parser("route-check", help="Validate a candidate virtual audio loopback device")
     route.add_argument("--output-device", type=int, required=True, help="Quantum-AI playback device index")
     route.add_argument("--meet-input-device", type=int, required=True, help="Device index selected as Google Meet microphone")
-    vexa = sub.add_parser("vexa", help="Configure the local meeting capture service")
+    vexa = sub.add_parser("vexa", help="Configure the self-hosted meeting capture service")
     vexa_sub = vexa.add_subparsers(dest="vexa_command", required=True)
-    vexa_sub.add_parser("configure-key", help="Save a local self-hosted Vexa key in the OS credential vault")
+    vexa_sub.add_parser("configure-key", help="Save the API key printed by your self-hosted Vexa Docker stack")
     mail = sub.add_parser("mail", help="Read-only Hostinger mailbox intelligence")
     mail_sub = mail.add_subparsers(dest="mail_command", required=True)
     mail_sub.add_parser("status", help="Check local mailbox configuration without connecting")
@@ -242,7 +242,7 @@ def main() -> int:
             print(f"Mail operation failed: {exc}", file=sys.stderr); return 2
         return 0
     if args.command == "vexa" and args.vexa_command == "configure-key":
-        value = getpass.getpass("Local self-hosted Vexa API key: ")
+        value = getpass.getpass("Self-hosted Vexa Docker API key (hidden): ")
         try: store_local_vexa_key(value)
         except Exception as exc:
             print(f"Vexa key was not saved: {type(exc).__name__}", file=sys.stderr); return 2

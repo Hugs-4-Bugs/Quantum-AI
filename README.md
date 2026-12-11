@@ -98,3 +98,17 @@ configuration.
 
 ## Release rule
 No client deployment until all critical quality gates pass on the exact deployed configuration and the founder explicitly approves the pilot.
+
+
+## Self-host Vexa with Docker (no Vexa subscription)
+
+Vexa is Apache-2.0 licensed; running it yourself avoids Vexa hosted-service subscription charges. It does not remove your own compute, storage, bandwidth or electricity costs. **Do not configure Vexa-hosted transcription** if the requirement is ₹0 vendor usage: point `TRANSCRIPTION_SERVICE_URL` at a transcription service you operate and verify it before enabling transcription. See [`docs/integrations/VEXA_SELF_HOSTED_DOCKER.md`](docs/integrations/VEXA_SELF_HOSTED_DOCKER.md).
+
+From the Quantum-AI repository root on your Mac, with Docker Desktop running:
+
+```bash
+chmod +x scripts/start-vexa-self-hosted.sh
+./scripts/start-vexa-self-hosted.sh
+```
+
+The script clones the upstream Vexa repository outside this checkout and starts its prebuilt Docker Compose stack. It will not overwrite or update an existing Vexa checkout. The Vexa API key is shown once by Vexa; store it with `quantum-ai vexa configure-key` in the macOS credential vault. Keep the local gateway at `http://127.0.0.1:18056`.
