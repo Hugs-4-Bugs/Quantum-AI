@@ -22,7 +22,7 @@ class MacOSAudioHost:
         self.frame_bytes=self.samples_per_frame*2
         self._playback=queue.Queue(maxsize=queue_frames)
         self._cleaned=queue.Queue(maxsize=queue_frames)
-        self._stream=None; self._fault=None; self._lock=threading.Lock()
+        self._stream=None; self._fault=None; self._stopped=False; self._lock=threading.Lock()
         self._producer_lock=threading.Lock()
         self._producer_cancel=threading.Event()
         self._producer_thread=None
@@ -50,7 +50,9 @@ class MacOSAudioHost:
 
     def start(self):
         with self._lock:
+            if self._stopped: raise MacOSAudioError("Stopped audio host instances cannot be restarted.")
             if self._stream is not None: raise MacOSAudioError("Audio host already running.")
+            if self._fault is not None: raise MacOSAudioError("Faulted audio host cannot be started.")
             try:
                 stream=self._module().RawStream(samplerate=self.sample_rate,blocksize=self.samples_per_frame,
                     dtype="int16",channels=1,device=(self.input_device,self.output_device),callback=self._callback)
@@ -98,11 +100,14 @@ class MacOSAudioHost:
                 self._producer_done.set()
 
     def _callback(self,indata,outdata,frames,_time_info,status):
+        if self._fault is not None:
+            outdata[:]=bytes(len(outdata)); self._flush(); self.controller.playback_finished(); return
         if status:
             self._fault="Audio device underflow/overflow; stream must be stopped."
             outdata[:]=bytes(len(outdata)); self._flush(); self.controller.playback_finished(); return
         if frames!=self.samples_per_frame:
-            outdata[:]=bytes(len(outdata)); self._fault="Unexpected audio frame size."; return
+            outdata[:]=bytes(len(outdata)); self._fault="Unexpected audio frame size."
+            self._flush(); self.controller.playback_finished(); return
         if self._producer_cancel.is_set():
             self._flush()
             far=bytes(self.frame_bytes)
@@ -166,6 +171,7 @@ class MacOSAudioHost:
 
     def stop(self):
         with self._lock:
+            self._stopped=True
             stream,self._stream=self._stream,None
             self._cancel_producer()
             self._flush(); self.controller.playback_finished()
