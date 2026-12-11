@@ -39,6 +39,26 @@ class AppendOnlyAuditLedgerTests(unittest.TestCase):
         with self.assertRaises(AuditLedgerError):
             self.ledger.append(self.event("new_event"))
 
+    def test_partial_os_writes_are_completed(self):
+        import quantum_ai.audit_ledger as ledger_module
+        real_write = os.write
+        calls = []
+        def short_write(fd, payload):
+            calls.append(len(payload))
+            return real_write(fd, payload[:7])
+        with unittest.mock.patch.object(ledger_module.os, "write", side_effect=short_write):
+            digest = self.ledger.append(self.event("consent_granted"))
+        self.assertGreater(len(calls), 1)
+        self.assertEqual(self.ledger.verify(), (1, digest))
+
+    def test_unexpected_record_fields_are_rejected(self):
+        self.ledger.append(self.event("consent_granted"))
+        envelope = json.loads(self.path.read_text().splitlines()[0])
+        envelope["unexpected"] = "value"
+        self.path.write_text(json.dumps(envelope) + "\\n")
+        with self.assertRaises(AuditLedgerError):
+            self.ledger.verify()
+
     def test_file_permissions_are_private(self):
         self.ledger.append(self.event("consent_granted"))
         self.assertEqual(os.stat(self.path).st_mode & 0o777, 0o600)
