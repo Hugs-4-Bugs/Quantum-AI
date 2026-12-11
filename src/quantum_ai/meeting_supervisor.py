@@ -111,8 +111,14 @@ class MeetingCaptureSupervisor:
         if not stop_error and self._started:
             self._audit(AuditEventType.BOT_LEFT, "remote_leave_confirmed")
         if stop_error:
-            self._audit(AuditEventType.RUNTIME_BLOCKED, "remote_leave_unconfirmed")
-            raise MeetingCaptureError("Local capture stopped, but remote bot leave could not be confirmed.")
+            # A remote participant may still be present. Do not permit a report
+            # to be generated from a session whose capture termination is unknown.
+            self.pipeline.withdraw_consent()
+            self.runtime.withdraw_consent("remote bot leave could not be confirmed")
+            self._audit(AuditEventType.RUNTIME_BLOCKED, "remote_leave_unconfirmed_evidence_purged")
+            raise MeetingCaptureError(
+                "Remote bot leave could not be confirmed; transcript evidence was purged and report generation is blocked."
+            )
 
     def withdraw_consent(self) -> None:
         """Stop remote capture and purge all in-memory transcript evidence."""
