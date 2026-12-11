@@ -24,7 +24,10 @@ class AudioHostTests(unittest.TestCase):
   self.assertEqual(cleaned,frame)
 
  def test_long_speech_streams_through_bounded_queue(self):
-  host=MacOSAudioHost(self.controller,queue_frames=10); host._stream=object()
+  class FakeStream:
+   def stop(self): pass
+   def close(self): pass
+  host=MacOSAudioHost(self.controller,queue_frames=10); host._stream=FakeStream()
   pcm=bytes(host.frame_bytes*50)
   count=host.enqueue_pcm16le(pcm)
   self.assertEqual(count,50)
