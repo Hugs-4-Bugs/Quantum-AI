@@ -47,12 +47,18 @@ class PolicyTests(unittest.TestCase):
         self.assertEqual(result.decision, GateDecision.BLOCK)
         self.assertIn("ChatGPT Go", result.reason)
 
-    def test_capture_only_allows_consented_capture_without_inference_entitlement(self):
+    def test_capture_only_allows_transcription_without_meet_duplex_route_or_inference(self):
         capture_only = replace(self.delegation, mode=MeetingMode.CAPTURE_ONLY)
-        no_inference = RuntimeReadiness(True, True, True, True, False, True, True)
-        result = evaluate_join(capture_only, "meet-abc", no_inference, self.now)
+        no_inference_or_duplex = RuntimeReadiness(True, True, True, True, False, False, True)
+        result = evaluate_join(capture_only, "meet-abc", no_inference_or_duplex, self.now)
         self.assertEqual(result.decision, GateDecision.ALLOW)
         self.assertIn("all readiness gates passed", result.reason)
+
+    def test_full_delegation_requires_approved_media_routes(self):
+        no_media = RuntimeReadiness(True, True, True, True, True, False, True)
+        result = evaluate_join(self.delegation, "meet-abc", no_media, self.now)
+        self.assertEqual(result.decision, GateDecision.BLOCK)
+        self.assertIn("media routes", result.reason)
 
     def test_full_delegation_still_requires_go_inference_authorization(self):
         no_inference = RuntimeReadiness(True, True, True, True, False, True, True)
