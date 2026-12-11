@@ -123,7 +123,9 @@ def _ical_datetime(raw: str, params: dict[str, str]) -> datetime:
     value = raw.strip()
     if value.endswith("Z"):
         return datetime.strptime(value, "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc)
-    fmt = "%Y%m%dT%H%M%S" if "T" in value and len(value) == 15 else "%Y%m%d"
+    if "T" not in value:
+        raise MeetingInvitationError("All-day calendar events are not meeting start times.")
+    fmt = "%Y%m%dT%H%M%S" if len(value) == 15 else "%Y%m%dT%H%M"
     parsed = datetime.strptime(value, fmt)
     tzid = params.get("TZID")
     if not tzid:
