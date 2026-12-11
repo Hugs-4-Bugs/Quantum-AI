@@ -10,6 +10,35 @@ from pathlib import Path
 from .audit import AuditEvent
 
 GENESIS = "0" * 64
+_RECORD_FIELDS = {
+    "event_id", "event_type", "occurred_at", "delegation_id",
+    "meeting_id", "actor_ref", "reason_code", "previous_hash",
+}
+
+
+def _validated_envelope(line: bytes, line_number: int) -> tuple[dict, str]:
+    try:
+        envelope = json.loads(line.decode("utf-8"))
+        if not isinstance(envelope, dict) or set(envelope) != _RECORD_FIELDS | {"record_hash"}:
+            raise ValueError("unexpected record fields")
+        record = {key: envelope[key] for key in _RECORD_FIELDS}
+        if any(not isinstance(record[key], str) or not record[key] for key in _RECORD_FIELDS):
+            raise ValueError("record fields must be non-empty strings")
+        digest = envelope["record_hash"]
+        if not isinstance(digest, str) or len(digest) != 64 or any(ch not in "0123456789abcdef" for ch in digest):
+            raise ValueError("record hash must be lowercase SHA-256 hex")
+        return record, digest
+    except (UnicodeDecodeError, json.JSONDecodeError, TypeError, ValueError):
+        raise AuditLedgerError(f"Malformed audit record at line {line_number}.") from None
+
+
+def _write_all(fd: int, payload: bytes) -> None:
+    view = memoryview(payload)
+    while view:
+        written = os.write(fd, view)
+        if written <= 0:
+            raise OSError("short write while appending audit record")
+        view = view[written:]
 
 
 class AuditLedgerError(RuntimeError):
@@ -50,7 +79,7 @@ class AppendOnlyAuditLedger:
             }
             digest = hashlib.sha256(_canonical(record)).hexdigest()
             envelope = {**record, "record_hash": digest}
-            os.write(fd, _canonical(envelope) + b"\n")
+            _write_all(fd, _canonical(envelope) + b"\n")
             os.fsync(fd)
             return digest
         except AuditLedgerError:
@@ -68,26 +97,28 @@ class AppendOnlyAuditLedger:
         if not self.path.exists():
             return 0, GENESIS
         try:
-            with self.path.open("rb") as stream:
-                previous = GENESIS
-                count = 0
-                for line_number, line in enumerate(stream, 1):
-                    if not line.endswith(b"\n"):
-                        raise AuditLedgerError(f"Incomplete audit record at line {line_number}.")
-                    envelope = json.loads(line.decode("utf-8"))
-                    if not isinstance(envelope, dict) or "record_hash" not in envelope:
-                        raise AuditLedgerError(f"Malformed audit record at line {line_number}.")
-                    record = dict(envelope)
-                    digest = record.pop("record_hash")
-                    expected = hashlib.sha256(_canonical(record)).hexdigest()
-                    if record.get("previous_hash") != previous or digest != expected:
-                        raise AuditLedgerError(f"Audit chain/hash mismatch at line {line_number}.")
-                    previous = digest
-                    count += 1
-                return count, previous
+            fd = os.open(self.path, os.O_RDONLY)
+            try:
+                fcntl.flock(fd, fcntl.LOCK_SH)
+                with os.fdopen(fd, "rb", closefd=False) as stream:
+                    previous = GENESIS
+                    count = 0
+                    for line_number, line in enumerate(stream, 1):
+                        if not line.endswith(b"\n"):
+                            raise AuditLedgerError(f"Incomplete audit record at line {line_number}.")
+                        record, digest = _validated_envelope(line, line_number)
+                        expected = hashlib.sha256(_canonical(record)).hexdigest()
+                        if record["previous_hash"] != previous or digest != expected:
+                            raise AuditLedgerError(f"Audit chain/hash mismatch at line {line_number}.")
+                        previous = digest
+                        count += 1
+                    return count, previous
+            finally:
+                fcntl.flock(fd, fcntl.LOCK_UN)
+                os.close(fd)
         except AuditLedgerError:
             raise
-        except (OSError, UnicodeDecodeError, json.JSONDecodeError, TypeError) as exc:
+        except OSError as exc:
             raise AuditLedgerError(f"Audit ledger verification failed ({type(exc).__name__}).") from None
 
     def _last_hash_locked(self, fd: int) -> str:
@@ -103,13 +134,8 @@ class AppendOnlyAuditLedger:
             raise AuditLedgerError("Existing audit ledger ends with an incomplete record.")
         previous = GENESIS
         for line_number, line in enumerate(content.splitlines(), 1):
-            try:
-                envelope = json.loads(line.decode("utf-8"))
-                record = dict(envelope)
-                digest = record.pop("record_hash")
-            except (UnicodeDecodeError, json.JSONDecodeError, KeyError, TypeError):
-                raise AuditLedgerError(f"Malformed audit record at line {line_number}.") from None
-            if record.get("previous_hash") != previous or hashlib.sha256(_canonical(record)).hexdigest() != digest:
+            record, digest = _validated_envelope(line, line_number)
+            if record["previous_hash"] != previous or hashlib.sha256(_canonical(record)).hexdigest() != digest:
                 raise AuditLedgerError(f"Audit integrity check failed at line {line_number}.")
             previous = digest
         return previous
