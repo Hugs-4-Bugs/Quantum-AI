@@ -45,6 +45,29 @@ class AudioHostTests(unittest.TestCase):
   self.assertIn("capture integrity lost",host.fault)
   self.assertEqual(bytes(output),bytes(host.frame_bytes))
 
+ def test_faulted_callback_stays_silent_without_more_dsp(self):
+  host=MacOSAudioHost(self.controller); frame=bytes(host.frame_bytes); output=bytearray(host.frame_bytes)
+  host._callback(frame,output,host.samples_per_frame,None,"input overflow")
+  with patch.object(self.controller,"process_frame",side_effect=AssertionError("DSP must remain disabled")):
+   output[:]=bytes([1])*host.frame_bytes
+   host._callback(frame,output,host.samples_per_frame,None,None)
+  self.assertEqual(bytes(output),bytes(host.frame_bytes))
+
+ def test_unexpected_callback_frame_fails_closed(self):
+  host=MacOSAudioHost(self.controller); output=bytearray(host.frame_bytes)
+  host._callback(bytes(host.frame_bytes),output,host.samples_per_frame+1,None,None)
+  self.assertIn("Unexpected audio frame size",host.fault)
+  self.assertEqual(bytes(output),bytes(host.frame_bytes))
+  with patch.object(self.controller,"process_frame",side_effect=AssertionError("DSP must remain disabled")):
+   host._callback(bytes(host.frame_bytes),output,host.samples_per_frame,None,None)
+
+ def test_stopped_host_cannot_be_restarted(self):
+  host=MacOSAudioHost(self.controller)
+  host.stop()
+  with patch.object(host,"_module",side_effect=AssertionError("device must not reopen")):
+   with self.assertRaises(MacOSAudioError):
+    host.start()
+
  def test_tts_rejects_invalid_text(self):
   tts=MacOSSayTTS()
   with self.assertRaises(MacOSAudioError): tts.synthesize("")
