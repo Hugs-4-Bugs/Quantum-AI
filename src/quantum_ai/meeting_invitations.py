@@ -160,11 +160,14 @@ def extract_meeting_invitations(message, mailbox: str) -> tuple[MeetingInvitatio
             raw_url, _ = _event_value(event, "URL")
             raw_desc, _ = _event_value(event, "DESCRIPTION")
             search_text = "\n".join((raw_url, _unescape_ical(raw_desc), body))
+            cancelled = _event_value(event, "STATUS")[0].strip().upper() == "CANCELLED"
             try:
                 meeting_url = _clean_url(raw_url) if raw_url else _meet_url(search_text)
             except MeetingInvitationError:
-                continue
-            meeting_id = urlsplit(meeting_url).path.strip("/")
+                if not cancelled:
+                    continue
+                meeting_url = ""
+            meeting_id = urlsplit(meeting_url).path.strip("/") if meeting_url else ""
             start_raw, start_params = _event_value(event, "DTSTART")
             end_raw, end_params = _event_value(event, "DTEND")
             try:
@@ -188,7 +191,7 @@ def extract_meeting_invitations(message, mailbox: str) -> tuple[MeetingInvitatio
                 key, uid, sequence, meeting_url, meeting_id,
                 start.isoformat() if start else None, end.isoformat() if end else None,
                 _unescape_ical(raw_title)[:500] or subject, organizer, sender,
-                mailbox.casefold(), source_uid, raw_status.strip().upper() == "CANCELLED",
+                mailbox.casefold(), source_uid, cancelled,
             ))
         return tuple(output)
 
@@ -270,6 +273,13 @@ class MeetingRegistry:
                 status, approval = "pending_approval", "pending"
             else:
                 status, approval = old["status"], old["approval_state"]
+            meeting_id = invitation.meeting_id or (old["meeting_id"] if old else "")
+            meeting_url = invitation.meeting_url or (old["meeting_url"] if old else "")
+            starts_at = invitation.starts_at or (old["starts_at"] if old else None)
+            ends_at = invitation.ends_at or (old["ends_at"] if old else None)
+            title = invitation.title or (old["title"] if old else "")
+            organizer = invitation.organizer or (old["organizer"] if old else "")
+            sender = invitation.sender or (old["sender"] if old else "")
             db.execute("""
                 INSERT INTO meetings VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(event_key) DO UPDATE SET
@@ -281,8 +291,8 @@ class MeetingRegistry:
                     status=excluded.status, approval_state=excluded.approval_state,
                     updated_at=excluded.updated_at
             """, (invitation.event_key, invitation.calendar_uid, invitation.sequence,
-                  invitation.meeting_id, invitation.meeting_url, invitation.starts_at,
-                  invitation.ends_at, invitation.title, invitation.organizer, invitation.sender,
+                  meeting_id, meeting_url, starts_at,
+                  ends_at, title, organizer, sender,
                   invitation.mailbox, invitation.source_uid, status, approval, now))
         return status
 
