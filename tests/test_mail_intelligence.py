@@ -125,7 +125,8 @@ class MailIntelligenceTests(unittest.TestCase):
         self.assertEqual(rows, ())
         self.assertEqual(client.last_skipped_oversize, 0)
         self.assertEqual(client.last_skipped_size_unavailable, 1)
-        fake.uid.assert_called_once_with("FETCH", b"1", "(RFC822.SIZE)")
+        fake.uid.assert_any_call("FETCH", b"1", "(RFC822.SIZE)")
+        self.assertEqual(fake.uid.call_count, 2)  # SEARCH plus one metadata FETCH; no body FETCH.
 
     def test_calendar_mime_part_is_extracted_as_bounded_ics_text(self):
         from email.message import EmailMessage
