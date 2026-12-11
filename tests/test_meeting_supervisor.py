@@ -146,5 +146,15 @@ class SupervisorTests(unittest.TestCase):
                 meeting_title="Discovery", ended_at=self.now, ai_disclosure="AI disclosed."
             )
 
+    def test_remote_leave_can_be_retried_after_first_failure(self):
+        self.supervisor.start(self.delegation,self.readiness)
+        self.supervisor.poll_once()
+        self.client.leave_google_meet.side_effect = [RuntimeError("temporary"), {"left": True}]
+        with self.assertRaises(MeetingCaptureError):
+            self.supervisor.stop()
+        self.supervisor.stop()
+        self.assertEqual(self.client.leave_google_meet.call_count, 2)
+        self.assertFalse(self.pipeline.consent_active)
+
 
 if __name__=="__main__": unittest.main()
