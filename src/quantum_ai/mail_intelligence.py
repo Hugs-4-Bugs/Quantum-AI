@@ -219,8 +219,9 @@ class HostingerReadOnlyMailbox:
             client = self._connector(self.host, self.port, ssl_context=ssl.create_default_context(),
                                      timeout=self.timeout)
             client.login(username, password)
-            # EXAMINE is the IMAP read-only mailbox selection command.
-            status, _ = client.examine("INBOX")
+            # imaplib exposes read-only mailbox selection through select(..., readonly=True).
+            # There is no public IMAP4.examine() method in Python's standard library.
+            status, _ = client.select("INBOX", readonly=True)
             if status != "OK":
                 raise MailIntelligenceError("Could not open the mailbox in read-only mode.")
             status, data = client.uid("SEARCH", None, "SINCE", since)
