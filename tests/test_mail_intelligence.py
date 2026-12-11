@@ -42,7 +42,7 @@ class MailIntelligenceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             client.fetch_recent("contact@prabhat.online", "u", "p", since="10-Dec-2026", limit=1000)
 
-    def test_imap_uses_examine_and_body_peek_only(self):
+    def test_imap_selects_read_only_and_uses_body_peek_only(self):
         from email.message import EmailMessage
         import email.policy
         message = EmailMessage()
@@ -52,7 +52,7 @@ class MailIntelligenceTests(unittest.TestCase):
         raw = message.as_bytes(policy=email.policy.default)
         fake = Mock()
         fake.login.return_value = ("OK", [])
-        fake.examine.return_value = ("OK", [b"1"])
+        fake.select.return_value = ("OK", [b"1"])
         fake.uid.side_effect = [("OK", [b"1"]), ("OK", [(b"1 (BODY[])", raw)])]
         fake.logout.return_value = ("BYE", [])
         connector = Mock(return_value=fake)
@@ -60,11 +60,15 @@ class MailIntelligenceTests(unittest.TestCase):
         rows = client.fetch_recent("contact@prabhat.online", "mailbox", "secret",
                                    since="10-Dec-2026", limit=5)
         self.assertEqual(len(rows), 1)
-        fake.examine.assert_called_once_with("INBOX")
+        fake.select.assert_called_once_with("INBOX", readonly=True)
         fake.uid.assert_any_call("FETCH", b"1", "(BODY.PEEK[])")
-        commands = [str(call[0]).upper() for call in fake.method_calls]
-        self.assertFalse(any(command in {"STORE", "COPY", "MOVE", "DELETE", "APPEND", "EXPUNGE"}
-                             for command in commands))
+        commands = [call[0][0].upper() for call in fake.method_calls if call[0]]
+        self.assertNotIn("STORE", commands)
+        self.assertNotIn("COPY", commands)
+        self.assertNotIn("MOVE", commands)
+        self.assertNotIn("DELETE", commands)
+        self.assertNotIn("APPEND", commands)
+        self.assertNotIn("EXPUNGE", commands)
 
     def test_calendar_mime_part_is_extracted_as_bounded_ics_text(self):
         from email.message import EmailMessage
