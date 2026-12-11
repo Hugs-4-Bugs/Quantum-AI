@@ -4,7 +4,7 @@ from unittest.mock import Mock, patch
 
 from quantum_ai.evidence_pipeline import MeetingEvidencePipeline
 from quantum_ai.meeting_runtime import MeetingRuntime, ConsentState
-from quantum_ai.policy import Delegation, RuntimeReadiness
+from quantum_ai.policy import Delegation, RuntimeReadiness, MeetingMode
 from quantum_ai.vexa import MeetingRef
 from quantum_ai.meeting_supervisor import MeetingCaptureSupervisor, MeetingCaptureError
 
@@ -27,8 +27,13 @@ class SupervisorTests(unittest.TestCase):
         self.supervisor = MeetingCaptureSupervisor(
             client=self.client,runtime=self.runtime,pipeline=self.pipeline,
             meeting_url="https://meet.google.com/abc-defg-hij",meeting_started_at=self.now)
-        self.delegation = Mock(spec=Delegation)
-        self.readiness = Mock(spec=RuntimeReadiness)
+        self.delegation = Delegation(
+            delegation_id="delegation-test", meeting_id="abc-defg-hij",
+            platform="google_meet", mode=MeetingMode.CAPTURE_ONLY,
+            issued_at=self.now, expires_at=self.now.replace(hour=11),
+            founder_principal="founder", authority_profile="capture-only",
+        )
+        self.readiness = RuntimeReadiness(True, True, True, True, False, False, True)
 
     def test_audit_ledger_records_join_leave(self):
         class FakeLedger:
