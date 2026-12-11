@@ -79,6 +79,32 @@ class SupervisorTests(unittest.TestCase):
         self.assertIn("Hi", report.summary[0])
         self.assertEqual(exporter.call_args.args[1:], ("/private/report.pdf", "pdf"))
 
+    def test_mismatched_pipeline_meeting_blocks_before_join(self):
+        other_pipeline = MeetingEvidencePipeline("different-meeting")
+        other_pipeline.grant_consent()
+        supervisor = MeetingCaptureSupervisor(
+            client=self.client, runtime=self.runtime, pipeline=other_pipeline,
+            meeting_url="https://meet.google.com/abc-defg-hij",
+            meeting_started_at=self.now,
+        )
+        with self.assertRaisesRegex(MeetingCaptureError, "same meeting"):
+            supervisor.start(self.delegation, self.readiness)
+        self.client.join_google_meet.assert_not_called()
+
+    def test_naive_or_invalid_timezone_meeting_start_blocks(self):
+        from datetime import tzinfo
+        class InvalidTimezone(tzinfo):
+            def utcoffset(self, dt): return None
+        for invalid in (datetime(2026,12,10,10), datetime(2026,12,10,10,tzinfo=InvalidTimezone())):
+            supervisor = MeetingCaptureSupervisor(
+                client=self.client, runtime=self.runtime, pipeline=self.pipeline,
+                meeting_url="https://meet.google.com/abc-defg-hij",
+                meeting_started_at=invalid,
+            )
+            with self.assertRaisesRegex(MeetingCaptureError, "timezone-aware"):
+                supervisor.start(self.delegation, self.readiness)
+        self.client.join_google_meet.assert_not_called()
+
     def test_requires_consent_before_join(self):
         runtime=MeetingRuntime("no-consent")
         sup=MeetingCaptureSupervisor(client=self.client,runtime=runtime,
