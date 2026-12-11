@@ -220,6 +220,16 @@ def extract_meeting_invitations(message, mailbox: str) -> tuple[MeetingInvitatio
     return tuple(output)
 
 
+
+
+def _canonical_utc(value: str | None) -> str | None:
+    if not value:
+        return None
+    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise MeetingInvitationError("Meeting times must include an explicit timezone.")
+    return parsed.astimezone(timezone.utc).isoformat()
+
 class MeetingRegistry:
     """Small local SQLite registry with idempotent calendar updates and approval gates."""
 
@@ -258,13 +268,15 @@ class MeetingRegistry:
 
     def upsert(self, invitation: MeetingInvitation) -> str:
         now = datetime.now(timezone.utc).isoformat()
+        starts_at = _canonical_utc(invitation.starts_at)
+        ends_at = _canonical_utc(invitation.ends_at)
         with self._connect() as db:
             old = db.execute("SELECT * FROM meetings WHERE event_key=?", (invitation.event_key,)).fetchone()
             if old and invitation.sequence < old["sequence"]:
                 return "stale"
             changed = bool(old and (old["meeting_url"] != invitation.meeting_url
-                         or old["starts_at"] != invitation.starts_at
-                         or old["ends_at"] != invitation.ends_at))
+                         or old["starts_at"] != starts_at
+                         or old["ends_at"] != ends_at))
             if invitation.cancelled:
                 status, approval = "cancelled", "revoked"
             elif not invitation.starts_at:
@@ -275,8 +287,8 @@ class MeetingRegistry:
                 status, approval = old["status"], old["approval_state"]
             meeting_id = invitation.meeting_id or (old["meeting_id"] if old else "")
             meeting_url = invitation.meeting_url or (old["meeting_url"] if old else "")
-            starts_at = invitation.starts_at or (old["starts_at"] if old else None)
-            ends_at = invitation.ends_at or (old["ends_at"] if old else None)
+            starts_at = starts_at or (old["starts_at"] if old else None)
+            ends_at = ends_at or (old["ends_at"] if old else None)
             title = invitation.title or (old["title"] if old else "")
             organizer = invitation.organizer or (old["organizer"] if old else "")
             sender = invitation.sender or (old["sender"] if old else "")
@@ -318,6 +330,7 @@ class MeetingRegistry:
         now = now or datetime.now(timezone.utc)
         if now.tzinfo is None or now.utcoffset() is None:
             raise ValueError("Scheduler clock must be timezone-aware.")
+        now = now.astimezone(timezone.utc)
         lower = (now - timedelta(minutes=grace_minutes)).isoformat()
         upper = now.isoformat()
         with self._connect() as db:
