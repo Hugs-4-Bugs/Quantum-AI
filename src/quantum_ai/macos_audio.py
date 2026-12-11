@@ -23,6 +23,10 @@ class MacOSAudioHost:
         self._playback=queue.Queue(maxsize=queue_frames)
         self._cleaned=queue.Queue(maxsize=queue_frames)
         self._stream=None; self._fault=None; self._lock=threading.Lock()
+        self._producer_lock=threading.Lock()
+        self._producer_cancel=threading.Event()
+        self._producer_thread=None
+        self._producer_active=False
 
     @staticmethod
     def _module():
@@ -53,10 +57,40 @@ class MacOSAudioHost:
                 raise MacOSAudioError(f"Could not start audio devices ({type(exc).__name__}).") from None
             self._stream=stream
 
+    def _cancel_producer(self):
+        self._producer_cancel.set()
+        thread=self._producer_thread
+        if thread is not None and thread is not threading.current_thread():
+            thread.join(timeout=1.0)
+        with self._producer_lock:
+            if thread is self._producer_thread and (thread is None or not thread.is_alive()):
+                self._producer_thread=None
+                self._producer_active=False
+
     def _flush(self):
+        self._cancel_producer()
         while True:
             try: self._playback.get_nowait()
             except queue.Empty: break
+
+    def _feed_playback(self, frames):
+        try:
+            for frame in frames:
+                while not self._producer_cancel.is_set():
+                    try:
+                        self._playback.put(frame, timeout=0.1)
+                        break
+                    except queue.Full:
+                        continue
+                if self._producer_cancel.is_set():
+                    break
+        except Exception:
+            self._fault="Speech producer failed; output silenced."
+            self._flush()
+        finally:
+            with self._producer_lock:
+                self._producer_active=False
+                self._producer_thread=None
 
     def _callback(self,indata,outdata,frames,_time_info,status):
         if status:
@@ -71,8 +105,16 @@ class MacOSAudioHost:
             result=self.controller.process_frame(bytes(indata),far)
             if result.speech_cancelled: self._flush()
             try: self._cleaned.put_nowait(result.cleaned_microphone_pcm16le)
-            except queue.Full: self._fault="Clean microphone consumer too slow; frame dropped."
-            if self._playback.empty(): self.controller.playback_finished()
+            except queue.Full:
+                self._fault="Clean microphone consumer too slow; capture integrity lost."
+                outdata[:]=bytes(len(outdata))
+                self._flush()
+                self.controller.playback_finished()
+                return
+            with self._producer_lock:
+                producer_active=self._producer_active
+            if self._playback.empty() and not producer_active:
+                self.controller.playback_finished()
         except (AudioDuplexError,ValueError):
             outdata[:]=bytes(len(outdata)); self._fault="DSP failed; output silenced."
             self.controller.playback_finished()
@@ -84,10 +126,16 @@ class MacOSAudioHost:
         if remainder: pcm += bytes(self.frame_bytes-remainder)
         if self._stream is None: raise MacOSAudioError("Start audio host before queuing speech.")
         frames=[pcm[i:i+self.frame_bytes] for i in range(0,len(pcm),self.frame_bytes)]
-        if self._playback.qsize()+len(frames)>self._playback.maxsize:
-            raise MacOSAudioError("Speech queue capacity exceeded.")
-        for frame in frames: self._playback.put_nowait(frame)
-        self.controller.playback_started()
+        with self._producer_lock:
+            if self._producer_active:
+                raise MacOSAudioError("Speech playback is already being produced.")
+            self._producer_cancel.clear()
+            self._producer_active=True
+            self.controller.playback_started()
+            producer=threading.Thread(target=self._feed_playback,args=(frames,),
+                                      name="quantum-audio-playback-producer",daemon=True)
+            self._producer_thread=producer
+            producer.start()
         return len(frames)
 
     def enqueue_speech(self, text: str, tts=None) -> int:
