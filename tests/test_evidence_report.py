@@ -38,6 +38,17 @@ class EvidenceReportTests(unittest.TestCase):
                 started_at=self.start, ended_at=self.end, ai_disclosure="AI disclosed.",
             )
 
+    def test_rejects_timezone_without_valid_utc_offset(self):
+        from datetime import tzinfo
+        class InvalidTimezone(tzinfo):
+            def utcoffset(self, dt): return None
+        invalid = datetime(2026, 12, 10, 10, tzinfo=InvalidTimezone())
+        with self.assertRaises(EvidenceReportError):
+            build_report_draft(
+                self.pipeline, meeting_title="Discovery", platform="google_meet",
+                started_at=invalid, ended_at=self.end, ai_disclosure="AI disclosed.",
+            )
+
     def test_rejects_naive_timestamps(self):
         with self.assertRaises(EvidenceReportError):
             build_report_draft(
