@@ -42,7 +42,16 @@ def run_capture_command(*,meeting_url:str,meeting_title:str,meeting_started_at:s
     except Exception as exc: raise CaptureCommandError(f"Local Vexa credentials or endpoint unavailable ({type(exc).__name__}).") from None
     delegation=Delegation("capture-"+uuid.uuid4().hex,ref.native_meeting_id,"google_meet",MeetingMode.CAPTURE_ONLY,
         now,now+timedelta(minutes=duration_minutes+5),"founder","capture-only-no-inference-no-speech")
-    readiness=RuntimeReadiness(True,True,True,True,False,True,True)
+    snapshot=runtime.snapshot()
+    readiness=RuntimeReadiness(
+        platform_supported=(ref.platform == "google_meet"),
+        ai_disclosure_delivered=any(event.event_type == "disclosure_delivered" for event in snapshot.events),
+        consent_granted=(snapshot.consent is ConsentState.GRANTED),
+        consent_not_withdrawn=(snapshot.consent is ConsentState.GRANTED and snapshot.capture_enabled),
+        go_inference_authorized=False,
+        media_routes_approved=False,
+        cost_within_limit=True,  # Explicit operator attestation above; local endpoint enforced by VexaClient.
+    )
     runtime=MeetingRuntime(ref.native_meeting_id); runtime.begin_disclosure(); runtime.disclosure_delivered(); runtime.record_consent(ConsentState.GRANTED)
     pipeline=MeetingEvidencePipeline(ref.native_meeting_id); pipeline.grant_consent()
     audit_path=os.environ.get("QUANTUM_AUDIT_PATH", str(Path.home()/".local"/"share"/"quantum-ai"/"audit.jsonl"))

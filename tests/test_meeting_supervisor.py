@@ -4,7 +4,7 @@ from unittest.mock import Mock, patch
 
 from quantum_ai.evidence_pipeline import MeetingEvidencePipeline
 from quantum_ai.meeting_runtime import MeetingRuntime, ConsentState
-from quantum_ai.policy import Delegation, RuntimeReadiness
+from quantum_ai.policy import Delegation, RuntimeReadiness, MeetingMode
 from quantum_ai.vexa import MeetingRef
 from quantum_ai.meeting_supervisor import MeetingCaptureSupervisor, MeetingCaptureError
 
@@ -12,11 +12,11 @@ from quantum_ai.meeting_supervisor import MeetingCaptureSupervisor, MeetingCaptu
 class SupervisorTests(unittest.TestCase):
     def setUp(self):
         self.now = datetime(2026,12,10,10,tzinfo=timezone.utc)
-        self.runtime = MeetingRuntime("meet-1", now=lambda:self.now)
+        self.runtime = MeetingRuntime("abc-defg-hij", now=lambda:self.now)
         self.runtime.begin_disclosure()
         self.runtime.disclosure_delivered()
         self.runtime.record_consent(ConsentState.GRANTED)
-        self.pipeline = MeetingEvidencePipeline("meet-1")
+        self.pipeline = MeetingEvidencePipeline("abc-defg-hij")
         self.pipeline.grant_consent()
         self.client = Mock()
         self.client.join_google_meet.return_value={"id":"bot-1"}
@@ -27,8 +27,13 @@ class SupervisorTests(unittest.TestCase):
         self.supervisor = MeetingCaptureSupervisor(
             client=self.client,runtime=self.runtime,pipeline=self.pipeline,
             meeting_url="https://meet.google.com/abc-defg-hij",meeting_started_at=self.now)
-        self.delegation = Mock(spec=Delegation)
-        self.readiness = Mock(spec=RuntimeReadiness)
+        self.delegation = Delegation(
+            delegation_id="delegation-test", meeting_id="abc-defg-hij",
+            platform="google_meet", mode=MeetingMode.CAPTURE_ONLY,
+            issued_at=self.now, expires_at=self.now.replace(hour=11),
+            founder_principal="founder", authority_profile="capture-only",
+        )
+        self.readiness = RuntimeReadiness(True, True, True, True, False, False, True)
 
     def test_audit_ledger_records_join_leave(self):
         class FakeLedger:
@@ -78,6 +83,32 @@ class SupervisorTests(unittest.TestCase):
         report = exporter.call_args.args[0]
         self.assertIn("Hi", report.summary[0])
         self.assertEqual(exporter.call_args.args[1:], ("/private/report.pdf", "pdf"))
+
+    def test_mismatched_pipeline_meeting_blocks_before_join(self):
+        other_pipeline = MeetingEvidencePipeline("different-meeting")
+        other_pipeline.grant_consent()
+        supervisor = MeetingCaptureSupervisor(
+            client=self.client, runtime=self.runtime, pipeline=other_pipeline,
+            meeting_url="https://meet.google.com/abc-defg-hij",
+            meeting_started_at=self.now,
+        )
+        with self.assertRaisesRegex(MeetingCaptureError, "same meeting"):
+            supervisor.start(self.delegation, self.readiness)
+        self.client.join_google_meet.assert_not_called()
+
+    def test_naive_or_invalid_timezone_meeting_start_blocks(self):
+        from datetime import tzinfo
+        class InvalidTimezone(tzinfo):
+            def utcoffset(self, dt): return None
+        for invalid in (datetime(2026,12,10,10), datetime(2026,12,10,10,tzinfo=InvalidTimezone())):
+            supervisor = MeetingCaptureSupervisor(
+                client=self.client, runtime=self.runtime, pipeline=self.pipeline,
+                meeting_url="https://meet.google.com/abc-defg-hij",
+                meeting_started_at=invalid,
+            )
+            with self.assertRaisesRegex(MeetingCaptureError, "timezone-aware"):
+                supervisor.start(self.delegation, self.readiness)
+        self.client.join_google_meet.assert_not_called()
 
     def test_requires_consent_before_join(self):
         runtime=MeetingRuntime("no-consent")
