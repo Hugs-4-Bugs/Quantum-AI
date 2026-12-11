@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import ipaddress
 import json
+import math
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -64,7 +65,7 @@ class VexaClient:
             parsed.port
         except ValueError:
             raise VexaError("Vexa base URL contains an invalid port.") from None
-        if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or timeout <= 0:
+        if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not math.isfinite(timeout) or timeout <= 0:
             raise VexaError("Vexa timeout must be a positive number of seconds.")
         if parsed.scheme != "http" or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment:
             raise VexaError("Vexa must use a local HTTP endpoint for this prototype.")
