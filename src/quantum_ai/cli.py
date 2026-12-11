@@ -270,10 +270,11 @@ def main() -> int:
                 print("No meeting invitations are registered.")
                 return 0
             for item in rows:
-                print("{} | {} | {} | {} | {} | {}".format(
+                print("{} | {} | {} | {} | {} | {} | {} | {}".format(
                     item.event_key, item.starts_at or "time needs review",
                     item.status, item.approval_state, item.sender or "sender unavailable",
-                    item.title or item.meeting_id))
+                    item.organizer or "organizer unavailable", item.title or item.meeting_id,
+                    item.meeting_url or "Meet URL unavailable"))
             return 0
         if args.meetings_command == "approve":
             try:
@@ -286,7 +287,7 @@ def main() -> int:
             try:
                 MeetingEmailScheduler(registry=registry).watch(poll_seconds=args.poll_seconds)
             except KeyboardInterrupt:
-                print("\\nMeeting watcher stopped by founder.")
+                print("\nMeeting watcher stopped by founder.")
                 return 0
             except Exception as exc:
                 print(f"Meeting watcher stopped safely: {type(exc).__name__}: {exc}", file=sys.stderr); return 2
