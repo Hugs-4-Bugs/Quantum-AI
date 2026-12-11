@@ -100,6 +100,11 @@ class MacOSAudioHost:
                 self._producer_done.set()
 
     def _callback(self,indata,outdata,frames,_time_info,status):
+        # Some host APIs can deliver a final callback while a stream is closing.
+        # A stopped instance must remain terminal and must not run DSP or enqueue mic data.
+        if self._stopped:
+            outdata[:]=bytes(len(outdata))
+            return
         if self._fault is not None:
             outdata[:]=bytes(len(outdata)); self._flush(); self.controller.playback_finished(); return
         if status:

@@ -68,6 +68,16 @@ class AudioHostTests(unittest.TestCase):
    with self.assertRaises(MacOSAudioError):
     host.start()
 
+ def test_callback_after_stop_is_silent_and_skips_dsp(self):
+  host=MacOSAudioHost(self.controller)
+  host.stop()
+  frame=bytes(host.frame_bytes)
+  output=bytearray([1]*host.frame_bytes)
+  with patch.object(self.controller,"process_frame",side_effect=AssertionError("DSP must not run")):
+   host._callback(frame,output,host.samples_per_frame,None,None)
+  self.assertEqual(bytes(output),bytes(host.frame_bytes))
+  self.assertEqual(host._cleaned.qsize(),0)
+
  def test_tts_rejects_invalid_text(self):
   tts=MacOSSayTTS()
   with self.assertRaises(MacOSAudioError): tts.synthesize("")
