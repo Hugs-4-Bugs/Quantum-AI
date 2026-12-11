@@ -156,7 +156,7 @@ END:VCALENDAR"""
         with tempfile.TemporaryDirectory() as tmp:
             registry = MeetingRegistry(Path(tmp) / "meetings.sqlite3")
             registry.upsert(first)
-            registry.approve(first.event_key)
+            registry.approve(first.event_key, now=datetime(2026, 12, 11, 11, 30, tzinfo=timezone.utc))
             registry.upsert(second)
             stored = registry.list()[0]
             self.assertEqual(stored.status, "cancelled")
