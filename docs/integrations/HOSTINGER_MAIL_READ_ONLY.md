@@ -13,6 +13,10 @@ Quantum-AI connects to `contact@prabhat.online` through Hostinger IMAPS
 - Messages and attachment contents remain in memory only and are not copied to
   audit logs. Limits: 8 MB per message, 5 MB per attachment, 100 messages per run,
   30 pages per PDF, and 40,000 extracted characters per item.
+- Before downloading a message body, the adapter fetches its read-only
+  `RFC822.SIZE` metadata. Messages larger than 8 MB are skipped without
+  downloading their bodies; messages whose size cannot be verified are also
+  skipped safely. The CLI reports both skip counts and continues with other mail.
 - Supported extraction: TXT/CSV/Markdown, PDF (optional `pypdf`) and DOCX
   (optional `python-docx`). Unsupported/oversized attachments are listed with
   an extraction status and never executed.
