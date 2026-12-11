@@ -36,12 +36,15 @@ class MeetingRef:
 
 def parse_google_meet_url(url: str) -> MeetingRef:
     parsed = urlparse(url)
-    if parsed.scheme != "https" or parsed.hostname != "meet.google.com":
-        raise VexaError("Only an HTTPS Google Meet URL is supported by this adapter.")
-    meeting_id = parsed.path.strip("/").split("/")[0]
-    if len(meeting_id) != 12 or meeting_id.count("-") != 2:
+    if (parsed.scheme != "https" or parsed.hostname != "meet.google.com"
+            or parsed.username is not None or parsed.password is not None
+            or parsed.port not in (None, 443) or parsed.query or parsed.fragment):
+        raise VexaError("Only a canonical HTTPS Google Meet URL is supported by this adapter.")
+    meeting_id = parsed.path.strip("/")
+    parts = meeting_id.split("-")
+    if len(parts) != 3 or tuple(map(len, parts)) != (3, 4, 3):
         raise VexaError("Google Meet URL does not contain a valid meeting ID.")
-    if not all(part.isalpha() and part.islower() for part in meeting_id.split("-")):
+    if any(not part.isascii() or not part.isalpha() or not part.islower() for part in parts):
         raise VexaError("Google Meet ID format is invalid.")
     return MeetingRef("google_meet", meeting_id)
 
