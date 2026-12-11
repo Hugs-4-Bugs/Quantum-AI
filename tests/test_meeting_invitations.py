@@ -121,6 +121,48 @@ END:VCALENDAR"""
             with self.assertRaises(MeetingInvitationError):
                 registry.approve(item.event_key)
 
+    def test_all_day_calendar_event_is_not_scheduled(self):
+        ics = """BEGIN:VCALENDAR
+BEGIN:VEVENT
+UID:all-day@example.com
+DTSTART;VALUE=DATE:20261212
+DESCRIPTION:https://meet.google.com/abc-defg-hij
+END:VEVENT
+END:VCALENDAR"""
+        item = extract_meeting_invitations(self._message(ics), "contact@example.com")[0]
+        self.assertTrue(item.needs_review)
+
+    def test_cancellation_without_meet_url_revokes_existing_event(self):
+        original = """BEGIN:VCALENDAR
+BEGIN:VEVENT
+UID:cancel-no-link@example.com
+SEQUENCE:0
+DTSTART:20261212T060000Z
+DTEND:20261212T063000Z
+SUMMARY:Client meeting
+DESCRIPTION:https://meet.google.com/abc-defg-hij
+END:VEVENT
+END:VCALENDAR"""
+        cancelled = """BEGIN:VCALENDAR
+BEGIN:VEVENT
+UID:cancel-no-link@example.com
+SEQUENCE:1
+STATUS:CANCELLED
+SUMMARY:Client meeting cancelled
+END:VEVENT
+END:VCALENDAR"""
+        first = extract_meeting_invitations(self._message(original), "contact@example.com")[0]
+        second = extract_meeting_invitations(self._message(cancelled), "contact@example.com")[0]
+        with tempfile.TemporaryDirectory() as tmp:
+            registry = MeetingRegistry(Path(tmp) / "meetings.sqlite3")
+            registry.upsert(first)
+            registry.approve(first.event_key)
+            registry.upsert(second)
+            stored = registry.list()[0]
+            self.assertEqual(stored.status, "cancelled")
+            self.assertEqual(stored.approval_state, "revoked")
+            self.assertEqual(stored.meeting_id, "abc-defg-hij")
+
     def test_plain_text_requires_explicit_timezone_aware_start(self):
         message = MailMessage("2", "client@example.com", "Invite", "",
             "Join https://meet.google.com/abc-defg-hij\nMeeting start: 2026-12-12T11:00:00+05:30", ())
