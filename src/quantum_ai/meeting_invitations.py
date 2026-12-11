@@ -324,7 +324,7 @@ class MeetingRegistry:
             start = datetime.fromisoformat(row["starts_at"].replace("Z", "+00:00"))
             if start < datetime.now(timezone.utc) - timedelta(minutes=10):
                 raise MeetingInvitationError("This meeting has already passed its attendance window.")
-            db.execute("UPDATE meetings SET status='approved', approval_state='approved', updated_at=?",
+            db.execute("UPDATE meetings SET status='approved', approval_state='approved', updated_at=? WHERE event_key=?",
                        (datetime.now(timezone.utc).isoformat(), event_key))
 
     def list(self) -> tuple[StoredMeeting, ...]:
