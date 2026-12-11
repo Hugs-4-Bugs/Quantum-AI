@@ -56,9 +56,13 @@ class MeetingCaptureSupervisor:
             raise MeetingCaptureError("Runtime must be active with participant consent before joining.")
         if not self.pipeline.consent_active:
             raise MeetingCaptureError("Transcript evidence pipeline consent is inactive.")
-        if self.meeting_started_at.tzinfo is None:
-            raise MeetingCaptureError("Meeting start time must be timezone-aware.")
+        if self.meeting_started_at.tzinfo is None or self.meeting_started_at.utcoffset() is None:
+            raise MeetingCaptureError("Meeting start time must be timezone-aware with a valid UTC offset.")
         ref = parse_google_meet_url(self.meeting_url)
+        if (delegation.meeting_id != ref.native_meeting_id
+                or self.runtime.meeting_id != ref.native_meeting_id
+                or self.pipeline.meeting_id != ref.native_meeting_id):
+            raise MeetingCaptureError("Delegation, runtime, evidence pipeline and Meet URL must identify the same meeting.")
         try:
             self._audit(AuditEventType.DELEGATION_ACCEPTED, "delegation_validated")
             self._audit(AuditEventType.CONSENT_GRANTED, "capture_consent_active")
