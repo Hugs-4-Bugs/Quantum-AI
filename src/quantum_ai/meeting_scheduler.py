@@ -36,6 +36,8 @@ class MeetingEmailScheduler:
     ) -> None:
         self.registry = registry or MeetingRegistry()
         self.mailbox = mailbox or HostingerReadOnlyMailbox()
+        self.last_skipped_oversize = 0
+        self.last_skipped_size_unavailable = 0
         self.confirm, self.write, self.clock, self.sleep = confirm, write, clock, sleep
         if capture is None:
             from .capture_runner import run_capture_command
@@ -48,6 +50,12 @@ class MeetingEmailScheduler:
         if since is None:
             since = _imap_date(self.clock().astimezone(timezone.utc) - timedelta(days=30))
         messages = self.mailbox.fetch_recent(mailbox, username, password, since=since, limit=limit)
+        skipped_oversize = getattr(self.mailbox, "last_skipped_oversize", 0)
+        skipped_size_unavailable = getattr(self.mailbox, "last_skipped_size_unavailable", 0)
+        self.last_skipped_oversize = skipped_oversize if isinstance(skipped_oversize, int) else 0
+        self.last_skipped_size_unavailable = (
+            skipped_size_unavailable if isinstance(skipped_size_unavailable, int) else 0
+        )
         discovered = 0
         for message in messages:
             for invitation in extract_meeting_invitations(message, mailbox):
