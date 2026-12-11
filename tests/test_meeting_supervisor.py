@@ -12,11 +12,11 @@ from quantum_ai.meeting_supervisor import MeetingCaptureSupervisor, MeetingCaptu
 class SupervisorTests(unittest.TestCase):
     def setUp(self):
         self.now = datetime(2026,12,10,10,tzinfo=timezone.utc)
-        self.runtime = MeetingRuntime("meet-1", now=lambda:self.now)
+        self.runtime = MeetingRuntime("abc-defg-hij", now=lambda:self.now)
         self.runtime.begin_disclosure()
         self.runtime.disclosure_delivered()
         self.runtime.record_consent(ConsentState.GRANTED)
-        self.pipeline = MeetingEvidencePipeline("meet-1")
+        self.pipeline = MeetingEvidencePipeline("abc-defg-hij")
         self.pipeline.grant_consent()
         self.client = Mock()
         self.client.join_google_meet.return_value={"id":"bot-1"}
