@@ -78,3 +78,13 @@ These are code/CI results only. They do not establish live Vexa service health, 
 - Speaker identity registry requires explicit founder live confirmation or an authenticated platform participant resource; Vexa diarization clusters alone remain unverified.
 - Audio route-check validates device availability and duplex channel presence only. It does not prove Meet receives speech; the stopped-callback guard is unit-tested only.
 - Conversational inference stays disabled. Current SIWC terms state that another user's activity must not trigger requests to the authenticated user's account. Do not treat a plan-usage scope or Go subscription as permission for participant-triggered responses.
+
+
+## Email-driven dynamic meeting scheduler (implementation branch)
+
+- Added bounded calendar MIME extraction for `text/calendar` and `.ics` invitations.
+- Added per-calendar-UID meeting records in a local SQLite registry, with UTC-normalized event times, idempotent duplicate handling, sequence-aware rescheduling, cancellation revocation, and explicit founder approval.
+- Added a local read-only email watcher that starts the capture-only runner using the exact Meet URL stored on the approved event; no fixed URL is configured.
+- Added tests for distinct client links, deduplication, timezone handling, reschedule/cancellation, approval gates and per-event URL dispatch.
+- Operational boundaries: the watcher is foreground/interactive, requires the Mac and local Vexa/Whisper to stay running, and currently handles one meeting at a time. Participant consent and manual host admission remain required. No autonomous speaking or paid cloud fallback is introduced.
+- CI and merge status must be checked on the PR before this work is considered complete.
