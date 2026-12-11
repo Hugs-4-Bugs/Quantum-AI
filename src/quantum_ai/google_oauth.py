@@ -115,7 +115,7 @@ class GoogleTokenProvider:
             def do_GET(self):
                 parsed = urllib.parse.urlparse(self.path)
                 params = urllib.parse.parse_qs(parsed.query, keep_blank_values=True, strict_parsing=True)
-                if parsed.path != "/oauth2callback" or any(len(v) != 1 for v in params.values()):
+                if parsed.path not in ("", "/") or any(len(v) != 1 for v in params.values()):
                     self.send_error(400); ready.set(); return
                 if params.get("state", [None])[0] != state:
                     self.send_error(400); ready.set(); return
@@ -128,7 +128,7 @@ class GoogleTokenProvider:
                 return
         server = HTTPServer(("127.0.0.1", 0), Handler)
         server.timeout = 1
-        redirect = f"http://127.0.0.1:{server.server_port}/oauth2callback"
+        redirect = f"http://127.0.0.1:{server.server_port}"
         query = urllib.parse.urlencode({
             "client_id": self.client_id, "redirect_uri": redirect,
             "response_type": "code", "scope": SCOPE, "state": state,
