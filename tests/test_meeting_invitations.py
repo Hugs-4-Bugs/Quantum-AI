@@ -54,7 +54,7 @@ END:VCALENDAR"""
             registry = MeetingRegistry(Path(tmp) / "meetings.sqlite3")
             registry.upsert(item)
             with self.assertRaises(MeetingInvitationError):
-                registry.approve(item.event_key)
+                registry.approve(item.event_key, now=datetime(2026, 12, 11, 11, 30, tzinfo=timezone.utc))
 
     def test_duplicate_invitation_is_idempotent_and_requires_approval(self):
         ics = """BEGIN:VCALENDAR
@@ -75,7 +75,7 @@ END:VCALENDAR"""
             rows = registry.list()
             self.assertEqual(len(rows), 1)
             self.assertEqual(rows[0].approval_state, "pending")
-            registry.approve(item.event_key)
+            registry.approve(item.event_key, now=datetime(2026, 12, 11, 11, 30, tzinfo=timezone.utc))
             self.assertEqual(registry.list()[0].status, "approved")
 
     def test_higher_sequence_reschedule_resets_founder_approval(self):
@@ -96,7 +96,7 @@ END:VCALENDAR"""
         with tempfile.TemporaryDirectory() as tmp:
             registry = MeetingRegistry(Path(tmp) / "meetings.sqlite3")
             registry.upsert(first)
-            registry.approve(first.event_key)
+            registry.approve(first.event_key, now=datetime(2026, 12, 11, 11, 30, tzinfo=timezone.utc))
             registry.upsert(changed)
             self.assertEqual(registry.list()[0].status, "pending_approval")
             self.assertEqual(registry.list()[0].approval_state, "pending")
@@ -119,7 +119,7 @@ END:VCALENDAR"""
             registry.upsert(item)
             self.assertEqual(registry.list()[0].status, "cancelled")
             with self.assertRaises(MeetingInvitationError):
-                registry.approve(item.event_key)
+                registry.approve(item.event_key, now=datetime(2026, 12, 11, 11, 30, tzinfo=timezone.utc))
 
     def test_all_day_calendar_event_is_not_scheduled(self):
         ics = """BEGIN:VCALENDAR
