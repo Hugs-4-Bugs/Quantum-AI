@@ -67,8 +67,13 @@ def evaluate_join(
         return PolicyResult(GateDecision.BLOCK, "explicit delegation is required")
     if delegation.status is not DelegationStatus.ACTIVE:
         return PolicyResult(GateDecision.BLOCK, f"delegation is {delegation.status.value}")
-    if now.tzinfo is None or delegation.expires_at.tzinfo is None:
-        return PolicyResult(GateDecision.BLOCK, "timezone-aware timestamps are required")
+    timestamps = (now, delegation.issued_at, delegation.expires_at)
+    if any(value.tzinfo is None or value.utcoffset() is None for value in timestamps):
+        return PolicyResult(GateDecision.BLOCK, "timezone-aware timestamps with valid UTC offsets are required")
+    if delegation.issued_at > now:
+        return PolicyResult(GateDecision.BLOCK, "delegation cannot be used before its issue time")
+    if delegation.expires_at <= delegation.issued_at:
+        return PolicyResult(GateDecision.BLOCK, "delegation expiry must follow its issue time")
     if now >= delegation.expires_at:
         return PolicyResult(GateDecision.BLOCK, "delegation has expired")
     if requested_meeting_id != delegation.meeting_id:
