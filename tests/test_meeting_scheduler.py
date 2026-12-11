@@ -42,8 +42,8 @@ END:VCALENDAR"""
             registry = MeetingRegistry(Path(tmp) / "meetings.sqlite3")
             item = self._invitation("client-a", "abc-defg-hij")
             registry.upsert(item)
-            registry.approve(item.event_key)
             now = datetime(2026, 12, 11, 11, 30, tzinfo=timezone.utc)
+            registry.approve(item.event_key, now=now)
             capture = Mock()
             scheduler = MeetingEmailScheduler(
                 registry=registry, mailbox=Mock(), capture=capture,
