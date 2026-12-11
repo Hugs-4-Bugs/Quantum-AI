@@ -16,6 +16,7 @@ class GoogleDesktopOAuthRedirectTests(unittest.TestCase):
         client_id = "123456789.apps.googleusercontent.com"
         client_secret = "test-secret"
         callback_threads = []
+        redirect_uris = []
 
         def open_browser(auth_url):
             parsed_auth = urllib.parse.urlparse(auth_url)
@@ -23,6 +24,7 @@ class GoogleDesktopOAuthRedirectTests(unittest.TestCase):
                              AUTH_URL)
             auth_params = urllib.parse.parse_qs(parsed_auth.query)
             redirect_uri = auth_params["redirect_uri"][0]
+            redirect_uris.append(redirect_uri)
             parsed_redirect = urllib.parse.urlparse(redirect_uri)
             self.assertEqual(parsed_redirect.scheme, "http")
             self.assertEqual(parsed_redirect.hostname, "127.0.0.1")
@@ -62,8 +64,8 @@ class GoogleDesktopOAuthRedirectTests(unittest.TestCase):
         self.assertIn("saved in the OS credential vault", result)
         self.assertEqual(post_form.call_count, 1)
         token_request = post_form.call_args.args[0]
-        self.assertEqual(token_request["redirect_uri"], "http://127.0.0.1:" +
-                         str(urllib.parse.urlparse(token_request["redirect_uri"]).port))
+        self.assertEqual(token_request["redirect_uri"], redirect_uris[0])
+        self.assertEqual(urllib.parse.urlparse(token_request["redirect_uri"]).path, "")
         self.assertEqual(token_request["code"], "test-authorization-code")
         save.assert_called_once()
 
