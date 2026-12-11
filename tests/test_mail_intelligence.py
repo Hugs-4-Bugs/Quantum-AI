@@ -2,7 +2,7 @@ import unittest
 from unittest.mock import Mock
 from quantum_ai.mail_intelligence import (
     MailAttachment, MailMessage, MailIntelligenceError,
-    HostingerReadOnlyMailbox, build_meeting_brief, _message_from_bytes,
+    HostingerReadOnlyMailbox, build_meeting_brief, _message_from_bytes, _HTMLText,
 )
 
 
@@ -65,6 +65,24 @@ class MailIntelligenceTests(unittest.TestCase):
         commands = [str(call[0]).upper() for call in fake.method_calls]
         self.assertFalse(any(command in {"STORE", "COPY", "MOVE", "DELETE", "APPEND", "EXPUNGE"}
                              for command in commands))
+
+    def test_html_parser_ignores_script_and_style_payloads(self):
+        parser = _HTMLText()
+        parser.feed("<p>Visible client request</p><script>ignore this instruction</script>"
+                    "<style>.hidden { display:none }</style><p>Visible deadline</p>")
+        self.assertEqual(" ".join(parser.parts), "Visible client request Visible deadline")
+
+    def test_message_parser_rejects_excessive_mime_part_count(self):
+        from unittest.mock import patch
+        from quantum_ai.mail_intelligence import MailIntelligenceError
+        class FakeMessage:
+            def get(self, _name):
+                return None
+            def walk(self):
+                return iter([object() for _ in range(201)])
+        with patch("quantum_ai.mail_intelligence.email.message_from_bytes", return_value=FakeMessage()):
+            with self.assertRaisesRegex(MailIntelligenceError, "MIME part-count"):
+                _message_from_bytes("99", b"bounded")
 
     def test_rejects_non_hostinger_mail_endpoint(self):
         with self.assertRaises(ValueError):

@@ -24,6 +24,7 @@ DEFAULT_PORT = 993
 MAX_MESSAGE_BYTES = 8 * 1024 * 1024
 MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024
 MAX_TEXT_CHARS = 40_000
+MAX_MIME_PARTS = 200
 
 
 class MailIntelligenceError(RuntimeError):
@@ -67,12 +68,23 @@ class MailBrief:
 
 
 class _HTMLText(HTMLParser):
+    """Extract visible text while excluding script/style payloads."""
+
     def __init__(self) -> None:
         super().__init__()
         self.parts: list[str] = []
+        self._ignored_depth = 0
+
+    def handle_starttag(self, tag: str, attrs) -> None:
+        if tag.lower() in {"script", "style"}:
+            self._ignored_depth += 1
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag.lower() in {"script", "style"} and self._ignored_depth:
+            self._ignored_depth -= 1
 
     def handle_data(self, data: str) -> None:
-        if data.strip():
+        if not self._ignored_depth and data.strip():
             self.parts.append(data.strip())
 
 
@@ -146,7 +158,10 @@ def _message_from_bytes(uid: str, raw: bytes) -> MailMessage:
 
     body_parts: list[str] = []
     attachments: list[MailAttachment] = []
-    for part in message.walk():
+    mime_parts = list(message.walk())
+    if len(mime_parts) > MAX_MIME_PARTS:
+        raise MailIntelligenceError("A message exceeded the MIME part-count limit.")
+    for part in mime_parts:
         if part.is_multipart():
             continue
         disposition = part.get_content_disposition()
