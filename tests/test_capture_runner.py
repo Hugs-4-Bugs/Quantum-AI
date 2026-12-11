@@ -30,5 +30,34 @@ class CaptureRunnerTests(unittest.TestCase):
                 clock=lambda: datetime(2026, 12, 10, 10, 0, tzinfo=timezone.utc),
             )
 
+
+    def test_capture_runner_initializes_runtime_before_readiness_snapshot(self):
+        from unittest.mock import Mock, patch
+        now = datetime(2026, 12, 10, 10, 0, tzinfo=timezone.utc)
+        supervisor = Mock()
+        supervisor.export_founder_report.return_value = "private-report.pdf"
+        ticks = iter((0.0, 0.0, 61.0, 61.0))
+        with patch("quantum_ai.vexa.VexaClient"), \
+             patch("quantum_ai.vexa.load_local_vexa_key", return_value="local-test-key"), \
+             patch("quantum_ai.meeting_supervisor.MeetingCaptureSupervisor", return_value=supervisor):
+            result = run_capture_command(
+                meeting_url="https://meet.google.com/abc-defg-hij",
+                meeting_title="Test meeting",
+                meeting_started_at=now.isoformat(),
+                duration_minutes=1,
+                poll_interval_seconds=1,
+                output_path="unused.pdf",
+                file_format="pdf",
+                confirm=lambda _prompt: "YES",
+                write=lambda _message: None,
+                clock=lambda: now,
+                monotonic=lambda: next(ticks),
+                sleep=lambda _seconds: None,
+            )
+        self.assertEqual(result, "private-report.pdf")
+        supervisor.start.assert_called_once()
+        supervisor.poll_once.assert_called_once()
+        supervisor.stop.assert_called_once()
+
 if __name__ == "__main__":
     unittest.main()
