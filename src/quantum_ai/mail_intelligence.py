@@ -150,7 +150,7 @@ def _imap_rfc822_size(rows) -> int | None:
         metadata = row[0] if isinstance(row, tuple) and row else row
         if not isinstance(metadata, bytes):
             continue
-        match = re.search(rb"\\bRFC822\\.SIZE\\s+(\\d+)\\b", metadata, re.IGNORECASE)
+        match = re.search(rb"\bRFC822\.SIZE\s+(\d+)\b", metadata, re.IGNORECASE)
         if match:
             try:
                 return int(match.group(1))
@@ -231,6 +231,8 @@ class HostingerReadOnlyMailbox:
             raise ValueError("since must use IMAP date format DD-Mon-YYYY.")
         if not 1 <= limit <= 100:
             raise ValueError("limit must be between 1 and 100.")
+        self.last_skipped_oversize = 0
+        self.last_skipped_size_unavailable = 0
         client = None
         try:
             client = self._connector(self.host, self.port, ssl_context=ssl.create_default_context(),
