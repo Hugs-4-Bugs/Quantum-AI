@@ -66,6 +66,15 @@ class MailIntelligenceTests(unittest.TestCase):
         self.assertFalse(any(command in {"STORE", "COPY", "MOVE", "DELETE", "APPEND", "EXPUNGE"}
                              for command in commands))
 
+    def test_rejects_non_hostinger_mail_endpoint(self):
+        with self.assertRaises(ValueError):
+            HostingerReadOnlyMailbox(host="attacker.example", connector=Mock())
+
+    def test_rejects_invalid_imap_timeout(self):
+        for timeout in (0, -1, 61, True, float("inf"), "20"):
+            with self.subTest(timeout=timeout), self.assertRaises(ValueError):
+                HostingerReadOnlyMailbox(timeout=timeout, connector=Mock())
+
     def test_credentials_required_before_connection(self):
         connector = Mock()
         client = HostingerReadOnlyMailbox(connector=connector)
