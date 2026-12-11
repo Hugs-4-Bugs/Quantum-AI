@@ -74,7 +74,11 @@ class MailIntelligenceTests(unittest.TestCase):
         message["Subject"] = "Google Meet invitation"
         message.set_content("You are invited.")
         message.add_alternative(
-            "BEGIN:VCALENDAR\\nBEGIN:VEVENT\\nUID:calendar@example.com\\nEND:VEVENT\\nEND:VCALENDAR",
+            """BEGIN:VCALENDAR
+BEGIN:VEVENT
+UID:calendar@example.com
+END:VEVENT
+END:VCALENDAR""",
             subtype="calendar",
             params={"method": "REQUEST"},
         )
