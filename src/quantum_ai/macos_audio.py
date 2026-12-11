@@ -27,6 +27,8 @@ class MacOSAudioHost:
         self._producer_cancel=threading.Event()
         self._producer_thread=None
         self._producer_active=False
+        self._producer_done=threading.Event()
+        self._producer_done.set()
 
     @staticmethod
     def _module():
@@ -66,6 +68,7 @@ class MacOSAudioHost:
             if thread is self._producer_thread and (thread is None or not thread.is_alive()):
                 self._producer_thread=None
                 self._producer_active=False
+                self._producer_done.set()
 
     def _flush(self):
         # Called from the real-time audio callback: never join or block here.
@@ -92,6 +95,7 @@ class MacOSAudioHost:
             with self._producer_lock:
                 self._producer_active=False
                 self._producer_thread=None
+                self._producer_done.set()
 
     def _callback(self,indata,outdata,frames,_time_info,status):
         if status:
@@ -99,8 +103,12 @@ class MacOSAudioHost:
             outdata[:]=bytes(len(outdata)); self._flush(); self.controller.playback_finished(); return
         if frames!=self.samples_per_frame:
             outdata[:]=bytes(len(outdata)); self._fault="Unexpected audio frame size."; return
-        try: far=self._playback.get_nowait()
-        except queue.Empty: far=bytes(self.frame_bytes)
+        if self._producer_cancel.is_set():
+            self._flush()
+            far=bytes(self.frame_bytes)
+        else:
+            try: far=self._playback.get_nowait()
+            except queue.Empty: far=bytes(self.frame_bytes)
         outdata[:]=far
         try:
             result=self.controller.process_frame(bytes(indata),far)
@@ -112,9 +120,7 @@ class MacOSAudioHost:
                 self._flush()
                 self.controller.playback_finished()
                 return
-            with self._producer_lock:
-                producer_active=self._producer_active
-            if self._playback.empty() and not producer_active:
+            if self._playback.empty() and self._producer_done.is_set():
                 self.controller.playback_finished()
         except (AudioDuplexError,ValueError):
             outdata[:]=bytes(len(outdata)); self._fault="DSP failed; output silenced."
@@ -131,6 +137,7 @@ class MacOSAudioHost:
             if self._producer_active:
                 raise MacOSAudioError("Speech playback is already being produced.")
             self._producer_cancel.clear()
+            self._producer_done.clear()
             self._producer_active=True
             self.controller.playback_started()
             producer=threading.Thread(target=self._feed_playback,args=(frames,),
