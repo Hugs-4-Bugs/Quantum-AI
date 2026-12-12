@@ -19,6 +19,18 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 _MEET_URL = re.compile(r"https://meet\.google\.com/[a-z]{3}-[a-z]{4}-[a-z]{3}(?:\?[^\s<>\"']*)?", re.I)
 _ISO_START = re.compile(r"(?im)^\s*(?:meeting\s+start|starts?\s+at|start\s+time)\s*:\s*(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?(?:Z|[+-]\d{2}:?\d{2}))\s*$")
+_BOOKING_DATE = re.compile(
+    r"(?i)^\\s*(?:📅\\s*)?New Meeting:\\s*.+?\\s*[—-]\\s*(\\d{4}-\\d{2}-\\d{2})\\s*$"
+)
+_BOOKING_DATETIME = re.compile(
+    r"(?i)Date\\s*&\\s*Time\\s*[:：]\\s*"
+    r"(?:[A-Za-z]+,?\\s+)?([A-Za-z]+\\s+\\d{1,2},\\s+\\d{4})\\s+at\\s+"
+    r"(\\d{1,2}:\\d{2}\\s*[AP]M)"
+)
+_BOOKING_TIMEZONE = re.compile(r"(?im)\\bTimezone\\s*[:：]\\s*([A-Za-z0-9_+./-]+)")
+_BOOKING_DURATION = re.compile(r"(?im)\\bDuration\\s*[:：]\\s*(\\d{1,3})\\s+minutes?\\b")
+_BOOKING_ID = re.compile(r"(?im)\\bMeeting\\s+ID\\s*[:：]\\s*([A-Za-z0-9_-]{1,120})\\b")
+
 
 
 class MeetingInvitationError(ValueError):
@@ -146,6 +158,32 @@ def _event_value(event: dict, key: str, default: str = "") -> tuple[str, dict[st
     return event.get(key, (default, {}))
 
 
+def _booking_datetime(subject: str, body: str) -> tuple[datetime | None, datetime | None, str]:
+    """Parse structured QuantumAI booking fields without inferring from mail receipt time."""
+    subject_match = _BOOKING_DATE.match(subject or "")
+    datetime_match = _BOOKING_DATETIME.search(body or "")
+    timezone_match = _BOOKING_TIMEZONE.search(body or "")
+    duration_match = _BOOKING_DURATION.search(body or "")
+    booking_id_match = _BOOKING_ID.search(body or "")
+    booking_id = booking_id_match.group(1) if booking_id_match else ""
+    if not (subject_match and datetime_match and timezone_match):
+        return None, None, booking_id
+    date_text, time_text = datetime_match.groups()
+    try:
+        parsed_date = datetime.strptime(date_text, "%B %d, %Y").date()
+        if parsed_date.isoformat() != subject_match.group(1):
+            return None, None, booking_id
+        local_naive = datetime.strptime(f"{date_text} {time_text}", "%B %d, %Y %I:%M %p")
+        zone = ZoneInfo(timezone_match.group(1))
+        start = local_naive.replace(tzinfo=zone)
+        duration = int(duration_match.group(1)) if duration_match else 60
+        if not 1 <= duration <= 240:
+            return None, None, booking_id
+        return start, start + timedelta(minutes=duration), booking_id
+    except (ValueError, OverflowError, ZoneInfoNotFoundError):
+        return None, None, booking_id
+
+
 def extract_meeting_invitations(message, mailbox: str) -> tuple[MeetingInvitation, ...]:
     """Extract VEVENT invitations and explicit ISO-8601 plain-text meeting times."""
     if not mailbox or "@" not in mailbox:
@@ -218,12 +256,19 @@ def extract_meeting_invitations(message, mailbox: str) -> tuple[MeetingInvitatio
                 start = parsed
         except ValueError:
             pass
+    booking_start, booking_end, booking_id = _booking_datetime(subject, body)
+    if booking_start is not None:
+        start = booking_start
+    end_value = booking_end.isoformat() if booking_end else None
     meeting_id = urlsplit(meeting_url).path.strip("/")
-    key_material = "\0".join((mailbox.casefold(), meeting_id, start.isoformat() if start else ""))
+    key_material = "\0".join((
+        mailbox.casefold(), booking_id or meeting_id,
+        start.isoformat() if start else "",
+    ))
     key = hashlib.sha256(key_material.encode()).hexdigest()
     output.append(MeetingInvitation(
-        key, "", 0, meeting_url, meeting_id,
-        start.isoformat() if start else None, None, subject, "", sender,
+        key, booking_id, 0, meeting_url, meeting_id,
+        start.isoformat() if start else None, end_value, subject, "", sender,
         mailbox.casefold(), source_uid, False,
     ))
     return tuple(output)
