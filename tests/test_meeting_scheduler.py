@@ -1,5 +1,6 @@
 import tempfile
 import unittest
+from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import Mock, patch
@@ -36,6 +37,50 @@ END:VCALENDAR"""
             self.assertEqual({r.meeting_url for r in rows},
                 {"https://meet.google.com/abc-defg-hij", "https://meet.google.com/xyz-abcd-efg"})
             self.assertTrue(all(r.approval_state == "pending" for r in rows))
+
+    def test_upcoming_view_prioritizes_future_and_separates_unknown_time_from_past(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            registry = MeetingRegistry(Path(tmp) / "meetings.sqlite3")
+            future_later = replace(
+                self._invitation("future-later", "xyz-abcd-efg"),
+                starts_at="2026-12-13T10:00:00+05:30",
+            )
+            future_soon = replace(
+                self._invitation("future-soon", "abc-defg-hij"),
+                starts_at="2026-12-12T09:00:00+05:30",
+            )
+            no_time = replace(
+                self._invitation("unknown-time", "pqr-stuv-wxy"),
+                starts_at=None, ends_at=None,
+            )
+            past = replace(
+                self._invitation("past-event", "lmn-opqr-stu"),
+                starts_at="2026-12-11T10:00:00+05:30",
+            )
+            completed = replace(
+                self._invitation("completed-event", "def-ghij-klm"),
+                starts_at="2026-12-11T09:00:00+05:30",
+            )
+
+            for item in (future_later, future_soon, no_time, past, completed):
+                registry.upsert(item)
+            registry.set_status(completed.event_key, "completed")
+
+            now = datetime.fromisoformat("2026-12-12T07:40:00+05:30")
+            upcoming, needs_review, hidden = registry.upcoming(now=now)
+
+            self.assertEqual(
+                [item.event_key for item in upcoming],
+                [future_soon.event_key, future_later.event_key],
+            )
+            self.assertEqual([item.event_key for item in needs_review], [no_time.event_key])
+            self.assertEqual(hidden, 2)  # past scheduled and completed history
+
+    def test_upcoming_view_requires_timezone_aware_reference_time(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            registry = MeetingRegistry(Path(tmp) / "meetings.sqlite3")
+            with self.assertRaises(ValueError):
+                registry.upcoming(now=datetime(2026, 12, 12, 7, 40))
 
     def test_scheduler_passes_the_claimed_invitation_url_not_a_constant(self):
         with tempfile.TemporaryDirectory() as tmp:

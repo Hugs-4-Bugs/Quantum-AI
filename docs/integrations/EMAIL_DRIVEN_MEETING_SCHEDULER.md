@@ -16,7 +16,9 @@ quantum-ai meetings watch
 ```
 
 - `sync` reads up to 100 messages from the last 30 days using IMAP EXAMINE and BODY.PEEK, extracts calendar VEVENTs, and persists bounded invitation metadata. It checks read-only `RFC822.SIZE` metadata first and skips messages larger than 8 MB (or with unverifiable size) without aborting the remaining batch; skip counts are printed.
-- `list` displays the separate event records, sender, organizer, schedule, state and actual Meet URL.
+- `list` displays timed future meetings first, sorted by the next start time. Past, completed, failed and cancelled records are hidden from the default view; use `meetings list --all` to inspect full history.
+- Invitations with missing or unverified start times are shown in a separate **Needs time / invitation review** section, never classified as upcoming and never eligible for approval until a valid timezone-aware time is obtained.
+- Upcoming classification compares each event against the Mac's current timezone-aware local clock at command execution; it does not treat the email received date or a date-only subject as the meeting start time.
 - `approve` authorizes only the exact event key. New events and reschedules require approval. Cancelled or unscheduled events cannot be approved.
 - `watch` continuously polls read-only email and starts an approved event at its scheduled time. Keep the Mac awake and the watcher running. Stop with Ctrl-C.
 

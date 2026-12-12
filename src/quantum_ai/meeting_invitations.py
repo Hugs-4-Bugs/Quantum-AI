@@ -346,6 +346,50 @@ class MeetingRegistry:
             r["title"], r["organizer"], r["sender"], r["status"], r["approval_state"], r["source_uid"]
         ) for r in rows)
 
+    def upcoming(
+        self, now: datetime | None = None,
+    ) -> tuple[tuple[StoredMeeting, ...], tuple[StoredMeeting, ...], int]:
+        """Partition records into future scheduled events, time-review candidates, and hidden history.
+
+        All comparisons use timezone-aware instants. Events without a reliable
+        timezone-aware start are never labelled upcoming or made schedulable.
+        """
+        now = now or datetime.now().astimezone()
+        if now.tzinfo is None or now.utcoffset() is None:
+            raise ValueError("Upcoming-meeting reference time must be timezone-aware.")
+        now_utc = now.astimezone(timezone.utc)
+        upcoming: list[StoredMeeting] = []
+        needs_review: list[StoredMeeting] = []
+        records = self.list()
+        terminal = {"completed", "failed", "cancelled"}
+        for item in records:
+            if item.status in terminal:
+                continue
+            if not item.starts_at:
+                needs_review.append(item)
+                continue
+            try:
+                start = datetime.fromisoformat(item.starts_at.replace("Z", "+00:00"))
+            except ValueError:
+                needs_review.append(item)
+                continue
+            if start.tzinfo is None or start.utcoffset() is None:
+                needs_review.append(item)
+                continue
+            if item.status in {"pending_approval", "approved"}:
+                if start.astimezone(timezone.utc) > now_utc:
+                    upcoming.append(item)
+                # Known scheduled events whose start has passed are historical,
+                # not "needs review" and not part of the upcoming view.
+                continue
+            needs_review.append(item)
+        upcoming.sort(key=lambda item: datetime.fromisoformat(
+            item.starts_at.replace("Z", "+00:00")
+        ).astimezone(timezone.utc))
+        needs_review.sort(key=lambda item: (item.starts_at is None, item.starts_at or "", item.title.casefold()))
+        hidden_history = len(records) - len(upcoming) - len(needs_review)
+        return tuple(upcoming), tuple(needs_review), hidden_history
+
     def claim_due(self, now: datetime | None = None, grace_minutes: int = 10) -> StoredMeeting | None:
         now = now or datetime.now(timezone.utc)
         if now.tzinfo is None or now.utcoffset() is None:
