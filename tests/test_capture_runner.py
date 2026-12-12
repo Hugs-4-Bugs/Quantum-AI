@@ -33,6 +33,28 @@ class CaptureRunnerTests(unittest.TestCase):
             )
 
 
+    def test_capture_fails_closed_when_local_stt_preflight_fails(self):
+        from unittest.mock import patch
+        from quantum_ai.vexa_preflight import VexaSTTPreflightError
+        now = datetime(2026, 12, 10, 10, 0, tzinfo=timezone.utc)
+        messages = []
+        with patch("quantum_ai.vexa_preflight.verify_local_stt",
+                   side_effect=VexaSTTPreflightError("local STT unavailable")):
+            with self.assertRaisesRegex(CaptureCommandError, "Local STT preflight failed"):
+                run_capture_command(
+                    meeting_url="https://meet.google.com/abc-defg-hij",
+                    meeting_title="Test meeting",
+                    meeting_started_at=now.isoformat(),
+                    duration_minutes=1,
+                    poll_interval_seconds=1,
+                    output_path="unused.pdf",
+                    file_format="pdf",
+                    confirm=lambda _prompt: "YES",
+                    write=messages.append,
+                    clock=lambda: now,
+                )
+        self.assertEqual(messages, [])
+
     def test_capture_runner_initializes_runtime_before_readiness_snapshot(self):
         from unittest.mock import Mock, patch
         now = datetime(2026, 12, 10, 10, 0, tzinfo=timezone.utc)
