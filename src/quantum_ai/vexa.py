@@ -119,6 +119,14 @@ class VexaClient:
         except Exception as exc:
             raise VexaError(f"Local Vexa is unavailable ({type(exc).__name__}).") from None
 
+    def verify_authentication(self) -> None:
+        """Verify the configured local API key against the self-hosted gateway.
+
+        The response is deliberately not returned or printed: account metadata is
+        not needed for capture readiness.
+        """
+        self._request("GET", "/auth/me")
+
     def join_google_meet(
         self,
         delegation: Delegation,
