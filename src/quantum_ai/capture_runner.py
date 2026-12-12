@@ -24,6 +24,7 @@ def run_capture_command(*,meeting_url:str,meeting_title:str,meeting_started_at:s
     from .policy import Delegation,MeetingMode,RuntimeReadiness
     from .vexa import VexaClient,parse_google_meet_url,load_local_vexa_key
     from .audit_ledger import AppendOnlyAuditLedger
+    from .vexa_preflight import VexaSTTPreflightError, verify_local_stt
     if not meeting_title.strip() or len(meeting_title)>500: raise CaptureCommandError("Meeting title must contain 1-500 characters.")
     if not 1<=duration_minutes<=240: raise CaptureCommandError("Capture duration must be between 1 and 240 minutes.")
     if not 1<=poll_interval_seconds<=15: raise CaptureCommandError("Poll interval must be between 1 and 15 seconds.")
@@ -32,6 +33,12 @@ def run_capture_command(*,meeting_url:str,meeting_title:str,meeting_started_at:s
     if now.tzinfo is None or now.utcoffset() is None: raise CaptureCommandError("System clock must be timezone-aware.")
     if started>now+timedelta(minutes=5) or now-started>timedelta(hours=8): raise CaptureCommandError("Meeting start must be within the last 8 hours and not in the future.")
     ref=parse_google_meet_url(meeting_url)
+    try:
+        stt_status = verify_local_stt()
+    except VexaSTTPreflightError as exc:
+        raise CaptureCommandError(f"Local STT preflight failed: {exc}") from None
+    write("Local Vexa -> STT route verified: {} ({})".format(
+        stt_status.endpoint, stt_status.docker_network))
     write("Read this disclosure aloud to every participant before continuing:")
     write(DISCLOSURE)
     write("Verify Vexa transcription is local/self-hosted and zero-cost; obtain explicit consent from every required participant.")
