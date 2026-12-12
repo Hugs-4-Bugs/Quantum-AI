@@ -20,16 +20,16 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 _MEET_URL = re.compile(r"https://meet\.google\.com/[a-z]{3}-[a-z]{4}-[a-z]{3}(?:\?[^\s<>\"']*)?", re.I)
 _ISO_START = re.compile(r"(?im)^\s*(?:meeting\s+start|starts?\s+at|start\s+time)\s*:\s*(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?(?:Z|[+-]\d{2}:?\d{2}))\s*$")
 _BOOKING_DATE = re.compile(
-    r"(?i)^\\s*(?:📅\\s*)?New Meeting:\\s*.+?\\s*[—-]\\s*(\\d{4}-\\d{2}-\\d{2})\\s*$"
+    r"(?i)^\s*(?:📅\s*)?New Meeting:\s*.+?\s*[—-]\s*(\d{4}-\d{2}-\d{2})\s*$"
 )
 _BOOKING_DATETIME = re.compile(
-    r"(?i)Date\\s*&\\s*Time\\s*[:：]\\s*"
-    r"(?:[A-Za-z]+,?\\s+)?([A-Za-z]+\\s+\\d{1,2},\\s+\\d{4})\\s+at\\s+"
-    r"(\\d{1,2}:\\d{2}\\s*[AP]M)"
+    r"(?i)Date\s*&\s*Time\s*[:：]\s*"
+    r"(?:[A-Za-z]+,?\s+)?([A-Za-z]+\s+\d{1,2},\s+\d{4})\s+at\s+"
+    r"(\d{1,2}:\d{2}\s*[AP]M)"
 )
-_BOOKING_TIMEZONE = re.compile(r"(?im)\\bTimezone\\s*[:：]\\s*([A-Za-z0-9_+./-]+)")
-_BOOKING_DURATION = re.compile(r"(?im)\\bDuration\\s*[:：]\\s*(\\d{1,3})\\s+minutes?\\b")
-_BOOKING_ID = re.compile(r"(?im)\\bMeeting\\s+ID\\s*[:：]\\s*([A-Za-z0-9_-]{1,120})\\b")
+_BOOKING_TIMEZONE = re.compile(r"(?im)\bTimezone\s*[:：]\s*([A-Za-z0-9_+./-]+)")
+_BOOKING_DURATION = re.compile(r"(?im)\bDuration\s*[:：]\s*(\d{1,3})\s+minutes?\b")
+_BOOKING_ID = re.compile(r"(?im)\bMeeting\s+ID\s*[:：]\s*([A-Za-z0-9_-]{1,120})\b")
 
 
 
@@ -267,7 +267,7 @@ def extract_meeting_invitations(message, mailbox: str) -> tuple[MeetingInvitatio
     ))
     key = hashlib.sha256(key_material.encode()).hexdigest()
     output.append(MeetingInvitation(
-        key, booking_id, 0, meeting_url, booking_id or meeting_id,
+        key, booking_id, 0, meeting_url, meeting_id,
         start.isoformat() if start else None, end_value, subject, "", sender,
         mailbox.casefold(), source_uid, False,
     ))
