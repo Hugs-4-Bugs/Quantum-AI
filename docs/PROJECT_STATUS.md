@@ -75,7 +75,7 @@ The founder supplied terminal output from the configured Mac showing:
 - A request from inside the Vexa container to the Whisper `/health` endpoint returned HTTP 200.
 - The upstream `make stt-smoke` test passed twice and returned a synthetic transcript.
 
-This verifies the configured local STT endpoint and synthetic Whisper transcription only. It does **not** verify Vexa bot audio delivery, live Google Meet transcript retrieval, diarization quality or the Quantum-AI report pipeline. The read-only `quantum-ai vexa verify-local-stt` preflight is implemented on the feature branch; CI and founder-local execution remain pending.
+This verifies the configured local STT endpoint and synthetic Whisper transcription only. It does **not** verify Vexa bot audio delivery, live Google Meet transcript retrieval, diarization quality or the Quantum-AI report pipeline. The read-only `quantum-ai vexa verify-local-stt` preflight is implemented on the feature branch; GitHub Actions run #263 passed all 216 deterministic tests and mandatory context-file validation. Founder-local CLI execution remains pending until this unmerged branch is checked out.
 
 ## Vexa self-hosted Docker work (PR branch)
 
