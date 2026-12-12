@@ -36,6 +36,41 @@ class VexaTranscriptTests(unittest.TestCase):
         self.assertEqual(items[0].started_at, self.started)
         self.assertAlmostEqual(items[0].confidence, 0.91)
 
+    def test_current_vexa_contract_start_end_fields_are_ingested(self):
+        payload = {
+            "platform": "google_meet",
+            "native_meeting_id": "abc-defg-hij",
+            "segments": [{
+                "start": 1.25, "end": 2.75, "text": "Current contract",
+                "speaker": "Speaker 1", "completed": True, "confidence": 0.88,
+            }],
+        }
+        count = ingest_vexa_snapshot(
+            payload, self.pipeline, meeting_ref=self.ref,
+            meeting_started_at=self.started,
+        )
+        self.assertEqual(count, 1)
+        item = self.pipeline.evidence_index()[0]
+        self.assertEqual(item.text, "Current contract")
+        self.assertEqual(item.started_at, self.started.replace(second=1, microsecond=250000))
+        self.assertEqual(item.ended_at, self.started.replace(second=2, microsecond=750000))
+
+    def test_conflicting_current_and_legacy_offsets_are_rejected(self):
+        payload = {
+            "platform": "google_meet",
+            "native_meeting_id": "abc-defg-hij",
+            "segments": [{
+                "start": 1.0, "start_time": 1.5,
+                "end": 2.0, "end_time": 2.0,
+                "text": "Conflicting offsets", "completed": True,
+            }],
+        }
+        with self.assertRaisesRegex(VexaTranscriptError, "conflict"):
+            ingest_vexa_snapshot(
+                payload, self.pipeline, meeting_ref=self.ref,
+                meeting_started_at=self.started,
+            )
+
     def test_repeat_snapshot_is_idempotent(self):
         ingest_vexa_snapshot(self.payload, self.pipeline,
                              meeting_ref=self.ref, meeting_started_at=self.started)
