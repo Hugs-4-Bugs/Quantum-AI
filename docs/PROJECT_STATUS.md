@@ -18,7 +18,7 @@ Overall status: deterministic foundation and consented capture/report path imple
 | Google OAuth and conference discovery | IMPLEMENTED / MOCK-TESTED | OAuth/PKCE and read-only discovery; live Google API access unverified |
 | Google Meet participant API and founder identity monitor | IMPLEMENTED / MOCK-TESTED | Exact signed-in Google user resource matching; live account and identity semantics unverified |
 | Transcript evidence pipeline | IMPLEMENTED / CI-TESTED | Consent-gated, bounded, in-memory, deduplicated final segments; withdrawal purges buffer |
-| Vexa transcript bridge | IMPLEMENTED / CI-TESTED | Validates meeting identity and completed segments; accepts current `start`/`end` and legacy `start_time`/`end_time`; live Vexa response still unverified |
+| Vexa transcript bridge | IMPLEMENTED / CI-TESTED | Validates meeting identity and completed segments; prefers timezone-aware Vexa absolute timestamps, accepts current `start`/`end` and legacy `start_time`/`end_time`; live Vexa response still unverified |
 | Local macOS duplex audio host | IMPLEMENTED / UNIT-TESTED; HARDWARE UNVERIFIED | Fault and stop are terminal; late callbacks after stop emit silence and skip DSP. Python callback/queue is not hard-real-time; physical device, permission, clock alignment and acoustic behavior need Mac testing |
 | Offline macOS TTS | IMPLEMENTED / UNIT-TESTED; MAC UNVERIFIED | Built-in say and afconvert; no paid API/model |
 | Local full-duplex/barge-in path | IMPLEMENTED / UNIT-TESTED; HARDWARE UNVERIFIED | AEC -> VAD -> queued TTS cancellation; real acoustic quality and latency unverified |
@@ -83,6 +83,7 @@ This verifies the configured local STT endpoint and synthetic Whisper transcript
 - Added `quantum-ai vexa doctor` to verify the authenticated local Vexa endpoint and the local STT Docker route together.
 - Updated transcript timestamp parsing for current Vexa `start`/`end` fields while retaining legacy `start_time`/`end_time` compatibility; conflicting dual fields fail closed.
 - The capture command now waits a bounded startup interval (default 120 seconds) for its first finalized transcript segment. If none arrives, it stops the remote bot and creates no empty report.
+- The transcript bridge prefers Vexa `absolute_start_time` / `absolute_end_time` when present, validates their timezone offsets, and uses relative offsets only as a documented fallback.
 - Audit records distinguish an accepted bot join request from the first finalized transcript received. A successful `POST /bots` is not treated as proof of admission.
 - CI and local live Meet verification for this branch remain pending. The feature is not live-tested yet.
 
