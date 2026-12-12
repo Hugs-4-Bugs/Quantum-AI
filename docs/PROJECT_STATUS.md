@@ -1,6 +1,6 @@
 # Project Status & Capability Ledger
 
-Last updated: 2026-12-11 (post PR #45)
+Last updated: 2026-12-12 (post PR #51; founder-local Vexa/STT smoke evidence)
 
 Overall status: deterministic foundation and consented capture/report path implemented; NOT client-ready.
 
@@ -65,6 +65,17 @@ These are code/CI results only. They do not establish live Vexa service health, 
 6. Verify speaker attribution with a supported, validated diarization source; never treat a display label as identity.
 7. Run complete founder-controlled end-to-end acceptance tests and approve client pilot explicitly.
 
+
+## Founder-local Vexa/STT verification evidence (2026-12-12)
+
+The founder supplied terminal output from the configured Mac showing:
+- Effective Vexa `TRANSCRIPTION_SERVICE_URL=http://vexa-lite-whisper:8000`.
+- `vexa-lite` and `vexa-lite-whisper` both attached to `vexa-lite-net`.
+- Docker DNS from the Vexa container resolved `vexa-lite-whisper` to its container IP.
+- A request from inside the Vexa container to the Whisper `/health` endpoint returned HTTP 200.
+- The upstream `make stt-smoke` test passed twice and returned a synthetic transcript.
+
+This verifies the configured local STT endpoint and synthetic Whisper transcription only. It does **not** verify Vexa bot audio delivery, live Google Meet transcript retrieval, diarization quality or the Quantum-AI report pipeline. The read-only `quantum-ai vexa verify-local-stt` preflight is implemented on the feature branch; CI and founder-local execution remain pending.
 
 ## Vexa self-hosted Docker work (PR branch)
 
