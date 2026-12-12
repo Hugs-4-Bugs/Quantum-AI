@@ -64,9 +64,9 @@ class CaptureRunnerTests(unittest.TestCase):
         supervisor.poll_once.return_value = 0
         ticks = iter((0.0, 0.0, 0.0, 11.0))
         with patch("quantum_ai.vexa_preflight.verify_local_stt",
-                   return_value=Mock(endpoint="http://vexa-lite-whisper:8000", docker_network="vexa-lite-net")), \\
-             patch("quantum_ai.vexa.VexaClient"), \\
-             patch("quantum_ai.vexa.load_local_vexa_key", return_value="local-test-key"), \\
+                   return_value=Mock(endpoint="http://vexa-lite-whisper:8000", docker_network="vexa-lite-net")), \
+             patch("quantum_ai.vexa.VexaClient"), \
+             patch("quantum_ai.vexa.load_local_vexa_key", return_value="local-test-key"), \
              patch("quantum_ai.meeting_supervisor.MeetingCaptureSupervisor", return_value=supervisor):
             with self.assertRaisesRegex(CaptureCommandError, "No finalized transcript segment"):
                 run_capture_command(
@@ -93,8 +93,8 @@ class CaptureRunnerTests(unittest.TestCase):
         messages = []
         confirm = Mock(return_value="YES")
         with patch("quantum_ai.vexa_preflight.verify_local_stt",
-                   return_value=Mock(endpoint="http://vexa-lite-whisper:8000", docker_network="vexa-lite-net")), \\
-             patch("quantum_ai.vexa.VexaClient") as client_factory, \\
+                   return_value=Mock(endpoint="http://vexa-lite-whisper:8000", docker_network="vexa-lite-net")), \
+             patch("quantum_ai.vexa.VexaClient") as client_factory, \
              patch("quantum_ai.vexa.load_local_vexa_key", return_value="local-test-key"):
             client_factory.return_value.verify_authentication.side_effect = RuntimeError("unauthorized")
             with self.assertRaisesRegex(CaptureCommandError, "authentication"):
