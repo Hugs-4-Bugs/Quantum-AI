@@ -12,7 +12,9 @@ class AuditEventType(StrEnum):
     CONSENT_GRANTED = "consent.granted"
     CONSENT_DENIED = "consent.denied"
     CONSENT_WITHDRAWN = "consent.withdrawn"
-    BOT_JOINED = "bot.joined"
+    BOT_JOIN_REQUESTED = "bot.join_requested"
+    TRANSCRIPT_RECEIVED = "transcript.received"
+    BOT_JOINED = "bot.joined"  # Retained for older ledger readers.
     BOT_LEFT = "bot.left"
     RUNTIME_BLOCKED = "runtime.blocked"
     HANDOVER_COMPLETED = "handover.completed"

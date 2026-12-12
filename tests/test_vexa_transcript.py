@@ -36,6 +36,85 @@ class VexaTranscriptTests(unittest.TestCase):
         self.assertEqual(items[0].started_at, self.started)
         self.assertAlmostEqual(items[0].confidence, 0.91)
 
+    def test_current_vexa_contract_start_end_fields_are_ingested(self):
+        payload = {
+            "platform": "google_meet",
+            "native_meeting_id": "abc-defg-hij",
+            "segments": [{
+                "start": 1.25, "end": 2.75, "text": "Current contract",
+                "speaker": "Speaker 1", "completed": True, "confidence": 0.88,
+            }],
+        }
+        count = ingest_vexa_snapshot(
+            payload, self.pipeline, meeting_ref=self.ref,
+            meeting_started_at=self.started,
+        )
+        self.assertEqual(count, 1)
+        item = self.pipeline.evidence_index()[0]
+        self.assertEqual(item.text, "Current contract")
+        self.assertEqual(item.started_at, self.started.replace(second=1, microsecond=250000))
+        self.assertEqual(item.ended_at, self.started.replace(second=2, microsecond=750000))
+
+    def test_absolute_timestamps_override_relative_offset_anchor(self):
+        payload = {
+            "platform": "google_meet",
+            "native_meeting_id": "abc-defg-hij",
+            "segments": [{
+                "start": 1.0, "end": 2.0,
+                "absolute_start_time": "2026-12-10T10:05:01.000Z",
+                "absolute_end_time": "2026-12-10T10:05:02.000Z",
+                "text": "Absolute time", "speaker": "Speaker 1",
+                "completed": True,
+            }],
+        }
+        ingest_vexa_snapshot(
+            payload, self.pipeline, meeting_ref=self.ref,
+            meeting_started_at=self.started,
+        )
+        item = self.pipeline.evidence_index()[0]
+        self.assertEqual(item.started_at.isoformat(), "2026-12-10T10:05:01+00:00")
+        self.assertEqual(item.ended_at.isoformat(), "2026-12-10T10:05:02+00:00")
+
+    def test_naive_or_partial_absolute_timestamps_are_rejected(self):
+        cases = [
+            {"absolute_start_time": "2026-12-10T10:05:01", "absolute_end_time": "2026-12-10T10:05:02Z"},
+            {"absolute_start_time": "2026-12-10T10:05:01Z"},
+        ]
+        for fields in cases:
+            with self.subTest(fields=fields):
+                payload = {
+                    "platform": "google_meet",
+                    "native_meeting_id": "abc-defg-hij",
+                    "segments": [dict(
+                        self.payload["segments"][0],
+                        start=0.0, end=1.0, start_time=None, end_time=None,
+                        **fields,
+                    )],
+                }
+                payload["segments"][0].pop("start_time")
+                payload["segments"][0].pop("end_time")
+                with self.assertRaises(VexaTranscriptError):
+                    ingest_vexa_snapshot(
+                        payload, self.pipeline, meeting_ref=self.ref,
+                        meeting_started_at=self.started,
+                    )
+
+    def test_conflicting_current_and_legacy_offsets_are_rejected(self):
+        payload = {
+            "platform": "google_meet",
+            "native_meeting_id": "abc-defg-hij",
+            "segments": [{
+                "start": 1.0, "start_time": 1.5,
+                "end": 2.0, "end_time": 2.0,
+                "text": "Conflicting offsets", "completed": True,
+            }],
+        }
+        with self.assertRaisesRegex(VexaTranscriptError, "conflict"):
+            ingest_vexa_snapshot(
+                payload, self.pipeline, meeting_ref=self.ref,
+                meeting_started_at=self.started,
+            )
+
     def test_repeat_snapshot_is_idempotent(self):
         ingest_vexa_snapshot(self.payload, self.pipeline,
                              meeting_ref=self.ref, meeting_started_at=self.started)

@@ -1,6 +1,6 @@
 # Project Status & Capability Ledger
 
-Last updated: 2026-12-12 (post PR #51; founder-local Vexa/STT smoke evidence)
+Last updated: 2026-12-12 (post PR #52; local Vexa/STT smoke evidence)
 
 Overall status: deterministic foundation and consented capture/report path implemented; NOT client-ready.
 
@@ -18,7 +18,7 @@ Overall status: deterministic foundation and consented capture/report path imple
 | Google OAuth and conference discovery | IMPLEMENTED / MOCK-TESTED | OAuth/PKCE and read-only discovery; live Google API access unverified |
 | Google Meet participant API and founder identity monitor | IMPLEMENTED / MOCK-TESTED | Exact signed-in Google user resource matching; live account and identity semantics unverified |
 | Transcript evidence pipeline | IMPLEMENTED / CI-TESTED | Consent-gated, bounded, in-memory, deduplicated final segments; withdrawal purges buffer |
-| Vexa transcript bridge | IMPLEMENTED / CI-TESTED | Validates meeting identity and completed segments; live Vexa contract/service unverified |
+| Vexa transcript bridge | IMPLEMENTED / CI-TESTED | Validates meeting identity and completed segments; prefers timezone-aware Vexa absolute timestamps, accepts current `start`/`end` and legacy `start_time`/`end_time`; live Vexa response still unverified |
 | Local macOS duplex audio host | IMPLEMENTED / UNIT-TESTED; HARDWARE UNVERIFIED | Fault and stop are terminal; late callbacks after stop emit silence and skip DSP. Python callback/queue is not hard-real-time; physical device, permission, clock alignment and acoustic behavior need Mac testing |
 | Offline macOS TTS | IMPLEMENTED / UNIT-TESTED; MAC UNVERIFIED | Built-in say and afconvert; no paid API/model |
 | Local full-duplex/barge-in path | IMPLEMENTED / UNIT-TESTED; HARDWARE UNVERIFIED | AEC -> VAD -> queued TTS cancellation; real acoustic quality and latency unverified |
@@ -75,7 +75,17 @@ The founder supplied terminal output from the configured Mac showing:
 - A request from inside the Vexa container to the Whisper `/health` endpoint returned HTTP 200.
 - The upstream `make stt-smoke` test passed twice and returned a synthetic transcript.
 
-This verifies the configured local STT endpoint and synthetic Whisper transcription only. It does **not** verify Vexa bot audio delivery, live Google Meet transcript retrieval, diarization quality or the Quantum-AI report pipeline. The read-only `quantum-ai vexa verify-local-stt` preflight is implemented on the feature branch; GitHub Actions run #263 passed all 216 deterministic tests and mandatory context-file validation. Founder-local CLI execution remains pending until this unmerged branch is checked out.
+This verifies the configured local STT endpoint and synthetic Whisper transcription only. It does **not** verify Vexa bot audio delivery, live Google Meet transcript retrieval, diarization quality or the Quantum-AI report pipeline. The read-only `quantum-ai vexa verify-local-stt` preflight was merged in PR #52 (commit `7978f24`); post-merge GitHub Actions run #265 passed all 216 deterministic tests. The current follow-on branch adds authenticated Vexa API checks, current/legacy transcript timestamp compatibility and a first-final-transcript startup gate; CI and live founder execution are pending.
+
+## Live-capture readiness hardening (feature branch)
+
+- Added an authenticated local Vexa API check before the capture command displays its consent/disclosure prompt.
+- Added `quantum-ai vexa doctor` to verify the authenticated local Vexa endpoint and the local STT Docker route together.
+- Updated transcript timestamp parsing for current Vexa `start`/`end` fields while retaining legacy `start_time`/`end_time` compatibility; conflicting dual fields fail closed.
+- The capture command now waits a bounded startup interval (default 120 seconds) for its first finalized transcript segment. If none arrives, it stops the remote bot and creates no empty report.
+- The transcript bridge prefers Vexa `absolute_start_time` / `absolute_end_time` when present, validates their timezone offsets, and uses relative offsets only as a documented fallback.
+- Audit records distinguish an accepted bot join request from the first finalized transcript received. A successful `POST /bots` is not treated as proof of admission.
+- CI and local live Meet verification for this branch remain pending. The feature is not live-tested yet.
 
 ## Vexa self-hosted Docker work (PR branch)
 

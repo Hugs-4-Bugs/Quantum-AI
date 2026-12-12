@@ -18,6 +18,8 @@ class CaptureRunnerTests(unittest.TestCase):
     def test_capture_refuses_without_operator_consent_confirmation(self):
         from unittest.mock import Mock, patch
         with patch("quantum_ai.vexa_preflight.verify_local_stt", return_value=Mock(endpoint="http://vexa-lite-whisper:8000", docker_network="vexa-lite-net")), \
+             patch("quantum_ai.vexa.VexaClient"), \
+             patch("quantum_ai.vexa.load_local_vexa_key", return_value="local-test-key"), \
              self.assertRaisesRegex(CaptureCommandError, "cancelled"):
             run_capture_command(
                 meeting_url="https://meet.google.com/abc-defg-hij",
@@ -55,12 +57,68 @@ class CaptureRunnerTests(unittest.TestCase):
                 )
         self.assertEqual(messages, [])
 
+    def test_capture_does_not_export_empty_report_when_no_transcript_arrives(self):
+        from unittest.mock import Mock, patch
+        now = datetime(2026, 12, 10, 10, 0, tzinfo=timezone.utc)
+        supervisor = Mock()
+        supervisor.poll_once.return_value = 0
+        ticks = iter((0.0, 0.0, 0.0, 0.0, 11.0))
+        with patch("quantum_ai.vexa_preflight.verify_local_stt",
+                   return_value=Mock(endpoint="http://vexa-lite-whisper:8000", docker_network="vexa-lite-net")), \
+             patch("quantum_ai.vexa.VexaClient"), \
+             patch("quantum_ai.vexa.load_local_vexa_key", return_value="local-test-key"), \
+             patch("quantum_ai.meeting_supervisor.MeetingCaptureSupervisor", return_value=supervisor):
+            with self.assertRaisesRegex(CaptureCommandError, "No finalized transcript segment"):
+                run_capture_command(
+                    meeting_url="https://meet.google.com/abc-defg-hij",
+                    meeting_title="Test meeting",
+                    meeting_started_at=now.isoformat(),
+                    duration_minutes=1,
+                    poll_interval_seconds=1,
+                    transcript_startup_timeout_seconds=10,
+                    output_path="unused.pdf",
+                    file_format="pdf",
+                    confirm=lambda _prompt: "YES",
+                    write=lambda _message: None,
+                    clock=lambda: now,
+                    monotonic=lambda: next(ticks),
+                    sleep=lambda _seconds: None,
+                )
+        supervisor.stop.assert_called_once()
+        supervisor.export_founder_report.assert_not_called()
+
+    def test_capture_authentication_failure_happens_before_consent_prompt(self):
+        from unittest.mock import Mock, patch
+        now = datetime(2026, 12, 10, 10, 0, tzinfo=timezone.utc)
+        messages = []
+        confirm = Mock(return_value="YES")
+        with patch("quantum_ai.vexa_preflight.verify_local_stt",
+                   return_value=Mock(endpoint="http://vexa-lite-whisper:8000", docker_network="vexa-lite-net")), \
+             patch("quantum_ai.vexa.VexaClient") as client_factory, \
+             patch("quantum_ai.vexa.load_local_vexa_key", return_value="local-test-key"):
+            client_factory.return_value.verify_authentication.side_effect = RuntimeError("unauthorized")
+            with self.assertRaisesRegex(CaptureCommandError, "authentication"):
+                run_capture_command(
+                    meeting_url="https://meet.google.com/abc-defg-hij",
+                    meeting_title="Test meeting",
+                    meeting_started_at=now.isoformat(),
+                    duration_minutes=1,
+                    poll_interval_seconds=1,
+                    output_path="unused.pdf",
+                    file_format="pdf",
+                    confirm=confirm,
+                    write=messages.append,
+                    clock=lambda: now,
+                )
+        confirm.assert_not_called()
+        self.assertEqual(messages, [])
+
     def test_capture_runner_initializes_runtime_before_readiness_snapshot(self):
         from unittest.mock import Mock, patch
         now = datetime(2026, 12, 10, 10, 0, tzinfo=timezone.utc)
         supervisor = Mock()
         supervisor.export_founder_report.return_value = "private-report.pdf"
-        ticks = iter((0.0, 0.0, 61.0, 61.0))
+        ticks = iter((0.0, 0.0, 0.0, 61.0))
         with patch("quantum_ai.vexa_preflight.verify_local_stt", return_value=Mock(endpoint="http://vexa-lite-whisper:8000", docker_network="vexa-lite-net")), \
              patch("quantum_ai.vexa.VexaClient"), \
              patch("quantum_ai.vexa.load_local_vexa_key", return_value="local-test-key"), \

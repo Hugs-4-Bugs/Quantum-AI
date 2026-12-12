@@ -42,6 +42,7 @@ class MeetingCaptureSupervisor:
         self._started = False
         self._stopped = False
         self._remote_joined = False
+        self._transcript_confirmed = False
 
     def _audit(self, event_type: AuditEventType, reason: str) -> None:
         if self.audit_ledger is not None:
@@ -67,8 +68,10 @@ class MeetingCaptureSupervisor:
             self._audit(AuditEventType.DELEGATION_ACCEPTED, "delegation_validated")
             self._audit(AuditEventType.CONSENT_GRANTED, "capture_consent_active")
             response = self.client.join_google_meet(delegation, readiness, self.meeting_url)
+            # POST /bots acknowledges a join request; it does not prove the
+            # browser bot was admitted or that transcription is flowing.
             self._remote_joined = True
-            self._audit(AuditEventType.BOT_JOINED, "remote_join_confirmed")
+            self._audit(AuditEventType.BOT_JOIN_REQUESTED, "vexa_join_request_accepted")
             self._bridge = VexaTranscriptBridge(
                 self.client, meeting_ref=ref, pipeline=self.pipeline,
                 meeting_started_at=self.meeting_started_at,
@@ -87,7 +90,11 @@ class MeetingCaptureSupervisor:
             self._abort()
             raise MeetingCaptureError("Consent or runtime state changed; remote capture stopped.")
         try:
-            return self._bridge.poll_once()
+            accepted = self._bridge.poll_once()
+            if accepted and not self._transcript_confirmed:
+                self._transcript_confirmed = True
+                self._audit(AuditEventType.TRANSCRIPT_RECEIVED, "first_finalized_transcript_segment")
+            return accepted
         except Exception as exc:
             self._abort()
             raise MeetingCaptureError(f"Transcript polling failed closed ({type(exc).__name__}).") from None

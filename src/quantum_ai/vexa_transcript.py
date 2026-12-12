@@ -25,6 +25,47 @@ def _required_text(value: Any, field: str, limit: int = 500) -> str:
     return value.strip()
 
 
+def _segment_offset(row: dict[str, Any], current_field: str, legacy_field: str) -> int | float:
+    """Read current Vexa offsets and legacy 0.x aliases without guessing.
+
+    If a mixed-version payload supplies both names, they must agree exactly.
+    """
+    current_present = current_field in row
+    legacy_present = legacy_field in row
+    if current_present and legacy_present and row[current_field] != row[legacy_field]:
+        raise VexaTranscriptError(
+            f"Vexa segment fields {current_field} and {legacy_field} conflict."
+        )
+    if current_present:
+        value = row[current_field]
+    elif legacy_present:
+        value = row[legacy_field]
+    else:
+        raise VexaTranscriptError(
+            f"Vexa transcript segment is missing {current_field}."
+        )
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise VexaTranscriptError("Vexa segment offsets must be numeric.")
+    if not math.isfinite(value):
+        raise VexaTranscriptError("Vexa segment offsets must be finite.")
+    return value
+
+
+def _absolute_timestamp(row: dict[str, Any], field: str) -> datetime | None:
+    value = row.get(field)
+    if value is None:
+        return None
+    if not isinstance(value, str) or not value.strip():
+        raise VexaTranscriptError(f"Vexa transcript field {field} is invalid.")
+    try:
+        parsed = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+    except ValueError:
+        raise VexaTranscriptError(f"Vexa transcript field {field} is invalid.") from None
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise VexaTranscriptError(f"Vexa transcript field {field} must include a timezone.")
+    return parsed.astimezone(timezone.utc)
+
+
 def ingest_vexa_snapshot(
     payload: dict[str, Any],
     pipeline: MeetingEvidencePipeline,
@@ -58,13 +99,11 @@ def ingest_vexa_snapshot(
         if row.get("completed") is not True:
             continue
         text = _required_text(row.get("text"), "text", 8_000)
-        start = row.get("start_time")
-        end = row.get("end_time")
-        if isinstance(start, bool) or isinstance(end, bool):
-            raise VexaTranscriptError("Vexa segment offsets must be numeric.")
-        if not isinstance(start, (int, float)) or not isinstance(end, (int, float)):
-            raise VexaTranscriptError("Vexa segment offsets must be numeric.")
-        if not math.isfinite(start) or not math.isfinite(end) or start < 0 or end < start:
+        # Current Vexa API uses start/end; older 0.x responses used
+        # start_time/end_time. Support both while rejecting conflicting aliases.
+        start = _segment_offset(row, "start", "start_time")
+        end = _segment_offset(row, "end", "end_time")
+        if start < 0 or end < start:
             raise VexaTranscriptError("Vexa segment offsets are invalid.")
         speaker = row.get("speaker")
         if speaker is not None and (not isinstance(speaker, str) or len(speaker) > 200):
@@ -81,6 +120,22 @@ def ingest_vexa_snapshot(
             confidence = float(confidence)
             if not math.isfinite(confidence) or not 0.0 <= confidence <= 1.0:
                 raise VexaTranscriptError("Vexa confidence must be finite and between 0 and 1.")
+        absolute_start = _absolute_timestamp(row, "absolute_start_time")
+        absolute_end = _absolute_timestamp(row, "absolute_end_time")
+        if (absolute_start is None) != (absolute_end is None):
+            raise VexaTranscriptError(
+                "Vexa absolute_start_time and absolute_end_time must be supplied together."
+            )
+        if absolute_start is not None:
+            if absolute_end < absolute_start:
+                raise VexaTranscriptError("Vexa absolute segment end precedes its start.")
+            segment_started_at = absolute_start
+            segment_ended_at = absolute_end
+        else:
+            # Compatibility fallback for servers that return relative offsets only.
+            segment_started_at = anchor + timedelta(seconds=float(start))
+            segment_ended_at = anchor + timedelta(seconds=float(end))
+
         stable_material = f"{start:.6f}|{end:.6f}|{speaker_id}|{text}"
         segment_id = "vexa-" + hashlib.sha256(stable_material.encode()).hexdigest()[:32]
         try:
@@ -88,8 +143,8 @@ def ingest_vexa_snapshot(
                 segment_id=segment_id,
                 speaker_id=speaker_id,
                 text=text,
-                started_at=anchor + timedelta(seconds=float(start)),
-                ended_at=anchor + timedelta(seconds=float(end)),
+                started_at=segment_started_at,
+                ended_at=segment_ended_at,
                 final=True,
                 confidence=confidence,
             )
