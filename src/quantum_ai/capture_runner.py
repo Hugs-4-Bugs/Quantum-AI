@@ -169,6 +169,7 @@ def run_capture_command(
         delegation_id=delegation.delegation_id,
     )
 
+    first_segment_received = False
     try:
         supervisor.start(delegation, readiness)
         write("Vexa bot join requested. Confirm it is admitted in the meeting host UI.")
@@ -185,8 +186,6 @@ def run_capture_command(
             session_deadline,
             monotonic() + transcript_startup_timeout_seconds,
         )
-        first_segment_received = False
-
         while monotonic() < startup_deadline:
             count = supervisor.poll_once()
             if count:
@@ -224,6 +223,10 @@ def run_capture_command(
             supervisor.stop()
         except MeetingCaptureError as exc:
             raise CaptureCommandError(str(exc)) from None
+        if not first_segment_received:
+            raise CaptureCommandError(
+                "Capture interrupted before the first finalized transcript segment; no report was created."
+            )
     except CaptureCommandError:
         raise
     except Exception as exc:
