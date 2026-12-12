@@ -62,7 +62,7 @@ class CaptureRunnerTests(unittest.TestCase):
         now = datetime(2026, 12, 10, 10, 0, tzinfo=timezone.utc)
         supervisor = Mock()
         supervisor.poll_once.return_value = 0
-        ticks = iter((0.0, 0.0, 0.0, 11.0))
+        ticks = iter((0.0, 0.0, 0.0, 0.0, 11.0))
         with patch("quantum_ai.vexa_preflight.verify_local_stt",
                    return_value=Mock(endpoint="http://vexa-lite-whisper:8000", docker_network="vexa-lite-net")), \
              patch("quantum_ai.vexa.VexaClient"), \
@@ -118,7 +118,7 @@ class CaptureRunnerTests(unittest.TestCase):
         now = datetime(2026, 12, 10, 10, 0, tzinfo=timezone.utc)
         supervisor = Mock()
         supervisor.export_founder_report.return_value = "private-report.pdf"
-        ticks = iter((0.0, 0.0, 61.0, 61.0))
+        ticks = iter((0.0, 0.0, 0.0, 61.0))
         with patch("quantum_ai.vexa_preflight.verify_local_stt", return_value=Mock(endpoint="http://vexa-lite-whisper:8000", docker_network="vexa-lite-net")), \
              patch("quantum_ai.vexa.VexaClient"), \
              patch("quantum_ai.vexa.load_local_vexa_key", return_value="local-test-key"), \
