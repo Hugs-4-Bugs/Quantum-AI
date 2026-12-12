@@ -13,7 +13,6 @@ git clone https://github.com/Hugs-4-Bugs/Quantum-AI.git
 cd Quantum-AI
 git switch main
 git pull --ff-only
-git switch feat/hostinger-mail-readonly-speaker-attribution
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
@@ -136,10 +135,19 @@ quantum-ai vexa configure-key
 export QUANTUM_VEXA_BASE_URL="http://127.0.0.1:18056"
 ```
 
-The default local endpoint is `http://127.0.0.1:18056`; override it only when
-Vexa is configured on another loopback port. No key is printed. The key is stored
-in the macOS credential vault. The Vexa adapter currently supports
-capture/transcription, not Meet speaking.
+The upstream default is `http://127.0.0.1:18056`. Your current Docker
+mapping publishes the gateway on host port `8056`, so use this override in the
+same terminal that runs Quantum-AI:
+
+```bash
+export QUANTUM_VEXA_BASE_URL="http://127.0.0.1:8056"
+quantum-ai vexa doctor
+```
+
+The doctor verifies the authenticated local Vexa API and the local STT Docker
+route without printing credentials. No key is printed; it is stored in the macOS
+credential vault. The Vexa adapter currently supports capture/transcription, not
+Meet speaking.
 
 After OAuth, Vexa and local transcription have been independently validated,
 run only a short internal test meeting:
@@ -151,15 +159,13 @@ quantum-ai meeting capture \
   --meeting-started-at "2026-12-10T18:00:00+05:30" \
   --duration-minutes 15 \
   --poll-interval-seconds 3 \
+  --transcript-startup-timeout-seconds 120 \
   --output "./quantum-ai-acceptance.pdf" \
   --format pdf
 ```
 
 Replace the URL and start timestamp with your own already scheduled meeting.
-The output path must not already exist. The command requires an explicit
-operator confirmation after AI disclosure, participant consent and zero-cost
-local transcription are verified. It remains CAPTURE_ONLY: it does not speak or
-call a model. Do not run it for a client until internal acceptance passes.
+The output path must not already exist. Before displaying the disclosure prompt, the command verifies the local Vexa API authentication and local STT route. It then requires explicit operator confirmation after AI disclosure, participant consent and zero-cost local transcription are verified. After the join request, it waits up to the configured startup timeout for the first finalized transcript segment. If none arrives, it stops the bot and produces no empty report. It remains CAPTURE_ONLY: it does not speak or call a model. Do not run it for a client until internal acceptance passes.
 
 ## 5. Virtual audio loopback — optional driver, manual installation
 
