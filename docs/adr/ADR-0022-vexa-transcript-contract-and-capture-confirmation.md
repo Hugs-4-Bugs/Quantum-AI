@@ -20,19 +20,22 @@ mislead an operator into believing capture succeeded.
 ## Decision
 
 1. Support both current `start`/`end` and legacy
-   `start_time`/`end_time` timestamp fields.
-2. If both current and legacy spellings appear in one segment, require exact
-   value agreement; otherwise reject the segment.
-3. Verify local Vexa API authentication and the local, self-hosted STT route
+   `start_time`/`end_time` relative offset fields.
+2. Prefer `absolute_start_time` / `absolute_end_time` when both are supplied
+   with explicit timezone offsets; reject partial or timezone-naive absolute
+   pairs.
+3. If both current and legacy relative spellings appear in one segment, require
+   exact value agreement; otherwise reject the segment.
+4. Verify local Vexa API authentication and the local, self-hosted STT route
    before displaying the meeting disclosure/consent prompt.
-4. Treat `POST /bots` as a join request, not confirmed admission.
-5. Require at least one newly accepted finalized transcript segment within a
+5. Treat `POST /bots` as a join request, not confirmed admission.
+6. Require at least one newly accepted finalized transcript segment within a
    bounded startup timeout (default 120 seconds) before capture can complete.
-6. If no finalized segment arrives, stop the remote bot and do not export an
+7. If no finalized segment arrives, stop the remote bot and do not export an
    empty report.
-7. Record bot request acceptance and first finalized transcript as distinct
+8. Record bot request acceptance and first finalized transcript as distinct
    metadata-only audit events.
-8. Remain CAPTURE_ONLY: no inference, speech, participant response or
+9. Remain CAPTURE_ONLY: no inference, speech, participant response or
    commitment is added by this decision.
 
 ## Consequences
