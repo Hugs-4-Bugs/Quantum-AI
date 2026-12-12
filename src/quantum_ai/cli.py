@@ -296,7 +296,7 @@ def main() -> int:
             local_now = datetime.now().astimezone()
             upcoming, needs_review, hidden_history = registry.upcoming(now=local_now)
             print("Current local time: {}".format(local_now.isoformat(timespec="minutes")))
-            print("\\n========== UPCOMING MEETINGS ==========")
+            print("\n========== UPCOMING MEETINGS ==========")
             if upcoming:
                 for item in upcoming:
                     display_meeting(item)
@@ -304,15 +304,15 @@ def main() -> int:
                 print("No confirmed, timed upcoming meetings were found.")
 
             if needs_review:
-                print("\\n========== NEEDS TIME / INVITATION REVIEW ==========")
+                print("\n========== NEEDS TIME / INVITATION REVIEW ==========")
                 for item in needs_review:
                     display_meeting(item)
 
             if hidden_history:
-                print("\\nPast, completed, failed or cancelled records hidden: {}".format(hidden_history))
+                print("\nPast, completed, failed or cancelled records hidden: {}".format(hidden_history))
             if not upcoming and not needs_review and not hidden_history:
                 print("No meeting invitations are registered.")
-            print("\\nOnly events with a verified future start time appear under UPCOMING.")
+            print("\nOnly events with a verified future start time appear under UPCOMING.")
             return 0
         if args.meetings_command == "approve":
             try:
