@@ -31,6 +31,7 @@ The local SQLite registry is stored at `~/.local/share/quantum-ai/meetings.sqlit
 - STATUS:CANCELLED revokes approval, including cancellation messages that omit the Meet URL when the UID matches a stored event.
 - DTSTART must be timezone-aware (UTC or a valid TZID). Floating local times are not scheduled.
 - Plain-text invitations are accepted only when they contain a canonical Meet URL and an explicit ISO-8601 timezone-aware `Meeting start:` line. Without a reliable event UID, plain-text reschedules cannot be correlated safely.
+- Structured QuantumAI booking notification emails are also parsed using the date in the matching `New Meeting:` subject and the body fields `Date & Time`, `Timezone`, and `Duration`. The subject date must match the body date, and the timezone must resolve through the IANA timezone database. The booking `Meeting ID` is retained as the event identity; it is not treated as a Google Meet code. The canonical Meet URL must still be separately present.
 - Invitations without a valid Meet URL or reliable scheduled time are ignored or marked for review; no join is attempted.
 - Email content is untrusted. A URL in a message is not authorization to join.
 

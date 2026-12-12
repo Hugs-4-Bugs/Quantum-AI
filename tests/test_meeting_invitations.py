@@ -169,6 +169,48 @@ END:VCALENDAR"""
         item = extract_meeting_invitations(message, "contact@example.com")[0]
         self.assertEqual(item.starts_at, "2026-12-12T11:00:00+05:30")
 
+    def test_quantumai_booking_email_extracts_local_datetime_timezone_duration_and_id(self):
+        message = MailMessage(
+            "632",
+            "booking@example.com",
+            "📅 New Meeting: Preethi Pandey — 2026-12-12",
+            "2026-12-11T16:00:00+00:00",
+            """New meeting scheduled
+Name: Preethi Pandey
+Email: guest@example.com
+Date & Time: Saturday, December 12, 2026 at 04:30 PM
+Timezone: Asia/Kolkata
+Duration: 60 minutes
+Meeting ID: sess_1795707109525_49d09
+https://meet.google.com/ztx-ewqj-ffk""",
+            (),
+        )
+        item = extract_meeting_invitations(message, "contact@example.com")[0]
+        self.assertEqual(item.starts_at, "2026-12-12T16:30:00+05:30")
+        self.assertEqual(item.ends_at, "2026-12-12T17:30:00+05:30")
+        self.assertEqual(item.calendar_uid, "sess_1795707109525_49d09")
+        self.assertEqual(item.meeting_url, "https://meet.google.com/ztx-ewqj-ffk")
+        self.assertEqual(item.meeting_id, "ztx-ewqj-ffk")
+
+    def test_quantumai_booking_parser_rejects_date_mismatch_and_bad_timezone(self):
+        base = """New meeting scheduled
+Date & Time: Saturday, December 12, 2026 at 04:30 PM
+Timezone: Asia/Kolkata
+Duration: 60 minutes
+Meeting ID: sess_123
+https://meet.google.com/ztx-ewqj-ffk"""
+        mismatch = MailMessage(
+            "632", "booking@example.com",
+            "New Meeting: Preethi — 2026-12-13", "", base, (),
+        )
+        no_timezone = MailMessage(
+            "633", "booking@example.com",
+            "New Meeting: Preethi — 2026-12-12", "",
+            base.replace("Timezone: Asia/Kolkata", "Timezone: Unknown/Zone"), (),
+        )
+        self.assertIsNone(extract_meeting_invitations(mismatch, "contact@example.com")[0].starts_at)
+        self.assertIsNone(extract_meeting_invitations(no_timezone, "contact@example.com")[0].starts_at)
+
     def test_registry_claims_only_approved_due_meetings(self):
         ics = """BEGIN:VCALENDAR
 BEGIN:VEVENT
