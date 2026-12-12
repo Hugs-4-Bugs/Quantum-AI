@@ -57,7 +57,19 @@ quantum-ai report export --input examples/meeting-report.example.json --format p
 
 The example is synthetic. DOCX/PDF export is local-only and never overwrites an existing file.
 
-The deterministic suite validates code contracts and mocked integrations. It does not prove a live Google Meet session, physical audio hardware, Meet loopback injection, speaker diarization, or authorized ChatGPT Go inference. The foreground `quantum-ai meeting capture` workflow is CAPTURE_ONLY: it requires operator attestation, joins through a local Vexa service, ingests finalized transcript segments, stops capture and exports a private founder-review report. It does not speak, call a model, or respond to participants.
+For the local Vexa installation, set the actual loopback host port when it differs
+from the upstream default, then run the full readiness check:
+
+```bash
+export QUANTUM_VEXA_BASE_URL="http://127.0.0.1:8056"
+quantum-ai vexa doctor
+```
+
+The doctor authenticates against the local Vexa API and verifies the Vexa-to-local
+STT Docker route. It does not join a meeting; the first finalized transcript is
+verified only during a consented internal capture test.
+
+The deterministic suite validates code contracts and mocked integrations. It does not prove a live Google Meet session, physical audio hardware, Meet loopback injection, speaker diarization, or authorized ChatGPT Go inference. The foreground `quantum-ai meeting capture` workflow is CAPTURE_ONLY: before the disclosure prompt, it verifies the local Vexa API authentication and the local Docker STT route; after the operator attests disclosure and consent, it requests one bot, waits for the first finalized transcript segment, stops capture and exports a private founder-review report. If no finalized segment arrives within the bounded startup timeout, it stops the bot and refuses to export an empty report. It does not speak, call a model, or respond to participants.
 
 Optional macOS audio/TTS support is installed separately with `python -m pip install -e '.[audio]'`. Inspect devices with `quantum-ai audio devices`; local offline speech playback is available through `quantum-ai audio speak --text "I am Quantum-AI."`. This is local playback only, not Google Meet injection. See `docs/integrations/MACOS_AUDIO_AND_LOCAL_TTS.md`.
 
