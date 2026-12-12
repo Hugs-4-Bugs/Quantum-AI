@@ -66,7 +66,7 @@ END:VCALENDAR"""
                 registry.upsert(item)
             registry.set_status(completed.event_key, "completed")
 
-            now = datetime(2026, 12, 12, 7, 40, tzinfo=timezone.utc).astimezone()
+            now = datetime.fromisoformat("2026-12-12T07:40:00+05:30")
             upcoming, needs_review, hidden = registry.upcoming(now=now)
 
             self.assertEqual(
