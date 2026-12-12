@@ -29,6 +29,8 @@ def main() -> int:
     capture.add_argument("--meeting-started-at", required=True, help="ISO-8601 timestamp with timezone")
     capture.add_argument("--duration-minutes", type=int, default=60)
     capture.add_argument("--poll-interval-seconds", type=int, default=3)
+    capture.add_argument("--transcript-startup-timeout-seconds", type=int, default=120,
+                          help="Maximum wait for the first finalized transcript segment")
     capture.add_argument("--output", required=True, help="New report path; existing files are never overwritten")
     capture.add_argument("--format", required=True, choices=("docx", "pdf"))
     report = sub.add_parser("report", help="Create a private meeting report file")
@@ -50,6 +52,7 @@ def main() -> int:
     vexa_sub = vexa.add_subparsers(dest="vexa_command", required=True)
     vexa_sub.add_parser("configure-key", help="Save the API key printed by your self-hosted Vexa Docker stack")
     vexa_sub.add_parser("verify-local-stt", help="Verify Vexa uses the local Docker STT container")
+    vexa_sub.add_parser("doctor", help="Verify local Vexa API authentication and local STT connectivity")
     mail = sub.add_parser("mail", help="Read-only Hostinger mailbox intelligence")
     mail_sub = mail.add_subparsers(dest="mail_command", required=True)
     mail_sub.add_parser("status", help="Check local mailbox configuration without connecting")
@@ -153,7 +156,9 @@ def main() -> int:
         try:
             run_capture_command(meeting_url=args.meeting_url, meeting_title=args.meeting_title,
                 meeting_started_at=args.meeting_started_at, duration_minutes=args.duration_minutes,
-                poll_interval_seconds=args.poll_interval_seconds, output_path=args.output, file_format=args.format)
+                poll_interval_seconds=args.poll_interval_seconds,
+                transcript_startup_timeout_seconds=args.transcript_startup_timeout_seconds,
+                output_path=args.output, file_format=args.format)
         except CaptureCommandError as exc:
             print(f"Meeting capture failed: {exc}", file=sys.stderr); return 2
         return 0
@@ -331,6 +336,25 @@ def main() -> int:
             except Exception as exc:
                 print(f"Meeting watcher stopped safely: {type(exc).__name__}: {exc}", file=sys.stderr); return 2
             return 0
+    if args.command == "vexa" and args.vexa_command == "doctor":
+        import os
+        from .vexa import VexaClient, load_local_vexa_key
+        from .vexa_preflight import verify_local_stt
+        try:
+            stt = verify_local_stt()
+            base_url = os.environ.get("QUANTUM_VEXA_BASE_URL", "http://127.0.0.1:18056").strip()
+            client = VexaClient(base_url, load_local_vexa_key())
+            client.verify_authentication()
+        except Exception as exc:
+            print(f"Local Vexa readiness failed ({type(exc).__name__}).", file=sys.stderr)
+            return 2
+        print("Local Vexa API authentication: PASS")
+        print("Local STT route: PASS")
+        print(f"Vexa endpoint: {base_url}")
+        print(f"STT endpoint: {stt.endpoint}")
+        print(f"Shared Docker network: {stt.docker_network}")
+        print("Synthetic STT smoke and a consented live Meet capture are separate tests.")
+        return 0
     if args.command == "vexa" and args.vexa_command == "verify-local-stt":
         from .vexa_preflight import VexaSTTPreflightError, verify_local_stt
         try:
