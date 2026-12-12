@@ -44,9 +44,11 @@ class SupervisorTests(unittest.TestCase):
             meeting_url="https://meet.google.com/abc-defg-hij",meeting_started_at=self.now,
             audit_ledger=ledger,delegation_id="delegation-1")
         supervisor.start(self.delegation,self.readiness)
+        self.assertEqual(supervisor.poll_once(), 1)
         supervisor.stop()
         self.assertEqual([event.event_type.value for event in ledger.events],
-            ["delegation.accepted","consent.granted","bot.join_requested","bot.left"])
+            ["delegation.accepted","consent.granted","bot.join_requested",
+             "transcript.received","bot.left"])
 
     def test_audit_failure_blocks_join(self):
         class BrokenLedger:
