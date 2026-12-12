@@ -267,7 +267,7 @@ def extract_meeting_invitations(message, mailbox: str) -> tuple[MeetingInvitatio
     ))
     key = hashlib.sha256(key_material.encode()).hexdigest()
     output.append(MeetingInvitation(
-        key, booking_id, 0, meeting_url, meeting_id,
+        key, booking_id, 0, meeting_url, booking_id or meeting_id,
         start.isoformat() if start else None, end_value, subject, "", sender,
         mailbox.casefold(), source_uid, False,
     ))
