@@ -113,6 +113,14 @@ chmod +x scripts/start-vexa-self-hosted.sh
 
 The script clones the upstream Vexa repository outside this checkout and starts its prebuilt Docker Compose stack. It will not overwrite or update an existing Vexa checkout. The Vexa API key is shown once by Vexa; store it with `quantum-ai vexa configure-key` in the macOS credential vault. Keep the local gateway at `http://127.0.0.1:18056`.
 
+Before any capture, run the read-only local transcription preflight:
+
+```bash
+quantum-ai vexa verify-local-stt
+```
+
+It checks the effective Vexa transcription URL, shared Docker network, DNS target and local STT `/health` response. The capture command repeats the check and fails closed if the route is not proven local and healthy. This does not prove that a live Meet bot receives/transcribes audio; run the upstream `make stt-smoke` test and a short, consented internal meeting.
+
 
 ## Email-driven dynamic meeting scheduling
 
