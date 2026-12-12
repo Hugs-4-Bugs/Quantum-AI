@@ -177,7 +177,7 @@ def verify_local_stt(
         ["docker", "exec", vexa_name, "node", "-e", node_script],
         timeout=12.0,
     )
-    match = re.match(r"^(\\d{3})\\b", health_output)
+    match = re.match(r"^(\d{3})\b", health_output)
     if not match or match.group(1) != "200":
         raise VexaSTTPreflightError("Local STT health endpoint did not return HTTP 200.")
 
