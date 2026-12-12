@@ -49,6 +49,7 @@ def main() -> int:
     vexa = sub.add_parser("vexa", help="Configure the self-hosted meeting capture service")
     vexa_sub = vexa.add_subparsers(dest="vexa_command", required=True)
     vexa_sub.add_parser("configure-key", help="Save the API key printed by your self-hosted Vexa Docker stack")
+    vexa_sub.add_parser("verify-local-stt", help="Verify Vexa uses the local Docker STT container")
     mail = sub.add_parser("mail", help="Read-only Hostinger mailbox intelligence")
     mail_sub = mail.add_subparsers(dest="mail_command", required=True)
     mail_sub.add_parser("status", help="Check local mailbox configuration without connecting")
@@ -330,6 +331,21 @@ def main() -> int:
             except Exception as exc:
                 print(f"Meeting watcher stopped safely: {type(exc).__name__}: {exc}", file=sys.stderr); return 2
             return 0
+    if args.command == "vexa" and args.vexa_command == "verify-local-stt":
+        from .vexa_preflight import VexaSTTPreflightError, verify_local_stt
+        try:
+            status = verify_local_stt()
+        except VexaSTTPreflightError as exc:
+            print(f"Local Vexa STT verification failed: {exc}", file=sys.stderr)
+            return 2
+        print("Local Vexa -> Whisper route: verified")
+        print(f"Vexa container: {status.vexa_container}")
+        print(f"STT container: {status.stt_container}")
+        print(f"Private Docker network: {status.docker_network}")
+        print(f"Effective transcription endpoint: {status.endpoint}")
+        print(f"STT health: HTTP {status.health_status}")
+        print("This does not prove a live Google Meet bot transcript; run a consented internal meeting test.")
+        return 0
     if args.command == "vexa" and args.vexa_command == "configure-key":
         value = getpass.getpass("Self-hosted Vexa Docker API key (hidden): ")
         try: store_local_vexa_key(value)

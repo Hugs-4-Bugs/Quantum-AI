@@ -38,6 +38,20 @@ quantum-ai vexa configure-key
 
 Paste the key into the hidden prompt. It is saved in the macOS credential vault, not in a file or shell history.
 
+If your gateway is published on a non-default loopback port, set the exact local URL in the shell that will run Quantum-AI. For example, when Docker maps the gateway to host port 8056:
+
+```bash
+export QUANTUM_VEXA_BASE_URL="http://127.0.0.1:8056"
+```
+
+Before a meeting, run the read-only STT route preflight:
+
+```bash
+quantum-ai vexa verify-local-stt
+```
+
+It verifies the effective Vexa transcription URL, common Docker network, DNS resolution to the configured STT container and HTTP 200 from its local health endpoint. The capture command repeats this check and fails closed if any check fails. It does not prove that a live Vexa bot produces transcript segments in Google Meet; that remains a separate internal acceptance test.
+
 6. Verify the local API is reachable before trying a meeting:
 
 ```bash
