@@ -26,6 +26,13 @@ class VexaAdapterTests(unittest.TestCase):
         handler = _RejectRedirect()
         self.assertIsNone(handler.redirect_request(None, None, 302, "Found", {}, "http://evil.example"))
 
+    def test_verify_authentication_uses_local_auth_me_endpoint(self):
+        from unittest.mock import patch
+        client = VexaClient("http://127.0.0.1:18056", "test-key")
+        with patch.object(client, "_request", return_value={"user_id": 1}) as request:
+            self.assertIsNone(client.verify_authentication())
+        request.assert_called_once_with("GET", "/auth/me")
+
     def test_delegation_platform_must_match_meet_platform(self):
         from datetime import datetime, timedelta, timezone
         from quantum_ai.policy import Delegation, MeetingMode, RuntimeReadiness
