@@ -65,10 +65,17 @@ class VexaSTTPreflightTests(unittest.TestCase):
             "http://vexa-lite-whisper:8000/transcribe",
         ):
             with self.subTest(endpoint=endpoint):
-                runner = _Runner([(0, endpoint)])
+                responses = [(0, endpoint)]
+                if endpoint == "http://example.com:8000":
+                    responses.extend([
+                        (0, _networks("172.18.0.2")),
+                        (0, _networks("172.18.0.4")),
+                        (0, "93.184.216.34 example.com"),
+                    ])
+                runner = _Runner(responses)
                 with self.assertRaises(VexaSTTPreflightError):
                     verify_local_stt(runner=runner)
-                self.assertEqual(len(runner.calls), 1)
+                self.assertEqual(len(runner.calls), len(responses))
 
     def test_containers_must_share_a_docker_network(self):
         runner = _Runner([
