@@ -1,6 +1,6 @@
 # Project Status & Capability Ledger
 
-Last updated: 2026-12-12 (post PR #52; local Vexa/STT smoke evidence)
+Last updated: 2026-12-12 (post PR #53; live-capture readiness CI)
 
 Overall status: deterministic foundation and consented capture/report path implemented; NOT client-ready.
 
@@ -75,7 +75,7 @@ The founder supplied terminal output from the configured Mac showing:
 - A request from inside the Vexa container to the Whisper `/health` endpoint returned HTTP 200.
 - The upstream `make stt-smoke` test passed twice and returned a synthetic transcript.
 
-This verifies the configured local STT endpoint and synthetic Whisper transcription only. It does **not** verify Vexa bot audio delivery, live Google Meet transcript retrieval, diarization quality or the Quantum-AI report pipeline. The read-only `quantum-ai vexa verify-local-stt` preflight was merged in PR #52 (commit `7978f24`); post-merge GitHub Actions run #265 passed all 216 deterministic tests. The current follow-on branch adds authenticated Vexa API checks, current/legacy transcript timestamp compatibility and a first-final-transcript startup gate; CI and live founder execution are pending.
+This verifies the configured local STT endpoint and synthetic Whisper transcription only. It does **not** verify Vexa bot audio delivery, live Google Meet transcript retrieval, diarization quality or the Quantum-AI report pipeline. The read-only `quantum-ai vexa verify-local-stt` preflight was merged in PR #52 (commit `7978f24`); post-merge GitHub Actions run #265 passed all 216 deterministic tests. PR #53 (commit `abc39a0`) then merged authenticated Vexa API checks, current/legacy transcript timestamp compatibility, absolute timestamp preference, a first-final-transcript startup gate and request-vs-transcript audit events. Post-merge GitHub Actions run #267 passed all 225 deterministic tests and mandatory context-file validation. The live founder-controlled Google Meet capture and report pipeline are still unverified.
 
 ## Live-capture readiness hardening (feature branch)
 
@@ -86,6 +86,17 @@ This verifies the configured local STT endpoint and synthetic Whisper transcript
 - The transcript bridge prefers Vexa `absolute_start_time` / `absolute_end_time` when present, validates their timezone offsets, and uses relative offsets only as a documented fallback.
 - Audit records distinguish an accepted bot join request from the first finalized transcript received. A successful `POST /bots` is not treated as proof of admission.
 - CI and local live Meet verification for this branch remain pending. The feature is not live-tested yet.
+
+## Merged live-capture readiness hardening (PR #53)
+
+- `quantum-ai vexa doctor` checks authenticated local Vexa API access and the local self-hosted STT Docker route without joining a meeting or exposing credentials.
+- `quantum-ai meeting capture` runs those checks before displaying the AI disclosure/consent prompt.
+- Transcript ingestion supports current Vexa `start`/`end` and legacy `start_time`/`end_time` offsets, preferring timezone-aware absolute segment timestamps when available.
+- Capture now requires one finalized transcript segment within a default 120-second startup window. A missing transcript causes safe stop and no report export.
+- Audit events distinguish Vexa join-request acceptance from the first finalized transcript; bot request acknowledgement alone is not treated as proof of admission.
+- PR #53 post-merge run #267: 225 deterministic tests passed, JSON contracts passed and mandatory context files passed.
+
+This is CI evidence only. The founder must still run `quantum-ai vexa doctor` on the configured Mac and complete a private, consented Google Meet test to validate bot admission, live transcript delivery, speaker labels and DOCX/PDF export.
 
 ## Vexa self-hosted Docker work (PR branch)
 
