@@ -376,10 +376,13 @@ class MeetingRegistry:
             if start.tzinfo is None or start.utcoffset() is None:
                 needs_review.append(item)
                 continue
-            if item.status in {"pending_approval", "approved"} and start.astimezone(timezone.utc) > now_utc:
-                upcoming.append(item)
-            else:
-                needs_review.append(item)
+            if item.status in {"pending_approval", "approved"}:
+                if start.astimezone(timezone.utc) > now_utc:
+                    upcoming.append(item)
+                # Known scheduled events whose start has passed are historical,
+                # not "needs review" and not part of the upcoming view.
+                continue
+            needs_review.append(item)
         upcoming.sort(key=lambda item: datetime.fromisoformat(
             item.starts_at.replace("Z", "+00:00")
         ).astimezone(timezone.utc))
