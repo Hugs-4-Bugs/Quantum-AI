@@ -1,90 +1,249 @@
 """Founder-operated, consent-gated capture-only CLI workflow."""
 from __future__ import annotations
-import os,time,uuid
+
+import os
+import time
+import uuid
 from pathlib import Path
-from datetime import datetime,timedelta,timezone
+from datetime import datetime, timedelta, timezone
 from typing import Callable
-DISCLOSURE=("I am Quantum-AI, an AI representative of Paragonel Technologies, authorized by the founder. "
-"I am joining only to capture a transcript for a founder-reviewed meeting report. Audio recording is disabled. "
-"The transcript is processed by our self-hosted transcription service and stored by that service according to its local retention configuration. "
-"I will not speak, make decisions, or make commitments.")
-class CaptureCommandError(RuntimeError): pass
-def parse_aware_datetime(value:str)->datetime:
-    try: parsed=datetime.fromisoformat(value.replace("Z","+00:00"))
-    except (TypeError,ValueError): raise CaptureCommandError("Meeting start must be ISO-8601 with an explicit timezone.") from None
-    if parsed.tzinfo is None or parsed.utcoffset() is None: raise CaptureCommandError("Meeting start must include an explicit timezone offset.")
+
+DISCLOSURE = (
+    "I am Quantum-AI, an AI representative of Paragonel Technologies, authorized by the founder. "
+    "I am joining only to capture a transcript for a founder-reviewed meeting report. Audio recording is disabled. "
+    "The transcript is processed by our self-hosted transcription service and stored by that service according to its local retention configuration. "
+    "I will not speak, make decisions, or make commitments."
+)
+
+
+class CaptureCommandError(RuntimeError):
+    pass
+
+
+def parse_aware_datetime(value: str) -> datetime:
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        raise CaptureCommandError(
+            "Meeting start must be ISO-8601 with an explicit timezone."
+        ) from None
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise CaptureCommandError(
+            "Meeting start must include an explicit timezone offset."
+        )
     return parsed
-def run_capture_command(*,meeting_url:str,meeting_title:str,meeting_started_at:str,duration_minutes:int,
- poll_interval_seconds:int,output_path:str,file_format:str,confirm:Callable[[str],str]=input,
- write:Callable[[str],None]=print,clock:Callable[[],datetime]=lambda:datetime.now(timezone.utc),
- monotonic:Callable[[],float]=time.monotonic,sleep:Callable[[float],None]=time.sleep)->str:
+
+
+def run_capture_command(
+    *,
+    meeting_url: str,
+    meeting_title: str,
+    meeting_started_at: str,
+    duration_minutes: int,
+    poll_interval_seconds: int,
+    output_path: str,
+    file_format: str,
+    transcript_startup_timeout_seconds: int = 120,
+    confirm: Callable[[str], str] = input,
+    write: Callable[[str], None] = print,
+    clock: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
+    monotonic: Callable[[], float] = time.monotonic,
+    sleep: Callable[[float], None] = time.sleep,
+) -> str:
+    """Capture one consented meeting; require the first final transcript segment.
+
+    Infrastructure and authenticated API checks happen before disclosure. The bot
+    is stopped and no report is produced when no final transcript arrives during
+    the bounded startup window.
+    """
     from .evidence_pipeline import MeetingEvidencePipeline
-    from .meeting_runtime import MeetingRuntime,ConsentState
-    from .meeting_supervisor import MeetingCaptureSupervisor,MeetingCaptureError
-    from .policy import Delegation,MeetingMode,RuntimeReadiness
-    from .vexa import VexaClient,parse_google_meet_url,load_local_vexa_key
+    from .meeting_runtime import MeetingRuntime, ConsentState
+    from .meeting_supervisor import MeetingCaptureSupervisor, MeetingCaptureError
+    from .policy import Delegation, MeetingMode, RuntimeReadiness
+    from .vexa import VexaClient, parse_google_meet_url, load_local_vexa_key
     from .audit_ledger import AppendOnlyAuditLedger
     from .vexa_preflight import VexaSTTPreflightError, verify_local_stt
-    if not meeting_title.strip() or len(meeting_title)>500: raise CaptureCommandError("Meeting title must contain 1-500 characters.")
-    if not 1<=duration_minutes<=240: raise CaptureCommandError("Capture duration must be between 1 and 240 minutes.")
-    if not 1<=poll_interval_seconds<=15: raise CaptureCommandError("Poll interval must be between 1 and 15 seconds.")
-    if file_format not in ("docx","pdf"): raise CaptureCommandError("Report format must be docx or pdf.")
-    started=parse_aware_datetime(meeting_started_at); now=clock()
-    if now.tzinfo is None or now.utcoffset() is None: raise CaptureCommandError("System clock must be timezone-aware.")
-    if started>now+timedelta(minutes=5) or now-started>timedelta(hours=8): raise CaptureCommandError("Meeting start must be within the last 8 hours and not in the future.")
-    ref=parse_google_meet_url(meeting_url)
+
+    if not meeting_title.strip() or len(meeting_title) > 500:
+        raise CaptureCommandError("Meeting title must contain 1-500 characters.")
+    if not 1 <= duration_minutes <= 240:
+        raise CaptureCommandError("Capture duration must be between 1 and 240 minutes.")
+    if not 1 <= poll_interval_seconds <= 15:
+        raise CaptureCommandError("Poll interval must be between 1 and 15 seconds.")
+    if not 10 <= transcript_startup_timeout_seconds <= 600:
+        raise CaptureCommandError(
+            "Transcript startup timeout must be between 10 and 600 seconds."
+        )
+    if file_format not in ("docx", "pdf"):
+        raise CaptureCommandError("Report format must be docx or pdf.")
+
+    started = parse_aware_datetime(meeting_started_at)
+    now = clock()
+    if now.tzinfo is None or now.utcoffset() is None:
+        raise CaptureCommandError("System clock must be timezone-aware.")
+    if started > now + timedelta(minutes=5) or now - started > timedelta(hours=8):
+        raise CaptureCommandError(
+            "Meeting start must be within the last 8 hours and not in the future."
+        )
+    ref = parse_google_meet_url(meeting_url)
+
+    # Verify both local transcription routing and authenticated Vexa access
+    # before asking the operator to disclose/confirm consent.
     try:
         stt_status = verify_local_stt()
     except VexaSTTPreflightError as exc:
         raise CaptureCommandError(f"Local STT preflight failed: {exc}") from None
-    write("Local Vexa -> STT route verified: {} ({})".format(
-        stt_status.endpoint, stt_status.docker_network))
+
+    base_url = os.environ.get(
+        "QUANTUM_VEXA_BASE_URL", "http://127.0.0.1:18056"
+    ).strip()
+    try:
+        client = VexaClient(base_url, load_local_vexa_key())
+        client.verify_authentication()
+    except Exception as exc:
+        raise CaptureCommandError(
+            f"Local Vexa authentication or endpoint check failed ({type(exc).__name__})."
+        ) from None
+
+    write(
+        "Local Vexa -> STT route verified: {} ({})".format(
+            stt_status.endpoint, stt_status.docker_network
+        )
+    )
+    write("Local Vexa API authentication: verified.")
     write("Read this disclosure aloud to every participant before continuing:")
     write(DISCLOSURE)
-    write("Verify Vexa transcription is local/self-hosted and zero-cost; obtain explicit consent from every required participant.")
-    if confirm("Type YES only after disclosure, consent, and local zero-cost transcription are confirmed: ").strip()!="YES":
-        raise CaptureCommandError("Capture cancelled; explicit operator confirmation was not supplied.")
-    base_url=os.environ.get("QUANTUM_VEXA_BASE_URL","http://127.0.0.1:18056").strip()
-    try: client=VexaClient(base_url,load_local_vexa_key())
-    except Exception as exc: raise CaptureCommandError(f"Local Vexa credentials or endpoint unavailable ({type(exc).__name__}).") from None
-    delegation=Delegation("capture-"+uuid.uuid4().hex,ref.native_meeting_id,"google_meet",MeetingMode.CAPTURE_ONLY,
-        now,now+timedelta(minutes=duration_minutes+5),"founder","capture-only-no-inference-no-speech")
-    runtime=MeetingRuntime(ref.native_meeting_id); runtime.begin_disclosure(); runtime.disclosure_delivered(); runtime.record_consent(ConsentState.GRANTED)
-    snapshot=runtime.snapshot()
-    readiness=RuntimeReadiness(
+    write(
+        "Verify Vexa transcription is local/self-hosted and zero-cost; "
+        "obtain explicit consent from every required participant."
+    )
+    if confirm(
+        "Type YES only after disclosure, consent, and local zero-cost transcription are confirmed: "
+    ).strip() != "YES":
+        raise CaptureCommandError(
+            "Capture cancelled; explicit operator confirmation was not supplied."
+        )
+
+    delegation = Delegation(
+        "capture-" + uuid.uuid4().hex,
+        ref.native_meeting_id,
+        "google_meet",
+        MeetingMode.CAPTURE_ONLY,
+        now,
+        now + timedelta(minutes=duration_minutes + 5),
+        "founder",
+        "capture-only-no-inference-no-speech",
+    )
+    runtime = MeetingRuntime(ref.native_meeting_id)
+    runtime.begin_disclosure()
+    runtime.disclosure_delivered()
+    runtime.record_consent(ConsentState.GRANTED)
+    snapshot = runtime.snapshot()
+    readiness = RuntimeReadiness(
         platform_supported=(ref.platform == "google_meet"),
-        ai_disclosure_delivered=any(event.event_type == "disclosure_delivered" for event in snapshot.events),
+        ai_disclosure_delivered=any(
+            event.event_type == "disclosure_delivered" for event in snapshot.events
+        ),
         consent_granted=(snapshot.consent is ConsentState.GRANTED),
-        consent_not_withdrawn=(snapshot.consent is ConsentState.GRANTED and snapshot.capture_enabled),
+        consent_not_withdrawn=(
+            snapshot.consent is ConsentState.GRANTED and snapshot.capture_enabled
+        ),
         go_inference_authorized=False,
         media_routes_approved=False,
-        cost_within_limit=True,  # Explicit operator attestation above; local endpoint enforced by VexaClient.
+        cost_within_limit=True,
     )
-    pipeline=MeetingEvidencePipeline(ref.native_meeting_id); pipeline.grant_consent()
-    audit_path=os.environ.get("QUANTUM_AUDIT_PATH", str(Path.home()/".local"/"share"/"quantum-ai"/"audit.jsonl"))
-    supervisor=MeetingCaptureSupervisor(client=client,runtime=runtime,pipeline=pipeline,meeting_url=meeting_url,meeting_started_at=started,
-        audit_ledger=AppendOnlyAuditLedger(audit_path),delegation_id=delegation.delegation_id)
+
+    pipeline = MeetingEvidencePipeline(ref.native_meeting_id)
+    pipeline.grant_consent()
+    audit_path = os.environ.get(
+        "QUANTUM_AUDIT_PATH",
+        str(Path.home() / ".local" / "share" / "quantum-ai" / "audit.jsonl"),
+    )
+    supervisor = MeetingCaptureSupervisor(
+        client=client,
+        runtime=runtime,
+        pipeline=pipeline,
+        meeting_url=meeting_url,
+        meeting_started_at=started,
+        audit_ledger=AppendOnlyAuditLedger(audit_path),
+        delegation_id=delegation.delegation_id,
+    )
+
     try:
-        supervisor.start(delegation,readiness)
+        supervisor.start(delegation, readiness)
         write("Vexa bot join requested. Confirm it is admitted in the meeting host UI.")
-        write("CAPTURE_ONLY active: no model inference, AI speech, participant response or commitments.")
-        deadline=monotonic()+duration_minutes*60
-        while monotonic()<deadline:
-            count=supervisor.poll_once()
-            if count: write(f"New finalized transcript segments accepted: {count}")
-            sleep(min(poll_interval_seconds,max(0.0,deadline-monotonic())))
+        write(
+            "Waiting for the first finalized transcript segment "
+            f"(maximum {transcript_startup_timeout_seconds} seconds)."
+        )
+        write(
+            "CAPTURE_ONLY active: no model inference, AI speech, participant response or commitments."
+        )
+
+        session_deadline = monotonic() + duration_minutes * 60
+        startup_deadline = min(
+            session_deadline,
+            monotonic() + transcript_startup_timeout_seconds,
+        )
+        first_segment_received = False
+
+        while monotonic() < startup_deadline:
+            count = supervisor.poll_once()
+            if count:
+                first_segment_received = True
+                write(f"First finalized transcript segment received; {count} new segment(s) accepted.")
+                break
+            remaining = startup_deadline - monotonic()
+            if remaining > 0:
+                sleep(min(poll_interval_seconds, remaining))
+
+        if not first_segment_received:
+            try:
+                supervisor.stop()
+            except MeetingCaptureError as exc:
+                raise CaptureCommandError(
+                    f"No transcript arrived and remote bot leave is unconfirmed: {exc}"
+                ) from None
+            raise CaptureCommandError(
+                "No finalized transcript segment arrived before the startup timeout. "
+                "The bot was stopped; no empty report was created. Check bot admission, "
+                "Vexa STT routing and the meeting transcript endpoint."
+            )
+
+        while monotonic() < session_deadline:
+            count = supervisor.poll_once()
+            if count:
+                write(f"New finalized transcript segments accepted: {count}")
+            remaining = session_deadline - monotonic()
+            if remaining > 0:
+                sleep(min(poll_interval_seconds, remaining))
         supervisor.stop()
     except KeyboardInterrupt:
         write("Operator requested stop; stopping remote bot.")
-        try: supervisor.stop()
-        except MeetingCaptureError as exc: raise CaptureCommandError(str(exc)) from None
+        try:
+            supervisor.stop()
+        except MeetingCaptureError as exc:
+            raise CaptureCommandError(str(exc)) from None
+    except CaptureCommandError:
+        raise
     except Exception as exc:
-        raise CaptureCommandError(f"Capture stopped safely ({type(exc).__name__}).") from None
-    ended=clock()
+        raise CaptureCommandError(
+            f"Capture stopped safely ({type(exc).__name__})."
+        ) from None
+
+    ended = clock()
     try:
-        result=supervisor.export_founder_report(meeting_title=meeting_title,ended_at=ended,
-            ai_disclosure=DISCLOSURE,output_path=output_path,file_format=file_format)
-    except Exception as exc: raise CaptureCommandError(f"Capture stopped, but report export failed ({type(exc).__name__}).") from None
+        result = supervisor.export_founder_report(
+            meeting_title=meeting_title,
+            ended_at=ended,
+            ai_disclosure=DISCLOSURE,
+            output_path=output_path,
+            file_format=file_format,
+        )
+    except Exception as exc:
+        raise CaptureCommandError(
+            f"Capture stopped, but report export failed ({type(exc).__name__})."
+        ) from None
     write(f"Private founder-review report created: {result}")
     write("The report is not shared or sent. Review and correct it before external use.")
     return str(result)
