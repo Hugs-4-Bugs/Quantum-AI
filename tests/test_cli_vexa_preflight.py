@@ -36,10 +36,10 @@ class VexaPreflightCliTests(unittest.TestCase):
             docker_network="vexa-lite-net",
             health_status=200,
         )
-        with patch.object(sys, "argv", ["quantum-ai", "vexa", "doctor"]), \\
-             patch("quantum_ai.vexa_preflight.verify_local_stt", return_value=status), \\
-             patch("quantum_ai.vexa.load_local_vexa_key", return_value="local-test-key"), \\
-             patch("quantum_ai.vexa.VexaClient") as client_factory, \\
+        with patch.object(sys, "argv", ["quantum-ai", "vexa", "doctor"]), \
+             patch("quantum_ai.vexa_preflight.verify_local_stt", return_value=status), \
+             patch("quantum_ai.vexa.load_local_vexa_key", return_value="local-test-key"), \
+             patch("quantum_ai.vexa.VexaClient") as client_factory, \
              contextlib.redirect_stdout(output):
             result = main()
         self.assertEqual(result, 0)
@@ -49,10 +49,10 @@ class VexaPreflightCliTests(unittest.TestCase):
 
     def test_vexa_doctor_fails_closed_on_authentication_error(self):
         output = io.StringIO()
-        with patch.object(sys, "argv", ["quantum-ai", "vexa", "doctor"]), \\
-             patch("quantum_ai.vexa_preflight.verify_local_stt", return_value=object()), \\
-             patch("quantum_ai.vexa.load_local_vexa_key", return_value="local-test-key"), \\
-             patch("quantum_ai.vexa.VexaClient") as client_factory, \\
+        with patch.object(sys, "argv", ["quantum-ai", "vexa", "doctor"]), \
+             patch("quantum_ai.vexa_preflight.verify_local_stt", return_value=object()), \
+             patch("quantum_ai.vexa.load_local_vexa_key", return_value="local-test-key"), \
+             patch("quantum_ai.vexa.VexaClient") as client_factory, \
              contextlib.redirect_stderr(output):
             client_factory.return_value.verify_authentication.side_effect = RuntimeError("secret-bearing server detail")
             result = main()
