@@ -1,38 +1,134 @@
-# Remaining integration work: acceptance plan
+# Remaining integrations: current acceptance and release gates
 
-This PR tracks safe code-level completion and clearly separates code from founder-side
-configuration and live acceptance.
+Last reconciled: 2026-12-12 against `main` after PR #53.
 
-## Implemented in this branch
-- Read-only Hostinger IMAPS adapter using EXAMINE and BODY.PEEK, with strict size limits.
-- Local deterministic email/attachment metadata extraction and resume-candidate hints.
-- Speaker identity registry requiring founder confirmation or authenticated platform resource.
-- Unit tests for the new pure/parser contracts.
-- Setup and security documentation.
+This document separates implemented code from integration evidence and founder-side
+acceptance. A green CI run is not proof of a live Google Meet, hardware, mailbox or
+provider workflow. Do not mark an item end-to-end verified without evidence from
+the exact Mac configuration.
 
-## Still requiring founder configuration
-- Hostinger mailbox IMAP access and app password.
-- Optional PDF/DOCX extraction packages.
-- Google OAuth Desktop credentials and live OAuth/API test.
-- Local Vexa + zero-cost STT deployment after Mac resource/egress review.
-- Virtual audio device installation and explicit device selection.
-- Google Meet host admission and a scheduled consenting test meeting.
-- OpenAI written clarification and eligibility confirmation for participant-triggered Go inference.
+## Repository state
 
-## Explicit platform / provider boundaries
-- Google Meet documented REST APIs do not expose waiting-room admit controls; keep manual host admission.
-- Vexa stable self-hosted open-source interface is capture/transcription only; do not assume a speech injection endpoint.
-- Local TTS playback is not Meet injection. A verified virtual loopback route is a manual host configuration and live test.
-- Vexa speaker labels are diarization clusters, not identity. The registry does not infer a human from a display name.
-- Do not bypass the ChatGPT plan-use gate through another model, API billing, proxy, batching, browser automation or credential reuse.
-- Conversational AI remains fail-closed until written provider authorization and account eligibility are confirmed.
+- PR #53, **Harden live Vexa capture and transcript ingestion**, was merged to
+  `main` as commit `abc39a0b6174b2eaa67f215af062c21eec2c43cd`.
+- Post-merge GitHub Actions run #267 completed successfully for that commit:
+  JSON contract validation, dependency installation, deterministic core tests
+  and mandatory context-file validation all passed.
+- The later `main` status-record commit is
+  `4acc4f0230696295821f517ac25376c4f017fd33`.
+- There are currently no open pull requests. Issue #27 remains open for
+  founder-side configuration and real-meeting acceptance.
 
-## Release gates
-1. Unit tests pass on the PR head.
-2. Hostinger IMAPS mock test passes; founder runs live read-only test.
-3. Speaker mapping tests pass; live source-separated diarization remains unverified.
-4. Audio loopback route is configured and tested on Mac; no code-only assertion of Meet audibility.
-5. Manual host admission and participant consent are demonstrated in a real meeting.
-6. Founder handover and explicit return-to-AI are demonstrated.
-7. Report generation, retention, audit integrity, resource budget and shutdown are verified.
-8. Founder approves pilot explicitly.
+## Implemented and automated-test covered
+
+- Founder-scoped meeting state, disclosure/consent/withdrawal gates, authority
+  checks, commitment blocking and handover state transitions.
+- Google OAuth and Meet conference/participant adapters with mocked contract tests.
+- Read-only Hostinger IMAPS using EXAMINE and BODY.PEEK; bounded message/MIME
+  parsing, local attachment metadata extraction and founder-reviewed briefs.
+- Local meeting invitation registry with explicit per-event founder approval,
+  duplicate/reschedule/cancellation handling and foreground watcher.
+- Speaker identity registry that requires explicit confirmation or authenticated
+  participant evidence; diarization cluster labels are not treated as identities.
+- Consent-gated, bounded, deduplicated in-memory transcript evidence ingestion.
+- Vexa transcript bridge supports current `start`/`end` and legacy
+  `start_time`/`end_time` fields, validates timezone-aware absolute timestamps,
+  rejects conflicting aliases and distinguishes bot-request acceptance from
+  first finalized transcript evidence.
+- Capture startup preflight checks authenticated local Vexa API access and the
+  local self-hosted STT Docker route. It waits a bounded interval for the first
+  finalized transcript and stops without exporting an empty report if none arrives.
+- Evidence-linked founder-review report construction and local DOCX/PDF export.
+- macOS duplex audio/DSP, VAD-triggered playback cancellation and offline TTS
+  primitives with unit tests; physical audio and Meet routing are not thereby
+  verified.
+- Metadata-only, hash-chained local audit ledger and read-only security checks.
+
+## Evidence that exists, but is narrower than end-to-end proof
+
+- Founder-supplied Docker evidence showed Vexa and the local Whisper STT container
+  on the same Docker network, in-container DNS resolution, HTTP 200 from the
+  local STT health endpoint, and two successful upstream synthetic
+  `make stt-smoke` runs. This proves local STT health/synthetic transcription
+  only; it does not prove that a Vexa bot receives live Meet audio or that
+  Quantum-AI ingests a real finalized transcript.
+- PR #52's post-merge Actions run #265 passed 216 deterministic tests.
+- PR #53's post-merge Actions run #267 passed its validation job. Neither run
+  proves live Meet admission, participant consent, live diarization, Mac audio,
+  or a complete real-meeting report.
+
+## Remaining founder-side and live acceptance work
+
+1. **Google OAuth and conference discovery:** complete a live test using the
+   intended Google account and the existing Desktop OAuth client. Confirm the
+   authorized account, requested scopes and active conference resolution.
+2. **Vexa capture:** run `quantum-ai vexa doctor` on the Mac using the configured
+   local Vexa endpoint. Then run a short, already-created internal meeting in
+   CAPTURE_ONLY mode with every participant informed and consenting. Verify bot
+   admission, at least one finalized transcript segment, stop/leave confirmation
+   and a non-empty report. No client meeting.
+3. **Reports:** verify the captured transcript's evidence references, timestamps,
+   uncertainty labels, private file permissions and DOCX/PDF contents on the real
+   test output. A synthetic example is not acceptance.
+4. **Hostinger Mail:** run the read-only mailbox test using founder-provided
+   credentials, then verify the brief and locally extracted attachments. No
+   outbound mail capability is permitted.
+5. **Speaker attribution:** map a speaker only through a separately confirmed
+   authenticated participant resource or explicit founder confirmation in a
+   consenting test. Otherwise retain "Unverified speaker".
+6. **Mac audio:** validate microphone/speaker permissions, selected devices,
+   virtual loopback, actual Meet audibility, echo, latency, interruption and
+   cancellation with a second consenting participant. Device enumeration or
+   route-check alone is not proof of audible Meet injection.
+7. **Host admission:** keep waiting-room admission manual. The documented Meet
+   REST API exposes spaces, members, participants and sessions, but no
+   waiting-room Admit/Deny action is established by this integration.
+8. **Handover:** demonstrate founder arrival through authenticated participant
+   identity/session evidence, immediate handover, no AI speech while founder has
+   control, and explicit founder return. Display-name matching is forbidden.
+9. **Operations/security:** record CPU, memory, disk, network egress, provider
+   destinations, audit integrity, stop behavior, retention and deletion results
+   from the exact Mac configuration. Redact secrets and participant data.
+10. **Pilot approval:** founder explicitly approves only after all critical gates
+    pass. No client deployment before that approval.
+
+## Hard provider and product boundaries
+
+- **CAPTURE_ONLY is the only presently permitted meeting runtime.** It can
+  disclose, capture/transcribe with consent, stop safely and produce a private
+  founder-review report. It must not call a model, speak to participants,
+  respond autonomously or make commitments.
+- The local SIWC OAuth implementation and a granted plan-use scope do not prove
+  Go-plan inference entitlement for this app or this use case. The current
+  Sign in with ChatGPT Terms prohibit another user's activity from triggering
+  requests to the authenticated user's plan. A client participant's utterance
+  must therefore not trigger Quantum-AI inference on the founder's Go account.
+  Do not bypass this with batching, proxying, browser automation, a second model
+  or API billing. See
+  https://openai.com/policies/sign-in-with-chatgpt-terms/revisions/2026-11-04/
+  and https://developers.openai.com/siwc/quickstart.
+- Google Meet's documented REST API supports conference/participant metadata
+  and meeting-space/member controls, but this repository does not automate
+  waiting-room moderation. The human host remains responsible for admission.
+  See https://developers.google.com/workspace/meet/api/reference/rest/v2.
+- Vexa is used here as a capture/transcription adapter. Do not assume it provides
+  participant-facing speech injection. Offline macOS TTS is local playback,
+  not proof that Google Meet receives the audio.
+- Preserve the zero-incremental-spend constraint: no paid API, paid bot minutes,
+  hosted transcription, VPS, trial with auto-charge, extra/local model or
+  replacement reasoning provider.
+- Preserve existing databases, Docker volumes, model files and local data.
+  Do not modify the separate **Paragonel $1B Goal** automation.
+- Do not send email, schedule/invite meetings, share reports or make commercial,
+  legal, financial, hiring or delivery commitments automatically.
+
+## Release decision
+
+- **Internal CAPTURE_ONLY test:** conditionally ready to attempt only after the
+  founder completes local readiness checks, a pre-existing meeting is delegated,
+  the host admits the bot, and all participants consent.
+- **Autonomous conversation / client representative:** BLOCKED. The current
+  ChatGPT Go plan-use restriction prevents participant-triggered responses,
+  and live audio/handover/attribution gates are not proven.
+- **Client pilot:** BLOCKED until all critical acceptance gates above pass and
+  the founder explicitly approves the pilot.
