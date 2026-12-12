@@ -16,8 +16,8 @@ class CaptureRunnerTests(unittest.TestCase):
             parse_aware_datetime("not-a-date")
 
     def test_capture_refuses_without_operator_consent_confirmation(self):
-        from unittest.mock import patch
-        with patch("quantum_ai.vexa_preflight.verify_local_stt", return_value=None), \
+        from unittest.mock import Mock, patch
+        with patch("quantum_ai.vexa_preflight.verify_local_stt", return_value=Mock(endpoint="http://vexa-lite-whisper:8000", docker_network="vexa-lite-net")), \
              self.assertRaisesRegex(CaptureCommandError, "cancelled"):
             run_capture_command(
                 meeting_url="https://meet.google.com/abc-defg-hij",
