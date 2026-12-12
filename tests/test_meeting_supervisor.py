@@ -46,7 +46,7 @@ class SupervisorTests(unittest.TestCase):
         supervisor.start(self.delegation,self.readiness)
         supervisor.stop()
         self.assertEqual([event.event_type.value for event in ledger.events],
-            ["delegation.accepted","consent.granted","bot.joined","bot.left"])
+            ["delegation.accepted","consent.granted","bot.join_requested","bot.left"])
 
     def test_audit_failure_blocks_join(self):
         class BrokenLedger:
