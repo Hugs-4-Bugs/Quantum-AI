@@ -25,6 +25,32 @@ def _required_text(value: Any, field: str, limit: int = 500) -> str:
     return value.strip()
 
 
+def _segment_offset(row: dict[str, Any], current_field: str, legacy_field: str) -> int | float:
+    """Read current Vexa offsets and legacy 0.x aliases without guessing.
+
+    If a mixed-version payload supplies both names, they must agree exactly.
+    """
+    current_present = current_field in row
+    legacy_present = legacy_field in row
+    if current_present and legacy_present and row[current_field] != row[legacy_field]:
+        raise VexaTranscriptError(
+            f"Vexa segment fields {current_field} and {legacy_field} conflict."
+        )
+    if current_present:
+        value = row[current_field]
+    elif legacy_present:
+        value = row[legacy_field]
+    else:
+        raise VexaTranscriptError(
+            f"Vexa transcript segment is missing {current_field}."
+        )
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise VexaTranscriptError("Vexa segment offsets must be numeric.")
+    if not math.isfinite(value):
+        raise VexaTranscriptError("Vexa segment offsets must be finite.")
+    return value
+
+
 def ingest_vexa_snapshot(
     payload: dict[str, Any],
     pipeline: MeetingEvidencePipeline,
@@ -58,13 +84,11 @@ def ingest_vexa_snapshot(
         if row.get("completed") is not True:
             continue
         text = _required_text(row.get("text"), "text", 8_000)
-        start = row.get("start_time")
-        end = row.get("end_time")
-        if isinstance(start, bool) or isinstance(end, bool):
-            raise VexaTranscriptError("Vexa segment offsets must be numeric.")
-        if not isinstance(start, (int, float)) or not isinstance(end, (int, float)):
-            raise VexaTranscriptError("Vexa segment offsets must be numeric.")
-        if not math.isfinite(start) or not math.isfinite(end) or start < 0 or end < start:
+        # Current Vexa API uses start/end; older 0.x responses used
+        # start_time/end_time. Support both while rejecting conflicting aliases.
+        start = _segment_offset(row, "start", "start_time")
+        end = _segment_offset(row, "end", "end_time")
+        if start < 0 or end < start:
             raise VexaTranscriptError("Vexa segment offsets are invalid.")
         speaker = row.get("speaker")
         if speaker is not None and (not isinstance(speaker, str) or len(speaker) > 200):
