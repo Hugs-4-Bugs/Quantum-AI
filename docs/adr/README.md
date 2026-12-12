@@ -6,3 +6,4 @@ Accepted ADRs are immutable historical decisions. Supersede with a new numbered 
 - [ADR-0003 Delegation and consent](0003-delegation-and-consent.md)
 - [ADR-0004 Durable context and memory](0004-context-and-memory.md)
 - [ADR-0005 Zero-cost local-first testing](0005-zero-cost-local-first.md)
+- [ADR-0022 Vexa transcript contract and capture confirmation](ADR-0022-vexa-transcript-contract-and-capture-confirmation.md)
