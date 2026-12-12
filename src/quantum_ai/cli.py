@@ -66,7 +66,8 @@ def main() -> int:
     meetings_sync = meetings_sub.add_parser("sync", help="Read recent mail and upsert calendar invitations")
     meetings_sync.add_argument("--since", default=None, help="IMAP date DD-Mon-YYYY; defaults to the last 30 days")
     meetings_sync.add_argument("--limit", type=int, default=100)
-    meetings_sub.add_parser("list", help="List locally discovered meeting records")
+    meetings_list = meetings_sub.add_parser("list", help="Show upcoming meetings first; hide past and terminal history by default")
+    meetings_list.add_argument("--all", action="store_true", help="Include past, completed, failed and cancelled records")
     meetings_approve = meetings_sub.add_parser("approve", help="Founder-approve one exact meeting event")
     meetings_approve.add_argument("event_key", help="Full event key shown by 'meetings list'")
     meetings_watch = meetings_sub.add_parser("watch", help="Poll mail and run approved meetings at their scheduled time")
@@ -274,16 +275,44 @@ def main() -> int:
             print("New or changed events remain pending founder approval; no bot was started.")
             return 0
         if args.meetings_command == "list":
-            rows = registry.list()
-            if not rows:
-                print("No meeting invitations are registered.")
-                return 0
-            for item in rows:
+            def display_meeting(item):
                 print("{} | {} | {} | {} | {} | {} | {} | {}".format(
                     item.event_key, item.starts_at or "time needs review",
                     item.status, item.approval_state, item.sender or "sender unavailable",
                     item.organizer or "organizer unavailable", item.title or item.meeting_id,
                     item.meeting_url or "Meet URL unavailable"))
+
+            if args.all:
+                rows = registry.list()
+                if not rows:
+                    print("No meeting invitations are registered.")
+                    return 0
+                print("ALL MEETING RECORDS (including historical and terminal records)")
+                for item in rows:
+                    display_meeting(item)
+                return 0
+
+            from datetime import datetime
+            local_now = datetime.now().astimezone()
+            upcoming, needs_review, hidden_history = registry.upcoming(now=local_now)
+            print("Current local time: {}".format(local_now.isoformat(timespec="minutes")))
+            print("\\n========== UPCOMING MEETINGS ==========")
+            if upcoming:
+                for item in upcoming:
+                    display_meeting(item)
+            else:
+                print("No confirmed, timed upcoming meetings were found.")
+
+            if needs_review:
+                print("\\n========== NEEDS TIME / INVITATION REVIEW ==========")
+                for item in needs_review:
+                    display_meeting(item)
+
+            if hidden_history:
+                print("\\nPast, completed, failed or cancelled records hidden: {}".format(hidden_history))
+            if not upcoming and not needs_review and not hidden_history:
+                print("No meeting invitations are registered.")
+            print("\\nOnly events with a verified future start time appear under UPCOMING.")
             return 0
         if args.meetings_command == "approve":
             try:
