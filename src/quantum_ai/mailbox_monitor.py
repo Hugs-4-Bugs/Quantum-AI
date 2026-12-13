@@ -126,6 +126,24 @@ class HostingerMailboxMonitor:
                 last_uid=excluded.last_uid,updated_at=excluded.updated_at""",
                 (mailbox.casefold(), folder.name, batch.uidvalidity, next_uid, now))
 
+    def _record_failure(self, mailbox: str, error: Exception) -> None:
+        """Expose a failed scan without persisting secret-bearing exception messages."""
+        failed_at = self.clock().astimezone(timezone.utc).isoformat()
+        error_code = type(error).__name__[:80]
+        with self._connect() as db:
+            existing = db.execute(
+                "SELECT mailbox FROM mailbox_monitor_state WHERE mailbox=?",
+                (mailbox.casefold(),),
+            ).fetchone()
+            if existing:
+                db.execute("""UPDATE mailbox_monitor_state
+                    SET last_scan_at=?, status='failed', error_code=?
+                    WHERE mailbox=?""", (failed_at, error_code, mailbox.casefold()))
+            else:
+                db.execute("""INSERT INTO mailbox_monitor_state
+                    VALUES (?,?,?,?,?,?,?,?,?,?)""",
+                    (mailbox.casefold(), failed_at, "failed", 0, 0, 0, 0, 0, 0, error_code))
+
     def scan_once(self, *, mailbox: str | None = None, username: str | None = None,
                   password: str | None = None) -> MailMonitorResult:
         if mailbox is None or username is None or password is None:
@@ -136,47 +154,51 @@ class HostingerMailboxMonitor:
         if not mailbox or not username or not password:
             raise MailIntelligenceError("Mailbox credentials are not configured.")
         started_at = self.clock().astimezone(timezone.utc)
-        folders = self.mailbox_client.list_relevant_folders(mailbox, username, password)
-        scanned = candidates = skipped_oversize = skipped_size_unavailable = 0
-        backlog = False
-        for folder in folders:
-            saved_uidvalidity, after_uid = self._cursor(mailbox, folder.name)
-            for _ in range(self.max_batches_per_folder):
-                batch = self.mailbox_client.fetch_after_uid(
-                    mailbox, username, password, folder=folder,
-                    after_uid=after_uid, limit=self.page_size,
-                    expected_uidvalidity=saved_uidvalidity,
-                )
-                previous = 0 if saved_uidvalidity and saved_uidvalidity != batch.uidvalidity else after_uid
-                candidate_uids: set[str] = set()
-                for message in batch.messages:
-                    invitations = extract_meeting_invitations(message, mailbox)
-                    for invitation in invitations:
-                        self.meeting_registry.upsert(invitation)
-                    if invitations:
-                        candidate_uids.add(message.uid)
-                batch_candidates = len(candidate_uids)
-                self._persist_batch(
-                    mailbox, folder, batch,
-                    expected_uidvalidity=saved_uidvalidity,
-                    previous_uid=previous,
-                    candidate_uids=candidate_uids,
-                )
-                saved_uidvalidity, after_uid = batch.uidvalidity, batch.last_uid_scanned
-                scanned += len(batch.messages)
-                candidates += batch_candidates
-                skipped_oversize += batch.skipped_oversize
-                skipped_size_unavailable += batch.skipped_size_unavailable
-                if batch.last_uid_scanned <= previous:
-                    if batch.has_more:
-                        backlog = True
-                    break
-                if not batch.has_more:
-                    break
-            else:
-                backlog = True
-            # If the final batch exactly filled the limit, one more empty query is
-            # needed to determine whether a backlog remains; fetch_after_uid reports it.
+        try:
+            folders = self.mailbox_client.list_relevant_folders(mailbox, username, password)
+            scanned = candidates = skipped_oversize = skipped_size_unavailable = 0
+            backlog = False
+            for folder in folders:
+                saved_uidvalidity, after_uid = self._cursor(mailbox, folder.name)
+                for _ in range(self.max_batches_per_folder):
+                    batch = self.mailbox_client.fetch_after_uid(
+                        mailbox, username, password, folder=folder,
+                        after_uid=after_uid, limit=self.page_size,
+                        expected_uidvalidity=saved_uidvalidity,
+                    )
+                    previous = 0 if saved_uidvalidity and saved_uidvalidity != batch.uidvalidity else after_uid
+                    candidate_uids: set[str] = set()
+                    for message in batch.messages:
+                        invitations = extract_meeting_invitations(message, mailbox)
+                        for invitation in invitations:
+                            self.meeting_registry.upsert(invitation)
+                        if invitations:
+                            candidate_uids.add(message.uid)
+                    batch_candidates = len(candidate_uids)
+                    self._persist_batch(
+                        mailbox, folder, batch,
+                        expected_uidvalidity=saved_uidvalidity,
+                        previous_uid=previous,
+                        candidate_uids=candidate_uids,
+                    )
+                    saved_uidvalidity, after_uid = batch.uidvalidity, batch.last_uid_scanned
+                    scanned += len(batch.messages)
+                    candidates += batch_candidates
+                    skipped_oversize += batch.skipped_oversize
+                    skipped_size_unavailable += batch.skipped_size_unavailable
+                    if batch.last_uid_scanned <= previous:
+                        if batch.has_more:
+                            backlog = True
+                        break
+                    if not batch.has_more:
+                        break
+                else:
+                    backlog = True
+                # If the final batch exactly filled the limit, one more empty query is
+                # needed to determine whether a backlog remains; fetch_after_uid reports it.
+        except Exception as exc:
+            self._record_failure(mailbox, exc)
+            raise
         completed_at = self.clock().astimezone(timezone.utc).isoformat()
         with self._connect() as db:
             db.execute("""INSERT INTO mailbox_monitor_state VALUES (?,?,?,?,?,?,?,?,?,?)
