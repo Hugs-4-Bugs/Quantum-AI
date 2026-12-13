@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -19,6 +20,8 @@ def verify_compose_stt_route(
     runner=subprocess.run,
 ) -> dict[str, str]:
     root = Path(vexa_dir).expanduser().resolve()
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}", stt_container):
+        raise VexaComposeSTTPreflightError("Invalid local Whisper container name.")
     compose_dir = root / "deploy" / "compose"
     if not (compose_dir / "docker-compose.yml").is_file():
         raise VexaComposeSTTPreflightError("Supported Vexa Compose checkout is missing.")
@@ -65,14 +68,24 @@ def verify_compose_stt_route(
         raise VexaComposeSTTPreflightError("Docker Compose config validation failed.")
     try:
         config = json.loads(rendered.stdout)
-        runtime_env = config["services"]["runtime"].get("environment", {})
+        runtime_service = config["services"]["runtime"]
+        runtime_env = runtime_service.get("environment", {})
         if isinstance(runtime_env, list):
             runtime_env = dict(item.split("=", 1) for item in runtime_env if isinstance(item, str) and "=" in item)
         network_name = str(runtime_env.get("DOCKER_NETWORK", "")).strip()
+        runtime_networks = runtime_service.get("networks", {})
+        if isinstance(runtime_networks, list):
+            runtime_network_names = set(runtime_networks)
+        else:
+            runtime_network_names = set(runtime_networks)
+        declared_network = config.get("networks", {}).get("vexa", {})
+        declared_name = declared_network.get("name") if isinstance(declared_network, dict) else None
     except (json.JSONDecodeError, KeyError, TypeError, AttributeError):
         raise VexaComposeSTTPreflightError("Rendered Vexa runtime network configuration is invalid.") from None
     if not network_name:
         raise VexaComposeSTTPreflightError("Vexa runtime DOCKER_NETWORK is not configured.")
+    if "vexa" not in runtime_network_names or declared_name != network_name:
+        raise VexaComposeSTTPreflightError("Vexa runtime is not attached to the declared bot network.")
     if network_name not in networks:
         raise VexaComposeSTTPreflightError(
             "Whisper container is not attached to the Vexa Compose bot network. "
