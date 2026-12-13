@@ -1,8 +1,8 @@
 # Project Status & Capability Ledger
 
-Last updated: 2026-12-13 (Vexa v0.12.28 guest-entry overlay CI)
+Last updated: 2026-12-13 (PR #57 hourly mailbox/dashboard implementation)
 
-Overall status: deterministic foundation and consented capture/report path implemented; NOT client-ready.
+Overall status: read-only Calendar + Hostinger Inbox/Sent monitoring, local dashboard and per-event intent queue are implemented on a draft PR; authenticated Vexa join remains BLOCKED; NOT client-ready.
 
 ## Capability ledger
 
@@ -16,7 +16,7 @@ Overall status: deterministic foundation and consented capture/report path imple
 | Lobby admission policy | IMPLEMENTED / UNIT-TESTED | Requires explicit approval from a host with verified platform identity; invitee list/display name/attendee vouch alone cannot admit. Live host identity signal and supported Admit UI are unverified. |
 | Google Meet join/leave | IMPLEMENTED / SERVICE UNVERIFIED | Vexa adapter exists; local service and live Meet session not verified |
 | Vexa Google Meet guest-entry overlay | IMPLEMENTED / CI-PASSED; LOCAL BUILD & LIVE JOIN UNVERIFIED | Version-pinned v0.12.28 overlay adds an explicit Continue as guest transition and preserves direct-name layout; join suite and TypeScript build pass in CI. Local image build, activation and live capture remain outstanding |
-| Google OAuth and conference discovery | IMPLEMENTED / MOCK-TESTED | OAuth/PKCE and read-only discovery; live Google API access unverified |
+| Google OAuth identity and incremental Calendar sync | IMPLEMENTED / CI-TESTED; LIVE API UNVERIFIED | Exact verified Google identity `mailtoprabhat72@gmail.com`; read-only Calendar sync stores iCalUID, recurrence, attendee response, timezone, Meet URL and sync cursor; live token reauthorization and API access remain manual |
 | Google Meet participant API and founder identity monitor | IMPLEMENTED / MOCK-TESTED | Exact signed-in Google user resource matching; live account and identity semantics unverified |
 | Transcript evidence pipeline | IMPLEMENTED / CI-TESTED | Consent-gated, bounded, in-memory, deduplicated final segments; withdrawal purges buffer |
 | Vexa transcript bridge | IMPLEMENTED / CI-TESTED | Validates meeting identity and completed segments; prefers timezone-aware Vexa absolute timestamps, accepts current `start`/`end` and legacy `start_time`/`end_time`; live Vexa response still unverified |
@@ -28,7 +28,8 @@ Overall status: deterministic foundation and consented capture/report path imple
 | Natural conversational reasoning and participant-facing speech | BLOCKED / FAIL-CLOSED | SIWC terms prohibit another user's activity from triggering requests to the founder's account; participant-triggered inference cannot be enabled under this plan-use route. Keep speech disabled |
 | Evidence-backed founder report draft | IMPLEMENTED / UNIT-TESTED | Transcript preserved with evidence refs; no unsupported semantic extraction |
 | DOCX/PDF report export | IMPLEMENTED / UNIT-TESTED | Founder-only, private atomic export; automatic sending disabled |
-| Hostinger Mail intelligence | IMPLEMENTED / CI-TESTED; LIVE CONFIG REQUIRED | Read-only IMAPS EXAMINE + BODY.PEEK adapter; message/attachment bounds, MIME part cap, script/style filtering and founder-reviewed extractive brief; live mailbox login and account separation remain manual |
+| Hostinger Inbox/Sent monitor and mail intelligence | IMPLEMENTED / CI-TESTED; LIVE CONFIG REQUIRED | Read-only IMAPS Inbox + server-identified Sent, bounded first backfill and hourly UID/UIDVALIDITY cursor, retry-safe fetch, metadata-only index, paginated search, on-demand read-only message/PDF/DOCX/ICS extraction; live mailbox credentials, folder discovery and full backfill remain unverified |
+| Local hourly monitor and operations dashboard | IMPLEMENTED / CI-TESTED; MAC INSTALL PENDING | Loopback dashboard, Inbox/Sent pagination and viewer, Calendar agenda, exact email/Calendar reconciliation, attendance intent queue, failure/backlog health; LaunchAgent installer exists but has not been installed on the Mac |
 | Append-only audit persistence | IMPLEMENTED / CI-TESTED | Local hash-chained JSONL ledger; handles partial writes, lock-protected verification and strict record validation. It is not tamper-proof against an attacker rewriting the entire local ledger; not remote immutable storage |
 | Client deployment | BLOCKED | Live service, platform, audio, policy and end-to-end acceptance gates remain |
 
@@ -204,3 +205,21 @@ fallback will be used.
 - The previous run #334 failure was isolated to a search-test fixture using the wrong word form (`proposed` vs subject `proposal`); corrected fixture is covered by the passing run #335.
 - The separate Vexa Google Meet guest-entry workflow run #72 is not evidence of authenticated Vexa joining and must not be treated as such.
 - This remains a draft, unmerged, undeployed PR. Hostinger mailbox access, Google OAuth reauthorization, live Calendar sync, browser profile provisioning/identity correlation, and an end-to-end Meet remain unverified.
+
+
+## 2026-12-13 — PR #57 mailbox, Calendar, dashboard and reconciliation continuation
+
+- Branch: `feat/google-calendar-mail-monitoring-authenticated-join`; PR #57 remains OPEN / DRAFT / UNMERGED.
+- Hostinger Inbox + actual Sent folder reader: IMPLEMENTED / CI-TESTED. Uses read-only IMAP, bounded first backfill and per-folder UIDVALIDITY cursors. A failed scan is visible as failed without persisting server error details.
+- Mail index + viewer: IMPLEMENTED / CI-TESTED. Sender, recipients, subject, date, attachment metadata and source UID/folder persist; body and extracted attachment text are fetched on demand in memory, not stored in the index.
+- Google Calendar: IMPLEMENTED / CI-TESTED. Stores Calendar iCalUID; old SQLite databases receive a non-destructive column migration.
+- E-mail to Calendar reconciliation: IMPLEMENTED / CI-TESTED. Match only on iCalUID and exact start/end occurrence instants; otherwise mark mail-only, ambiguous or time mismatch. Do not merge by subject/client name.
+- Dashboard: IMPLEMENTED / CI-TESTED. Loopback-only, Overview, Inbox, Sent, message viewer, pipeline, future Calendar schedule, attendance queue, reports placeholder and system health.
+- Attendance Queue: IMPLEMENTED / CI-TESTED AS LOCAL INTENT STORAGE ONLY. Supports WITH_FOUNDER / ON_BEHALF and revoke; rejects unconfirmed, missing-Meet-link, invalid-time and overlapping events, and flags changed/cancelled Calendar events. It does NOT launch Vexa.
+- macOS LaunchAgent installer: IMPLEMENTED / CI-TESTED AT SOURCE LEVEL; NOT INSTALLED / NOT LIVE-VERIFIED on the founder's Mac.
+- Latest passing Foundation run before the source-folder provenance additions: #353, **263 deterministic tests**, mandatory context checks passed. The later source-folder schema/migration and provenance tests are awaiting a new CI result.
+- Authenticated Vexa session and automatic join: BLOCKED / NOT ENABLED. Existing local VersityGW sidecar issue is unresolved, Vexa browser stealth/fingerprint spoofing must be removed, and browser identity is not yet proven equal to the OAuth identity.
+- Live Hostinger scan, Google OAuth/Calendar access, full mailbox backfill, dashboard runtime, launchd service, local Vexa and consented Meet acceptance: NOT VERIFIED.
+- No Mac commands, local Docker operations, e-mail sends, calendar mutations, meeting invitations, Vexa bot starts, merges or deployment were performed in this continuation.
+
+Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the PR draft and unmerged.
