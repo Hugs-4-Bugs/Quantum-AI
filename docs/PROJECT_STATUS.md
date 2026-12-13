@@ -217,7 +217,7 @@ fallback will be used.
 - Dashboard: IMPLEMENTED / CI-TESTED in Foundation run #404. Loopback-only, Overview, searchable/paginated Inbox and Sent, on-demand read-only message/attachment viewer, Meeting Pipeline, future Calendar schedule, Calendar/mail attendance queue, reports placeholder and system health.
 - Attendance Queue: IMPLEMENTED / CI-TESTED AS LOCAL INTENT STORAGE ONLY. Supports WITH_FOUNDER / ON_BEHALF for Calendar events and complete mail-only invitations; extracts ICS attendee emails; blocks missing Google identity access; rejects missing Meet link/time, overlapping events, and flags changed/cancelled/rescheduled events. It does NOT launch Vexa.
 - macOS LaunchAgent installer: IMPLEMENTED / CI-TESTED AT SOURCE LEVEL; NOT INSTALLED / NOT LIVE-VERIFIED on the founder's Mac.
-- Latest Foundation validation: run #394 **PASSED** — installation, **275 deterministic tests**, JSON-contract checks and mandatory context-file validation. The run includes source-folder/attendee provenance, mail-only explicit delegation tests, on-demand IMAP fetch safety and dashboard action-wiring regression guards.
+- Earlier Foundation validation: run #394 **PASSED** — installation, 275 deterministic tests, JSON-contract checks and mandatory context-file validation. Later access-proof hardening and final documentation were revalidated in runs #407 and #408.
 - Authenticated Vexa session and automatic join: BLOCKED / NOT ENABLED. Existing local VersityGW sidecar issue is unresolved, Vexa browser stealth/fingerprint spoofing must be removed, and browser identity is not yet proven equal to the OAuth identity.
 - Live Hostinger scan, Google OAuth/Calendar access, full mailbox backfill, dashboard runtime, launchd service, local Vexa and consented Meet acceptance: NOT VERIFIED.
 - No Mac commands, local Docker operations, e-mail sends, calendar mutations, meeting invitations, Vexa bot starts, merges or deployment were performed in this continuation.
@@ -228,10 +228,10 @@ Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the P
 ## 2026-12-13 — mail-only attendance queue and on-demand mailbox viewer
 
 - Attendance Queue now allows the founder to explicitly select a complete mail-only Inbox/Sent meeting invitation as well as a Calendar event. This is per-invitation founder confirmation; it does not alter Calendar or start a Vexa bot.
-- ICS parsing extracts attendee e-mail addresses. If `mailtoprabhat72@gmail.com` is not the organizer or listed attendee, the local intent is stored as `queued_blocked_access` and displays the blocker. No invitation is sent automatically.
+- ICS parsing extracts attendee e-mail addresses for context only. **Regardless of what an ICS attendee/organizer field says, a mail-only attendance intent remains `queued_blocked_access`** until access is independently verified from Google Calendar or authorized meeting-space membership. E-mail never proves Meet admission. No invitation is sent automatically.
 - Mail-only intent requires a canonical Meet URL and explicit timezone-aware start/end. It has the same overlap, expiry, revoke and source revalidation rules as a Calendar intent.
 - Dashboard mail-only attendance buttons are wired to the local `delegate-email` endpoint. Mail viewer is wired to one on-demand read-only `BODY.PEEK` request using exact indexed folder/UID and live UIDVALIDITY verification; message body and attachment text remain transient.
-- Foundation run #376 passed 271 tests before the on-demand viewer/wiring additions. A new full CI run is required for those changes before this branch is ready.
+- Foundation run #376 passed 271 tests before the on-demand viewer/wiring additions; it is superseded by the later full passing runs #407 and #408.
 - Authenticated Vexa join remains BLOCKED / NOT ENABLED under ADR-0025. The Attendance Queue stores intent only and never starts a bot.
 
 
