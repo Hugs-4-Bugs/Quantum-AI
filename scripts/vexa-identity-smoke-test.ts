@@ -3,8 +3,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { AUTH_COOKIES, validateLoggedIn } from './validate';
 
-const expected = { email: 'mailtoprabhat72@gmail.com', sub: 'google-subject-123' };
+const identity = { email: 'mailtoprabhat72@gmail.com', sub: 'google-subject-123' };
 const accountUrl = 'https://myaccount.google.com/';
+const receipt = {
+  version: 1,
+  issuer: 'https://accounts.google.com',
+  email: identity.email,
+  email_verified: true,
+  sub: identity.sub,
+  profile_generation: 'profile-generation-1',
+};
 
 function makePage(bodyText: string) {
   const cookieName = AUTH_COOKIES.google[0];
@@ -21,43 +29,34 @@ function makePage(bodyText: string) {
   } as any;
 }
 
-function withReceipt(receipt: Record<string, unknown>, body: string, run: (profileDir: string) => Promise<void>) {
+async function withReceipt(value: Record<string, unknown>, body: string) {
   const profileDir = mkdtempSync(join(tmpdir(), 'vexa-identity-'));
   const identityDir = join(profileDir, 'QuantumAI');
   mkdirSync(identityDir, { recursive: true });
-  writeFileSync(join(identityDir, 'identity.json'), JSON.stringify(receipt), { mode: 0o600 });
-  return run(profileDir).finally(() => rmSync(profileDir, { recursive: true, force: true }));
+  writeFileSync(join(identityDir, 'identity.json'), JSON.stringify(value), { mode: 0o600 });
+  try {
+    return await validateLoggedIn(makePage(body), 'google', profileDir, identity);
+  } finally {
+    rmSync(profileDir, { recursive: true, force: true });
+  }
 }
 
-const baseReceipt = {
-  version: 1,
-  issuer: 'https://accounts.google.com',
-  email: expected.email,
-  email_verified: true,
-  sub: expected.sub,
-  profile_generation: 'profile-generation-1',
-};
-
 async function main() {
-  const valid = await withReceipt(baseReceipt, expected.email, async (profileDir) =>
-    validateLoggedIn(makePage(expected.email), 'google', profileDir, expected));
-  if (!valid.loggedIn) throw new Error('matching same-browser identity receipt should pass');
+  const valid = await withReceipt(receipt, identity.email);
+  if (!valid.loggedIn) throw new Error('matching same-browser identity receipt and visible account must pass');
 
-  const wrongSub = await withReceipt({ ...baseReceipt, sub: 'different-subject' }, expected.email, async (profileDir) =>
-    validateLoggedIn(makePage(expected.email), 'google', profileDir, expected));
+  const wrongSub = await withReceipt({ ...receipt, sub: 'different-subject' }, identity.email);
   if (wrongSub.loggedIn) throw new Error('mismatched Google subject must fail');
 
-  const wrongEmail = await withReceipt(baseReceipt, 'another@example.com', async (profileDir) =>
-    validateLoggedIn(makePage('another@example.com'), 'google', profileDir, expected));
-  if (wrongEmail.loggedIn) throw new Error('visible Google account email mismatch must fail');
+  const wrongEmail = await withReceipt(receipt, 'another@example.com');
+  if (wrongEmail.loggedIn) throw new Error('visible Google account mismatch must fail');
 
-  const ambiguous = await withReceipt(baseReceipt, expected.email + ' recovery@example.com', async (profileDir) =>
-    validateLoggedIn(makePage(expected.email + ' recovery@example.com'), 'google', profileDir, expected));
-  if (ambiguous.loggedIn) throw new Error('ambiguous visible account emails must fail closed');
+  const ambiguous = await withReceipt(receipt, identity.email + ' recovery@example.com');
+  if (ambiguous.loggedIn) throw new Error('ambiguous visible email list must fail closed');
 
   const missingDir = mkdtempSync(join(tmpdir(), 'vexa-identity-missing-'));
   try {
-    const missing = await validateLoggedIn(makePage(expected.email), 'google', missingDir, expected);
+    const missing = await validateLoggedIn(makePage(identity.email), 'google', missingDir, identity);
     if (missing.loggedIn) throw new Error('missing identity receipt must fail closed');
   } finally {
     rmSync(missingDir, { recursive: true, force: true });
