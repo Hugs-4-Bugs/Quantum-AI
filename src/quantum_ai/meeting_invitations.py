@@ -6,6 +6,7 @@ an automatic join: every event requires explicit founder approval.
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 import sqlite3
 from contextlib import contextmanager
@@ -53,6 +54,7 @@ class MeetingInvitation:
     source_uid: str
     cancelled: bool = False
     source_folder: str = "INBOX"
+    attendees: tuple[str, ...] = ()
 
     @property
     def needs_review(self) -> bool:
@@ -76,6 +78,7 @@ class StoredMeeting:
     sequence: int = 0
     mailbox: str = ""
     source_folder: str = "INBOX"
+    attendees: tuple[str, ...] = ()
 
 
 def _clean_url(value: str) -> str:
@@ -103,14 +106,14 @@ def _unescape_ical(value: str) -> str:
             .replace(r"\;", ";").replace(r"\\", "\\"))
 
 
-def _ical_events(text: str) -> list[dict[str, tuple[str, dict[str, str]]]]:
+def _ical_events(text: str) -> list[dict[str, object]]:
     unfolded: list[str] = []
     for line in (text or "").replace("\r\n", "\n").replace("\r", "\n").split("\n"):
         if line.startswith((" ", "\t")) and unfolded:
             unfolded[-1] += line[1:]
         else:
             unfolded.append(line)
-    events: list[dict[str, tuple[str, dict[str, str]]]] = []
+    events: list[dict[str, object]] = []
     current = None
     for line in unfolded:
         upper = line.upper()
@@ -132,7 +135,10 @@ def _ical_events(text: str) -> list[dict[str, tuple[str, dict[str, str]]]]:
             if "=" in item:
                 key, val = item.split("=", 1)
                 params[key.upper()] = val.strip('"')
-        current[name] = (value, params)
+        if name == "ATTENDEE":
+            current.setdefault("_ATTENDEES", []).append((value, params))
+        else:
+            current[name] = (value, params)
     return events
 
 
@@ -161,6 +167,25 @@ def _ical_datetime(raw: str, params: dict[str, str]) -> datetime:
 
 def _event_value(event: dict, key: str, default: str = "") -> tuple[str, dict[str, str]]:
     return event.get(key, (default, {}))
+
+
+def _event_attendees(event: dict) -> tuple[str, ...]:
+    values = []
+    for raw, _params in event.get("_ATTENDEES", []):
+        address = _unescape_ical(str(raw)).strip()
+        if address.casefold().startswith("mailto:"):
+            address = address[7:]
+        if "@" in address:
+            values.append(address.casefold()[:254])
+    return tuple(dict.fromkeys(values))[:200]
+
+
+def _message_attendees(message) -> tuple[str, ...]:
+    values = []
+    for address in getattr(message, "recipients", ()) or ():
+        if isinstance(address, str) and "@" in address:
+            values.append(address.casefold()[:254])
+    return tuple(dict.fromkeys(values))[:200]
 
 
 def _booking_datetime(subject: str, body: str) -> tuple[datetime | None, datetime | None, str]:
@@ -245,6 +270,7 @@ def extract_meeting_invitations(message, mailbox: str) -> tuple[MeetingInvitatio
                 _unescape_ical(raw_title)[:500] or subject, organizer, sender,
                 mailbox.casefold(), source_uid, cancelled,
                 str(getattr(message, "folder", "INBOX"))[:255],
+                tuple(dict.fromkeys(_event_attendees(event) + _message_attendees(message)))[:200],
             ))
         return tuple(output)
 
@@ -277,6 +303,7 @@ def extract_meeting_invitations(message, mailbox: str) -> tuple[MeetingInvitatio
         start.isoformat() if start else None, end_value, subject, "", sender,
         mailbox.casefold(), source_uid, False,
         str(getattr(message, "folder", "INBOX"))[:255],
+        _message_attendees(message),
     ))
     return tuple(output)
 
@@ -313,6 +340,7 @@ class MeetingRegistry:
                     mailbox TEXT NOT NULL,
                     source_uid TEXT NOT NULL,
                     source_folder TEXT NOT NULL DEFAULT 'INBOX',
+                    attendees_json TEXT NOT NULL DEFAULT '[]',
                     status TEXT NOT NULL,
                     approval_state TEXT NOT NULL,
                     updated_at TEXT NOT NULL
@@ -321,6 +349,8 @@ class MeetingRegistry:
             columns = {row[1] for row in db.execute("PRAGMA table_info(meetings)").fetchall()}
             if "source_folder" not in columns:
                 db.execute("ALTER TABLE meetings ADD COLUMN source_folder TEXT NOT NULL DEFAULT 'INBOX'")
+            if "attendees_json" not in columns:
+                db.execute("ALTER TABLE meetings ADD COLUMN attendees_json TEXT NOT NULL DEFAULT '[]'")
         try:
             self.path.chmod(0o600)
         except OSError:
@@ -365,9 +395,9 @@ class MeetingRegistry:
             db.execute("""
                 INSERT INTO meetings
                     (event_key,calendar_uid,sequence,meeting_id,meeting_url,starts_at,ends_at,
-                     title,organizer,sender,mailbox,source_uid,source_folder,status,
-                     approval_state,updated_at)
-                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                     title,organizer,sender,mailbox,source_uid,source_folder,attendees_json,
+                     status,approval_state,updated_at)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                 ON CONFLICT(event_key) DO UPDATE SET
                     calendar_uid=excluded.calendar_uid, sequence=excluded.sequence,
                     meeting_id=excluded.meeting_id, meeting_url=excluded.meeting_url,
@@ -375,13 +405,16 @@ class MeetingRegistry:
                     title=excluded.title, organizer=excluded.organizer, sender=excluded.sender,
                     mailbox=excluded.mailbox, source_uid=excluded.source_uid,
                     source_folder=excluded.source_folder,
+                    attendees_json=excluded.attendees_json,
                     status=excluded.status, approval_state=excluded.approval_state,
                     updated_at=excluded.updated_at
             """, (invitation.event_key, invitation.calendar_uid, invitation.sequence,
                   meeting_id, meeting_url, starts_at,
                   ends_at, title, organizer, sender,
                   invitation.mailbox, invitation.source_uid,
-                  invitation.source_folder, status, approval, now))
+                  invitation.source_folder,
+                  json.dumps(invitation.attendees or (old["attendees"] if old and "attendees" in old.keys() else ())),
+                  status, approval, now))
         return status
 
     def approve(self, event_key: str, *, now: datetime | None = None) -> None:
@@ -406,7 +439,8 @@ class MeetingRegistry:
         return tuple(StoredMeeting(
             r["event_key"], r["meeting_id"], r["meeting_url"], r["starts_at"], r["ends_at"],
             r["title"], r["organizer"], r["sender"], r["status"], r["approval_state"], r["source_uid"],
-            r["calendar_uid"], r["sequence"], r["mailbox"], r["source_folder"]
+            r["calendar_uid"], r["sequence"], r["mailbox"], r["source_folder"],
+            tuple(json.loads(r["attendees_json"] or "[]"))
         ) for r in rows)
 
     def upcoming(
@@ -478,7 +512,8 @@ class MeetingRegistry:
         return StoredMeeting(
             row["event_key"], row["meeting_id"], row["meeting_url"], row["starts_at"], row["ends_at"],
             row["title"], row["organizer"], row["sender"], "running", row["approval_state"], row["source_uid"],
-            row["calendar_uid"], row["sequence"], row["mailbox"], row["source_folder"]
+            row["calendar_uid"], row["sequence"], row["mailbox"], row["source_folder"],
+            tuple(json.loads(row["attendees_json"] or "[]"))
         )
 
     def set_status(self, event_key: str, status: str) -> None:
