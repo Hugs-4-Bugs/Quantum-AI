@@ -70,6 +70,41 @@ class VexaAdapterTests(unittest.TestCase):
                 )
         request.assert_not_called()
 
+    def test_verified_identity_allows_only_authenticated_capture_bot_request(self):
+        from datetime import datetime, timedelta, timezone
+        from unittest.mock import patch
+        from quantum_ai.policy import Delegation, MeetingMode, RuntimeReadiness
+        from quantum_ai.vexa_identity import VexaGoogleIdentity
+
+        identity = VexaGoogleIdentity(
+            "mailtoprabhat72@gmail.com", "google-subject-123",
+            "profile-generation-1", "2026-12-13T00:00:00+00:00",
+        )
+        client = VexaClient(
+            "http://127.0.0.1:18056", "test-key",
+            authenticated_identity=identity,
+        )
+        now = datetime.now(timezone.utc)
+        delegation = Delegation(
+            "delegation-authenticated", "abc-defg-hij", "google_meet",
+            MeetingMode.CAPTURE_ONLY, now - timedelta(minutes=1),
+            now + timedelta(minutes=10), "founder", "capture-only",
+        )
+        readiness = RuntimeReadiness(True, True, True, True, False, False, True)
+        with patch.object(client, "_request", return_value={"status": "requested"}) as request:
+            result = client.join_google_meet(
+                delegation, readiness, "https://meet.google.com/abc-defg-hij",
+            )
+        self.assertEqual(result["status"], "requested")
+        request.assert_called_once_with("POST", "/bots", {
+            "platform": "google_meet",
+            "native_meeting_id": "abc-defg-hij",
+            "meeting_url": "https://meet.google.com/abc-defg-hij",
+            "bot_name": "Quantum-AI",
+            "transcribe_enabled": True,
+            "recording_enabled": False,
+        })
+
     def test_reject_http_meeting_link(self):
         with self.assertRaises(VexaError):
             parse_google_meet_url("http://meet.google.com/abc-defg-hij")
