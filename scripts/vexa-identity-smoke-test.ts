@@ -35,13 +35,13 @@ function makePage(bodyText: string) {
   } as any;
 }
 
-async function withReceipt(value: Record<string, unknown>, body: string) {
+async function withReceipt(value: Record<string, unknown>, body: string, expectedIdentity: { email: string; sub: string; profile_generation?: string } = identity) {
   const profileDir = mkdtempSync(join(tmpdir(), 'vexa-identity-'));
   const identityDir = join(profileDir, 'QuantumAI');
   mkdirSync(identityDir, { recursive: true });
   writeFileSync(join(identityDir, 'identity.json'), JSON.stringify(value), { mode: 0o600 });
   try {
-    return await validateLoggedIn(makePage(body), 'google', profileDir, identity);
+    return await validateLoggedIn(makePage(body), 'google', profileDir, expectedIdentity);
   } finally {
     rmSync(profileDir, { recursive: true, force: true });
   }
@@ -109,6 +109,9 @@ async function main() {
   await testReturnToGoogleAccountPage();
   const valid = await withReceipt(receipt, identity.email);
   if (!valid.loggedIn) throw new Error('matching same-browser identity receipt and visible account must pass');
+
+  const wrongGeneration = await withReceipt(receipt, identity.email, { ...identity, profile_generation: 'replaced-generation' });
+  if (wrongGeneration.loggedIn) throw new Error('a receipt from a replaced profile generation must fail.');
 
   const wrongSub = await withReceipt({ ...receipt, sub: 'different-subject' }, identity.email);
   if (wrongSub.loggedIn) throw new Error('mismatched Google subject must fail');
