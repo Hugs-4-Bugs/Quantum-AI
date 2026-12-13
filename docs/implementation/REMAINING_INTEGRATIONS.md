@@ -1,6 +1,6 @@
 # Remaining integrations: current acceptance and release gates
 
-Last reconciled: 2026-12-12 against `main` after PR #53.
+Last reconciled: 2026-12-13 against PR #62 feature branch; live acceptance remains separate.
 
 This document separates implemented code from integration evidence and founder-side
 acceptance. A green CI run is not proof of a live Google Meet, hardware, mailbox or
@@ -16,8 +16,11 @@ the exact Mac configuration.
   and mandatory context-file validation all passed.
 - The later `main` status-record commit is
   `4acc4f0230696295821f517ac25376c4f017fd33`.
-- There are currently no open pull requests. Issue #27 remains open for
-  founder-side configuration and real-meeting acceptance.
+- PR #62, Implement authenticated Vexa Compose runtime foundation, is open in Draft on
+  feat/authenticated-vexa-compose-runtime. Foundation validation passed on
+  4bb62c9635dd17f78e105bc661a920b8886c311c; the dedicated upstream Vexa test/build
+  workflow is still running on that head. Issue #27 remains open for founder-side
+  configuration and real-meeting acceptance.
 
 ## Implemented and automated-test covered
 
@@ -35,9 +38,15 @@ the exact Mac configuration.
   `start_time`/`end_time` fields, validates timezone-aware absolute timestamps,
   rejects conflicting aliases and distinguishes bot-request acceptance from
   first finalized transcript evidence.
-- Capture startup preflight checks authenticated local Vexa API access and the
-  local self-hosted STT Docker route. It waits a bounded interval for the first
-  finalized transcript and stops without exporting an empty report if none arrives.
+- Capture startup now gates the approved meeting scheduler and direct capture path
+  on the pinned authenticated Compose runtime, successful storage-init, host-verified
+  Keychain-HMAC receipt, current Google OAuth subject/email, pinned profile generation,
+  local Whisper Compose-network route and Vexa API authentication. It waits a bounded
+  interval for the first finalized transcript and stops without exporting an empty report.
+- Same-context OIDC provisioning uses PKCE/state and verified userinfo; the receipt
+  generation is pinned in Compose .env and propagated to the spawned bot. The host
+  verifies HMAC; the bot checks restored receipt fields, generation and visible account.
+  This is code/CI only, not live Mac proof.
 - Evidence-linked founder-review report construction and local DOCX/PDF export.
 - macOS duplex audio/DSP, VAD-triggered playback cancellation and offline TTS
   primitives with unit tests; physical audio and Meet routing are not thereby
@@ -62,11 +71,23 @@ the exact Mac configuration.
 1. **Google OAuth and conference discovery:** complete a live test using the
    intended Google account and the existing Desktop OAuth client. Confirm the
    authorized account, requested scopes and active conference resolution.
-2. **Vexa capture:** run `quantum-ai vexa doctor` on the Mac using the configured
-   local Vexa endpoint. Then run a short, already-created internal meeting in
-   CAPTURE_ONLY mode with every participant informed and consenting. Verify bot
-   admission, at least one finalized transcript segment, stop/leave confirmation
-   and a non-empty report. No client meeting.
+2. **Authenticated Vexa Compose:** only after PR #62's latest Foundation and
+   dedicated Vexa workflows both pass, prepare the separate pinned Compose checkout.
+   Configure the separate Compose .env and scoped userdata credentials without
+   changing the existing Lite stack. Start only storage + storage-init, then run
+   compose-storage-preflight. Run the human-controlled
+   scripts/provision-vexa-authenticated-profile.py command; verify the signed receipt,
+   profile-generation pin and S3 restore/write-back. Start/recreate the remaining
+   Compose services only after provisioning succeeds. Then run
+   quantum-ai vexa authenticated-preflight and compose-stt-preflight. The legacy
+   quantum-ai vexa doctor command checks the existing Lite endpoint only and is not
+   proof of authenticated Compose readiness.
+3. **Live Meet capture:** run a short, already-created internal meeting selected
+   from the founder-approved Attendance Queue/scheduler in CAPTURE_ONLY mode, with
+   every participant informed and consenting and the actual host admitting manually.
+   Verify the bot joins as the approved Google account, at least one finalized
+   transcript segment arrives, remote leave is confirmed and a non-empty private
+   report is exported. No client meeting.
 3. **Reports:** verify the captured transcript's evidence references, timestamps,
    uncertainty labels, private file permissions and DOCX/PDF contents on the real
    test output. A synthetic example is not acceptance.
