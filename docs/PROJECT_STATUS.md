@@ -223,3 +223,13 @@ fallback will be used.
 - No Mac commands, local Docker operations, e-mail sends, calendar mutations, meeting invitations, Vexa bot starts, merges or deployment were performed in this continuation.
 
 Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the PR draft and unmerged.
+
+
+## 2026-12-13 — mail-only attendance queue and on-demand mailbox viewer
+
+- Attendance Queue now allows the founder to explicitly select a complete mail-only Inbox/Sent meeting invitation as well as a Calendar event. This is per-invitation founder confirmation; it does not alter Calendar or start a Vexa bot.
+- ICS parsing extracts attendee e-mail addresses. If `mailtoprabhat72@gmail.com` is not the organizer or listed attendee, the local intent is stored as `queued_blocked_access` and displays the blocker. No invitation is sent automatically.
+- Mail-only intent requires a canonical Meet URL and explicit timezone-aware start/end. It has the same overlap, expiry, revoke and source revalidation rules as a Calendar intent.
+- Dashboard mail-only attendance buttons are wired to the local `delegate-email` endpoint. Mail viewer is wired to one on-demand read-only `BODY.PEEK` request using exact indexed folder/UID and live UIDVALIDITY verification; message body and attachment text remain transient.
+- Foundation run #376 passed 271 tests before the on-demand viewer/wiring additions. A new full CI run is required for those changes before this branch is ready.
+- Authenticated Vexa join remains BLOCKED / NOT ENABLED under ADR-0025. The Attendance Queue stores intent only and never starts a bot.
