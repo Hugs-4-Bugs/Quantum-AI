@@ -285,10 +285,24 @@ $("overview-upcoming").innerHTML=d.upcoming.slice(0,8).map(x=>'<div class="row">
 const msgCols=[["date","Date",date],["sender","From"],["recipients","To",v=>esc((v||[]).join(", "))],["subject","Subject"],["folder","Folder"],["attachments","Attachments",v=>esc((v||[]).map(a=>a.filename).join(", ")||"—")],["meeting_candidate","Meeting",v=>v?'<span class="tag">Candidate</span>':'—']];
 loadMailPage("inbox").catch(()=>{$("inbox-table").innerHTML='<div class="empty">Inbox page could not be loaded.</div>';});
 loadMailPage("sent").catch(()=>{$("sent-table").innerHTML='<div class="empty">Sent page could not be loaded.</div>';});
-const mailMeet=d.mail_proposals.map(x=>({source:"Email proposal · "+x.sender,subject:x.title||x.meeting_id,date:x.starts_at,meeting_url:x.meeting_url,status:x.status}));
-const candidateMail=d.mail.messages.filter(x=>x.meeting_candidate).map(x=>({source:x.folder+" · UID "+x.uid,subject:x.subject,date:x.date,meeting_url:"",status:"Email candidate"}));
-$("pipeline-table").innerHTML=table(mailMeet.concat(candidateMail),[["source","Source"],["subject","Meeting / message"],["date","Date",date],["meeting_url","Meet link",v=>v?'<a href="'+esc(v)+'" target="_blank" rel="noopener noreferrer">'+esc(v)+'</a>':"Unresolved"],["status","Status"]]);
-$("upcoming-table").innerHTML=table(d.upcoming,[["starts_at","Start",date],["summary","Meeting"],["organizer","Organizer"],["meet_url","Meet link",v=>v?'<a href="'+esc(v)+'" target="_blank" rel="noopener noreferrer">'+esc(v)+'</a>':"Unavailable"],["status","Status"]]);
+const mailMeet=d.mail_proposals.map(x=>({
+ source:"Email · "+x.mailbox+" · UID "+x.source_uid,subject:x.title||x.meeting_id,
+ date:x.starts_at,meeting_url:x.meeting_url,status:x.status,
+ calendar_match:x.calendar_match_status==="matched_calendar"?"Calendar confirmed":(
+  x.calendar_match_status==="calendar_time_mismatch"?"UID matched; time differs":
+  x.calendar_match_status==="ambiguous_calendar_match"?"Ambiguous Calendar occurrence":"Email only"
+ )
+}));
+const candidateMail=d.mail.messages.filter(x=>x.meeting_candidate).map(x=>({
+ source:x.folder+" · UID "+x.uid,subject:x.subject,date:x.date,meeting_url:"",
+ status:"Email candidate",calendar_match:"Not yet reconciled"
+}));
+$("pipeline-table").innerHTML=table(mailMeet.concat(candidateMail),[
+ ["source","Source"],["subject","Meeting / message"],["date","Date",date],
+ ["meeting_url","Meet link",v=>v?'<a href="'+esc(v)+'" target="_blank" rel="noopener noreferrer">'+esc(v)+'</a>':"Unresolved"],
+ ["calendar_match","Calendar match"],["status","Mail status"]
+]);
+$("upcoming-table").innerHTML=table(d.upcoming,[["starts_at","Start",date],["summary","Meeting"],["organizer","Organizer"],["meet_url","Meet link",v=>v?'<a href="'+esc(v)+'" target="_blank" rel="noopener noreferrer">'+esc(v)+'</a>':"Unavailable"],["mail_sources","Mail source",v=>esc((v||[]).map(x=>x.mailbox+" · UID "+x.uid).join(", ")||"No exact email match")],["status","Status"]]);
 const attendeeSummary=event=>(event.attendees||[]).slice(0,12).map(x=>esc(x[0])+" ("+esc(x[1])+")").join(", ")||"No attendee metadata";
 $("attendance-events").innerHTML=d.upcoming.length?d.upcoming.map(event=>
 '<div class="row" style="align-items:flex-start"><div style="flex:1;min-width:0"><b>'+esc(event.summary||"Meeting")+'</b><div class="muted">'+date(event.starts_at)+' · '+esc(event.timezone||"Calendar timezone")+'</div><div class="muted">Organizer: '+esc(event.organizer||"Unknown")+'</div><div class="muted">Attendees: '+attendeeSummary(event)+'</div><div class="muted">'+(event.meet_url?'<a href="'+esc(event.meet_url)+'" target="_blank" rel="noopener noreferrer">'+esc(event.meet_url)+'</a>':'Meet link unavailable')+'</div></div><div style="display:flex;flex-direction:column;gap:6px"><button data-delegate-mode="WITH_FOUNDER" data-event-id="'+esc(event.event_id)+'">Join alongside me</button><button data-delegate-mode="ON_BEHALF" data-event-id="'+esc(event.event_id)+'">Attend on my behalf</button></div></div>'
