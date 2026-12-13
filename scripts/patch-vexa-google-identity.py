@@ -16,6 +16,7 @@ TARGETS = {
     "capture_bridge": "core/meetings/services/bot/src/capture-bridge.ts",
     "join_index": "core/meetings/modules/join/src/index.ts",
     "join_google": "core/meetings/modules/join/src/googlemeet/join.ts",
+    "join_session_test": "core/meetings/modules/join/src/googlemeet/session.test.ts",
     "join_driver": "core/meetings/services/bot/src/join-driver.ts",
     "bot_index": "core/meetings/services/bot/src/index.ts",
     "meeting_service": "core/meetings/services/meeting-api/src/meeting_api/bot_spawn/service.py",
@@ -61,6 +62,7 @@ def apply(root: Path, module_source: Path, test_source: Path) -> None:
     bridge = read(root, "capture_bridge")
     join_index = read(root, "join_index")
     join_google = read(root, "join_google")
+    join_session_test = read(root, "join_session_test")
     join_driver = read(root, "join_driver")
     bot_index = read(root, "bot_index")
     service = read(root, "meeting_service")
@@ -75,6 +77,7 @@ def apply(root: Path, module_source: Path, test_source: Path) -> None:
             and "dataDir: string;" in bridge
             and "onGooglePageReady?: (page: Page)" in join_index
             and "await botConfig.onGooglePageReady(page)" in join_google
+            and "onGooglePageReady: async () => {}" in join_session_test
             and "validateLoggedIn(googlePage, 'google', dataDir" in join_driver
             and "createBrowserJoinDriver(session.page, inv, Date.now, session.dataDir)" in bot_index
             and "QUANTUM_GOOGLE_EXPECTED_SUB" in service
@@ -254,6 +257,14 @@ def apply(root: Path, module_source: Path, test_source: Path) -> None:
         "  }\n",
         "Google post-navigation identity gate",
     )
+    join_session_test = replace_once(
+        join_session_test,
+        "  uiInteractionMode: 'synthetic', // no XTEST layer in the fabricated page\n",
+        "  uiInteractionMode: 'synthetic', // no XTEST layer in the fabricated page\n"
+        "  // This suite tests the lobby guard after the separate authenticated identity gate succeeds.\n"
+        "  onGooglePageReady: async () => {},\n",
+        "authenticated identity gate test fixture",
+    )
     join_driver = replace_once(
         join_driver,
         "import type { Page } from '@vexa/remote-browser';\n",
@@ -363,6 +374,7 @@ def apply(root: Path, module_source: Path, test_source: Path) -> None:
         "login": login, "provision": provision, "session_store": store,
         "validate": validate, "capture_bridge": bridge,
         "join_index": join_index, "join_google": join_google,
+        "join_session_test": join_session_test,
         "join_driver": join_driver, "bot_index": bot_index,
         "meeting_service": service, "compose": compose,
     }
@@ -390,6 +402,7 @@ def main() -> int:
                 "dataDir: string;" in read(root, "capture_bridge"),
                 "onGooglePageReady?: (page: Page)" in read(root, "join_index"),
                 "await botConfig.onGooglePageReady(page)" in read(root, "join_google"),
+                "onGooglePageReady: async () => {}" in read(root, "join_session_test"),
                 "validateLoggedIn(googlePage, 'google', dataDir" in read(root, "join_driver"),
                 "createBrowserJoinDriver(session.page, inv, Date.now, session.dataDir)" in read(root, "bot_index"),
                 "validateLoggedIn(page, 'google', dataDir" not in read(root, "capture_bridge"),
