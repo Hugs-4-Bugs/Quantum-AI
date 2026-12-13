@@ -166,4 +166,4 @@ deferred. Unknown lobby entrants require a human host decision. Outbound
 email and Calendar mutations remain disabled pending a separate explicit
 authorization decision.
 
-**Status:** ADR-0023 and operating documentation are recorded. Read-only Google Calendar sync and exact Google OAuth identity-binding code have now been added on PR #57; authored unit tests are awaiting CI. Gmail sync, authenticated Vexa browser provisioning, continuous local service, local control surface and per-event delegation UI remain NOT IMPLEMENTED. Live Google API/account identity and live Meet behavior remain UNVERIFIED.
+**Status:** ADR-0023 and operating documentation are recorded. Read-only Google Calendar sync and exact Google OAuth identity-binding code have been added on PR #57; Foundation validation CI run #286 passed, including the new deterministic tests. Gmail sync, authenticated Vexa browser provisioning, continuous local service, local control surface and per-event delegation UI remain NOT IMPLEMENTED. Live Google API/account identity and live Meet behavior remain UNVERIFIED.
