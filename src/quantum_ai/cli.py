@@ -56,6 +56,9 @@ def main() -> int:
     vexa_sub.add_parser("doctor", help="Verify local Vexa API authentication and local STT connectivity")
     auth_preflight = vexa_sub.add_parser("authenticated-preflight", help="Read-only validate the pinned authenticated Vexa Compose deployment")
     auth_preflight.add_argument("--vexa-dir", required=True, help="Path to the separate Vexa v0.12.28 source checkout")
+    compose_stt = vexa_sub.add_parser("compose-stt-preflight", help="Read-only verify Vexa Compose can reach the existing local Whisper container")
+    compose_stt.add_argument("--vexa-dir", required=True, help="Path to the separate Vexa v0.12.28 source checkout")
+    compose_stt.add_argument("--stt-container", default="vexa-lite-whisper", help="Existing local Whisper container name")
     mail = sub.add_parser("mail", help="Read-only Hostinger mailbox intelligence")
     mail_sub = mail.add_subparsers(dest="mail_command", required=True)
     mail_sub.add_parser("status", help="Check local mailbox configuration without connecting")
@@ -429,6 +432,20 @@ def main() -> int:
             except Exception as exc:
                 print(f"Meeting watcher stopped safely: {type(exc).__name__}: {exc}", file=sys.stderr); return 2
             return 0
+    if args.command == "vexa" and args.vexa_command == "compose-stt-preflight":
+        from .vexa_compose_stt_preflight import VexaComposeSTTPreflightError, verify_compose_stt_route
+        try:
+            status = verify_compose_stt_route(args.vexa_dir, stt_container=args.stt_container)
+        except VexaComposeSTTPreflightError as exc:
+            print(f"Vexa Compose local STT preflight failed: {exc}", file=sys.stderr)
+            return 2
+        print("Vexa Compose -> local Whisper route: PASS")
+        print(f"Whisper container: {status['container']}")
+        print(f"Private Docker network: {status['network']}")
+        print(f"Effective endpoint: {status['endpoint']}")
+        print(f"Health: HTTP {status['health_status']}")
+        print("Read-only check only; no Docker network or container changes were made.")
+        return 0
     if args.command == "vexa" and args.vexa_command == "authenticated-preflight":
         from .vexa_compose_preflight import VexaComposePreflightError, verify_authenticated_compose
         try:
