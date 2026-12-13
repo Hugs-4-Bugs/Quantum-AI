@@ -18,6 +18,25 @@ In this tag:
 
 The founder has already reported a failed local storage bootstrap because the existing VersityGW sidecar and the Makefile's storage image/credentials were inconsistent. Existing local data must be preserved.
 
+## Vexa Lite compatibility finding (verified against upstream v0.12.28)
+
+The upstream `docs/docs/authenticated-bots.mdx` explicitly states that authenticated
+mode is **not available on the Lite deployment surface** in v0.12.28. The Lite
+Makefile's `storage-up` provisions the recording bucket using the storage root
+credentials; it does not run the Compose `storage-init` path that creates and
+proves a dedicated userdata account/prefix policy. Therefore, the presence of a
+VersityGW sidecar or a healthy S3-compatible endpoint does not make this Lite
+deployment capable of authenticated browser-session provisioning.
+
+The supported upstream flow is the Compose surface: provision a browser session
+with `make login`, use a dedicated `BOT_USERDATA_S3_PATH`, and configure
+`BOT_AUTHENTICATED=true` plus a separate prefix-scoped `BOT_S3_*` credential
+pair on meeting-api. Do not reuse recording/admin credentials for browser userdata.
+This does not waive the separate identity-correlation or non-evasive-browser
+requirements below. A custom Lite port would be a new fork/integration and must
+not be represented as upstream-supported or enabled without its own tests and
+Mac acceptance.
+
 ## Decisions
 
 1. The only allowed joining identity is the verified founder-selected Google account `mailtoprabhat72@gmail.com`. No guest mode, alternate Google account, cookie import from Chrome, or silent account switch.
