@@ -52,6 +52,7 @@ class MeetingInvitation:
     mailbox: str
     source_uid: str
     cancelled: bool = False
+    source_folder: str = "INBOX"
 
     @property
     def needs_review(self) -> bool:
@@ -74,6 +75,7 @@ class StoredMeeting:
     calendar_uid: str = ""
     sequence: int = 0
     mailbox: str = ""
+    source_folder: str = "INBOX"
 
 
 def _clean_url(value: str) -> str:
@@ -242,6 +244,7 @@ def extract_meeting_invitations(message, mailbox: str) -> tuple[MeetingInvitatio
                 start.isoformat() if start else None, end.isoformat() if end else None,
                 _unescape_ical(raw_title)[:500] or subject, organizer, sender,
                 mailbox.casefold(), source_uid, cancelled,
+                str(getattr(message, "folder", "INBOX"))[:255],
             ))
         return tuple(output)
 
@@ -273,6 +276,7 @@ def extract_meeting_invitations(message, mailbox: str) -> tuple[MeetingInvitatio
         key, booking_id, 0, meeting_url, meeting_id,
         start.isoformat() if start else None, end_value, subject, "", sender,
         mailbox.casefold(), source_uid, False,
+        str(getattr(message, "folder", "INBOX"))[:255],
     ))
     return tuple(output)
 
@@ -308,11 +312,15 @@ class MeetingRegistry:
                     sender TEXT NOT NULL,
                     mailbox TEXT NOT NULL,
                     source_uid TEXT NOT NULL,
+                    source_folder TEXT NOT NULL DEFAULT 'INBOX',
                     status TEXT NOT NULL,
                     approval_state TEXT NOT NULL,
                     updated_at TEXT NOT NULL
                 )
             """)
+            columns = {row[1] for row in db.execute("PRAGMA table_info(meetings)").fetchall()}
+            if "source_folder" not in columns:
+                db.execute("ALTER TABLE meetings ADD COLUMN source_folder TEXT NOT NULL DEFAULT 'INBOX'")
         try:
             self.path.chmod(0o600)
         except OSError:
@@ -355,19 +363,25 @@ class MeetingRegistry:
             organizer = invitation.organizer or (old["organizer"] if old else "")
             sender = invitation.sender or (old["sender"] if old else "")
             db.execute("""
-                INSERT INTO meetings VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO meetings
+                    (event_key,calendar_uid,sequence,meeting_id,meeting_url,starts_at,ends_at,
+                     title,organizer,sender,mailbox,source_uid,source_folder,status,
+                     approval_state,updated_at)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                 ON CONFLICT(event_key) DO UPDATE SET
                     calendar_uid=excluded.calendar_uid, sequence=excluded.sequence,
                     meeting_id=excluded.meeting_id, meeting_url=excluded.meeting_url,
                     starts_at=excluded.starts_at, ends_at=excluded.ends_at,
                     title=excluded.title, organizer=excluded.organizer, sender=excluded.sender,
                     mailbox=excluded.mailbox, source_uid=excluded.source_uid,
+                    source_folder=excluded.source_folder,
                     status=excluded.status, approval_state=excluded.approval_state,
                     updated_at=excluded.updated_at
             """, (invitation.event_key, invitation.calendar_uid, invitation.sequence,
                   meeting_id, meeting_url, starts_at,
                   ends_at, title, organizer, sender,
-                  invitation.mailbox, invitation.source_uid, status, approval, now))
+                  invitation.mailbox, invitation.source_uid,
+                  invitation.source_folder, status, approval, now))
         return status
 
     def approve(self, event_key: str, *, now: datetime | None = None) -> None:
@@ -392,7 +406,7 @@ class MeetingRegistry:
         return tuple(StoredMeeting(
             r["event_key"], r["meeting_id"], r["meeting_url"], r["starts_at"], r["ends_at"],
             r["title"], r["organizer"], r["sender"], r["status"], r["approval_state"], r["source_uid"],
-            r["calendar_uid"], r["sequence"], r["mailbox"]
+            r["calendar_uid"], r["sequence"], r["mailbox"], r["source_folder"]
         ) for r in rows)
 
     def upcoming(
@@ -464,7 +478,7 @@ class MeetingRegistry:
         return StoredMeeting(
             row["event_key"], row["meeting_id"], row["meeting_url"], row["starts_at"], row["ends_at"],
             row["title"], row["organizer"], row["sender"], "running", row["approval_state"], row["source_uid"],
-            row["calendar_uid"], row["sequence"], row["mailbox"]
+            row["calendar_uid"], row["sequence"], row["mailbox"], row["source_folder"]
         )
 
     def set_status(self, event_key: str, status: str) -> None:
