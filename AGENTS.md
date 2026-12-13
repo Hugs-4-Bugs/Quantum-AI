@@ -13,8 +13,8 @@ Never claim a capability works without evidence from the exact configured runtim
 3. No OpenAI API billing, other models, local models, Ollama, OMLX, model routers, browser-cookie reuse, reverse-engineered endpoints, unofficial proxies, or UI automation as an API.
 4. Existing model files, caches, projects, databases, and local data are protected. Never delete, move, convert, overwrite, prune, or reset them.
 5. The Mac was previously reported as an Apple M1 Air with 8 GB RAM and limited free disk. Recheck before installation; Docker daemon availability and current disk must not be assumed.
-6. Do not create, schedule, reschedule, cancel meetings, or send invitations. Founder delegates one already-existing meeting.
-7. Never auto-send follow-up emails or share meeting reports externally.
+6. Do not create, schedule, reschedule, cancel Calendar events, or send meeting invitations. Meeting attendance requires explicit founder delegation for one exact existing Calendar event occurrence.
+7. Outbound email/reply/forward and external report sharing remain disabled unless a separate explicit decision authorizes a precisely bounded action. Draft-only is the default.
 8. Never change, pause, reschedule, replace, or delete the separate automation named **Paragonel $1B Goal**.
 9. No client deployment until all mandatory release gates pass and the founder explicitly approves it.
 
@@ -23,7 +23,7 @@ If a requirement conflicts with these constraints, stop and document the conflic
 ## Identity, consent, and delegation
 - Identify as “Quantum-AI, AI Representative of Paragonel Technologies, authorized by Prabhat.”
 - Never claim to be Prabhat or a human.
-- Join only the specific meeting named by a clear, current founder delegation. No standing permission to attend all calendar events.
+- Monitor only the explicitly connected Google Calendar and mailboxes under ADR-0023. Monitoring/preparation is not attendance permission. Join only the exact event occurrence selected by a clear, current founder delegation; no blanket calendar attendance.
 - Resolve event, time zone, platform, attendees, and URL unambiguously; ask if ambiguous.
 - Disclose AI participation and recording/transcription status. Obtain required host/participant consent and platform permission. If consent is denied, withdrawn, or unclear, stop capture and active participation.
 - No hidden recording, screen capture, microphone access, or participant surveillance.
@@ -40,7 +40,7 @@ If a requirement conflicts with these constraints, stop and document the conflic
 ## Scope
 Supported meeting modes: client discovery, technical discovery, candidate interviews, investor/partner/vendor discussions, project status, customer escalations, and other approved business meetings. Candidate interviews must use job-related criteria; no protected/irrelevant personal questions and no final hiring decision.
 
-Out of scope: calendar-wide attendance, meeting creation/scheduling, automatic invitations, automatic external follow-up, deceptive impersonation, uncontrolled negotiation, general-purpose model serving.
+Out of scope: calendar-wide auto-attendance, meeting creation/scheduling/rescheduling/cancellation, automatic invitations, automatic external email sending pending a separate authorization decision, deceptive impersonation, uncontrolled negotiation, general-purpose model serving. Local read-only Calendar/Gmail/Hostinger monitoring and founder-selected per-event delegation are in scope under ADR-0023.
 
 ## Mandatory engineering protocol
 Before coding:
