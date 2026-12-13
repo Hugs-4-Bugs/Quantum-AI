@@ -68,7 +68,7 @@ Each indexed message shows source folder (Inbox/Sent), sender, recipients, subje
 
 ### 6. Attendance Queue
 - Founder may select either a confirmed Calendar event or an exact mail-only invitation from Inbox/Sent and choose one of two modes. A mail-only selection is an explicit founder confirmation of that particular invitation; it stays labelled as mail-only and does not create or modify a Calendar event.
-- A mail-only candidate is eligible for selection only when it has a full timezone-aware start and end and a canonical Google Meet URL. The verified Google account must appear as organizer or attendee in the invitation; otherwise the queue records `queued_blocked_access` and shows the access blocker. No automatic invitation is sent.
+- A mail-only candidate can be explicitly selected only when it has a full timezone-aware start and end and a canonical Google Meet URL. Selection records founder intent but always remains `queued_blocked_access`: e-mail headers and ICS organizer/attendee fields are untrusted and cannot prove Google Meet access. If the same iCalUID and exact occurrence are present in Google Calendar, use that Calendar entry instead; its organizer ownership or attendee `responseStatus=accepted` is the access evidence. Otherwise a separately verified supported meeting-space membership is required. No automatic invitation is sent.
 - Founder selects a specific Calendar event or explicitly confirms one exact unmatched mail invitation and chooses one of two modes:
   - **Join alongside me** (`WITH_FOUNDER`): Quantum-AI joins as an additional disclosed participant while the founder also attends.
   - **Attend on my behalf** (`ON_BEHALF`): Quantum-AI joins as the disclosed AI representative when the founder is absent.
@@ -95,7 +95,7 @@ Before the local service creates a Vexa bot:
 1. The founder's delegation is current and references either the exact Calendar occurrence or exact mail invitation and Meet URL.
 2. The source event remains current and has not been cancelled/rescheduled; for mail-only source, the registry's UID/sequence/time/link must still match the selected invitation.
 3. The Vexa browser is authenticated as exactly `mailtoprabhat72@gmail.com`; no guest fallback.
-4. The Google account is the Calendar organizer or an attendee with `responseStatus=accepted`, or an explicitly authorised meeting-space member. E-mail/ICS attendee data is not access proof. If not invited, display that fact; do not auto-invite or bypass host admission.
+4. The Google account is proven by the verified Calendar record to be organizer or an attendee with `responseStatus=accepted`, or by separately verified supported meeting-space membership. For a mail-only proposal, e-mail/ICS attendee data is not access proof and the intent stays `queued_blocked_access`; if an exact Calendar occurrence exists, use its Calendar queue entry. Do not auto-invite or bypass host admission.
 5. Vexa and local STT are healthy and zero-cost; recording/transcription egress is documented.
 6. AI identity and recording/transcription notice have been provided and required participant consent/platform permission are present.
 
@@ -119,10 +119,10 @@ Implemented on the PR #57 feature branch:
 - Local mailbox password and Google OAuth client configuration stored in macOS Keychain for scheduled runs.
 - Loopback dashboard with Overview, paginated/searchable Inbox and Sent, on-demand message viewer, Meeting Pipeline, Upcoming Schedule, Attendance Queue, Reports and System Health.
 - Mail-to-Calendar matching by exact iCalUID and exact start/end occurrence; ambiguous/time-mismatched and mail-only candidates remain visibly unconfirmed.
-- Per-event `WITH_FOUNDER` / `ON_BEHALF` delegation and revoke controls for Calendar events and complete mail-only invitations. Mail attendee emails are extracted from ICS; mail-only intents require the Google identity to be listed as organizer/attendee or remain `queued_blocked_access`. Source changes invalidate the intent. These controls only write local records; **they do not start a Vexa bot**.
+- Per-event `WITH_FOUNDER` / `ON_BEHALF` delegation and revoke controls for Calendar events and complete mail-only invitations. Mail attendee emails are extracted from ICS for context only; mail-only intents always remain `queued_blocked_access` because e-mail/ICS cannot prove Meet access. Exact iCalUID/time matches must be selected through Calendar, with organizer or accepted-attendee proof. Source changes/cancellations invalidate the intent. These controls only write local records; **they do not start a Vexa bot**.
 - macOS LaunchAgent installer for the hourly monitor and local dashboard.
 
-CI evidence: Foundation validation run #394 passed the complete deterministic suite (**275 tests**), JSON contracts and mandatory context-file checks. It includes the on-demand message viewer and UIDVALIDITY-bound read-only fetch.
+CI evidence: Foundation validation run #407 passed the complete deterministic suite (**279 tests**), JSON contracts and mandatory context-file checks. It includes mail-only source consistency/cancellation gates, the on-demand message viewer and UIDVALIDITY-bound read-only fetch.
 
 Not live-verified: Hostinger credentials/folder names, complete mailbox backfill, Google reauthorization and live Calendar sync, dashboard on the founder's Mac, LaunchAgent installation, or any live Meet session.
 
