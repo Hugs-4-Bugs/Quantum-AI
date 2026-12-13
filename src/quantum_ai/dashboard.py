@@ -443,46 +443,30 @@ class LocalDashboardServer:
                     return
                 if urlsplit(self.path).path == "/api/message":
                     from urllib.parse import parse_qs
+                    from .mail_intelligence import MailIntelligenceError
                     params = parse_qs(urlsplit(self.path).query, keep_blank_values=False)
                     try:
                         folder = params.get("folder", [""])[0]
                         uid = params.get("uid", [""])[0]
-                        result = outer.mail_monitor.fetch_message(
-                            mailbox=outer.mailbox, folder=folder, uid=uid,
-                        )
+                        if not folder or not uid:
+                            raise ValueError("folder and uid are required.")
+                        # fetch_message obtains UIDVALIDITY from the persisted mailbox
+                        # index and compares it to the live folder before BODY.PEEK.
+                        result = outer.mail_monitor.fetch_message(folder=folder, uid=uid)
                     except (ValueError, TypeError) as exc:
                         self.send_error(400, str(exc))
                         return
-                    except Exception as exc:
-                        response = json.dumps({"error": str(exc)[:300]}).encode("utf-8")
-                        self.send_response(404)
+                    except MailIntelligenceError as exc:
+                        response = json.dumps({"error": str(exc)}).encode("utf-8")
+                        self.send_response(422)
                         self.send_header("Content-Type", "application/json; charset=utf-8")
                         self.send_header("Cache-Control", "no-store")
                         self.send_header("X-Content-Type-Options", "nosniff")
                         self.end_headers()
                         self.wfile.write(response)
                         return
-                    response = json.dumps(result, ensure_ascii=False).encode("utf-8")
-                    self._headers("application/json; charset=utf-8")
-                    self.wfile.write(response)
-                    return
-                if urlsplit(self.path).path == "/api/message":
-                    from urllib.parse import parse_qs
-                    from .mail_intelligence import MailIntelligenceError
-                    params = parse_qs(urlsplit(self.path).query, keep_blank_values=False)
-                    try:
-                        folder_name = params.get("folder", [""])[0]
-                        uid = params.get("uid", [""])[0]
-                        if not folder_name or not uid:
-                            raise ValueError("folder and uid are required.")
-                        result = outer.mail_monitor.fetch_message(
-                            folder=folder_name, uid=uid,
-                        )
-                    except (ValueError, TypeError) as exc:
-                        self.send_error(400, str(exc))
-                        return
-                    except MailIntelligenceError as exc:
-                        response = json.dumps({"error": str(exc)}).encode("utf-8")
+                    except Exception:
+                        response = json.dumps({"error": "The selected message could not be fetched safely."}).encode("utf-8")
                         self.send_response(422)
                         self.send_header("Content-Type", "application/json; charset=utf-8")
                         self.send_header("Cache-Control", "no-store")
