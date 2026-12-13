@@ -113,7 +113,7 @@ class AttendanceIntentTests(unittest.TestCase):
         db.commit()
         db.close()
         intent = self.store.list()[0]
-        self.assertEqual(intent["status"], "calendar_changed")
+        self.assertEqual(intent["status"], "event_changed")
         self.assertIn("time or Meet link changed", intent["blocker"])
 
     def test_calendar_cancellation_invalidates_existing_attendance_intent(self):
@@ -124,7 +124,7 @@ class AttendanceIntentTests(unittest.TestCase):
         db.close()
         intent = self.store.list()[0]
         self.assertEqual(intent["status"], "calendar_changed")
-        self.assertIn("no longer confirmed", intent["blocker"])
+        self.assertIn("no longer current", intent["blocker"])
 
 
 
