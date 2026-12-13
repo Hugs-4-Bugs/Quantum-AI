@@ -122,7 +122,7 @@ Implemented on the PR #57 feature branch:
 - Per-event `WITH_FOUNDER` / `ON_BEHALF` delegation and revoke controls for Calendar events and complete mail-only invitations. Mail attendee emails are extracted from ICS for context only; mail-only intents always remain `queued_blocked_access` because e-mail/ICS cannot prove Meet access. Exact iCalUID/time matches must be selected through Calendar, with organizer or accepted-attendee proof. Source changes/cancellations invalidate the intent. These controls only write local records; **they do not start a Vexa bot**.
 - macOS LaunchAgent installer for the hourly monitor and local dashboard.
 
-CI evidence: Foundation validation run #407 passed the complete deterministic suite (**279 tests**), JSON contracts and mandatory context-file checks. It includes mail-only source consistency/cancellation gates, the on-demand message viewer and UIDVALIDITY-bound read-only fetch.
+CI evidence on the current branch: Foundation validation run #411 passed dependency installation, JSON contracts, **279 deterministic tests** and mandatory context-file checks. Vexa overlay workflow run #148 passed guarded patch validation, join-module tests, TypeScript build and thin Dockerfile validation. These are CI checks only; live Mac and authenticated Meet acceptance remain unverified.
 
 Not live-verified: Hostinger credentials/folder names, complete mailbox backfill, Google reauthorization and live Calendar sync, dashboard on the founder's Mac, LaunchAgent installation, or any live Meet session.
 
