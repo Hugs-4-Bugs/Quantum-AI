@@ -1,6 +1,6 @@
 # Vexa self-hosted deployment for Quantum-AI
 
-## Current decision: authenticated Compose only — implementation in PR #62
+## Current decision: authenticated Compose only — code merged; live acceptance pending
 
 Quantum-AI requires the Google browser profile to join as the founder-approved account. The pinned upstream Vexa v0.12.28 documentation states that authenticated-bot provisioning is supported on the Compose deployment surface and is not available on Lite.
 
@@ -51,7 +51,7 @@ The old scripts/start-vexa-self-hosted.sh entrypoint now delegates to this safe 
 
 ## Authenticated storage and login configuration
 
-Do not start the full Compose stack until PR #62 CI is green, the separate .env is configured, and the storage-only preflight is ready. The required configuration is:
+PR #62 is merged and both post-merge CI workflows passed on merge commit `8b47f76f3a8cb364c0f5b29126ac143b83e048e6`. Do not start the full Compose stack until the separate .env is configured and the storage-only preflight is ready. The required configuration is:
 - BOT_AUTHENTICATED=true.
 - A dedicated BOT_USERDATA_S3_PATH for the single founder-approved identity.
 - BOT_S3_ENDPOINT reachable from Vexa containers (upstream Compose internal endpoint is http://storage:9000).
@@ -66,7 +66,7 @@ Before opening the provisioning browser, run the read-only storage gate:
 
     quantum-ai vexa compose-storage-preflight --vexa-dir "$HOME/.local/share/quantum-ai/vexa-compose-v0.12.28"
 
-The same-context Google identity provisioner is now implemented in the feature branch. After the storage gate passes, the human-controlled command is:
+The same-context Google identity provisioner is implemented in `main` through PR #62. After the storage gate passes, the human-controlled command is:
 
     python3 scripts/provision-vexa-authenticated-profile.py --vexa-dir "$HOME/.local/share/quantum-ai/vexa-compose-v0.12.28"
 
