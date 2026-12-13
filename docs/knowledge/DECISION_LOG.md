@@ -46,3 +46,6 @@
 
 
 | 2026-12-13 | PR #57 access-proof hardening | IMPLEMENTED / FOUNDATION CI-PASSED (#404, 278 tests) | Google Calendar organizer or accepted-attendee response is required for the platform-access preflight. E-mail/ICS attendee and organizer fields are untrusted context and cannot prove Google Meet admission. Same-iCalUID exact matches route to Calendar; same-iCalUID/different-time and ambiguous candidates are blocked. | Mail-only selection stores only a local intent and stays `queued_blocked_access`; no auto-invite, host bypass, Vexa start or participant-facing speech. Authenticated join remains blocked by ADR-0025. |
+
+
+| 2026-12-13 | PR #57 access-preflight policy | IMPLEMENTED / FOUNDATION CI-PASSED (#407, 279 tests) | Calendar organizer or attendee with `responseStatus=accepted` is required. E-mail/ICS attendee and organizer metadata cannot prove Meet access. Exact iCalUID + occurrence-time matches use the Calendar queue; same-UID/time mismatches and ambiguity are blocked. | Mail-only selections remain `queued_blocked_access`; no auto-invite, host bypass, Vexa start or speech. Authenticated join remains disabled under ADR-0025. |
