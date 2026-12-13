@@ -316,6 +316,42 @@ def main() -> int:
         except (MailIntelligenceError, ValueError) as exc:
             print(f"Mail operation failed: {exc}", file=sys.stderr); return 2
         return 0
+    if args.command == "monitor" and args.monitor_command == "once":
+        from .mailbox_monitor import HostingerMailboxMonitor
+        from .mail_intelligence import MailIntelligenceError
+        try:
+            mail_result = HostingerMailboxMonitor().scan_once()
+        except Exception as exc:
+            print(f"Hostinger mailbox scan failed ({type(exc).__name__}).", file=sys.stderr); return 2
+        print("Hostinger scan: {} folder(s), {} new message(s), {} meeting candidate(s), backlog={}.".format(
+            mail_result.folders_scanned, mail_result.messages_scanned,
+            mail_result.meeting_candidates, "yes" if mail_result.backlog else "no"))
+        try:
+            from .google_oauth import GoogleTokenProvider
+            from .google_calendar import GoogleCalendarSync
+            provider = GoogleTokenProvider.from_vault()
+            identity = provider.verify_identity()
+            calendar_result = GoogleCalendarSync(provider.access_token).sync()
+        except Exception as exc:
+            print(f"Google Calendar sync failed ({type(exc).__name__}); Hostinger scan was saved.", file=sys.stderr)
+            return 2
+        print("Google account verified: {}".format(identity["email"]))
+        print("Calendar sync: {} event(s); {} active; {} cancelled; {}.".format(
+            calendar_result.events_seen, calendar_result.active_events,
+            calendar_result.cancelled_events,
+            "full sync" if calendar_result.full_sync else "incremental sync"))
+        print("Discovery only. No invitations were sent and no meeting was joined.")
+        return 0
+    if args.command == "dashboard":
+        from .dashboard import LocalDashboardServer
+        try:
+            LocalDashboardServer(port=args.port).serve_forever()
+        except KeyboardInterrupt:
+            print("\\nQuantum-AI dashboard stopped.")
+            return 0
+        except Exception as exc:
+            print(f"Dashboard failed ({type(exc).__name__}).", file=sys.stderr); return 2
+        return 0
     if args.command == "meetings":
         from .meeting_invitations import MeetingRegistry, MeetingInvitationError
         from .meeting_scheduler import MeetingEmailScheduler
