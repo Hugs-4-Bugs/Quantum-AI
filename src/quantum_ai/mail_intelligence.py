@@ -430,6 +430,58 @@ class HostingerReadOnlyMailbox:
                 except Exception:
                     pass
 
+    def fetch_uid(
+        self, mailbox: str, username: str, password: str, *, folder: MailboxFolder,
+        uid: str, expected_uidvalidity: str,
+    ) -> MailMessage:
+        if not mailbox or len(mailbox) > 254 or "@" not in mailbox:
+            raise ValueError("A valid mailbox address is required.")
+        if not username or not password:
+            raise MailIntelligenceError("IMAP username/password are not configured.")
+        if folder.role not in {"inbox", "sent"}:
+            raise ValueError("Only discovered Inbox and Sent folders may be read.")
+        if not isinstance(uid, str) or not uid.isdigit() or len(uid) > 20 or int(uid) <= 0:
+            raise ValueError("A valid numeric IMAP UID is required.")
+        if not isinstance(expected_uidvalidity, str) or not expected_uidvalidity.isdigit():
+            raise ValueError("A valid stored UIDVALIDITY value is required.")
+        client = None
+        try:
+            client = self._connect(username, password)
+            status, _ = client.select(self._quoted_mailbox(folder.name), readonly=True)
+            if status != "OK":
+                raise MailIntelligenceError("Could not open the selected folder in read-only mode.")
+            actual_uidvalidity = self._response_text(client, "UIDVALIDITY")
+            if actual_uidvalidity != expected_uidvalidity:
+                raise MailIntelligenceError("Folder UIDVALIDITY changed; this indexed message reference is stale.")
+            status, size_rows = client.uid("FETCH", uid.encode("ascii"), "(RFC822.SIZE)")
+            if status != "OK":
+                raise MailIntelligenceError("The indexed message is no longer available in this folder.")
+            size = _imap_rfc822_size(size_rows)
+            if size is None:
+                raise MailIntelligenceError("The server did not provide a verifiable message size.")
+            if size > MAX_MESSAGE_BYTES:
+                raise MailIntelligenceError("The message exceeds the configured safe viewing size.")
+            status, rows = client.uid("FETCH", uid.encode("ascii"), "(BODY.PEEK[])")
+            if status != "OK":
+                raise MailIntelligenceError("The message body could not be read in read-only mode.")
+            raw = next((row[1] for row in rows
+                        if isinstance(row, tuple) and isinstance(row[1], bytes)), None)
+            if raw is None:
+                raise MailIntelligenceError("The message body was unavailable.")
+            if len(raw) > MAX_MESSAGE_BYTES:
+                raise MailIntelligenceError("The message exceeds the configured safe viewing size.")
+            return _message_from_bytes(uid, raw, folder=folder.name)
+        except MailIntelligenceError:
+            raise
+        except (imaplib.IMAP4.error, OSError, TimeoutError, ssl.SSLError):
+            raise MailIntelligenceError("Read-only mailbox connection failed; verify IMAP settings and credentials.") from None
+        finally:
+            if client is not None:
+                try:
+                    client.logout()
+                except Exception:
+                    pass
+
     def fetch_recent(
         self, mailbox: str, username: str, password: str, *,
         since: str, limit: int = 25, folder: str = "INBOX",
