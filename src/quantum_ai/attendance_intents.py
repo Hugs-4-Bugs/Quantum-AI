@@ -304,31 +304,39 @@ class AttendanceIntentStore:
         result = []
         for row in rows:
             item = dict(row)
-            if item["status"] == "queued_blocked_preflight":
+            if item["status"] in {"queued_blocked_preflight", "queued_blocked_access"}:
                 try:
                     expiry = self._aware(item["expires_at"], "delegation expiry")
                     if expiry < now:
                         item["status"] = "expired"
                         item["blocker"] = "The event attendance window has expired."
                     else:
-                        event = self._calendar_event(item["event_id"], item["calendar_id"])
+                        event = self._intent_event(item["event_id"], item["calendar_id"])
                         if event["status"] != "confirmed":
-                            item["status"] = "calendar_changed"
-                            item["blocker"] = "The Calendar event is no longer confirmed; delegate it again after review."
+                            item["status"] = "event_changed"
+                            item["blocker"] = "The source event is no longer current; review it before delegating again."
                         else:
-                            starts = self._aware(event["starts_at"], "Calendar start time") if event["starts_at"] else None
-                            ends = self._aware(event["ends_at"], "Calendar end time") if event["ends_at"] else None
-                            link = event["meet_url"]
+                            starts = self._aware(event["starts_at"], "event start") if event.get("starts_at") else None
+                            ends = self._aware(event["ends_at"], "event end") if event.get("ends_at") else None
                             try:
-                                canonical_link = "https://meet.google.com/" + parse_google_meet_url(link).native_meeting_id
-                            except (VexaError, TypeError):
+                                canonical_link = self._canonical_meet_url(event.get("meet_url"))
+                            except AttendanceIntentError:
                                 canonical_link = None
                             if (starts is None or ends is None or starts.isoformat() != item["starts_at"]
                                     or ends.isoformat() != item["ends_at"] or canonical_link != item["meet_url"]):
-                                item["status"] = "calendar_changed"
+                                item["status"] = "event_changed"
                                 item["blocker"] = "The event time or Meet link changed; revoke and issue a fresh delegation."
+                            elif not self._account_is_invited(event):
+                                item["status"] = "queued_blocked_access"
+                                item["blocker"] = (
+                                    f"{GOOGLE_JOIN_EMAIL} is not listed as organizer or attendee. "
+                                    "Authorized meeting-space membership is not currently verified."
+                                )
+                            else:
+                                item["status"] = "queued_blocked_preflight"
+                                item["blocker"] = _BLOCKED_REASON
                 except AttendanceIntentError:
-                    item["status"] = "calendar_unavailable"
-                    item["blocker"] = "Calendar event could not be revalidated. Joining is blocked."
+                    item["status"] = "event_unavailable"
+                    item["blocker"] = "The source event could not be revalidated. Joining is blocked."
             result.append(item)
         return result
