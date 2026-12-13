@@ -36,6 +36,7 @@ jobs:
             scripts/clean-vexa-browser-dependencies.py
           bash -n scripts/prepare-vexa-authenticated-compose.sh
           bash -n scripts/start-vexa-self-hosted.sh
+          bash -n scripts/manage-vexa-whisper-network.sh
 
       - name: Checkout pinned upstream Vexa
         uses: actions/checkout@v4
