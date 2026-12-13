@@ -347,7 +347,7 @@ class HostingerReadOnlyMailbox:
 
     def fetch_after_uid(
         self, mailbox: str, username: str, password: str, *, folder: MailboxFolder,
-        after_uid: int = 0, limit: int = 100,
+        after_uid: int = 0, limit: int = 100, expected_uidvalidity: str | None = None,
     ) -> FolderScanBatch:
         if not mailbox or len(mailbox) > 254 or "@" not in mailbox:
             raise ValueError("A valid mailbox address is required.")
@@ -373,6 +373,8 @@ class HostingerReadOnlyMailbox:
                 raise MailIntelligenceError(
                     "IMAP server omitted UIDVALIDITY; safe incremental scanning is unavailable."
                 )
+            if expected_uidvalidity and expected_uidvalidity != uidvalidity:
+                after_uid = 0
             status, data = client.uid("SEARCH", None, "UID", f"{after_uid + 1}:*")
             if status != "OK":
                 raise MailIntelligenceError("Could not search new messages in the discovered folder.")
