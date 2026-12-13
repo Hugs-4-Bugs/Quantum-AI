@@ -1,6 +1,6 @@
 # Project Status & Capability Ledger
 
-Last updated: 2026-12-13 (PR #57 Foundation validation  #392; 275 tests)
+Last updated: 2026-12-13 (PR #57 Foundation validation #404; 278 tests)
 
 Overall status: read-only Calendar + Hostinger Inbox/Sent monitoring, on-demand mailbox viewer, local dashboard and per-event Calendar/mail attendance-intent queue are implemented on a draft PR; authenticated Vexa join remains BLOCKED; NOT client-ready.
 
@@ -214,7 +214,7 @@ fallback will be used.
 - Mail index + viewer: IMPLEMENTED / CI-TESTED. Sender, recipients, subject, date, attachment metadata and source UID/folder persist; body and extracted attachment text are fetched on demand in memory, not stored in the index.
 - Google Calendar: IMPLEMENTED / CI-TESTED. Stores Calendar iCalUID; old SQLite databases receive a non-destructive column migration.
 - E-mail to Calendar reconciliation: IMPLEMENTED / CI-TESTED. Match only on iCalUID and exact start/end occurrence instants; otherwise mark mail-only, ambiguous or time mismatch. Do not merge by subject/client name.
-- Dashboard: IMPLEMENTED / CI-TESTED in run #392. Loopback-only, Overview, searchable/paginated Inbox and Sent, on-demand read-only message/attachment viewer, Meeting Pipeline, future Calendar schedule, Calendar/mail attendance queue, reports placeholder and system health.
+- Dashboard: IMPLEMENTED / CI-TESTED in Foundation run #404. Loopback-only, Overview, searchable/paginated Inbox and Sent, on-demand read-only message/attachment viewer, Meeting Pipeline, future Calendar schedule, Calendar/mail attendance queue, reports placeholder and system health.
 - Attendance Queue: IMPLEMENTED / CI-TESTED AS LOCAL INTENT STORAGE ONLY. Supports WITH_FOUNDER / ON_BEHALF for Calendar events and complete mail-only invitations; extracts ICS attendee emails; blocks missing Google identity access; rejects missing Meet link/time, overlapping events, and flags changed/cancelled/rescheduled events. It does NOT launch Vexa.
 - macOS LaunchAgent installer: IMPLEMENTED / CI-TESTED AT SOURCE LEVEL; NOT INSTALLED / NOT LIVE-VERIFIED on the founder's Mac.
 - Latest Foundation validation: run #394 **PASSED** — installation, **275 deterministic tests**, JSON-contract checks and mandatory context-file validation. The run includes source-folder/attendee provenance, mail-only explicit delegation tests, on-demand IMAP fetch safety and dashboard action-wiring regression guards.
@@ -242,3 +242,15 @@ Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the P
 - The tested dashboard controls include explicit mail-only selection and revocation routes; the on-demand viewer reuses the indexed folder/UID and the monitor validates stored UIDVALIDITY before reading with BODY.PEEK.
 - PR #57 remains OPEN / DRAFT / UNMERGED. No local Mac credential entry, Hostinger scan, Calendar reauthorization, LaunchAgent install, Vexa rebuild, bot start, meeting creation, invitation send or deployment occurred.
 - Authenticated Vexa joining remains BLOCKED under ADR-0025; no guest fallback or participant-facing speech is enabled.
+
+
+## PR #57 latest access-control hardening — 2026-12-13
+
+- Latest branch HEAD: `bd36d8944c32b43080024635c9dd5afe7be2d218`.
+- Foundation validation run #404: **PASSED** — package/dependency install, JSON contracts, **278 deterministic tests**, mandatory context-file checks.
+- Google Calendar access check now treats organizer ownership as sufficient; an attendee is sufficient only when Google Calendar `responseStatus=accepted`. `needsAction`, `tentative`, `declined`, missing response status and bare attendee e-mail strings do not pass.
+- E-mail/ICS is untrusted meeting context and never proves Meet access. Selecting a mail-only invitation records an intent as `queued_blocked_access`; it cannot enable a join on its own.
+- A mail invitation with an iCalUID already present in Calendar must use the Calendar queue when the exact start/end match. A same-UID/different-time or ambiguous Calendar occurrence is blocked from mail-only selection.
+- Attendance Queue remains local intent storage only. It does not launch Vexa. Authenticated Vexa join, profile/storage repair, stable browser/OAuth identity binding, lobby host controls and actual Mac live acceptance remain BLOCKED / NOT VERIFIED.
+- Separate Vexa guest-entry overlay workflow is CI-passed but is not authenticated-join proof.
+- PR #57 remains OPEN / DRAFT / UNMERGED. No Mac credentials, local Docker containers, mailbox, calendar, invitations, meetings or deployments were changed.
