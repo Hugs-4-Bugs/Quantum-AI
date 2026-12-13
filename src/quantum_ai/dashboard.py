@@ -74,6 +74,10 @@ def build_dashboard_snapshot(*, mailbox="contact@prabhat.online",
     calendar = _calendar_snapshot(Path(calendar_db_path or _default_calendar_db()))
     meetings = [{
         "event_key": item.event_key,
+        "calendar_uid": item.calendar_uid,
+        "sequence": item.sequence,
+        "mailbox": item.mailbox,
+        "source_uid": item.source_uid,
         "meeting_id": item.meeting_id,
         "meeting_url": item.meeting_url,
         "starts_at": item.starts_at,
