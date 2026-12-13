@@ -183,7 +183,7 @@ def apply(root: Path, module_source: Path, test_source: Path) -> None:
         "        receipt.email_verified === true && String(receipt.email || '').toLowerCase() === expectedEmail &&\n"
         "        receipt.sub === expectedIdentity.sub && typeof receipt.profile_generation === 'string' && !!receipt.profile_generation;\n"
         "      const bodyText = await page.locator('body').innerText({ timeout: 5000 });\n"
-        "      const visibleEmails = Array.from(new Set((bodyText.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\\\.[A-Z]{2,}/gi) || []).map((value) => value.toLowerCase())));\n"
+        "      const visibleEmails = Array.from(new Set((bodyText.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi) || []).map((value) => value.toLowerCase())));\n"
         "      identityOk = identityOk && visibleEmails.length === 1 && visibleEmails[0] === expectedEmail;\n"
         "    } catch { identityOk = false; }\n"
         "  }\n\n"
