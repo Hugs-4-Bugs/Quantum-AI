@@ -123,5 +123,23 @@ class MailboxMonitorTests(unittest.TestCase):
 
 
 
+    def test_mailbox_failure_is_visible_without_persisting_exception_text(self):
+        class BrokenMailbox(FakeMailbox):
+            def list_relevant_folders(self, mailbox, username, password):
+                raise RuntimeError("sensitive-server-detail")
+        with tempfile.TemporaryDirectory() as tmp:
+            monitor = HostingerMailboxMonitor(
+                mailbox_client=BrokenMailbox(), meeting_registry=FakeRegistry(),
+                database_path=Path(tmp) / "monitor.sqlite3",
+            )
+            with self.assertRaisesRegex(RuntimeError, "sensitive-server-detail"):
+                monitor.scan_once(mailbox="contact@prabhat.online", username="u", password="p")
+            snapshot = monitor.dashboard_snapshot()
+            self.assertEqual(snapshot["state"]["status"], "failed")
+            self.assertEqual(snapshot["state"]["error_code"], "RuntimeError")
+            self.assertNotIn("sensitive-server-detail", str(snapshot))
+
+
+
 if __name__ == "__main__":
     unittest.main()
