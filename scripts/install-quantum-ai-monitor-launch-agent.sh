@@ -9,16 +9,23 @@ fi
 
 LAUNCH_AGENTS="$HOME/Library/LaunchAgents"
 LOG_DIR="$HOME/Library/Logs/Quantum-AI"
-PLIST_PATH="$LAUNCH_AGENTS/com.paragonel.quantum-ai.monitor.plist"
+MONITOR_PLIST="$LAUNCH_AGENTS/com.paragonel.quantum-ai.monitor.plist"
+DASHBOARD_PLIST="$LAUNCH_AGENTS/com.paragonel.quantum-ai.dashboard.plist"
 mkdir -p "$LAUNCH_AGENTS" "$LOG_DIR"
 
-python3 - "$QUANTUM_AI_BIN" "$PLIST_PATH" "$LOG_DIR" <<'PY'
+if [ -e "$MONITOR_PLIST" ] || [ -e "$DASHBOARD_PLIST" ]; then
+  echo "A Quantum-AI LaunchAgent plist already exists. Refusing to overwrite it." >&2
+  echo "Review the existing files in $LAUNCH_AGENTS and back them up before changing them." >&2
+  exit 2
+fi
+
+python3 - "$QUANTUM_AI_BIN" "$MONITOR_PLIST" "$DASHBOARD_PLIST" "$LOG_DIR" <<'PY'
 import plistlib
 import sys
 from pathlib import Path
 
-binary, plist_path, log_dir = sys.argv[1:]
-payload = {
+binary, monitor_path, dashboard_path, log_dir = sys.argv[1:]
+monitor = {
     "Label": "com.paragonel.quantum-ai.monitor",
     "ProgramArguments": [binary, "monitor", "once"],
     "RunAtLoad": True,
@@ -27,17 +34,29 @@ payload = {
     "StandardOutPath": str(Path(log_dir) / "monitor.out.log"),
     "StandardErrorPath": str(Path(log_dir) / "monitor.err.log"),
 }
-with open(plist_path, "wb") as stream:
-    plistlib.dump(payload, stream, sort_keys=True)
-Path(plist_path).chmod(0o600)
+dashboard = {
+    "Label": "com.paragonel.quantum-ai.dashboard",
+    "ProgramArguments": [binary, "dashboard", "--port", "8765"],
+    "RunAtLoad": True,
+    "ProcessType": "Background",
+    "StandardOutPath": str(Path(log_dir) / "dashboard.out.log"),
+    "StandardErrorPath": str(Path(log_dir) / "dashboard.err.log"),
+}
+for path, payload in ((monitor_path, monitor), (dashboard_path, dashboard)):
+    with open(path, "xb") as stream:
+        plistlib.dump(payload, stream, sort_keys=True)
+    Path(path).chmod(0o600)
 PY
 
 DOMAIN="gui/$(id -u)"
-launchctl bootout "$DOMAIN" "$PLIST_PATH" >/dev/null 2>&1 || true
-launchctl bootstrap "$DOMAIN" "$PLIST_PATH"
+launchctl bootstrap "$DOMAIN" "$MONITOR_PLIST"
+launchctl bootstrap "$DOMAIN" "$DASHBOARD_PLIST"
 launchctl kickstart -k "$DOMAIN/com.paragonel.quantum-ai.monitor"
+launchctl kickstart -k "$DOMAIN/com.paragonel.quantum-ai.dashboard"
 
-echo "Installed hourly Quantum-AI mailbox/Calendar monitor."
-echo "LaunchAgent: $PLIST_PATH"
+echo "Installed Quantum-AI local services."
+echo "Mailbox/Calendar monitor: once at login and every 60 minutes while the Mac is awake."
+echo "Dashboard: http://127.0.0.1:8765 (loopback only)."
+echo "LaunchAgents: $MONITOR_PLIST and $DASHBOARD_PLIST"
 echo "Logs: $LOG_DIR"
-echo "The job scans Hostinger Inbox/Sent and syncs Google Calendar; it never sends mail or joins meetings."
+echo "No email or invitation is sent and no meeting is joined by these services."
