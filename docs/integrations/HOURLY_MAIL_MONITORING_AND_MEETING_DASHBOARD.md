@@ -114,3 +114,15 @@ A macOS LaunchAgent should run one monitor/sync command at login and every 60 mi
 - The PR #57 branch contains the first read-only Calendar sync and exact Google identity binding.
 - Read-only Hostinger folder discovery/Inbox-Sent incremental scanning and a metadata-only local mailbox monitor are being added on the same feature branch.
 - The dashboard server, LaunchAgent installer, calendar/mail correlation UI, attendance-mode controls, authenticated Vexa profile provisioning and live Mac acceptance remain separate implementation gates.
+
+
+## Authenticated Vexa join remains blocked
+
+The exact Vexa v0.12.28 implementation supports an authenticated bot only when a
+browser profile has been provisioned and the configured S3 userdata storage can
+restore it for each bot run. The currently deployed local storage sidecar has a
+known credential/version mismatch from the founder's earlier test log. The
+browser code also includes stealth/fingerprint-spoofing behavior. ADR-0025
+requires those behaviors to be removed, the profile store to be repaired without
+deleting data, and the browser identity to be tied to the approved Google
+identity before any auto-join can be activated.
