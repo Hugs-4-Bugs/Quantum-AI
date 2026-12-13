@@ -105,6 +105,59 @@ def _compose_env_map(service: dict) -> dict[str, str]:
 
 
 
+
+def verify_compose_storage_ready(vexa_dir: str | Path, runner=subprocess.run) -> dict[str, str]:
+    """Read-only pre-provisioning check: storage is running and storage-init prefix proof passed."""
+    root = Path(vexa_dir).expanduser().resolve()
+    compose_dir = root / "deploy" / "compose"
+    compose_file = compose_dir / "docker-compose.yml"
+    if not (root / ".git").exists() or not compose_file.is_file():
+        raise VexaComposePreflightError("This is not the supported Vexa Compose checkout; Vexa Lite is not supported.")
+    try:
+        tag = subprocess.run(
+            ["git", "-C", str(root), "describe", "--tags", "--exact-match", "HEAD"],
+            text=True, capture_output=True, check=False, timeout=10,
+        )
+    except (FileNotFoundError, subprocess.TimeoutExpired):
+        raise VexaComposePreflightError("Could not verify the pinned Vexa source revision.") from None
+    if tag.returncode != 0 or tag.stdout.strip() != "v0.12.28":
+        raise VexaComposePreflightError("Vexa source must be pinned exactly to v0.12.28.")
+    values = parse_env_file(compose_dir / ".env")
+    prefix, endpoint = validate_authenticated_env(values)
+    rendered = _run(["docker", "compose", "config", "--format", "json"], compose_dir, runner)
+    try:
+        config = json.loads(rendered)
+    except json.JSONDecodeError:
+        raise VexaComposePreflightError("Docker Compose returned invalid rendered configuration.") from None
+    services = config.get("services", {})
+    if "storage" not in services or "storage-init" not in services:
+        raise VexaComposePreflightError("Compose storage and storage-init services are required.")
+    init_env = _compose_env_map(services["storage-init"])
+    for key in ("BOT_S3_ENDPOINT", "BOT_S3_BUCKET", "BOT_S3_ACCESS_KEY", "BOT_S3_SECRET_KEY", "BOT_USERDATA_S3_PATH"):
+        if not init_env.get(key):
+            raise VexaComposePreflightError("Rendered storage-init config is missing a required scoped credential setting.")
+    ps = _run(["docker", "compose", "ps", "--all", "--format", "json"], compose_dir, runner)
+    try:
+        decoded = json.loads(ps)
+        rows = decoded if isinstance(decoded, list) else [decoded]
+    except json.JSONDecodeError:
+        rows = []
+        for line in ps.splitlines():
+            if not line.strip():
+                continue
+            try:
+                rows.append(json.loads(line))
+            except json.JSONDecodeError:
+                raise VexaComposePreflightError("Docker Compose returned invalid service status data.") from None
+    by_service = {row.get("Service"): row for row in rows if row.get("Service")}
+    storage = by_service.get("storage")
+    init = by_service.get("storage-init")
+    if not storage or str(storage.get("State", "")).lower() != "running":
+        raise VexaComposePreflightError("Compose storage service is not running.")
+    if not init or int(init.get("ExitCode", -1)) != 0:
+        raise VexaComposePreflightError("storage-init has not completed successfully; prefix isolation is not proven.")
+    return {"revision": "v0.12.28", "userdata_prefix": prefix, "storage_endpoint": endpoint, "storage_init": "PASS"}
+
 def verify_s3_identity_receipt(vexa_dir: str | Path, runner=subprocess.run):
     """Fetch the identity receipt from the scoped userdata prefix and verify its Keychain signature."""
     from .vexa_identity import VexaIdentityError, verify_identity_receipt
