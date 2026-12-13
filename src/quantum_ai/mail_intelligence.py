@@ -376,6 +376,7 @@ class HostingerReadOnlyMailbox:
                 )
             if expected_uidvalidity and expected_uidvalidity != uidvalidity:
                 after_uid = 0
+                last_uid = 0
             status, data = client.uid("SEARCH", None, "UID", f"{after_uid + 1}:*")
             if status != "OK":
                 raise MailIntelligenceError("Could not search new messages in the discovered folder.")
@@ -411,6 +412,7 @@ class HostingerReadOnlyMailbox:
                     last_uid = uid_value
                 else:
                     break
+            has_more = has_more or bool(uids and last_uid < uids[-1])
             return FolderScanBatch(
                 folder.name, folder.role, uidvalidity, tuple(messages), last_uid,
                 has_more, skipped_oversize, skipped_size_unavailable,
