@@ -281,3 +281,13 @@ Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the P
 - Vexa overlay workflow #148: **PASSED** — pinned v0.12.28 overlay patch is repeatable; join-module tests, TypeScript build and thin-overlay Dockerfile validation pass. This does not verify authenticated profile restoration or a live Google Meet.
 - Access boundary: Calendar organizer or attendee with `responseStatus=accepted` only. E-mail/ICS fields never prove Meet access; mail-only intents stay `queued_blocked_access`. Exact UID/time matches use Calendar; same-UID time conflicts and ambiguity are blocked.
 - PR #57 remains OPEN / DRAFT / UNMERGED. No local Mac credentials, containers, Hostinger scan, Google reauthorization, LaunchAgent installation, Vexa profile, bot, meeting or invitation were changed.
+
+
+## PR #57 final current-head verification — 2026-12-13
+
+- Current head at verification: `7d59ce1110ef52d266a811e770628e5da6865457`.
+- Foundation workflow run #411: **PASSED** — dependency installation, JSON contract validation, **279 deterministic tests**, mandatory context-file validation.
+- Vexa overlay workflow run #148: **PASSED** — guarded patch validation, exact Vexa v0.12.28 checkout, idempotent overlay application, join-module tests, TypeScript build and thin Dockerfile validation. This validates the overlay build only; it does not establish authenticated Google profile persistence or a live Meet join.
+- PR #57 remains OPEN / DRAFT / UNMERGED. The branch includes the Inbox/Sent monitor, Google Calendar incremental sync, dashboard, on-demand read-only message viewer, event reconciliation, explicit local attendance intents, and documented blockers.
+- No founder Mac credentials were entered; no Hostinger/Google live sync, LaunchAgent installation, Vexa Docker rebuild, authenticated browser provisioning, bot start, meeting creation, invitations, merge or deployment occurred.
+- Authenticated Vexa join is still blocked by the local S3/VersityGW compatibility issue, the Vexa stealth/fingerprint-spoofing code that must be removed, missing supported proof tying browser identity to the selected Google account, and unverified live host/lobby/consent operation.
