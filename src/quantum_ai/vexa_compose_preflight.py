@@ -146,14 +146,18 @@ def verify_authenticated_compose(vexa_dir: str | Path, runner=subprocess.run) ->
 
     ps = _run(["docker", "compose", "ps", "--all", "--format", "json"], compose_dir, runner)
     rows = []
-    for line in ps.splitlines():
-        line = line.strip()
-        if not line:
-            continue
-        try:
-            rows.append(json.loads(line))
-        except json.JSONDecodeError:
-            raise VexaComposePreflightError("Docker Compose returned invalid service status data.") from None
+    try:
+        decoded = json.loads(ps)
+        rows = decoded if isinstance(decoded, list) else [decoded]
+    except json.JSONDecodeError:
+        for line in ps.splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                rows.append(json.loads(line))
+            except json.JSONDecodeError:
+                raise VexaComposePreflightError("Docker Compose returned invalid service status data.") from None
     by_service = {row.get("Service"): row for row in rows if row.get("Service")}
     init = by_service.get("storage-init")
     if not init or int(init.get("ExitCode", -1)) != 0:
