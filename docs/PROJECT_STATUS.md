@@ -1,6 +1,6 @@
 # Project Status & Capability Ledger
 
-Last updated: 2026-12-13 (PR #57 Foundation validation #390; 275 tests)
+Last updated: 2026-12-13 (PR #57 Foundation validation  #392; 275 tests)
 
 Overall status: read-only Calendar + Hostinger Inbox/Sent monitoring, on-demand mailbox viewer, local dashboard and per-event Calendar/mail attendance-intent queue are implemented on a draft PR; authenticated Vexa join remains BLOCKED; NOT client-ready.
 
@@ -29,7 +29,7 @@ Overall status: read-only Calendar + Hostinger Inbox/Sent monitoring, on-demand 
 | Evidence-backed founder report draft | IMPLEMENTED / UNIT-TESTED | Transcript preserved with evidence refs; no unsupported semantic extraction |
 | DOCX/PDF report export | IMPLEMENTED / UNIT-TESTED | Founder-only, private atomic export; automatic sending disabled |
 | Hostinger Inbox/Sent monitor and mail intelligence | IMPLEMENTED / CI-TESTED; LIVE CONFIG REQUIRED | Read-only IMAPS Inbox + server-identified Sent, bounded first backfill and hourly UID/UIDVALIDITY cursor, retry-safe fetch, metadata-only index, paginated search, on-demand read-only message/PDF/DOCX/ICS extraction; live mailbox credentials, folder discovery and full backfill remain unverified |
-| Local hourly monitor and operations dashboard | IMPLEMENTED / CI-TESTED (RUN #390); MAC INSTALL PENDING | Loopback dashboard, Inbox/Sent pagination/search, on-demand BODY.PEEK message/attachment viewer bound to indexed UIDVALIDITY, Calendar agenda, exact email/Calendar reconciliation, explicit Calendar/mail attendance-intent queue, failure/backlog health; LaunchAgent installer exists but has not been installed on the Mac |
+| Local hourly monitor and operations dashboard | IMPLEMENTED / CI-TESTED (RUN  #392); MAC INSTALL PENDING | Loopback dashboard, Inbox/Sent pagination/search, on-demand BODY.PEEK message/attachment viewer bound to indexed UIDVALIDITY, Calendar agenda, exact email/Calendar reconciliation, explicit Calendar/mail attendance-intent queue, failure/backlog health; LaunchAgent installer exists but has not been installed on the Mac |
 | Append-only audit persistence | IMPLEMENTED / CI-TESTED | Local hash-chained JSONL ledger; handles partial writes, lock-protected verification and strict record validation. It is not tamper-proof against an attacker rewriting the entire local ledger; not remote immutable storage |
 | Client deployment | BLOCKED | Live service, platform, audio, policy and end-to-end acceptance gates remain |
 
@@ -199,7 +199,7 @@ Authenticated joining therefore remains **BLOCKED / NOT ENABLED**. No guest
 fallback will be used.
 
 
-## Latest branch verification — 2026-12-13
+## Earlier branch verification (superseded) — 2026-12-13
 
 - PR #57 Foundation validation run #335: **PASSED** — project installation, deterministic core suite (**258 tests**, all passed), mandatory context-file validation.
 - The previous run #334 failure was isolated to a search-test fixture using the wrong word form (`proposed` vs subject `proposal`); corrected fixture is covered by the passing run #335.
@@ -214,10 +214,10 @@ fallback will be used.
 - Mail index + viewer: IMPLEMENTED / CI-TESTED. Sender, recipients, subject, date, attachment metadata and source UID/folder persist; body and extracted attachment text are fetched on demand in memory, not stored in the index.
 - Google Calendar: IMPLEMENTED / CI-TESTED. Stores Calendar iCalUID; old SQLite databases receive a non-destructive column migration.
 - E-mail to Calendar reconciliation: IMPLEMENTED / CI-TESTED. Match only on iCalUID and exact start/end occurrence instants; otherwise mark mail-only, ambiguous or time mismatch. Do not merge by subject/client name.
-- Dashboard: IMPLEMENTED / CI-TESTED in run #390. Loopback-only, Overview, searchable/paginated Inbox and Sent, on-demand read-only message/attachment viewer, Meeting Pipeline, future Calendar schedule, Calendar/mail attendance queue, reports placeholder and system health.
+- Dashboard: IMPLEMENTED / CI-TESTED in run #392. Loopback-only, Overview, searchable/paginated Inbox and Sent, on-demand read-only message/attachment viewer, Meeting Pipeline, future Calendar schedule, Calendar/mail attendance queue, reports placeholder and system health.
 - Attendance Queue: IMPLEMENTED / CI-TESTED AS LOCAL INTENT STORAGE ONLY. Supports WITH_FOUNDER / ON_BEHALF for Calendar events and complete mail-only invitations; extracts ICS attendee emails; blocks missing Google identity access; rejects missing Meet link/time, overlapping events, and flags changed/cancelled/rescheduled events. It does NOT launch Vexa.
 - macOS LaunchAgent installer: IMPLEMENTED / CI-TESTED AT SOURCE LEVEL; NOT INSTALLED / NOT LIVE-VERIFIED on the founder's Mac.
-- Latest Foundation validation: run #390 PASSED — installation, **275 deterministic tests**, JSON-contract checks and mandatory context-file validation. The run includes source-folder/attendee provenance, mail-only explicit delegation tests, on-demand IMAP fetch safety and dashboard action-wiring regression guards.
+- Latest Foundation validation: run #392 **PASSED** — installation, **275 deterministic tests**, JSON-contract checks and mandatory context-file validation. The run includes source-folder/attendee provenance, mail-only explicit delegation tests, on-demand IMAP fetch safety and dashboard action-wiring regression guards.
 - Authenticated Vexa session and automatic join: BLOCKED / NOT ENABLED. Existing local VersityGW sidecar issue is unresolved, Vexa browser stealth/fingerprint spoofing must be removed, and browser identity is not yet proven equal to the OAuth identity.
 - Live Hostinger scan, Google OAuth/Calendar access, full mailbox backfill, dashboard runtime, launchd service, local Vexa and consented Meet acceptance: NOT VERIFIED.
 - No Mac commands, local Docker operations, e-mail sends, calendar mutations, meeting invitations, Vexa bot starts, merges or deployment were performed in this continuation.
@@ -237,8 +237,8 @@ Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the P
 
 ## Current PR #57 verification — 2026-12-13
 
-- Latest branch HEAD at this update: `762eeb439c46b88a8892bdb260b878298280361d`.
-- Foundation workflow run #390: **PASSED** — package/dependency install, JSON contracts, **275 deterministic tests**, mandatory context-file checks.
+- Latest branch HEAD at this update: `c15acf22b296eca9b3dfffa129e6e5251a9bdab2`.
+- Foundation workflow run #392: **PASSED** — package/dependency install, JSON contracts, **275 deterministic tests**, mandatory context-file checks.
 - The tested dashboard controls include explicit mail-only selection and revocation routes; the on-demand viewer reuses the indexed folder/UID and the monitor validates stored UIDVALIDITY before reading with BODY.PEEK.
 - PR #57 remains OPEN / DRAFT / UNMERGED. No local Mac credential entry, Hostinger scan, Calendar reauthorization, LaunchAgent install, Vexa rebuild, bot start, meeting creation, invitation send or deployment occurred.
 - Authenticated Vexa joining remains BLOCKED under ADR-0025; no guest fallback or participant-facing speech is enabled.
