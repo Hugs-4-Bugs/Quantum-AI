@@ -232,6 +232,7 @@ class DashboardSnapshotTests(unittest.TestCase):
         self.assertIn('delegate_mail(', server_source)
         self.assertLess(_PAGE.index("const attendeeSummary="), _PAGE.index("const mailMeet="))
         self.assertIn('data-delegate-email-mode="ON_BEHALF"', _PAGE)
+        self.assertIn('mailDelegatable=d.mail_proposals.filter(x=>x.calendar_match_status==="email_only_proposal")', _PAGE)
 
 
 
