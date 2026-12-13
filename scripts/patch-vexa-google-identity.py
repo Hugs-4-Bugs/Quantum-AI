@@ -14,6 +14,10 @@ TARGETS = {
     "session_store": "core/meetings/modules/remote-browser/src/session-store.ts",
     "validate": "core/meetings/modules/remote-browser/src/validate.ts",
     "capture_bridge": "core/meetings/services/bot/src/capture-bridge.ts",
+    "join_index": "core/meetings/modules/join/src/index.ts",
+    "join_google": "core/meetings/modules/join/src/googlemeet/join.ts",
+    "join_driver": "core/meetings/services/bot/src/join-driver.ts",
+    "bot_index": "core/meetings/services/bot/src/index.ts",
     "meeting_service": "core/meetings/services/meeting-api/src/meeting_api/bot_spawn/service.py",
     "compose": "deploy/compose/docker-compose.yml",
     "remote_package": "core/meetings/modules/remote-browser/package.json",
@@ -55,6 +59,10 @@ def apply(root: Path, module_source: Path, test_source: Path) -> None:
     store = read(root, "session_store")
     validate = read(root, "validate")
     bridge = read(root, "capture_bridge")
+    join_index = read(root, "join_index")
+    join_google = read(root, "join_google")
+    join_driver = read(root, "join_driver")
+    bot_index = read(root, "bot_index")
     service = read(root, "meeting_service")
     compose = read(root, "compose")
     package = json.loads(read(root, "remote_package"))
@@ -64,11 +72,18 @@ def apply(root: Path, module_source: Path, test_source: Path) -> None:
             and "verifyGoogleIdentityInProvisioningContext" in provision
             and "QuantumAI/identity.json" in store
             and "expectedIdentity?: { email: string; sub: string; profile_generation?: string }" in validate
-            and "validateLoggedIn(page, 'google', dataDir" in bridge
+            and "dataDir: string;" in bridge
+            and "onGooglePageReady?: (page: Page)" in join_index
+            and "await botConfig.onGooglePageReady(page)" in join_google
+            and "validateLoggedIn(googlePage, 'google', dataDir" in join_driver
+            and "createBrowserJoinDriver(session.page, inv, Date.now, session.dataDir)" in bot_index
             and "QUANTUM_GOOGLE_EXPECTED_SUB" in service
             and "QUANTUM_GOOGLE_EXPECTED_PROFILE_GENERATION" in service
             and "QUANTUM_GOOGLE_EXPECTED_PROFILE_GENERATION" in compose):
         return
+
+    if "validateLoggedIn(page, 'google', dataDir" in bridge:
+        raise PatchError("Legacy pre-navigation identity gate detected. Refusing to layer the corrected patch over a modified Vexa checkout; prepare a fresh pinned v0.12.28 checkout.")
 
     login = replace_once(
         login,
@@ -199,33 +214,86 @@ def apply(root: Path, module_source: Path, test_source: Path) -> None:
         "identity validation decision gate",
     )
 
+    # Keep the ephemeral profile path with the browser session. Identity is
+    # checked only after @vexa/join navigates to Google Meet and verifies Google
+    # Account in this same persistent context.
     bridge = replace_once(
         bridge,
-        "  cleanStaleLocks,\n",
-        "  cleanStaleLocks,\n  validateLoggedIn,\n",
-        "bot bridge validation import",
+        "export interface BrowserSession {\n  context: BrowserContext;\n  page: Page;\n",
+        "export interface BrowserSession {\n  context: BrowserContext;\n  page: Page;\n  dataDir: string;\n",
+        "browser session profile path",
     )
     bridge = replace_once(
         bridge,
-        "  const { context, page } = await launchPersistentBrowser({ dataDir, args });\n",
-        "  const { context, page } = await launchPersistentBrowser({ dataDir, args });\n"
-        "  if (inv.authenticated && inv.platform === 'google_meet') {\n"
-        "    const expectedEmail = process.env.QUANTUM_GOOGLE_EXPECTED_EMAIL || '';\n"
-        "    const expectedSub = process.env.QUANTUM_GOOGLE_EXPECTED_SUB || '';\n"
-        "    const expectedGeneration = process.env.QUANTUM_GOOGLE_EXPECTED_PROFILE_GENERATION || '';\n"
-        "    if (!expectedEmail || !expectedSub || !expectedGeneration) {\n"
-        "      await context.close().catch(() => {});\n"
-        "      removeProfileDir(dataDir);\n"
-        "      throw new Error('Authenticated Google identity environment is missing; refusing to join.');\n"
+        "  return {\n    context,\n    page,\n    async close() {\n",
+        "  return {\n    context,\n    page,\n    dataDir,\n    async close() {\n",
+        "browser session profile path return",
+    )
+
+    join_index = replace_once(
+        join_index,
+        "  authenticated?: boolean;\n",
+        "  authenticated?: boolean;\n  /** Runs after Google Meet navigation and before any join interaction. */\n  onGooglePageReady?: (page: Page) => Promise<void>;\n",
+        "Google post-navigation identity callback option",
+    )
+    join_index = replace_once(
+        join_index,
+        "    authenticated: opts.authenticated,\n",
+        "    authenticated: opts.authenticated,\n    onGooglePageReady: opts.onGooglePageReady,\n",
+        "Google post-navigation identity callback propagation",
+    )
+    join_google = replace_once(
+        join_google,
+        "  await page.goto(navUrl, { waitUntil: \"domcontentloaded\" });\n  await page.bringToFront();\n",
+        "  await page.goto(navUrl, { waitUntil: \"domcontentloaded\" });\n  await page.bringToFront();\n"
+        "  if (botConfig.authenticated) {\n"
+        "    if (typeof botConfig.onGooglePageReady !== 'function') {\n"
+        "      throw new Error('Authenticated Google Meet join requires a post-navigation identity check.');\n"
         "    }\n"
-        "    const identityStatus = await validateLoggedIn(page, 'google', dataDir, { email: expectedEmail, sub: expectedSub, profile_generation: expectedGeneration });\n"
-        "    if (!identityStatus.loggedIn) {\n"
-        "      await context.close().catch(() => {});\n"
-        "      removeProfileDir(dataDir);\n"
-        "      throw new Error('Restored Vexa browser profile identity could not be verified; refusing to join. ' + identityStatus.detail);\n"
-        "    }\n"
+        "    await botConfig.onGooglePageReady(page);\n"
         "  }\n",
-        "restored browser identity gate",
+        "Google post-navigation identity gate",
+    )
+    join_driver = replace_once(
+        join_driver,
+        "import type { Page } from '@vexa/remote-browser';\n",
+        "import type { Page } from '@vexa/remote-browser';\nimport { validateLoggedIn } from '@vexa/remote-browser';\n",
+        "join driver identity validator import",
+    )
+    join_driver = replace_once(
+        join_driver,
+        "  page: Page, inv: Invocation, now: () => number = Date.now,\n): JoinDriver {\n",
+        "  page: Page, inv: Invocation, now: () => number = Date.now, dataDir?: string,\n): JoinDriver {\n",
+        "join driver profile path parameter",
+    )
+    join_driver = replace_once(
+        join_driver,
+        "          authenticated: inv.authenticated,            // join as a signed-in user (persistent context)\n",
+        "          authenticated: inv.authenticated,            // join as a signed-in user (persistent context)\n"
+        "          onGooglePageReady: async (googlePage: Page) => {\n"
+        "            if (!inv.authenticated) return;\n"
+        "            const expectedEmail = (process.env.QUANTUM_GOOGLE_EXPECTED_EMAIL || '').trim().toLowerCase();\n"
+        "            const expectedSub = (process.env.QUANTUM_GOOGLE_EXPECTED_SUB || '').trim();\n"
+        "            const expectedGeneration = (process.env.QUANTUM_GOOGLE_EXPECTED_PROFILE_GENERATION || '').trim();\n"
+        "            if (expectedEmail !== 'mailtoprabhat72@gmail.com' || !expectedSub || !expectedGeneration || !dataDir) {\n"
+        "              throw new Error('Authenticated Google identity configuration or restored profile path is missing; refusing to join.');\n"
+        "            }\n"
+        "            const meetingUrl = googlePage.url();\n"
+        "            await googlePage.goto('https://myaccount.google.com/', { waitUntil: 'domcontentloaded', timeout: 60000 });\n"
+        "            const identityStatus = await validateLoggedIn(googlePage, 'google', dataDir, { email: expectedEmail, sub: expectedSub, profile_generation: expectedGeneration });\n"
+        "            if (!identityStatus.loggedIn) {\n"
+        "              throw new Error('Restored Vexa browser profile identity could not be verified after Google navigation; refusing to join. ' + identityStatus.detail);\n"
+        "            }\n"
+        "            await googlePage.goto(meetingUrl, { waitUntil: 'domcontentloaded', timeout: 60000 });\n"
+        "            await googlePage.bringToFront();\n"
+        "          },\n",
+        "join driver same-context post-navigation identity callback",
+    )
+    bot_index = replace_once(
+        bot_index,
+        "    join = createBrowserJoinDriver(session.page, inv);\n",
+        "    join = createBrowserJoinDriver(session.page, inv, Date.now, session.dataDir);\n",
+        "join driver profile path wiring",
     )
 
     service = replace_once(
@@ -294,6 +362,8 @@ def apply(root: Path, module_source: Path, test_source: Path) -> None:
     updates = {
         "login": login, "provision": provision, "session_store": store,
         "validate": validate, "capture_bridge": bridge,
+        "join_index": join_index, "join_google": join_google,
+        "join_driver": join_driver, "bot_index": bot_index,
         "meeting_service": service, "compose": compose,
     }
     for key, content in updates.items():
@@ -317,13 +387,30 @@ def main() -> int:
                 "verifyGoogleIdentityInProvisioningContext" in read(root, "provision"),
                 "QuantumAI/identity.json" in read(root, "session_store"),
                 "expectedIdentity?: { email: string; sub: string; profile_generation?: string }" in read(root, "validate"),
-                "validateLoggedIn(page, 'google', dataDir" in read(root, "capture_bridge"),
+                "dataDir: string;" in read(root, "capture_bridge"),
+                "onGooglePageReady?: (page: Page)" in read(root, "join_index"),
+                "await botConfig.onGooglePageReady(page)" in read(root, "join_google"),
+                "validateLoggedIn(googlePage, 'google', dataDir" in read(root, "join_driver"),
+                "createBrowserJoinDriver(session.page, inv, Date.now, session.dataDir)" in read(root, "bot_index"),
+                "validateLoggedIn(page, 'google', dataDir" not in read(root, "capture_bridge"),
                 "QUANTUM_GOOGLE_EXPECTED_SUB" in read(root, "meeting_service"),
                 "QUANTUM_GOOGLE_EXPECTED_PROFILE_GENERATION" in read(root, "meeting_service"),
                 "QUANTUM_GOOGLE_EXPECTED_PROFILE_GENERATION" in read(root, "compose"),
             ]
-            if not all(checks):
-                raise PatchError("Same-browser Google identity patch is incomplete.")
+            join_google_text = read(root, "join_google")
+            join_driver_text = read(root, "join_driver")
+            navigation_order_ok = (
+                join_google_text.index("await page.goto(navUrl") <
+                join_google_text.index("await botConfig.onGooglePageReady(page)") <
+                join_google_text.index("await callJoiningCallback(botConfig)")
+            )
+            account_verification_order_ok = (
+                join_driver_text.index("await googlePage.goto('https://myaccount.google.com/'") <
+                join_driver_text.index("validateLoggedIn(googlePage, 'google', dataDir") <
+                join_driver_text.index("await googlePage.goto(meetingUrl")
+            )
+            if not all(checks) or not navigation_order_ok or not account_verification_order_ok:
+                raise PatchError("Same-browser Google identity patch is incomplete or runs before Google navigation.")
         else:
             apply(root, ns.module_file, ns.test_file)
         print("PASS: same-context Google OIDC provisioning and restored-profile identity gates are installed.")
