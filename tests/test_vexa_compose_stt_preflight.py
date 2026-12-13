@@ -43,7 +43,7 @@ class VexaComposeSTTPreflightTests(unittest.TestCase):
             root, _ = fixture(tmp)
             inspect = [{"NetworkSettings": {"Networks": {"vexa-v012_vexa": {}}}}]
             outputs = iter([
-                "v0.12.28\\n",
+                "v0.12.28\n",
                 json.dumps(inspect),
                 json.dumps(rendered_config()),
                 "200\n",
@@ -55,13 +55,13 @@ class VexaComposeSTTPreflightTests(unittest.TestCase):
             result = verify_compose_stt_route(root, runner=runner)
         self.assertEqual(result["health_status"], "200")
         self.assertEqual(result["network"], "vexa-v012_vexa")
-        self.assertEqual(len(calls), 3)
+        self.assertEqual(len(calls), 4)
 
     def test_missing_network_attachment_fails_before_health_probe(self):
         with tempfile.TemporaryDirectory() as tmp:
             root, _ = fixture(tmp)
             inspect = [{"NetworkSettings": {"Networks": {"vexa-lite-net": {}}}}]
-            outputs = iter(["v0.12.28\\n", json.dumps(inspect), json.dumps(rendered_config())])
+            outputs = iter(["v0.12.28\n", json.dumps(inspect), json.dumps(rendered_config())])
             def runner(command, **kwargs):
                 return SimpleNamespace(returncode=0, stdout=next(outputs), stderr="")
             with self.assertRaisesRegex(VexaComposeSTTPreflightError, "not attached"):
@@ -75,7 +75,7 @@ class VexaComposeSTTPreflightTests(unittest.TestCase):
                 encoding="utf-8",
             )
             def runner(command, **kwargs):
-                return SimpleNamespace(returncode=0, stdout="v0.12.28\\n", stderr="")
+                return SimpleNamespace(returncode=0, stdout="v0.12.28\n", stderr="")
             with self.assertRaisesRegex(VexaComposeSTTPreflightError, "local Whisper"):
                 verify_compose_stt_route(root, runner=runner)
 
@@ -92,7 +92,7 @@ class VexaComposeSTTPreflightTests(unittest.TestCase):
     def test_missing_container_fails_without_network_changes(self):
         with tempfile.TemporaryDirectory() as tmp:
             root, _ = fixture(tmp)
-            outputs = iter(["v0.12.28\\n", ""])
+            outputs = iter(["v0.12.28\n", ""])
             def runner(command, **kwargs):
                 value = next(outputs)
                 return SimpleNamespace(returncode=1 if value == "" else 0, stdout=value, stderr="not found")
