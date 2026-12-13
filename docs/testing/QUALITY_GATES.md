@@ -43,11 +43,12 @@ All critical tests pass on exact deployment; no unresolved severity-1/2 security
 4. Userdata prefix empty, unsafe or outside the dedicated userdata namespace → block.
 5. storage-init prefix proof fails or has not completed successfully → block.
 6. Profile provisioning timeout/abort → durable profile remains unchanged.
-7. Same-browser OIDC email/sub missing, unverified, expired, revoked or mismatched → no POST /bots.
-8. Profile generation replaced or session restore/write-back fails → no join.
-9. Stealth/fingerprint/automation masking/fake media/humanized input present in the built browser source → CI fails.
-10. Ordinary Playwright interaction rejected by Google Meet → report platform limitation; no evasion fallback.
-11. Same browser identity already in use by another bot → conflict; no concurrent spawn.
-12. Local Whisper not reachable from Compose-spawned bot → block transcription and never fall back to hosted STT.
-13. Consent absent/withdrawn, disclosure missing, delegation mismatch or cost gate failure → no join/capture.
-14. Live acceptance must independently verify exact Google account, manual host admission, finalized transcript, remote leave, private report and local-only egress on the founder's Mac.
+7. Same-context OIDC email/sub missing, unverified, expired, revoked or mismatched → no POST /bots.
+8. Host Keychain-HMAC receipt invalid/tampered, older than 90 days, or inconsistent with current OAuth identity → no POST /bots.
+9. Pinned profile generation missing/replaced/mismatched, or session restore/write-back fails → no join.
+10. Stealth/fingerprint/automation masking/fake media/humanized input present in the built browser source → CI fails.
+11. Ordinary Playwright interaction rejected by Google Meet → report platform limitation; no evasion fallback.
+12. Same browser identity already in use by another bot → conflict; no concurrent spawn.
+13. Local Whisper not reachable from Compose-spawned bot → block transcription and never fall back to hosted STT.
+14. Consent absent/withdrawn, disclosure missing, delegation mismatch or cost gate failure → no join/capture.
+15. Live acceptance must independently verify exact Google account, manual host admission, finalized transcript, remote leave, private report and local-only egress on the founder's Mac.
