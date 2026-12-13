@@ -220,7 +220,7 @@ const health=[
 ].map(x=>'<div class="row"><span class="muted">'+esc(x[0])+'</span><b>'+esc(x[1])+'</b></div>').join('');
 $("health-details").innerHTML=health;
 $("attendance").querySelector(".panel").insertAdjacentHTML("beforeend",
-d.mail_proposals.length ? '<div class="notice">There are '+d.mail_proposals.length+' email-derived candidate(s). Confirmed Calendar events are shown in Upcoming Schedule. Per-event attendance controls are not active until authenticated Vexa and consent gates are verified.</div>' : '<div class="empty">No email-derived event proposals are awaiting review.</div>');
+d.mail_proposals.length ? '<div class="notice">There are '+d.mail_proposals.length+' email-derived candidate(s). Confirmed Calendar events are shown in Upcoming Schedule. These instructions are recorded locally only. The join worker remains blocked until authenticated Vexa, normal Google access, disclosure and consent gates are verified.</div>' : '<div class="empty">No email-derived event proposals are awaiting review.</div>');
 $("health-cards").innerHTML='<div class="card"><div class="muted">Indexed mailbox items</div><div class="metric">'+d.counts.messages_indexed+'</div></div><div class="card"><div class="muted">Meeting candidates</div><div class="metric">'+d.counts.meeting_candidates+'</div></div><div class="card"><div class="muted">Calendar events</div><div class="metric">'+d.counts.calendar_events+'</div></div><div class="card"><div class="muted">Upcoming candidates</div><div class="metric">'+d.counts.upcoming_mail_candidates+'</div></div>';
 }
 document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll("nav button").forEach(x=>x.classList.remove("active"));document.querySelectorAll(".section").forEach(x=>x.classList.remove("active"));b.classList.add("active");$(b.dataset.tab).classList.add("active");$("heading").textContent=b.textContent;}));
@@ -341,7 +341,7 @@ class LocalDashboardServer:
 
         server = ThreadingHTTPServer(("127.0.0.1", self.port), Handler)
         print(f"Quantum-AI local dashboard: http://127.0.0.1:{self.port}")
-        print("Loopback only; dashboard is read-only. Stop with Ctrl-C.")
+        print("Loopback only; attendance controls only record/revoke intents and never start a bot. Stop with Ctrl-C.")
         try:
             server.serve_forever(poll_interval=0.5)
         finally:
