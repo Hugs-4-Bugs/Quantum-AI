@@ -139,5 +139,26 @@ export async function verifyGoogleIdentityInProvisioningContext(
   if (userInfo.email_verified !== true || email !== expected || !userInfo.sub) {
     throw new Error('The Vexa provisioning browser is not authenticated as the approved, verified Google account.');
   }
+  // The OAuth callback leaves the Playwright page on the local callback URL. Return
+  // to Google's account page in the SAME persistent context before login.ts performs
+  // its cookie + visible-account validation; otherwise that check reads callback text.
+  await returnToAndVerifyGoogleAccount(page, email);
   return { email, sub: userInfo.sub };
+}
+
+export async function returnToAndVerifyGoogleAccount(page: Page, expectedEmail: string): Promise<void> {
+  const expected = expectedEmail.trim().toLowerCase();
+  await page.goto('https://myaccount.google.com/', {
+    waitUntil: 'domcontentloaded',
+    timeout: 60_000,
+  });
+  const bodyText = await page.locator('body').innerText({ timeout: 10_000 });
+  const visibleEmails = Array.from(new Set(
+    (bodyText.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi) || [])
+      .map((value) => value.toLowerCase()),
+  ));
+  if (visibleEmails.length !== 1 || visibleEmails[0] !== expected) {
+    throw new Error('The restored Google browser page does not visibly identify exactly the approved account.');
+  }
+}
 }
