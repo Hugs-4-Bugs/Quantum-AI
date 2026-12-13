@@ -1,5 +1,19 @@
 # Project Status & Capability Ledger
 
+
+## Authenticated Vexa runtime implementation milestone — 2026-12-13
+
+- Active branch: feat/authenticated-vexa-compose-runtime (not merged).
+- Upstream compatibility: Vexa v0.12.28 authenticated bots are supported on Compose, not Lite. Compose storage-init provisions and tests a dedicated prefix-scoped userdata account. Existing Lite containers/volumes must be preserved; no migration is performed automatically.
+- Issue #58: Compose authenticated storage and human login provisioning.
+- Issue #59: remove stealth plugin, fingerprint spoofing, automation masking, fake media/permission bypass and humanized input; use ordinary Playwright only and fail if platform rejects it.
+- Issue #60: same-browser Google OIDC identity binding, verified email/sub, profile-generation proof and per-join revalidation.
+- Issue #61: connect the validated authenticated runtime to Quantum-AI's exact-delegation CAPTURE_ONLY flow.
+- Blueprint: docs/blueprints/AUTHENTICATED_VEXA_RUNTIME.md.
+- New source patcher and cleanup script are added. A dedicated CI workflow checks the pinned upstream source, applies the patch twice, validates absence of prohibited behavior, runs Vexa module tests/builds, and checks the upstream Compose storage contract.
+- Current code remains fail-closed: no bot request is issued until all required identity and runtime proofs are implemented. No guest fallback.
+- No Mac Docker containers, volumes, browser profiles, Google credentials, mailbox, calendar or meetings have been modified. No live Google identity or Meet acceptance is claimed.
+
 Last updated: 2026-12-13 (PR #57 Foundation validation #411; 279 tests)
 
 Overall status: read-only Calendar + Hostinger Inbox/Sent monitoring, on-demand mailbox viewer, local dashboard and per-event Calendar/mail attendance-intent queue are implemented on a draft PR; authenticated Vexa join remains BLOCKED; NOT client-ready.
@@ -14,8 +28,8 @@ Overall status: read-only Calendar + Hostinger Inbox/Sent monitoring, on-demand 
 | Go inference entitlement and actual Responses request | BLOCKED / UNVERIFIED | OAuth scope is not entitlement; exact client-triggered workflow requires written OpenAI authorization and eligibility confirmation |
 | Meeting lifecycle, disclosure, consent, withdrawal, handover, commitment gate | IMPLEMENTED / UNIT-TESTED | Deterministic state machine; no live meeting control |
 | Lobby admission policy | IMPLEMENTED / UNIT-TESTED | Requires explicit approval from a host with verified platform identity; invitee list/display name/attendee vouch alone cannot admit. Live host identity signal and supported Admit UI are unverified. |
-| Google Meet join/leave | IMPLEMENTED / SERVICE UNVERIFIED | Vexa adapter exists; local service and live Meet session not verified |
-| Vexa Google Meet guest-entry overlay | IMPLEMENTED / CI-PASSED; LOCAL BUILD & LIVE JOIN UNVERIFIED | Version-pinned v0.12.28 overlay adds an explicit Continue as guest transition and preserves direct-name layout; join suite and TypeScript build pass in CI. Local image build, activation and live capture remain outstanding |
+| Google Meet join/leave | FAIL-CLOSED / AUTHENTICATED RUNTIME BLOCKED | Adapter refuses POST /bots until supported Compose provisioning, same-browser Google identity proof and transparent-browser compliance are implemented |
+| Vexa Google Meet guest-entry overlay | HISTORICAL / NOT APPROVED | Anonymous guest path is prohibited by ADR-0025. Do not build or activate; passing legacy overlay CI is not authenticated-join evidence |
 | Google OAuth identity and incremental Calendar sync | IMPLEMENTED / CI-TESTED; LIVE API UNVERIFIED | Exact verified Google identity `mailtoprabhat72@gmail.com`; read-only Calendar sync stores iCalUID, recurrence, attendee response, timezone, Meet URL and sync cursor; live token reauthorization and API access remain manual |
 | Google Meet participant API and founder identity monitor | IMPLEMENTED / MOCK-TESTED | Exact signed-in Google user resource matching; live account and identity semantics unverified |
 | Transcript evidence pipeline | IMPLEMENTED / CI-TESTED | Consent-gated, bounded, in-memory, deduplicated final segments; withdrawal purges buffer |
