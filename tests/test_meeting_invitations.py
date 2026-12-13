@@ -281,5 +281,35 @@ END:VCALENDAR"""
 
 
 
+    def test_extracts_ics_attendee_emails_and_persists_them(self):
+        ics = """BEGIN:VCALENDAR
+BEGIN:VEVENT
+UID:attendees@example.com
+SEQUENCE:0
+DTSTART:20261214T060000Z
+DTEND:20261214T063000Z
+SUMMARY:AI representative test
+ORGANIZER:mailto:client@example.com
+ATTENDEE;CN="AI Representative";ROLE=REQ-PARTICIPANT:mailto:mailtoprabhat72@gmail.com
+ATTENDEE;CN="Client";ROLE=REQ-PARTICIPANT:mailto:client@example.com
+DESCRIPTION:https://meet.google.com/abc-defg-hij
+END:VEVENT
+END:VCALENDAR"""
+        item = extract_meeting_invitations(
+            self._message(ics, uid="80", folder="INBOX.Sent"), "contact@prabhat.online",
+        )[0]
+        self.assertEqual(
+            item.attendees,
+            ("mailtoprabhat72@gmail.com", "client@example.com"),
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            registry = MeetingRegistry(Path(tmp) / "meetings.sqlite3")
+            registry.upsert(item)
+            stored = registry.list()[0]
+        self.assertIn("mailtoprabhat72@gmail.com", stored.attendees)
+        self.assertEqual(stored.source_folder, "INBOX.Sent")
+
+
+
 if __name__ == "__main__":
     unittest.main()
