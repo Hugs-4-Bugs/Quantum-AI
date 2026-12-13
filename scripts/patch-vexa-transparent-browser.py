@@ -13,13 +13,15 @@ TARGETS = {
     "join_args": "core/meetings/modules/join/src/browser-args.ts",
     "join": "core/meetings/modules/join/src/googlemeet/join.ts",
     "auth_test": "core/meetings/modules/remote-browser/src/auth.smoke.test.ts",
+    "join_env_dockerfile": "core/meetings/modules/join/Dockerfile.env",
+    "bot_dockerfile": "core/meetings/services/bot/Dockerfile",
 }
 FORBIDDEN = (
     "puppeteer-extra-plugin-stealth", "StealthPlugin()", "AutomationControlled",
     "use-fake-ui-for-media-stream", "use-file-for-fake-video-capture",
     "autoplay-policy=no-user-gesture-required", "HumanizedInteractor",
     "MOCAP_LIBRARY", "humanized click", "navigator.deviceMemory",
-    "WebGLRenderingContext", "chrome.runtime",
+    "WebGLRenderingContext", "chrome.runtime", "xdotool", "humanized-X11",
 )
 
 class PatchError(RuntimeError):
@@ -53,12 +55,16 @@ def apply(root: Path, verify: bool = True) -> None:
     args_current = read(root, "args")
     join_args_current = read(root, "join_args")
     join_current = read(root, "join")
+    join_env_dockerfile = read(root, "join_env_dockerfile")
+    bot_dockerfile = read(root, "bot_dockerfile")
     if ("StealthPlugin" not in browser and "const spoof" not in browser
             and "HumanizedInteractor" not in join_current and "MOCAP_LIBRARY" not in join_current
             and "use-fake-ui-for-media-stream" not in args_current + join_args_current
             and "AutomationControlled" not in args_current + join_args_current
             and "Use ordinary Playwright interactions only." in join_current
-            and "TRANSPARENT_BROWSER_POLICY_TEST" in read(root, "auth_test")):
+            and "TRANSPARENT_BROWSER_POLICY_TEST" in read(root, "auth_test")
+            and "xdotool" not in join_env_dockerfile
+            and "humanized-X11" not in bot_dockerfile):
         return  # already patched; safe and idempotent
     browser = replace_once(browser,
         "import { chromium } from 'playwright-extra';\nimport StealthPlugin from 'puppeteer-extra-plugin-stealth';",
@@ -172,6 +178,31 @@ export function getJoinBrowserArgs(): string[] {
 '''
     join = before + standard + next_marker + after
 
+    join_env_dockerfile = replace_once(
+        join_env_dockerfile,
+        "#   - humanized X11 input: xvfb + xdotool + xclip  (without these the brick\n#     silently degrades to synthetic input and gets bot-blocked)\n",
+        "#   - X11 display and clipboard support: xvfb + xclip\n",
+        "remove humanized X11 description",
+    )
+    join_env_dockerfile = replace_once(
+        join_env_dockerfile,
+        `      xvfb x11vnc websockify novnc xdotool xclip \\\n`,
+        `      xvfb x11vnc websockify novnc xclip \\\n`,
+        "remove xdotool from the join environment image",
+    )
+    bot_dockerfile = replace_once(
+        bot_dockerfile,
+        "# humanized-X11 env, node 22 + corepack, chromium prebaked in /ms-playwright):",
+        "# X11 display env, node 22 + corepack, chromium prebaked in /ms-playwright):",
+        "bot image base comment",
+    )
+    bot_dockerfile = replace_once(
+        bot_dockerfile,
+        "# at session-restore. The Playwright + humanized-X11 stack (xvfb·xdotool·xclip·",
+        "# at session-restore. The Playwright + X11 display stack (xvfb·xclip·",
+        "bot image runtime comment",
+    )
+
     auth_test = read(root, "auth_test")
     auth_test_new = '''/* TRANSPARENT_BROWSER_POLICY_TEST: no stealth, fake media, permission bypass or exposed CDP. */
 import { getAuthenticatedBrowserArgs, getBrowserSessionArgs, CDP_DEBUG_ARGS } from './args';
@@ -241,7 +272,11 @@ main().catch((error) => { console.error('FAIL: ' + String(error)); process.exit(
     if "TRANSPARENT_BROWSER_POLICY_TEST" not in auth_test:
         auth_test = auth_test_new
 
-    updated = {"browser": browser, "args": args, "join_args": join_args, "join": join, "auth_test": auth_test}
+    updated = {
+        "browser": browser, "args": args, "join_args": join_args, "join": join,
+        "auth_test": auth_test, "join_env_dockerfile": join_env_dockerfile,
+        "bot_dockerfile": bot_dockerfile,
+    }
     for key, content in updated.items():
         found = [term for term in FORBIDDEN if term in content]
         if found:

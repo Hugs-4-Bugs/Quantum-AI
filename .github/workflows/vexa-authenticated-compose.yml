@@ -82,6 +82,8 @@ jobs:
             vexa-upstream/core/meetings/modules/remote-browser/src \
             vexa-upstream/core/meetings/modules/join/src
           test ! -d vexa-upstream/core/meetings/modules/join/src/googlemeet/humanized
+           ! grep -q 'xdotool' vexa-upstream/core/meetings/modules/join/Dockerfile.env
+           ! grep -q 'humanized-X11' vexa-upstream/core/meetings/services/bot/Dockerfile
           python3 - <<'PY'
           import json
           from pathlib import Path
