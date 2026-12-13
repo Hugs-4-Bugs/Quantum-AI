@@ -63,10 +63,11 @@ def apply(root: Path, module_source: Path, test_source: Path) -> None:
             and "onAuthenticated?: (page: Page)" in login
             and "verifyGoogleIdentityInProvisioningContext" in provision
             and "QuantumAI/identity.json" in store
-            and "expectedIdentity?: { email: string; sub: string }" in validate
+            and "expectedIdentity?: { email: string; sub: string; profile_generation?: string }" in validate
             and "validateLoggedIn(page, 'google', dataDir" in bridge
             and "QUANTUM_GOOGLE_EXPECTED_SUB" in service
-            and "QUANTUM_GOOGLE_EXPECTED_SUB" in compose):
+            and "QUANTUM_GOOGLE_EXPECTED_PROFILE_GENERATION" in service
+            and "QUANTUM_GOOGLE_EXPECTED_PROFILE_GENERATION" in compose):
         return
 
     login = replace_once(
@@ -78,7 +79,7 @@ def apply(root: Path, module_source: Path, test_source: Path) -> None:
     login = replace_once(
         login,
         "  keepOpenMs?: number;\n",
-        "  keepOpenMs?: number;\n  /** Same-context Google OIDC proof, persisted before the profile is uploaded. */\n  onAuthenticated?: (page: Page) => Promise<{ email: string; sub: string }>;\n",
+        "  keepOpenMs?: number;\n  /** Same-context Google OIDC proof, persisted before the profile is uploaded. */\n  onAuthenticated?: (page: Page) => Promise<{ email: string; sub: string; profile_generation: string }>;\n",
         "login identity callback option",
     )
     login = replace_once(
@@ -103,6 +104,8 @@ def apply(root: Path, module_source: Path, test_source: Path) -> None:
         provision,
         "import { provisionLogin } from './login';\n",
         "import { spawnSync } from 'node:child_process';\n"
+        "import { readFileSync } from 'node:fs';\n"
+        "import { join } from 'node:path';\n"
         "import { provisionLogin } from './login';\n"
         "import { verifyGoogleIdentityInProvisioningContext } from './quantum-ai-identity';\n",
         "provisioner identity imports",
@@ -140,7 +143,11 @@ def apply(root: Path, module_source: Path, test_source: Path) -> None:
         "      if (attestation.error || attestation.status !== 0) {\n"
         "        throw new Error('Quantum-AI could not create the protected Google identity receipt in macOS Keychain.');\n"
         "      }\n"
-        "      return identity;\n"
+        "      const receipt = JSON.parse(readFileSync(join(profileDir, 'QuantumAI', 'identity.json'), 'utf8'));\n"
+        "      if (typeof receipt.profile_generation !== 'string' || !receipt.profile_generation) {\n"
+        "        throw new Error('Quantum-AI identity receipt is missing its profile generation.');\n"
+        "      }\n"
+        "      return { ...identity, profile_generation: receipt.profile_generation };\n"
         "    } : undefined,\n"
         "  });\n",
         "provisioner same-context OAuth flow",
@@ -166,7 +173,7 @@ def apply(root: Path, module_source: Path, test_source: Path) -> None:
         "  page: Page,\n"
         "  platform: AuthPlatform,\n"
         "  profileDir?: string,\n"
-        "  expectedIdentity?: { email: string; sub: string },\n"
+        "  expectedIdentity?: { email: string; sub: string; profile_generation?: string },\n"
         "): Promise<LoginStatus> {\n",
         "identity validation signature",
     )
@@ -182,7 +189,7 @@ def apply(root: Path, module_source: Path, test_source: Path) -> None:
         "      const expectedEmail = expectedIdentity.email.trim().toLowerCase();\n"
         "      identityOk = receipt.version === 1 && receipt.issuer === 'https://accounts.google.com' &&\n"
         "        receipt.email_verified === true && String(receipt.email || '').toLowerCase() === expectedEmail &&\n"
-        "        receipt.sub === expectedIdentity.sub && typeof receipt.profile_generation === 'string' && !!receipt.profile_generation;\n"
+        "        receipt.sub === expectedIdentity.sub && typeof receipt.profile_generation === 'string' && !!receipt.profile_generation &&\n        (!expectedIdentity.profile_generation || receipt.profile_generation === expectedIdentity.profile_generation);\n"
         "      const bodyText = await page.locator('body').innerText({ timeout: 5000 });\n"
         "      const visibleEmails = Array.from(new Set((bodyText.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi) || []).map((value) => value.toLowerCase())));\n"
         "      identityOk = identityOk && visibleEmails.length === 1 && visibleEmails[0] === expectedEmail;\n"
@@ -205,12 +212,13 @@ def apply(root: Path, module_source: Path, test_source: Path) -> None:
         "  if (inv.authenticated && inv.platform === 'google_meet') {\n"
         "    const expectedEmail = process.env.QUANTUM_GOOGLE_EXPECTED_EMAIL || '';\n"
         "    const expectedSub = process.env.QUANTUM_GOOGLE_EXPECTED_SUB || '';\n"
-        "    if (!expectedEmail || !expectedSub) {\n"
+        "    const expectedGeneration = process.env.QUANTUM_GOOGLE_EXPECTED_PROFILE_GENERATION || '';\n"
+        "    if (!expectedEmail || !expectedSub || !expectedGeneration) {\n"
         "      await context.close().catch(() => {});\n"
         "      removeProfileDir(dataDir);\n"
         "      throw new Error('Authenticated Google identity environment is missing; refusing to join.');\n"
         "    }\n"
-        "    const identityStatus = await validateLoggedIn(page, 'google', dataDir, { email: expectedEmail, sub: expectedSub });\n"
+        "    const identityStatus = await validateLoggedIn(page, 'google', dataDir, { email: expectedEmail, sub: expectedSub, profile_generation: expectedGeneration });\n"
         "    if (!identityStatus.loggedIn) {\n"
         "      await context.close().catch(() => {});\n"
         "      removeProfileDir(dataDir);\n"
@@ -231,13 +239,15 @@ def apply(root: Path, module_source: Path, test_source: Path) -> None:
         '    if authenticated:\n'
         '        expected_email = (os.getenv("QUANTUM_GOOGLE_EXPECTED_EMAIL") or "").strip().lower()\n'
         '        expected_sub = (os.getenv("QUANTUM_GOOGLE_EXPECTED_SUB") or "").strip()\n'
-        '        if expected_email != "mailtoprabhat72@gmail.com" or not expected_sub:\n'
+        '        expected_generation = (os.getenv("QUANTUM_GOOGLE_EXPECTED_PROFILE_GENERATION") or "").strip()\n'
+        '        if expected_email != "mailtoprabhat72@gmail.com" or not expected_sub or not expected_generation:\n'
         '            raise AuthSessionNotConfigured(\n'
         '                "Authenticated Google mode requires a verified same-browser OIDC identity receipt."\n'
         '            )\n'
         '        auth_identity_env = {\n'
         '            "QUANTUM_GOOGLE_EXPECTED_EMAIL": expected_email,\n'
         '            "QUANTUM_GOOGLE_EXPECTED_SUB": expected_sub,\n'
+        '            "QUANTUM_GOOGLE_EXPECTED_PROFILE_GENERATION": expected_generation,\n'
         '        }\n\n'
     )
     if service.count(marker) != 1:
@@ -265,7 +275,8 @@ def apply(root: Path, module_source: Path, test_source: Path) -> None:
         secret_line,
         secret_line
         + "      - QUANTUM_GOOGLE_EXPECTED_EMAIL=" + chr(36) + "{QUANTUM_GOOGLE_EXPECTED_EMAIL:-}\n"
-        + "      - QUANTUM_GOOGLE_EXPECTED_SUB=" + chr(36) + "{QUANTUM_GOOGLE_EXPECTED_SUB:-}\n",
+        + "      - QUANTUM_GOOGLE_EXPECTED_SUB=" + chr(36) + "{QUANTUM_GOOGLE_EXPECTED_SUB:-}\n"
+        + "      - QUANTUM_GOOGLE_EXPECTED_PROFILE_GENERATION=" + chr(36) + "{QUANTUM_GOOGLE_EXPECTED_PROFILE_GENERATION:-}\n",
         "meeting-api expected Google identity environment",
     )
     compose = compose[:meeting_start] + meeting_section + compose[next_service:]
