@@ -80,14 +80,18 @@ quantum-ai google auth-login
 ```
 
 The CLI reads these environment variables and prompts only for values that are
-missing. Complete the Google browser consent flow. Grant only the requested read-only
-   Meet scopes. Do not paste tokens or secrets into GitHub or chat.
+missing. Complete the Google browser consent flow while signed in as
+   `mailtoprabhat72@gmail.com`. Grant the read-only Meet and Calendar scopes.
+   The app verifies the OIDC subject and exact email before storing credentials.
+   Do not paste tokens or secrets into GitHub or chat.
 7. Verify a known meeting URL:
 
 ```bash
+quantum-ai google calendar-sync
 quantum-ai google resolve --meeting-url "https://meet.google.com/xxx-yyyy-zzz"
 ```
 
+7. Calendar sync is read-only and stores event metadata/sync cursor locally; it does not delegate or join meetings. Gmail read-only sync is not included in this implementation yet.
 8. After testing, remove shell variables with `unset QUANTUM_GOOGLE_CLIENT_ID QUANTUM_GOOGLE_CLIENT_SECRET`.
 
 Google Meet API documentation:
