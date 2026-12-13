@@ -88,29 +88,29 @@ the exact Mac configuration.
    Verify the bot joins as the approved Google account, at least one finalized
    transcript segment arrives, remote leave is confirmed and a non-empty private
    report is exported. No client meeting.
-3. **Reports:** verify the captured transcript's evidence references, timestamps,
+4. **Reports:** verify the captured transcript's evidence references, timestamps,
    uncertainty labels, private file permissions and DOCX/PDF contents on the real
    test output. A synthetic example is not acceptance.
-4. **Hostinger Mail:** run the read-only mailbox test using founder-provided
+5. **Hostinger Mail:** run the read-only mailbox test using founder-provided
    credentials, then verify the brief and locally extracted attachments. No
    outbound mail capability is permitted.
-5. **Speaker attribution:** map a speaker only through a separately confirmed
+6. **Speaker attribution:** map a speaker only through a separately confirmed
    authenticated participant resource or explicit founder confirmation in a
    consenting test. Otherwise retain "Unverified speaker".
-6. **Mac audio:** validate microphone/speaker permissions, selected devices,
+7. **Mac audio:** validate microphone/speaker permissions, selected devices,
    virtual loopback, actual Meet audibility, echo, latency, interruption and
    cancellation with a second consenting participant. Device enumeration or
    route-check alone is not proof of audible Meet injection.
-7. **Host admission:** keep waiting-room admission manual. The documented Meet
+8. **Host admission:** keep waiting-room admission manual. The documented Meet
    REST API exposes spaces, members, participants and sessions, but no
    waiting-room Admit/Deny action is established by this integration.
-8. **Handover:** demonstrate founder arrival through authenticated participant
+9. **Handover:** demonstrate founder arrival through authenticated participant
    identity/session evidence, immediate handover, no AI speech while founder has
    control, and explicit founder return. Display-name matching is forbidden.
-9. **Operations/security:** record CPU, memory, disk, network egress, provider
+10. **Operations/security:** record CPU, memory, disk, network egress, provider
    destinations, audit integrity, stop behavior, retention and deletion results
    from the exact Mac configuration. Redact secrets and participant data.
-10. **Pilot approval:** founder explicitly approves only after all critical gates
+11. **Pilot approval:** founder explicitly approves only after all critical gates
     pass. No client deployment before that approval.
 
 ## Hard provider and product boundaries
