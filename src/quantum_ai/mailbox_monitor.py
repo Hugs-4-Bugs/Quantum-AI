@@ -96,7 +96,7 @@ class HostingerMailboxMonitor:
 
     def _persist_batch(self, mailbox: str, folder: MailboxFolder, batch: FolderScanBatch,
                        *, expected_uidvalidity: str | None, previous_uid: int,
-                       meeting_candidates: int) -> None:
+                       candidate_uids: set[str]) -> None:
         now = self.clock().astimezone(timezone.utc).isoformat()
         with self._connect() as db:
             # UIDVALIDITY changes reset the current cursor but old message metadata
@@ -110,9 +110,6 @@ class HostingerMailboxMonitor:
                     "size_bytes": item.size_bytes,
                     "extraction_status": item.extraction_status[:80],
                 } for item in message.attachments[:100]]
-                invitations = extract_meeting_invitations(message, mailbox)
-                for invitation in invitations:
-                    self.meeting_registry.upsert(invitation)
                 db.execute("""INSERT INTO mailbox_messages VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
                     ON CONFLICT(mailbox,folder,uidvalidity,uid) DO UPDATE SET
                     role=excluded.role,sender=excluded.sender,recipients_json=excluded.recipients_json,
@@ -122,7 +119,7 @@ class HostingerMailboxMonitor:
                     (mailbox.casefold(), folder.name, batch.uidvalidity, message.uid, folder.role,
                      message.sender[:254], json.dumps(message.recipients[:100]),
                      message.subject[:500], message.date[:80], json.dumps(attachments),
-                     int(bool(invitations)), now))
+                     int(message.uid in candidate_uids), now))
             next_uid = max(previous_uid, batch.last_uid_scanned)
             db.execute("""INSERT INTO mailbox_cursors VALUES (?,?,?,?,?)
                 ON CONFLICT(mailbox,folder) DO UPDATE SET uidvalidity=excluded.uidvalidity,
@@ -150,17 +147,19 @@ class HostingerMailboxMonitor:
                     after_uid=after_uid, limit=self.page_size,
                 )
                 previous = 0 if saved_uidvalidity and saved_uidvalidity != batch.uidvalidity else after_uid
-                batch_candidates = 0
+                candidate_uids: set[str] = set()
                 for message in batch.messages:
                     invitations = extract_meeting_invitations(message, mailbox)
                     for invitation in invitations:
                         self.meeting_registry.upsert(invitation)
-                    batch_candidates += int(bool(invitations))
+                    if invitations:
+                        candidate_uids.add(message.uid)
+                batch_candidates = len(candidate_uids)
                 self._persist_batch(
                     mailbox, folder, batch,
                     expected_uidvalidity=saved_uidvalidity,
                     previous_uid=previous,
-                    meeting_candidates=batch_candidates,
+                    candidate_uids=candidate_uids,
                 )
                 saved_uidvalidity, after_uid = batch.uidvalidity, batch.last_uid_scanned
                 scanned += len(batch.messages)
