@@ -10,13 +10,15 @@
 - Issue #60: same-browser Google OIDC identity binding, verified email/sub, profile-generation proof and per-join revalidation.
 - Issue #61: connect the validated authenticated runtime to Quantum-AI's exact-delegation CAPTURE_ONLY flow.
 - Blueprint: docs/blueprints/AUTHENTICATED_VEXA_RUNTIME.md.
-- New source patcher and cleanup script are added. A dedicated CI workflow checks the pinned upstream source, applies the patch twice, validates absence of prohibited behavior, runs Vexa module tests/builds, and checks the upstream Compose storage contract.
-- Current code remains fail-closed: no bot request is issued until all required identity and runtime proofs are implemented. No guest fallback.
+- PR #62 contains the code-level Compose storage gate, human profile provisioner, same-context Google OIDC PKCE flow, Keychain-HMAC receipt, 90-day receipt freshness check, pinned profile-generation binding, transparent-browser patch and authenticated-only capture integration.
+- The capture runner used by the founder-approved meeting scheduler checks Compose health, signed S3 receipt/current OAuth identity, profile generation, local Whisper route and Vexa API authentication before consent and POST /bots. Guest fallback remains prohibited.
+- Foundation validation passed on current documentation head 4bb62c9635dd17f78e105bc661a920b8886c311c. Dedicated Vexa upstream test/build workflow is still running on that head; do not mark CI complete until it passes.
+- Host preflight verifies the HMAC using macOS Keychain. The bot container checks restored receipt fields, expected generation and visible Google account; it does not independently verify the host HMAC.
 - No Mac Docker containers, volumes, browser profiles, Google credentials, mailbox, calendar or meetings have been modified. No live Google identity or Meet acceptance is claimed.
 
-Last updated: 2026-12-13 (PR #57 Foundation validation #411; 279 tests)
+Last updated: 2026-12-13 (PR #62; Foundation PASS on 4bb62c9; Vexa workflow pending)
 
-Overall status: read-only Calendar + Hostinger Inbox/Sent monitoring, on-demand mailbox viewer, local dashboard and per-event Calendar/mail attendance-intent queue are implemented on a draft PR; authenticated Vexa join remains BLOCKED; NOT client-ready.
+Overall status: mailbox/calendar/dashboard/attendance-intent code is implemented; authenticated Vexa joining has a conditional code path behind strict Compose, identity, profile-generation, local STT, consent and delegation gates. Live Mac provisioning and Meet acceptance remain BLOCKED; NOT client-ready.
 
 ## Capability ledger
 
@@ -28,7 +30,7 @@ Overall status: read-only Calendar + Hostinger Inbox/Sent monitoring, on-demand 
 | Go inference entitlement and actual Responses request | BLOCKED / UNVERIFIED | OAuth scope is not entitlement; exact client-triggered workflow requires written OpenAI authorization and eligibility confirmation |
 | Meeting lifecycle, disclosure, consent, withdrawal, handover, commitment gate | IMPLEMENTED / UNIT-TESTED | Deterministic state machine; no live meeting control |
 | Lobby admission policy | IMPLEMENTED / UNIT-TESTED | Requires explicit approval from a host with verified platform identity; invitee list/display name/attendee vouch alone cannot admit. Live host identity signal and supported Admit UI are unverified. |
-| Google Meet join/leave | FAIL-CLOSED / AUTHENTICATED RUNTIME BLOCKED | Adapter refuses POST /bots until supported Compose provisioning, same-browser Google identity proof and transparent-browser compliance are implemented |
+| Google Meet join/leave | CODE-IMPLEMENTED / LIVE ACCEPTANCE BLOCKED | Adapter can issue authenticated POST /bots only after Compose health, host-verified signed receipt/current OAuth identity, pinned profile generation, local Whisper, API auth, exact delegation, disclosure and consent gates pass; live Mac/Meet remains unverified |
 | Vexa Google Meet guest-entry overlay | HISTORICAL / NOT APPROVED | Anonymous guest path is prohibited by ADR-0025. Do not build or activate; passing legacy overlay CI is not authenticated-join evidence |
 | Google OAuth identity and incremental Calendar sync | IMPLEMENTED / CI-TESTED; LIVE API UNVERIFIED | Exact verified Google identity `mailtoprabhat72@gmail.com`; read-only Calendar sync stores iCalUID, recurrence, attendee response, timezone, Meet URL and sync cursor; live token reauthorization and API access remain manual |
 | Google Meet participant API and founder identity monitor | IMPLEMENTED / MOCK-TESTED | Exact signed-in Google user resource matching; live account and identity semantics unverified |
