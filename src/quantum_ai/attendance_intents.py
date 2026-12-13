@@ -110,6 +110,19 @@ class AttendanceIntentStore:
             raise AttendanceIntentError("Only a future Calendar event within the next year can be delegated.")
         if current + timedelta(minutes=5) >= starts:
             raise AttendanceIntentError("The meeting is too close to start for a safe new delegation.")
+        with self._connect() as db:
+            conflicts = db.execute("""SELECT event_id,starts_at,ends_at FROM attendance_intents
+                WHERE status='queued_blocked_preflight' AND event_id<>?""", (event_id,)).fetchall()
+        for conflict in conflicts:
+            try:
+                conflict_start = self._aware(conflict["starts_at"], "existing delegation start")
+                conflict_end = self._aware(conflict["ends_at"], "existing delegation end")
+            except AttendanceIntentError:
+                raise AttendanceIntentError("An existing attendance delegation has invalid times.") from None
+            if starts < conflict_end and ends > conflict_start:
+                raise AttendanceIntentError(
+                    "This meeting overlaps an already delegated meeting; concurrent attendance is disabled."
+                )
         expiry = ends + timedelta(minutes=15)
         title = str(event["summary"] or "Meeting")[:500]
         now_iso = current.isoformat()
