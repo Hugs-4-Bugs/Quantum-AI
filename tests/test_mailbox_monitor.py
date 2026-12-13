@@ -11,7 +11,10 @@ class FakeMailbox:
         self.batches = {}
     def list_relevant_folders(self, mailbox, username, password):
         return (MailboxFolder("INBOX", "inbox"), MailboxFolder("INBOX.Sent", "sent"))
-    def fetch_after_uid(self, mailbox, username, password, *, folder, after_uid, limit):
+    def fetch_after_uid(self, mailbox, username, password, *, folder, after_uid, limit,
+                        expected_uidvalidity=None):
+        if folder.name == "INBOX" and expected_uidvalidity == "old-validity":
+            return FolderScanBatch("INBOX", "inbox", "new-validity", (), 0, False)
         key = (folder.name, after_uid)
         return self.batches.get(key, FolderScanBatch(
             folder.name, folder.role, "uidvalidity-1", (), after_uid, False,
