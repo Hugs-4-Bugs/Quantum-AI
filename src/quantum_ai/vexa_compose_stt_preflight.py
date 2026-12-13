@@ -26,6 +26,17 @@ def verify_compose_stt_route(
     if not (compose_dir / "docker-compose.yml").is_file():
         raise VexaComposeSTTPreflightError("Supported Vexa Compose checkout is missing.")
     try:
+        tag = runner(
+            ["git", "-C", str(root), "describe", "--tags", "--exact-match", "HEAD"],
+            text=True, capture_output=True, check=False, timeout=10,
+        )
+    except FileNotFoundError:
+        raise VexaComposeSTTPreflightError("Git is not installed.") from None
+    except subprocess.TimeoutExpired:
+        raise VexaComposeSTTPreflightError("Vexa source revision check timed out.") from None
+    if tag.returncode != 0 or tag.stdout.strip() != "v0.12.28":
+        raise VexaComposeSTTPreflightError("Vexa Compose must be pinned exactly to v0.12.28.")
+    try:
         values = parse_env_file(compose_dir / ".env")
     except VexaComposePreflightError as exc:
         raise VexaComposeSTTPreflightError(str(exc)) from None
