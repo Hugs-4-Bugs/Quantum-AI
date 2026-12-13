@@ -1,6 +1,6 @@
 # Remaining integrations: current acceptance and release gates
 
-Last reconciled: 2026-12-13 against PR #62 feature branch; live acceptance remains separate.
+Last reconciled: 2026-12-13 against merged PR #62 commit `8b47f76f3a8cb364c0f5b29126ac143b83e048e6`; live acceptance remains separate.
 
 This document separates implemented code from integration evidence and founder-side
 acceptance. A green CI run is not proof of a live Google Meet, hardware, mailbox or
@@ -16,13 +16,12 @@ the exact Mac configuration.
   and mandatory context-file validation all passed.
 - The later `main` status-record commit is
   `4acc4f0230696295821f517ac25376c4f017fd33`.
-- PR #62, Implement authenticated Vexa Compose runtime foundation, is open in Draft on
-  feat/authenticated-vexa-compose-runtime. Foundation validation (#49093924459) and
-  dedicated Vexa authenticated Compose/transparent-browser validation (#49093924438)
-  both passed on head 96cdcdb60a22760b52cacab49d60bc9831d048f8. The Vexa run passed the
-  prohibited-behavior scan, upstream tests, TypeScript builds and Compose storage contract.
-  This status update is documentation-only. Issue #27 remains open for founder-side
-  configuration and real-meeting acceptance.
+- PR #62, Implement authenticated Vexa Compose runtime foundation, merged into `main` as
+  `8b47f76f3a8cb364c0f5b29126ac143b83e048e6`. Post-merge Foundation run #49105705625 and
+  authenticated Vexa Compose/transparent-browser run #49105705680 both passed on that
+  exact commit. The Vexa run passed the prohibited-behavior scan, pinned upstream tests,
+  TypeScript builds, actual patched worker-image build/inspection and Compose storage
+  contract. Issue #27 remains open for founder-side configuration and live acceptance.
 
 ## Implemented and automated-test covered
 
@@ -73,8 +72,8 @@ the exact Mac configuration.
 1. **Google OAuth and conference discovery:** complete a live test using the
    intended Google account and the existing Desktop OAuth client. Confirm the
    authorized account, requested scopes and active conference resolution.
-2. **Authenticated Vexa Compose:** only after PR #62's latest Foundation and
-   dedicated Vexa workflows both pass, prepare the separate pinned Compose checkout.
+2. **Authenticated Vexa Compose:** after confirming PR #62's post-merge Foundation and dedicated Vexa workflows are green,
+   prepare the separate pinned Compose checkout.
    Configure the separate Compose .env and scoped userdata credentials without
    changing the existing Lite stack. Start only storage + storage-init, then run
    compose-storage-preflight. Run the human-controlled
@@ -158,7 +157,7 @@ the exact Mac configuration.
   the founder explicitly approves the pilot.
 
 
-## Authenticated Vexa runtime milestone (2026-12-13)
+## Authenticated Vexa runtime milestone — merged implementation (2026-12-13)
 
 The previous Lite/guest path is not an acceptable authenticated solution. Upstream Vexa v0.12.28 supports authenticated browser sessions on Compose, not Lite. Work is now tracked in:
 - #58 Compose storage and human provisioning.
@@ -168,4 +167,4 @@ The previous Lite/guest path is not an acceptable authenticated solution. Upstre
 - Founder live acceptance remains #27.
 
 Blueprint: docs/blueprints/AUTHENTICATED_VEXA_RUNTIME.md.
-Current adapter remains fail-closed. The new patcher, cleanup script, Compose preparation script, read-only preflight module and tests are implementation work in progress on feat/authenticated-vexa-compose-runtime. Do not start or migrate the Compose deployment until #58's configuration and storage gates are complete. Preserve existing Lite containers, volumes and Whisper service.
+The patcher, cleanup script, Compose preparation script, read-only preflight module and tests are merged into `main` through PR #62. Post-merge Foundation and Vexa CI passed on merge commit `8b47f76f3a8cb364c0f5b29126ac143b83e048e6`. The adapter remains fail-closed. Mac-side storage configuration, identity provisioning, Whisper routing and real-meeting acceptance remain outstanding. Do not start or migrate the Compose deployment until storage and identity gates are complete. Preserve existing Lite containers, volumes and Whisper service.
