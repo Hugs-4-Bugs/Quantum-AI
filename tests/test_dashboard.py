@@ -67,5 +67,53 @@ class DashboardSnapshotTests(unittest.TestCase):
         self.assertNotIn("body_text", snapshot["mail"]["messages"][0])
 
 
+    def test_dashboard_filters_calendar_history_before_future_event_limit(self):
+        from datetime import datetime, timedelta, timezone
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "calendar.sqlite3"
+            db = sqlite3.connect(path)
+            db.execute("""CREATE TABLE calendar_events (
+                event_key TEXT, calendar_id TEXT, event_id TEXT, recurring_event_id TEXT,
+                original_start_time TEXT, status TEXT, summary TEXT, starts_at TEXT,
+                ends_at TEXT, timezone TEXT, organizer_email TEXT, attendees_json TEXT,
+                meet_url TEXT, updated TEXT)""")
+            db.execute("""CREATE TABLE calendar_sync (
+                calendar_id TEXT, sync_token TEXT, updated_at TEXT)""")
+            db.execute("INSERT INTO calendar_sync VALUES ('primary','sync-token','2026-12-13T10:00:00+00:00')")
+            past = datetime.now(timezone.utc) - timedelta(days=10)
+            rows = []
+            for index in range(501):
+                start = past + timedelta(minutes=index)
+                end = start + timedelta(minutes=30)
+                rows.append((
+                    f"primary:past-{index}", "primary", f"past-{index}", None, None,
+                    "confirmed", "Past meeting", start.isoformat(), end.isoformat(), "UTC",
+                    "client@example.com", "[]", "https://meet.google.com/abc-defg-hij", start.isoformat(),
+                ))
+            future = datetime.now(timezone.utc) + timedelta(days=2)
+            for index in range(2):
+                start = future + timedelta(hours=index)
+                end = start + timedelta(minutes=30)
+                rows.append((
+                    f"primary:future-{index}", "primary", f"future-{index}", None, None,
+                    "confirmed", "Future meeting", start.isoformat(), end.isoformat(), "UTC",
+                    "client@example.com", "[]", "https://meet.google.com/xyz-abcd-efg", start.isoformat(),
+                ))
+            db.executemany("INSERT INTO calendar_events VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)", rows)
+            db.commit()
+            db.close()
+            attendance = AttendanceIntentStore(
+                calendar_db_path=path, database_path=Path(tmp) / "attendance.sqlite3",
+            )
+            snapshot = build_dashboard_snapshot(
+                mail_monitor=FakeMonitor(), meeting_registry=FakeRegistry(),
+                attendance_store=attendance, calendar_db_path=path,
+            )
+        self.assertEqual(snapshot["counts"]["calendar_events"], 503)
+        self.assertEqual(snapshot["counts"]["upcoming_meetings"], 2)
+        self.assertTrue(all(item["event_id"].startswith("future-") for item in snapshot["upcoming"]))
+
+
+
 if __name__ == "__main__":
     unittest.main()
