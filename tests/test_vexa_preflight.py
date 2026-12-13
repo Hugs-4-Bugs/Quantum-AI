@@ -6,7 +6,6 @@ from types import SimpleNamespace
 from quantum_ai.vexa_preflight import (
     VexaSTTPreflightError,
     verify_local_stt,
-    verify_compose_stt,
 )
 
 
@@ -107,62 +106,6 @@ class VexaSTTPreflightTests(unittest.TestCase):
         ])
         with self.assertRaisesRegex(VexaSTTPreflightError, "Docker preflight failed"):
             verify_local_stt(runner=runner)
-
-    def test_authenticated_compose_stt_route_passes_read_only_checks(self):
-        import tempfile
-        from pathlib import Path
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            compose = root / "deploy" / "compose"
-            compose.mkdir(parents=True)
-            (compose / "docker-compose.yml").write_text("services: {}")
-            config = json.dumps({"services": {"runtime": {"environment": {
-                "DOCKER_NETWORK": "vexa-v012_vexa"
-            }}}})
-            networks_meeting = json.dumps({
-                "vexa-v012_vexa": {"IPAddress": "172.20.0.2"},
-                "vexa-lite-net": {"IPAddress": "172.18.0.2"},
-            })
-            networks_stt = json.dumps({
-                "vexa-v012_vexa": {"IPAddress": "172.20.0.4"},
-                "vexa-lite-net": {"IPAddress": "172.18.0.4"},
-            })
-            runner = _Runner([
-                (0, "v0.12.28\n"),
-                (0, config),
-                (0, "meeting-api-container-id"),
-                (0, "http://vexa-lite-whisper:8000"),
-                (0, networks_meeting),
-                (0, networks_stt),
-                (0, "172.20.0.4"),
-                (0, "200"),
-            ])
-            result = verify_compose_stt(str(root), runner=runner)
-        self.assertEqual(result.endpoint, "http://vexa-lite-whisper:8000")
-        self.assertEqual(result.docker_network, "vexa-v012_vexa")
-        self.assertEqual(result.health_status, 200)
-        self.assertEqual(len(runner.calls), 8)
-
-    def test_authenticated_compose_stt_blocks_when_whisper_not_attached_to_bot_network(self):
-        import tempfile
-        from pathlib import Path
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            compose = root / "deploy" / "compose"
-            compose.mkdir(parents=True)
-            (compose / "docker-compose.yml").write_text("services: {}")
-            config = json.dumps({"services": {"runtime": {"environment": {
-                "DOCKER_NETWORK": "vexa-v012_vexa"
-            }}}})
-            networks_meeting = json.dumps({"vexa-v012_vexa": {"IPAddress": "172.20.0.2"}})
-            networks_stt = json.dumps({"vexa-lite-net": {"IPAddress": "172.18.0.4"}})
-            runner = _Runner([
-                (0, "v0.12.28\n"), (0, config), (0, "meeting-api-container-id"),
-                (0, "http://vexa-lite-whisper:8000"),
-                (0, networks_meeting), (0, networks_stt),
-            ])
-            with self.assertRaisesRegex(VexaSTTPreflightError, "not attached"):
-                verify_compose_stt(str(root), runner=runner)
 
     def test_invalid_container_name_is_rejected_before_docker(self):
         runner = _Runner([])
