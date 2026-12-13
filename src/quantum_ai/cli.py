@@ -450,6 +450,8 @@ def main() -> int:
         from .vexa_compose_preflight import VexaComposePreflightError, verify_authenticated_compose
         try:
             status = verify_authenticated_compose(args.vexa_dir)
+            from .vexa_compose_preflight import verify_s3_identity_receipt
+            identity = verify_s3_identity_receipt(args.vexa_dir)
         except VexaComposePreflightError as exc:
             print(f"Authenticated Vexa Compose preflight failed: {exc}", file=sys.stderr)
             return 2
@@ -458,7 +460,10 @@ def main() -> int:
         print(f"Userdata prefix: {status.userdata_prefix}")
         print("Storage prefix isolation: PASS (storage-init exited successfully)")
         print("Running services: " + ", ".join(status.running_services))
-        print("This does not prove the Google browser identity, bot admission or live transcript. Identity proof remains a separate join gate.")
+        print("Google browser identity receipt: PASS")
+        print(f"Verified Google account: {identity.email}")
+        print(f"Profile generation: {identity.profile_generation}")
+        print("This does not prove Google Meet admission or a live transcript; those remain founder acceptance gates.")
         return 0
     if args.command == "vexa" and args.vexa_command == "doctor":
         import os
