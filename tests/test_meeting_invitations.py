@@ -10,9 +10,9 @@ from quantum_ai.meeting_invitations import (
 
 
 class MeetingInvitationTests(unittest.TestCase):
-    def _message(self, ics, uid="11"):
+    def _message(self, ics, uid="11", folder="INBOX"):
         attachment = MailAttachment("invite.ics", "text/calendar", len(ics), ics, "extracted_text")
-        return MailMessage(uid, "client@example.com", "Project discussion", "", "", (attachment,))
+        return MailMessage(uid, "client@example.com", "Project discussion", "", "", (attachment,), folder)
 
     def test_extracts_distinct_meet_links_and_timezone_from_calendar_events(self):
         ics = """BEGIN:VCALENDAR
@@ -231,6 +231,54 @@ END:VCALENDAR"""
             self.assertIsNotNone(claimed)
             self.assertEqual(claimed.meeting_id, "abc-defg-hij")
             self.assertIsNone(registry.claim_due(datetime(2026, 12, 11, 11, 31, tzinfo=timezone.utc)))
+
+
+    def test_meeting_registry_preserves_actual_inbox_or_sent_source_folder(self):
+        ics = """BEGIN:VCALENDAR
+BEGIN:VEVENT
+UID:source-folder@example.com
+SEQUENCE:0
+DTSTART:20261214T060000Z
+DTEND:20261214T063000Z
+SUMMARY:Sent client meeting
+DESCRIPTION:https://meet.google.com/abc-defg-hij
+END:VEVENT
+END:VCALENDAR"""
+        item = extract_meeting_invitations(
+            self._message(ics, uid="77", folder="INBOX.Sent"), "contact@prabhat.online",
+        )[0]
+        self.assertEqual(item.source_folder, "INBOX.Sent")
+        with tempfile.TemporaryDirectory() as tmp:
+            registry = MeetingRegistry(Path(tmp) / "meetings.sqlite3")
+            registry.upsert(item)
+            stored = registry.list()[0]
+        self.assertEqual(stored.source_folder, "INBOX.Sent")
+        self.assertEqual(stored.source_uid, "77")
+
+    def test_meeting_registry_migrates_existing_database_without_losing_rows(self):
+        import sqlite3
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "legacy-meetings.sqlite3"
+            db = sqlite3.connect(path)
+            db.execute("""CREATE TABLE meetings (
+                event_key TEXT PRIMARY KEY, calendar_uid TEXT NOT NULL,
+                sequence INTEGER NOT NULL, meeting_id TEXT NOT NULL, meeting_url TEXT NOT NULL,
+                starts_at TEXT, ends_at TEXT, title TEXT NOT NULL, organizer TEXT NOT NULL,
+                sender TEXT NOT NULL, mailbox TEXT NOT NULL, source_uid TEXT NOT NULL,
+                status TEXT NOT NULL, approval_state TEXT NOT NULL, updated_at TEXT NOT NULL)""")
+            db.execute("""INSERT INTO meetings VALUES
+                ('legacy','legacy@example.com',0,'abc-defg-hij',
+                 'https://meet.google.com/abc-defg-hij','2026-12-14T06:00:00+00:00',
+                 '2026-12-14T06:30:00+00:00','Legacy meeting','client@example.com',
+                 'client@example.com','contact@prabhat.online','1',
+                 'pending_approval','pending','2026-12-13T00:00:00+00:00')""")
+            db.commit()
+            db.close()
+            registry = MeetingRegistry(path)
+            stored = registry.list()[0]
+            self.assertEqual(stored.event_key, "legacy")
+            self.assertEqual(stored.source_folder, "INBOX")
+
 
 
 if __name__ == "__main__":
