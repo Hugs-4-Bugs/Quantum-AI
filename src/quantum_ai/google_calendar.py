@@ -73,6 +73,7 @@ def _parse_event(raw):
         original_start = original.get("dateTime") or original.get("date")
     return {
         "event_id": event_id,
+        "calendar_uid": raw.get("iCalUID")[:512] if isinstance(raw.get("iCalUID"), str) else None,
         "recurring_event_id": raw.get("recurringEventId"),
         "original_start_time": original_start,
         "status": raw.get("status", "confirmed"),
@@ -103,9 +104,12 @@ class GoogleCalendarSync:
                 updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)""")
             db.execute("""CREATE TABLE IF NOT EXISTS calendar_events (
                 event_key TEXT PRIMARY KEY, calendar_id TEXT NOT NULL, event_id TEXT NOT NULL,
-                recurring_event_id TEXT, original_start_time TEXT, status TEXT NOT NULL,
+                calendar_uid TEXT, recurring_event_id TEXT, original_start_time TEXT, status TEXT NOT NULL,
                 summary TEXT NOT NULL, starts_at TEXT, ends_at TEXT, timezone TEXT,
                 organizer_email TEXT, attendees_json TEXT NOT NULL, meet_url TEXT, updated TEXT)""")
+            columns = {row[1] for row in db.execute("PRAGMA table_info(calendar_events)").fetchall()}
+            if "calendar_uid" not in columns:
+                db.execute("ALTER TABLE calendar_events ADD COLUMN calendar_uid TEXT")
         try:
             self.database_path.chmod(0o600)
         except OSError:
@@ -158,7 +162,7 @@ class GoogleCalendarSync:
         for attempt in range(2):
             params = {
                 "maxResults": "2500", "showDeleted": "true", "singleEvents": "true",
-                "fields": "items(id,status,summary,start,end,organizer(email),attendees(email,responseStatus),conferenceData(entryPoints(entryPointType,uri)),hangoutLink,recurringEventId,originalStartTime,updated),nextPageToken,nextSyncToken",
+                "fields": "items(id,iCalUID,status,summary,start,end,organizer(email),attendees(email,responseStatus),conferenceData(entryPoints(entryPointType,uri)),hangoutLink,recurringEventId,originalStartTime,updated),nextPageToken,nextSyncToken",
             }
             if sync_token:
                 params["syncToken"] = sync_token
@@ -194,17 +198,23 @@ class GoogleCalendarSync:
                 with self._connect() as db:
                     for event in events:
                         key = calendar_id + ":" + event["event_id"]
-                        db.execute("""INSERT INTO calendar_events VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                        db.execute("""INSERT INTO calendar_events
+                            (event_key,calendar_id,event_id,calendar_uid,recurring_event_id,
+                             original_start_time,status,summary,starts_at,ends_at,timezone,
+                             organizer_email,attendees_json,meet_url,updated)
+                            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                             ON CONFLICT(event_key) DO UPDATE SET
+                            calendar_uid=excluded.calendar_uid,
                             recurring_event_id=excluded.recurring_event_id,
                             original_start_time=excluded.original_start_time,status=excluded.status,
                             summary=excluded.summary,starts_at=excluded.starts_at,ends_at=excluded.ends_at,
                             timezone=excluded.timezone,organizer_email=excluded.organizer_email,
                             attendees_json=excluded.attendees_json,meet_url=excluded.meet_url,updated=excluded.updated""",
-                            (key, calendar_id, event["event_id"], event["recurring_event_id"],
-                             event["original_start_time"], event["status"], event["summary"],
-                             event["starts_at"], event["ends_at"], event["timezone"],
-                             event["organizer_email"], event["attendees_json"], event["meet_url"], event["updated"]))
+                            (key, calendar_id, event["event_id"], event["calendar_uid"],
+                             event["recurring_event_id"], event["original_start_time"],
+                             event["status"], event["summary"], event["starts_at"],
+                             event["ends_at"], event["timezone"], event["organizer_email"],
+                             event["attendees_json"], event["meet_url"], event["updated"]))
                     db.execute("""INSERT INTO calendar_sync(calendar_id,sync_token) VALUES (?,?)
                         ON CONFLICT(calendar_id) DO UPDATE SET sync_token=excluded.sync_token,
                         updated_at=CURRENT_TIMESTAMP""", (calendar_id, final_token))
