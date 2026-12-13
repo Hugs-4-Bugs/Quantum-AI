@@ -254,3 +254,47 @@ Record the exact commit, test command/output, macOS version, device names,
 Vexa release, Google account used, consent test outcomes, latency/echo results,
 resource use, report path/permissions and any failure. Redact email content,
 tokens, meeting IDs and participant personal data before sharing logs.
+
+
+## 7. Hostinger Inbox/Sent monitor and local dashboard
+
+The current monitor uses Hostinger IMAPS for `contact@prabhat.online`.
+It discovers the Sent folder using IMAP special-use metadata where provided,
+and otherwise uses conservative folder-name fallback. It never mutates mail.
+
+1. Complete the existing Hostinger IMAP configuration above.
+2. Activate the Quantum-AI virtual environment and save the mailbox password in macOS Keychain:
+
+```bash
+quantum-ai mail auth-save
+quantum-ai mail status
+```
+
+3. Ensure the selected Google account is connected using `quantum-ai google auth-login` while signed in as `mailtoprabhat72@gmail.com`. Reconnect if the prior Keychain record does not contain the verified identity/client configuration fields.
+4. Run one initial scan:
+
+```bash
+quantum-ai monitor once
+```
+
+5. Open the dashboard:
+
+```bash
+quantum-ai dashboard
+```
+
+Open `http://127.0.0.1:8765` on the Mac. The dashboard is loopback-only and read-only. Stop it with Ctrl-C.
+6. After confirming both mailbox folders are discovered and Google Calendar sync succeeds, install the hourly LaunchAgent:
+
+```bash
+sh scripts/install-quantum-ai-monitor-launch-agent.sh
+```
+
+The LaunchAgent runs once at login and every 60 minutes while the Mac is awake.
+Logs are written to `~/Library/Logs/Quantum-AI/`. First-run backfill can take
+multiple batches; the dashboard shows whether a backlog remains. If the Mac
+sleeps or is shut down, monitoring pauses and catches up at the next run.
+7. The dashboard's Attendance Queue currently documents the two future modes:
+`WITH_FOUNDER` and `ON_BEHALF`. Actual automatic attendance is not enabled
+until authenticated Vexa session, host access, disclosure, consent and live
+capture gates are verified. Both modes remain CAPTURE_ONLY with speech off.
