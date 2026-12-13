@@ -19,21 +19,26 @@ def _default_calendar_db() -> Path:
 
 def _calendar_snapshot(path: Path) -> dict:
     if not path.exists():
-        return {"connected": False, "events": [], "last_sync": None}
+        return {"connected": False, "events": [], "last_sync": None, "event_count": 0}
     try:
         db = sqlite3.connect(path, timeout=3)
         db.row_factory = sqlite3.Row
         try:
+            event_count = db.execute("SELECT COUNT(*) FROM calendar_events").fetchone()[0]
             events = db.execute("""SELECT event_id,recurring_event_id,original_start_time,
                 status,summary,starts_at,ends_at,timezone,organizer_email,attendees_json,
                 meet_url,updated FROM calendar_events
-                ORDER BY starts_at IS NULL, starts_at LIMIT 500""").fetchall()
+                WHERE status != 'cancelled' AND starts_at IS NOT NULL
+                  AND julianday(starts_at) >= julianday(?)
+                ORDER BY julianday(starts_at), event_id LIMIT 500""",
+                (datetime.now(timezone.utc).isoformat(),)).fetchall()
             state = db.execute(
                 "SELECT updated_at FROM calendar_sync WHERE calendar_id='primary'"
             ).fetchone()
             return {
-                "connected": True,
+                "connected": bool(state),
                 "last_sync": state["updated_at"] if state else None,
+                "event_count": event_count,
                 "events": [{
                     "event_id": row["event_id"],
                     "recurring_event_id": row["recurring_event_id"],
@@ -113,7 +118,7 @@ def build_dashboard_snapshot(*, mailbox="contact@prabhat.online",
             "meeting_candidates": mail.get("total_counts", {}).get(
                 "meeting_candidates", sum(1 for item in mail["messages"] if item["meeting_candidate"])
             ),
-            "calendar_events": len(calendar["events"]),
+            "calendar_events": calendar.get("event_count", len(calendar["events"])),
             "upcoming_meetings": len(upcoming),
             "mail_proposals": len(mail_proposals),
         },
@@ -168,7 +173,7 @@ a{color:#175da8;text-decoration:none}a:hover{text-decoration:underline}
 <main><div class="top"><div><h2 id="heading">Overview</h2><div class="sub">Automatically indexed from Hostinger Inbox/Sent and Google Calendar</div></div>
 <span class="pill" id="updated">Loading status…</span></div>
 <div id="overview" class="section active"><div class="cards" id="metrics"></div><div class="grid">
-<div class="panel"><h3>Upcoming from confirmed mailbox registry</h3><div id="overview-upcoming"></div></div>
+<div class="panel"><h3>Upcoming from Google Calendar</h3><div id="overview-upcoming"></div></div>
 <div class="panel"><h3>Monitoring summary</h3><div id="monitor-summary"></div></div></div></div>
 <div id="inbox" class="section panel"><h3>Inbox — received client correspondence</h3><div class="row"><input id="inbox-search" type="search" placeholder="Search sender, recipient or subject"><button id="inbox-search-button">Search</button><button id="inbox-prev">Previous</button><button id="inbox-next">Next</button><span id="inbox-page" class="muted"></span></div><div id="inbox-table"></div></div>
 <div id="sent" class="section panel"><h3>Sent — founder's outgoing correspondence</h3><div class="row"><input id="sent-search" type="search" placeholder="Search recipient, sender or subject"><button id="sent-search-button">Search</button><button id="sent-prev">Previous</button><button id="sent-next">Next</button><span id="sent-page" class="muted"></span></div><div id="sent-table"></div></div>
