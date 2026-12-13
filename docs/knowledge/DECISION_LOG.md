@@ -43,3 +43,6 @@
 
 
 | 2026-12-13 | PR #57 mail-only selection + on-demand viewer | IMPLEMENTED / FOUNDATION CI PASSED ( #394, 275 tests) | Founder can explicitly select a complete mail-only Inbox/Sent invitation; ICS attendee emails are parsed and Google account invitation access is checked. The mailbox viewer fetches the exact indexed folder/UID using stored UIDVALIDITY and BODY.PEEK only. | Intent records only; no Vexa bot starts. Mail-only source remains separate from Calendar. Live Mac/IMAP/Google/Vexa acceptance remains outstanding. |
+
+
+| 2026-12-13 | PR #57 access-proof hardening | IMPLEMENTED / FOUNDATION CI-PASSED (#404, 278 tests) | Google Calendar organizer or accepted-attendee response is required for the platform-access preflight. E-mail/ICS attendee and organizer fields are untrusted context and cannot prove Google Meet admission. Same-iCalUID exact matches route to Calendar; same-iCalUID/different-time and ambiguous candidates are blocked. | Mail-only selection stores only a local intent and stays `queued_blocked_access`; no auto-invite, host bypass, Vexa start or participant-facing speech. Authenticated join remains blocked by ADR-0025. |
