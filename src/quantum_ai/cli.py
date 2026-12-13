@@ -57,6 +57,8 @@ def main() -> int:
     mail = sub.add_parser("mail", help="Read-only Hostinger mailbox intelligence")
     mail_sub = mail.add_subparsers(dest="mail_command", required=True)
     mail_sub.add_parser("status", help="Check local mailbox configuration without connecting")
+    mail_sub.add_parser("auth-save", help="Store Hostinger IMAP password in the macOS Keychain")
+    mail_sub.add_parser("auth-remove", help="Remove saved Hostinger IMAP password from the macOS Keychain")
     mail_test = mail_sub.add_parser("test", help="Test read-only IMAPS access without printing message bodies")
     mail_test.add_argument("--since", default=None, help="IMAP date DD-Mon-YYYY; defaults to today")
     mail_test.add_argument("--limit", type=int, default=1)
@@ -66,6 +68,11 @@ def main() -> int:
     mail_brief.add_argument("--meeting-title", required=True)
     mail_brief.add_argument("--query", default="", help="Client/person/company terms to filter mail context")
     mail_brief.add_argument("--include-excerpts", action="store_true", help="Print selected local excerpts; review for sensitive data")
+    monitor = sub.add_parser("monitor", help="Run one hourly read-only Calendar and mailbox synchronization")
+    monitor_sub = monitor.add_subparsers(dest="monitor_command", required=True)
+    monitor_sub.add_parser("once", help="Scan Hostinger Inbox/Sent and sync Google Calendar once")
+    dashboard = sub.add_parser("dashboard", help="Open the local-only Quantum-AI operations dashboard")
+    dashboard.add_argument("--port", type=int, default=8765)
     meetings = sub.add_parser("meetings", help="Discover, approve and schedule client meetings from read-only email")
     meetings_sub = meetings.add_subparsers(dest="meetings_command", required=True)
     meetings_sync = meetings_sub.add_parser("sync", help="Read recent mail and upsert calendar invitations")
@@ -226,15 +233,41 @@ def main() -> int:
         except MacOSAudioError as exc:
             print(f"Local speech failed: {exc}", file=sys.stderr); return 2
         return 0
+    if args.command == "mail" and args.mail_command == "auth-save":
+        import os
+        from .mail_intelligence import save_mailbox_password
+        mailbox = os.environ.get("QUANTUM_MAIL_ADDRESS", "contact@prabhat.online").strip()
+        password = getpass.getpass("Hostinger IMAP password (stored only in macOS Keychain): ")
+        try:
+            save_mailbox_password(mailbox, password)
+        except Exception as exc:
+            print(f"Could not store mailbox credential ({type(exc).__name__}).", file=sys.stderr); return 2
+        print(f"Hostinger credential stored securely for {mailbox}.")
+        return 0
+    if args.command == "mail" and args.mail_command == "auth-remove":
+        import os
+        from .mail_intelligence import remove_mailbox_password
+        mailbox = os.environ.get("QUANTUM_MAIL_ADDRESS", "contact@prabhat.online").strip()
+        try:
+            removed = remove_mailbox_password(mailbox)
+        except Exception as exc:
+            print(f"Could not remove mailbox credential ({type(exc).__name__}).", file=sys.stderr); return 2
+        print("Saved Hostinger credential removed." if removed else "No saved Hostinger credential was present.")
+        return 0
     if args.command == "mail" and args.mail_command == "status":
         import os
+        from .mail_intelligence import mailbox_from_environment, MailIntelligenceError
         mailbox = os.environ.get("QUANTUM_MAIL_ADDRESS", "contact@prabhat.online").strip()
         username = os.environ.get("QUANTUM_MAIL_IMAP_USERNAME", mailbox).strip()
-        configured = bool(os.environ.get("QUANTUM_MAIL_IMAP_PASSWORD"))
+        try:
+            mailbox_from_environment()
+            configured = True
+        except MailIntelligenceError:
+            configured = False
         print("Mailbox: {}".format(mailbox))
         print("IMAP endpoint: imap.hostinger.com:993 (TLS)")
         print("Username: {}".format(username))
-        print("Password configured in current shell: {}".format("yes" if configured else "no"))
+        print("Credential available from Keychain/process environment: {}".format("yes" if configured else "no"))
         print("Access mode: read-only EXAMINE + BODY.PEEK")
         return 0 if configured else 2
     if args.command == "mail" and args.mail_command in ("test", "brief"):
