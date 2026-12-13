@@ -111,14 +111,29 @@ class AttendanceIntentStore:
         if current + timedelta(minutes=5) >= starts:
             raise AttendanceIntentError("The meeting is too close to start for a safe new delegation.")
         with self._connect() as db:
-            conflicts = db.execute("""SELECT event_id,starts_at,ends_at FROM attendance_intents
-                WHERE status='queued_blocked_preflight' AND event_id<>?""", (event_id,)).fetchall()
+            conflicts = db.execute("""SELECT event_id,calendar_id,starts_at,ends_at,meet_url,expires_at
+                FROM attendance_intents WHERE status='queued_blocked_preflight' AND event_id<>?""",
+                (event_id,)).fetchall()
         for conflict in conflicts:
             try:
-                conflict_start = self._aware(conflict["starts_at"], "existing delegation start")
-                conflict_end = self._aware(conflict["ends_at"], "existing delegation end")
+                conflict_expiry = self._aware(conflict["expires_at"], "existing delegation expiry")
+                if conflict_expiry < current:
+                    continue
+                old_event = self._calendar_event(conflict["event_id"], conflict["calendar_id"])
+                if old_event["status"] != "confirmed" or not old_event["starts_at"] or not old_event["ends_at"]:
+                    continue
+                conflict_start = self._aware(old_event["starts_at"], "existing Calendar start")
+                conflict_end = self._aware(old_event["ends_at"], "existing Calendar end")
+                try:
+                    old_link = "https://meet.google.com/" + parse_google_meet_url(old_event["meet_url"]).native_meeting_id
+                except (VexaError, TypeError):
+                    continue
+                if (conflict_start.isoformat() != conflict["starts_at"]
+                        or conflict_end.isoformat() != conflict["ends_at"]
+                        or old_link != conflict["meet_url"]):
+                    continue
             except AttendanceIntentError:
-                raise AttendanceIntentError("An existing attendance delegation has invalid times.") from None
+                continue
             if starts < conflict_end and ends > conflict_start:
                 raise AttendanceIntentError(
                     "This meeting overlaps an already delegated meeting; concurrent attendance is disabled."
