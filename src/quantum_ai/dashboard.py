@@ -452,7 +452,9 @@ class LocalDashboardServer:
                             raise ValueError("folder and uid are required.")
                         # fetch_message obtains UIDVALIDITY from the persisted mailbox
                         # index and compares it to the live folder before BODY.PEEK.
-                        result = outer.mail_monitor.fetch_message(folder=folder, uid=uid)
+                        result = outer.mail_monitor.fetch_message(
+                            mailbox=outer.mailbox, folder=folder, uid=uid,
+                        )
                     except (ValueError, TypeError) as exc:
                         self.send_error(400, str(exc))
                         return
