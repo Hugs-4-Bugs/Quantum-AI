@@ -78,8 +78,8 @@ def build_dashboard_snapshot(*, mailbox="contact@prabhat.online",
     } for item in registry.list()]
     now = datetime.now(timezone.utc)
     upcoming = []
-    for item in meetings:
-        if item["status"] in {"completed", "failed", "cancelled"} or not item["starts_at"]:
+    for item in calendar["events"]:
+        if item["status"] == "cancelled" or not item["starts_at"]:
             continue
         try:
             starts = datetime.fromisoformat(item["starts_at"].replace("Z", "+00:00"))
@@ -88,8 +88,10 @@ def build_dashboard_snapshot(*, mailbox="contact@prabhat.online",
         except (TypeError, ValueError):
             continue
     upcoming.sort(key=lambda item: item["starts_at"])
-    inbox = [item for item in mail["messages"] if item["role"] == "inbox"]
-    sent = [item for item in mail["messages"] if item["role"] == "sent"]
+    mail_proposals = [
+        item for item in meetings
+        if item["status"] not in {"completed", "failed", "cancelled"}
+    ]
     return {
         "generated_at": now.isoformat(),
         "mailbox": mailbox,
@@ -98,13 +100,15 @@ def build_dashboard_snapshot(*, mailbox="contact@prabhat.online",
         "calendar": calendar,
         "meetings": meetings,
         "upcoming": upcoming,
+        "mail_proposals": mail_proposals,
         "counts": {
             "inbox": len(inbox),
             "sent": len(sent),
             "messages_indexed": len(mail["messages"]),
             "meeting_candidates": sum(1 for item in mail["messages"] if item["meeting_candidate"]),
             "calendar_events": len(calendar["events"]),
-            "upcoming_mail_candidates": len(upcoming),
+            "upcoming_meetings": len(upcoming),
+            "mail_proposals": len(mail_proposals),
         },
         "attendance_policy": {
             "modes": ["WITH_FOUNDER", "ON_BEHALF"],
@@ -182,13 +186,14 @@ $("monitor-summary").innerHTML=[
 ["Scan status",state?.status||"Not configured"],["Initial backlog",state?.backlog?"Remaining":"Clear"],
 ["Meeting candidates",d.counts.meeting_candidates],["Google identity",d.google_account],
 ].map(x=>'<div class="row"><span class="muted">'+esc(x[0])+'</span><b>'+esc(x[1])+'</b></div>').join('');
-$("overview-upcoming").innerHTML=d.upcoming.slice(0,8).map(x=>'<div class="row"><div><b>'+esc(x.title||x.meeting_id)+'</b><div class="muted">'+date(x.starts_at)+'</div></div><span class="tag">'+esc(x.status)+'</span></div>').join('')||'<div class="empty">No upcoming confirmed mail-derived records.</div>';
+$("overview-upcoming").innerHTML=d.upcoming.slice(0,8).map(x=>'<div class="row"><div><b>'+esc(x.summary||"Meeting")+'</b><div class="muted">'+date(x.starts_at)+' · '+esc(x.timezone||"Calendar timezone")+'</div></div><span class="tag">Calendar</span></div>').join('')||'<div class="empty">No upcoming Calendar events were synced.</div>';
 const msgCols=[["date","Date",date],["sender","From"],["recipients","To",v=>esc((v||[]).join(", "))],["subject","Subject"],["folder","Folder"],["attachments","Attachments",v=>esc((v||[]).map(a=>a.filename).join(", ")||"—")],["meeting_candidate","Meeting",v=>v?'<span class="tag">Candidate</span>':'—']];
 $("inbox-table").innerHTML=table(d.mail.messages.filter(x=>x.role==="inbox"),msgCols);
 $("sent-table").innerHTML=table(d.mail.messages.filter(x=>x.role==="sent"),msgCols);
-const mailMeet=d.mail.messages.filter(x=>x.meeting_candidate).map(x=>({source:x.folder+" · UID "+x.uid,subject:x.subject,date:x.date,sender:x.sender}));
-$("pipeline-table").innerHTML=table(mailMeet,[["source","Source"],["subject","Message"],["sender","From"],["date","Date",date]]);
-$("upcoming-table").innerHTML=table(d.upcoming,[["starts_at","Start",date],["title","Meeting"],["sender","Source sender"],["meeting_url","Meet link",v=>v?'<a href="'+esc(v)+'" target="_blank" rel="noopener noreferrer">'+esc(v)+'</a>':"Unavailable"],["status","Status"]]);
+const mailMeet=d.mail_proposals.map(x=>({source:"Email proposal · "+x.sender,subject:x.title||x.meeting_id,date:x.starts_at,meeting_url:x.meeting_url,status:x.status}));
+const candidateMail=d.mail.messages.filter(x=>x.meeting_candidate).map(x=>({source:x.folder+" · UID "+x.uid,subject:x.subject,date:x.date,meeting_url:"",status:"Email candidate"}));
+$("pipeline-table").innerHTML=table(mailMeet.concat(candidateMail),[["source","Source"],["subject","Meeting / message"],["date","Date",date],["meeting_url","Meet link",v=>v?'<a href="'+esc(v)+'" target="_blank" rel="noopener noreferrer">'+esc(v)+'</a>':"Unresolved"],["status","Status"]]);
+$("upcoming-table").innerHTML=table(d.upcoming,[["starts_at","Start",date],["summary","Meeting"],["organizer","Organizer"],["meet_url","Meet link",v=>v?'<a href="'+esc(v)+'" target="_blank" rel="noopener noreferrer">'+esc(v)+'</a>':"Unavailable"],["status","Status"]]);
 const health=[
 ["Hostinger mailbox",state?.status||"Not configured"],
 ["Inbox/Sent folders",(d.mail.folders||[]).map(x=>x.folder).join(", ")||"Not discovered"],
@@ -201,6 +206,8 @@ const health=[
 ["Speech", "Disabled — CAPTURE_ONLY"],
 ].map(x=>'<div class="row"><span class="muted">'+esc(x[0])+'</span><b>'+esc(x[1])+'</b></div>').join('');
 $("health-details").innerHTML=health;
+$("attendance").querySelector(".panel").insertAdjacentHTML("beforeend",
+d.mail_proposals.length ? '<div class="notice">There are '+d.mail_proposals.length+' email-derived candidate(s). Confirmed Calendar events are shown in Upcoming Schedule. Per-event attendance controls are not active until authenticated Vexa and consent gates are verified.</div>' : '<div class="empty">No email-derived event proposals are awaiting review.</div>');
 $("health-cards").innerHTML='<div class="card"><div class="muted">Indexed mailbox items</div><div class="metric">'+d.counts.messages_indexed+'</div></div><div class="card"><div class="muted">Meeting candidates</div><div class="metric">'+d.counts.meeting_candidates+'</div></div><div class="card"><div class="muted">Calendar events</div><div class="metric">'+d.counts.calendar_events+'</div></div><div class="card"><div class="muted">Upcoming candidates</div><div class="metric">'+d.counts.upcoming_mail_candidates+'</div></div>';
 }
 document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll("nav button").forEach(x=>x.classList.remove("active"));document.querySelectorAll(".section").forEach(x=>x.classList.remove("active"));b.classList.add("active");$(b.dataset.tab).classList.add("active");$("heading").textContent=b.textContent;}));
