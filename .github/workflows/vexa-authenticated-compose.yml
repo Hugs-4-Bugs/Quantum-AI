@@ -6,6 +6,15 @@ on:
     paths:
       - "scripts/patch-vexa-transparent-browser.py"
       - "scripts/clean-vexa-browser-dependencies.py"
+      - "scripts/patch-vexa-google-identity.py"
+      - "scripts/vexa-identity-provisioning-module.ts"
+      - "scripts/vexa-identity-smoke-test.ts"
+      - "scripts/attest-vexa-google-profile.py"
+      - "scripts/provision-vexa-authenticated-profile.py"
+      - "src/quantum_ai/vexa_compose_preflight.py"
+      - "src/quantum_ai/vexa_identity.py"
+      - "tests/test_attest_vexa_google_profile.py"
+      - "tests/test_vexa_compose_storage_preflight.py"
       - ".github/workflows/vexa-authenticated-compose.yml"
       - "docs/blueprints/**"
       - "docs/adr/ADR-0025-authenticated-vexa-join-compliance-gate.md"
@@ -13,6 +22,15 @@ on:
     paths:
       - "scripts/patch-vexa-transparent-browser.py"
       - "scripts/clean-vexa-browser-dependencies.py"
+      - "scripts/patch-vexa-google-identity.py"
+      - "scripts/vexa-identity-provisioning-module.ts"
+      - "scripts/vexa-identity-smoke-test.ts"
+      - "scripts/attest-vexa-google-profile.py"
+      - "scripts/provision-vexa-authenticated-profile.py"
+      - "src/quantum_ai/vexa_compose_preflight.py"
+      - "src/quantum_ai/vexa_identity.py"
+      - "tests/test_attest_vexa_google_profile.py"
+      - "tests/test_vexa_compose_storage_preflight.py"
       - ".github/workflows/vexa-authenticated-compose.yml"
       - "docs/blueprints/**"
       - "docs/adr/ADR-0025-authenticated-vexa-join-compliance-gate.md"
@@ -34,6 +52,9 @@ jobs:
           python3 -m py_compile \
             scripts/patch-vexa-transparent-browser.py \
             scripts/clean-vexa-browser-dependencies.py
+            scripts/patch-vexa-google-identity.py \
+            scripts/attest-vexa-google-profile.py \
+            scripts/provision-vexa-authenticated-profile.py
           bash -n scripts/prepare-vexa-authenticated-compose.sh
           bash -n scripts/start-vexa-self-hosted.sh
           bash -n scripts/manage-vexa-whisper-network.sh
