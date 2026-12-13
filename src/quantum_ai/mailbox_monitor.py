@@ -167,7 +167,11 @@ class HostingerMailboxMonitor:
                 candidates += batch_candidates
                 skipped_oversize += batch.skipped_oversize
                 skipped_size_unavailable += batch.skipped_size_unavailable
-                if not batch.has_more or batch.last_uid_scanned <= previous:
+                if batch.last_uid_scanned <= previous:
+                    if batch.has_more:
+                        backlog = True
+                    break
+                if not batch.has_more:
                     break
             else:
                 backlog = True
