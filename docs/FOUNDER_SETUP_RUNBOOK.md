@@ -295,7 +295,10 @@ Logs are written to `~/Library/Logs/Quantum-AI/`. First-run backfill can take
 multiple batches; the dashboard shows whether a backlog remains. If the Mac
 sleeps or is shut down, monitoring pauses and catches up at the next run.
 7. The dashboard's Attendance Queue can record a local, per-event instruction using one of the two modes:
-`WITH_FOUNDER` and `ON_BEHALF`. These controls do not start a Vexa bot. Actual
-automatic attendance is not enabled until the authenticated Vexa profile,
-account binding, host access, disclosure, consent and live capture gates are
-verified. Both modes remain CAPTURE_ONLY with speech off.
+`WITH_FOUNDER` and `ON_BEHALF`. The founder may select a confirmed Calendar
+meeting or a complete mail-only invitation with a timezone-aware start/end and
+canonical Meet URL. The selected Google account must be an organizer or attendee;
+otherwise the instruction remains blocked and no invite is sent. These controls
+do not start a Vexa bot. Actual automatic attendance is not enabled until the
+authenticated Vexa profile, account binding, host access, disclosure, consent and
+live capture gates are verified. Both modes remain CAPTURE_ONLY with speech off.
