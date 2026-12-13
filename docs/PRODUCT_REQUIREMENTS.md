@@ -93,3 +93,16 @@ All critical quality gates must pass on the exact deployment configuration. No s
 - FR-46 Unexpected or unrecognized lobby entrants must be presented to the actual host for a human decision. Admission is permitted only through a documented supported platform control, authenticated host authority and explicit host decision; invitation/name matching alone is insufficient.
 - FR-47 Hostinger/Gmail context must be compartmentalized by mailbox, client and event; attachment extraction is bounded and local. No raw mail/attachment upload to external models/services by default.
 - FR-48 Outbound email and calendar mutations remain disabled until a separate explicit authorization decision defines permitted message classes, recipients, approval, sending identity, audit, idempotency and failure handling.
+
+
+## Hourly mailbox monitoring and dashboard requirements (ADR-0024)
+
+- FR-49 Scan Hostinger `contact@prabhat.online` Inbox and server-identified Sent special-use folder. Read-only IMAP access only; automatic email sending, replying, forwarding, invitation creation or mailbox mutation are prohibited.
+- FR-50 Perform a complete bounded first-run UID backfill for both folders; persist separate cursors keyed by folder and UIDVALIDITY; resume safely after interruptions and restart the folder backfill if UIDVALIDITY changes. Display remaining backlog.
+- FR-51 Run a local Mac monitor at login and every 60 minutes while awake. Catch up after sleep/offline periods. Persist only message metadata and attachment metadata, never raw email bodies or attachment text in the mailbox index.
+- FR-52 Parse supported ICS, explicit timezone-aware meeting details and canonical Google Meet links; correlate email candidates with Google Calendar events. Mail-only proposals must remain visibly unconfirmed until matched to Calendar or explicitly confirmed by the founder.
+- FR-53 Provide a loopback-only dashboard with Overview, Inbox, Sent, Meeting Pipeline, Upcoming Schedule, Attendance Queue, Reports and System Health; display scan health, last scan, indexed counts, backlog, event provenance, timezone, link, status, conflicts and join blockers.
+- FR-54 Support explicit per-event attendance modes `WITH_FOUNDER` and `ON_BEHALF`. Delegation is bounded, expiring and revocable. No email, Calendar event or invite automatically grants attendance permission.
+- FR-55 Current runtime remains CAPTURE_ONLY for both modes: no participant-facing speech, answers, negotiation or commitments. Participant-facing speech requires separate official provider authorization and live audio acceptance.
+- FR-56 Unexpected lobby entrants remain under human host control; invitation/name matching alone never authorizes Quantum-AI to admit a person.
+- FR-57 The dashboard must clearly separate Google Calendar-confirmed meetings from email-derived proposals/candidates and must show which mail message/folder supplied the evidence.
