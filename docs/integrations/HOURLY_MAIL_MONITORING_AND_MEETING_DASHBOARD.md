@@ -48,7 +48,7 @@ Each indexed message shows source folder (Inbox/Sent), sender, recipients, subje
 
 ### 2. Inbox
 - All indexed received messages with sender, subject, received time, attachments and meeting-candidate marker.
-- Search by sender, company, subject or date. Filter meeting-related, attachments, unread status where available.
+- Search by sender, recipient, subject or date; filter by meeting-candidate marker. The reader does not mark messages read or alter flags.
 - Message provenance and related meeting link.
 
 ### 3. Sent
@@ -58,7 +58,7 @@ Each indexed message shows source folder (Inbox/Sent), sender, recipients, subje
 
 ### 4. Meeting Pipeline
 - Every meeting candidate from Inbox, Sent and Google Calendar.
-- Source evidence (mail folder/message metadata or Calendar event), client/organisation, organizer, attendees, date/time/timezone, duration, Meet URL, recurrence, confidence and matching state.
+- Source evidence (exact Inbox/Sent folder and UID or Calendar event/iCalUID), client/organisation, organizer, attendees, date/time/timezone, duration, Meet URL, recurrence, match status and confidence. Calendar matches require equal iCalUID plus exact normalized start/end instants.
 - Statuses: Proposed from email, Calendar confirmed, Needs review, Conflict, Cancelled, Delegated, Joining, Waiting for host, Consent pending, Capturing, Completed, Failed safely.
 
 ### 5. Upcoming Schedule
@@ -111,9 +111,20 @@ A macOS LaunchAgent should run one monitor/sync command at login and every 60 mi
 
 ## Current implementation status
 
-- The PR #57 branch contains the first read-only Calendar sync and exact Google identity binding.
-- Read-only Hostinger folder discovery/Inbox-Sent incremental scanning and a metadata-only local mailbox monitor are being added on the same feature branch.
-- The dashboard server, LaunchAgent installer, calendar/mail correlation UI, attendance-mode controls, authenticated Vexa profile provisioning and live Mac acceptance remain separate implementation gates.
+Implemented on the PR #57 feature branch:
+- Read-only incremental Google Calendar sync for `mailtoprabhat72@gmail.com`, including stored iCalUID and existing-database migration.
+- Hostinger Inbox and server-identified Sent discovery; bounded UID/UIDVALIDITY backfill, retry-safe cursor advancement, metadata-only index, and on-demand read-only message/attachment viewing.
+- Local mailbox password and Google OAuth client configuration stored in macOS Keychain for scheduled runs.
+- Loopback dashboard with Overview, paginated/searchable Inbox and Sent, on-demand message viewer, Meeting Pipeline, Upcoming Schedule, Attendance Queue, Reports and System Health.
+- Mail-to-Calendar matching by exact iCalUID and exact start/end occurrence; ambiguous/time-mismatched and mail-only candidates remain visibly unconfirmed.
+- Per-event `WITH_FOUNDER` / `ON_BEHALF` delegation and revoke controls. These only write local intent records and revalidate Calendar changes; **they do not start a Vexa bot**.
+- macOS LaunchAgent installer for the hourly monitor and local dashboard.
+
+CI evidence: Foundation validation run #353 passed the complete deterministic suite (**263 tests**) and mandatory context-file checks. Subsequent provenance/schema edits require their own fresh CI result before this status can be promoted.
+
+Not live-verified: Hostinger credentials/folder names, complete mailbox backfill, Google reauthorization and live Calendar sync, dashboard on the founder's Mac, LaunchAgent installation, or any live Meet session.
+
+Authenticated Vexa join remains BLOCKED under ADR-0025: current Vexa v0.12.28 restore path depends on S3 userdata storage, the local storage sidecar mismatch is unresolved, browser stealth/fingerprint spoofing must be removed, and the Google OAuth identity is not yet proven to be the browser-session identity. No bot is started by the Attendance Queue. CAPTURE_ONLY remains the only permitted runtime; participant-facing speech is disabled.
 
 
 ## Authenticated Vexa join remains blocked
