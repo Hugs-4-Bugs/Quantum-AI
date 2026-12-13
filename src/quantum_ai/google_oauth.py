@@ -85,6 +85,8 @@ class GoogleTokenProvider:
             raise GoogleOAuthError("Stored Google OAuth credentials are invalid.") from None
         if value.get("client_id") != self.client_id:
             raise GoogleOAuthError("Stored Google OAuth account belongs to a different client ID.")
+        if value.get("email") != EXPECTED_GOOGLE_EMAIL or not isinstance(value.get("sub"), str):
+            raise GoogleOAuthError("Stored Google identity is missing or mismatched; reconnect the approved account.")
         return value
 
     def _save(self, value: dict[str, Any]) -> None:
@@ -129,6 +131,9 @@ class GoogleTokenProvider:
         expires = result.get("expires_in")
         if not isinstance(token, str) or not isinstance(expires, int):
             raise GoogleOAuthError("Google refresh response is incomplete.")
+        identity = self.verify_identity(token)
+        if identity["sub"] != saved["sub"] or identity["email"] != saved["email"]:
+            raise GoogleOAuthError("Refreshed Google token identity does not match the connected account.")
         saved.update(access_token=token, expires_at=int(time.time()) + expires)
         self._save(saved)
         return token
@@ -187,8 +192,10 @@ class GoogleTokenProvider:
         if not isinstance(access, str) or not isinstance(refresh, str) or not isinstance(expires, int):
             raise GoogleOAuthError("Google did not grant offline access; no credentials saved.")
         granted = set(str(result.get("scope", "")).split())
-        if "https://www.googleapis.com/auth/meetings.space.readonly" not in granted:
-            raise GoogleOAuthError("Google Meet read-only permission was not granted.")
+        required = {"https://www.googleapis.com/auth/meetings.space.readonly",
+                    "https://www.googleapis.com/auth/calendar.events.readonly"}
+        if not required.issubset(granted):
+            raise GoogleOAuthError("Google Meet and Calendar read-only permissions were not both granted.")
         identity = self.verify_identity(access)
         self._save({
             "client_id": self.client_id, "access_token": access,
