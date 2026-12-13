@@ -1,7 +1,7 @@
 # Product Requirements Document
 
 ## Product summary
-Quantum-AI is a founder-delegated AI business representative for Paragonel Technologies Pvt. Ltd. It prepares for, joins, participates in, and reports on one specifically delegated meeting when the founder is busy, unavailable or joining late. It must disclose its AI identity, use approved context, ask adaptive questions, speak within delegated authority, hand over to the founder, and create a private evidence-based report.
+Quantum-AI is a founder-controlled AI business representative for Paragonel Technologies Pvt. Ltd. It locally monitors the selected Google Calendar and explicitly connected client mailboxes, prepares event-specific context, and joins only an exact existing meeting occurrence explicitly delegated by the founder. It uses the verified Google account identity selected by the founder and remains transparent about being AI. It must disclose its AI identity, use approved context, ask adaptive questions, speak within delegated authority, hand over to the founder, and create a private evidence-based report.
 
 ## Role and experience expectations
 - Be a transparent AI representative, never impersonate a human or the founder.
@@ -21,7 +21,7 @@ Quantum-AI is a founder-delegated AI business representative for Paragonel Techn
 - Operator: configures runtime, secrets, retention, observability and deployment.
 
 ## Functional requirements
-- FR-01 One explicitly delegated, existing meeting; delegation is scoped, expires and can be revoked.
+- FR-01 Monitor the founder-selected Google Calendar continuously while the Mac service is available; monitoring does not authorize attendance. Join only one exact existing event occurrence explicitly delegated by the founder; delegation is scoped, expires and can be revoked.
 - FR-02 Resolve platform, event, time zone, attendees and URL unambiguously.
 - FR-03 Prepare using least-privilege approved business context.
 - FR-04 AI identity and consent gate before capture/active participation.
@@ -40,7 +40,7 @@ Quantum-AI is a founder-delegated AI business representative for Paragonel Techn
 - FR-17 Founder-approved, versioned business context with provenance.
 - FR-18 Redact and separate founder-only vs client-safe information.
 - FR-19 Founder can inspect/correct extracted decisions before external use.
-- FR-20 Never create/schedule/reschedule/cancel meetings, send invitations or auto-send follow-ups.
+- FR-20 Never create/schedule/reschedule/cancel Calendar events or send meeting invitations. Outbound email/reply/forward and external report sharing remain disabled until separately authorized by an explicit founder decision; draft-only is the default.
 - FR-21 Normalized transcript evidence ingestion is consent-gated, bounded, deduplicated and in-memory by default; speaker labels require explicit mapping.
 - FR-22 Consent withdrawal immediately disables capture and purges the in-memory evidence buffer.
 - FR-23 Meeting reports must link claims to evidence references and clearly label unverified statements.
@@ -56,7 +56,7 @@ Reliability: fail closed on missing permission/consent/authority/entitlement. Pr
 Never fabricate clients, logos, testimonials, revenue, funding, staffing, credentials, certifications, product readiness, security claims, price, delivery dates or guarantees. Classify every capability as verified production, implemented-but-unvalidated, prototype, planned or unavailable.
 
 ## Out of scope
-Calendar-wide auto-attendance; meeting creation or invites; auto-sent follow-up; contract signing; accepting offers; refunds; changing legal terms; final hiring decisions; covert recording; human impersonation; general-purpose model serving; any second/local model or paid service.
+Calendar-wide auto-attendance; meeting creation or invites; auto-sent follow-up until separately authorized; phone/cloud runtime in this phase; contract signing; accepting offers; refunds; changing legal terms; final hiring decisions; covert recording; human impersonation; general-purpose model serving; any second/local model or paid service.
 
 ## Acceptance
 All critical quality gates must pass on the exact deployment configuration. No severity-1/2 security/privacy issue may remain. Founder must explicitly approve client pilot.
@@ -81,3 +81,15 @@ All critical quality gates must pass on the exact deployment configuration. No s
 
 ## Audit persistence
 - FR-40 Persist privacy-minimized audit events in append-only, hash-chained form; never include raw audio, transcript content, credentials or unnecessary personal data. Detect tampering and fail closed on an invalid ledger.
+
+
+## Local monitoring and identity requirements (ADR-0023)
+
+- FR-41 Google Calendar for `mailtoprabhat72@gmail.com` is the canonical schedule source. Read-only incremental synchronization must preserve event/recurrence identity, timezone, organizer, attendees and response state; process updates/cancellations/deletions idempotently and recover from expired sync tokens.
+- FR-42 Hostinger `contact@prabhat.online` is the primary client correspondence source and remains read-only. Gmail for `mailtoprabhat72@gmail.com` is optional, explicitly enabled, read-only context enrichment only. Mail content and attachments never authorize a join or override Calendar.
+- FR-43 Verify the Google OAuth account's stable subject and exact email before accepting credentials; expected email is `mailtoprabhat72@gmail.com`. The authenticated Vexa browser session must independently prove the same identity before each join; no guest fallback.
+- FR-44 Continuous monitoring may prepare event summaries, but every join requires a founder action selecting one exact event occurrence. Cancellation, reschedule, changed link, account mismatch or revoked delegation invalidates the join authorization.
+- FR-45 Provide a Mac-local control surface for connector health, sync freshness, upcoming events, event-specific context, eligibility, explicit delegate/revoke/stop, consent and capture status. No phone/cloud runtime in this phase.
+- FR-46 Unexpected or unrecognized lobby entrants must be presented to the actual host for a human decision. Admission is permitted only through a documented supported platform control, authenticated host authority and explicit host decision; invitation/name matching alone is insufficient.
+- FR-47 Hostinger/Gmail context must be compartmentalized by mailbox, client and event; attachment extraction is bounded and local. No raw mail/attachment upload to external models/services by default.
+- FR-48 Outbound email and calendar mutations remain disabled until a separate explicit authorization decision defines permitted message classes, recipients, approval, sending identity, audit, idempotency and failure handling.
