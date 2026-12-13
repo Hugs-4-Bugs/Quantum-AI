@@ -128,14 +128,15 @@ class AttendanceIntentTests(unittest.TestCase):
 
 
 
-    def test_mail_only_invitation_can_be_explicitly_delegated_when_google_account_is_invited(self):
+    def test_mail_only_invitation_stays_blocked_even_if_ics_lists_google_account(self):
         self.add_mail_invitation()
         result = self.store.delegate_mail("mail-event-1", "ON_BEHALF", now=self.now)
         self.assertEqual(result["event_id"], "mail:mail-event-1")
         self.assertEqual(result["calendar_id"], "mailbox:contact@prabhat.online")
         self.assertEqual(result["mode"], "ON_BEHALF")
-        self.assertEqual(result["status"], "queued_blocked_preflight")
-        self.assertIn("authenticated Vexa", result["blocker"])
+        self.assertEqual(result["status"], "queued_blocked_access")
+        self.assertIn("cannot prove Google Meet access", result["blocker"])
+        self.assertEqual(self.store.list()[0]["status"], "queued_blocked_access")
 
     def test_mail_only_invitation_without_google_identity_is_queued_blocked_access(self):
         self.add_mail_invitation(attendees=("client@example.com",))
@@ -180,6 +181,29 @@ class AttendanceIntentTests(unittest.TestCase):
         self.add_mail_invitation(start=start)
         with self.assertRaisesRegex(AttendanceIntentError, "overlaps"):
             self.store.delegate_mail("mail-event-1", "ON_BEHALF", now=self.now)
+
+
+
+    def test_calendar_attendee_must_accept_invitation_before_access_preflight_passes(self):
+        self.assertTrue(self.store._account_is_invited({
+            "organizer_email": "mailtoprabhat72@gmail.com", "attendees_json": "[]",
+        }))
+        self.assertTrue(self.store._account_is_invited({
+            "organizer_email": "client@example.com",
+            "attendees_json": '[["mailtoprabhat72@gmail.com","accepted"]]',
+        }))
+        self.assertFalse(self.store._account_is_invited({
+            "organizer_email": "client@example.com",
+            "attendees_json": '[["mailtoprabhat72@gmail.com","needsAction"]]',
+        }))
+        self.assertFalse(self.store._account_is_invited({
+            "organizer_email": "client@example.com",
+            "attendees_json": '[["mailtoprabhat72@gmail.com","declined"]]',
+        }))
+        self.assertFalse(self.store._account_is_invited({
+            "organizer_email": "client@example.com",
+            "attendees_json": '["mailtoprabhat72@gmail.com"]',
+        }))
 
 
 
