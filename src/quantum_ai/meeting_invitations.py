@@ -71,6 +71,9 @@ class StoredMeeting:
     status: str
     approval_state: str
     source_uid: str
+    calendar_uid: str = ""
+    sequence: int = 0
+    mailbox: str = ""
 
 
 def _clean_url(value: str) -> str:
@@ -388,7 +391,8 @@ class MeetingRegistry:
             rows = db.execute("SELECT * FROM meetings ORDER BY starts_at IS NULL, starts_at").fetchall()
         return tuple(StoredMeeting(
             r["event_key"], r["meeting_id"], r["meeting_url"], r["starts_at"], r["ends_at"],
-            r["title"], r["organizer"], r["sender"], r["status"], r["approval_state"], r["source_uid"]
+            r["title"], r["organizer"], r["sender"], r["status"], r["approval_state"], r["source_uid"],
+            r["calendar_uid"], r["sequence"], r["mailbox"]
         ) for r in rows)
 
     def upcoming(
@@ -459,7 +463,8 @@ class MeetingRegistry:
                 return None
         return StoredMeeting(
             row["event_key"], row["meeting_id"], row["meeting_url"], row["starts_at"], row["ends_at"],
-            row["title"], row["organizer"], row["sender"], "running", row["approval_state"], row["source_uid"]
+            row["title"], row["organizer"], row["sender"], "running", row["approval_state"], row["source_uid"],
+            row["calendar_uid"], row["sequence"], row["mailbox"]
         )
 
     def set_status(self, event_key: str, status: str) -> None:
