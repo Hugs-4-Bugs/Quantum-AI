@@ -207,5 +207,30 @@ class AttendanceIntentTests(unittest.TestCase):
 
 
 
+    def test_mail_only_invitation_with_exact_calendar_occurrence_must_use_calendar_queue(self):
+        invitation = self.add_mail_invitation()
+        db = sqlite3.connect(self.calendar)
+        db.execute("""UPDATE calendar_events
+            SET calendar_uid=?,starts_at=?,ends_at=?,meet_url=?
+            WHERE event_id='event-1'""",
+            (invitation.calendar_uid, invitation.starts_at,
+             invitation.ends_at, invitation.meeting_url))
+        db.commit()
+        db.close()
+        with self.assertRaisesRegex(AttendanceIntentError, "already matches a Google Calendar event"):
+            self.store.delegate_mail(invitation.event_key, "ON_BEHALF", now=self.now)
+
+    def test_mail_only_invitation_with_same_calendar_uid_but_different_time_is_blocked(self):
+        invitation = self.add_mail_invitation()
+        db = sqlite3.connect(self.calendar)
+        db.execute("UPDATE calendar_events SET calendar_uid=? WHERE event_id='event-1'",
+                   (invitation.calendar_uid,))
+        db.commit()
+        db.close()
+        with self.assertRaisesRegex(AttendanceIntentError, "different Calendar time"):
+            self.store.delegate_mail(invitation.event_key, "ON_BEHALF", now=self.now)
+
+
+
 if __name__ == "__main__":
     unittest.main()
