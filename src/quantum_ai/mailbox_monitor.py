@@ -274,7 +274,7 @@ class HostingerMailboxMonitor:
         offset = (page - 1) * per_page
         with self._connect() as db:
             total = db.execute("SELECT COUNT(*) FROM mailbox_messages WHERE " + where, params).fetchone()[0]
-            rows = db.execute("""SELECT folder,uid,role,sender,recipients_json,subject,
+            rows = db.execute("""SELECT folder,uid,uidvalidity,role,sender,recipients_json,subject,
                 message_date,attachments_json,meeting_candidate,scanned_at
                 FROM mailbox_messages WHERE """ + where +
                 " ORDER BY message_date DESC, CAST(uid AS INTEGER) DESC LIMIT ? OFFSET ?",
@@ -287,13 +287,46 @@ class HostingerMailboxMonitor:
             "has_previous": page > 1,
             "has_next": offset + len(rows) < total,
             "messages": [{
-                "folder": row["folder"], "uid": row["uid"], "role": row["role"],
+                "folder": row["folder"], "uid": row["uid"],
+                "uidvalidity": row["uidvalidity"], "role": row["role"],
                 "sender": row["sender"], "recipients": json.loads(row["recipients_json"]),
                 "subject": row["subject"], "date": row["message_date"],
                 "attachments": json.loads(row["attachments_json"]),
                 "meeting_candidate": bool(row["meeting_candidate"]),
                 "scanned_at": row["scanned_at"],
             } for row in rows],
+        }
+
+    def fetch_message(self, *, mailbox: str = "contact@prabhat.online",
+                      folder_name: str, uid: str, uidvalidity: str) -> dict:
+        """Fetch one indexed message on demand; content is returned, never persisted."""
+        env_mailbox, username, password = mailbox_from_environment()
+        if mailbox.casefold() != env_mailbox.casefold():
+            raise MailIntelligenceError("The requested mailbox does not match the configured mailbox.")
+        folders = self.mailbox_client.list_relevant_folders(mailbox, username, password)
+        folder = next((item for item in folders if item.name == folder_name), None)
+        if folder is None:
+            raise MailIntelligenceError("The selected Inbox/Sent folder is no longer available.")
+        message = self.mailbox_client.fetch_uid(
+            mailbox, username, password, folder=folder,
+            uid=uid, expected_uidvalidity=uidvalidity,
+        )
+        return {
+            "uid": message.uid,
+            "folder": message.folder,
+            "sender": message.sender,
+            "recipients": list(message.recipients),
+            "subject": message.subject,
+            "date": message.date,
+            "body_text": message.body_text,
+            "attachments": [{
+                "filename": item.filename,
+                "content_type": item.content_type,
+                "size_bytes": item.size_bytes,
+                "extracted_text": item.extracted_text,
+                "extraction_status": item.extraction_status,
+            } for item in message.attachments],
+            "retention": "Fetched on demand using read-only BODY.PEEK. Message body and extracted attachment text are not persisted by Quantum-AI.",
         }
 
     def dashboard_snapshot(self, *, mailbox: str = "contact@prabhat.online",
