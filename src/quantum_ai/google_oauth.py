@@ -202,7 +202,7 @@ class GoogleTokenProvider:
             "refresh_token": refresh, "expires_at": int(time.time()) + expires,
             "scope": sorted(granted), "sub": identity["sub"], "email": identity["email"],
         })
-        return "Google Meet read-only authorization saved in the OS credential vault."
+        return f"Google identity verified: {identity['email']}. Read-only Google Meet and Calendar authorization saved in the OS credential vault."
 
     def logout(self) -> None:
         keyring.delete_password(SERVICE, ACCOUNT)
