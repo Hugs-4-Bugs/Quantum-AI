@@ -75,7 +75,8 @@ class AttestVexaGoogleProfileTests(unittest.TestCase):
             profile.mkdir()
             receipt = ATTEST._write_receipt(profile, "mailtoprabhat72@gmail.com", "google-subject-123")
             receipt["issued_at"] = (datetime.now(timezone.utc) - timedelta(days=91)).isoformat(timespec="seconds")
-            receipt["signature"] = hmac.new(b"test-hmac-key", ATTEST._canonical(receipt), hashlib.sha256).hexdigest()
+            unsigned = {key: value for key, value in receipt.items() if key != "signature"}
+            receipt["signature"] = hmac.new(b"test-hmac-key", ATTEST._canonical(unsigned), hashlib.sha256).hexdigest()
             with patch("quantum_ai.vexa_identity.keyring.get_password", return_value="test-hmac-key"):
                 with self.assertRaisesRegex(VexaIdentityError, "stale"):
                     verify_identity_receipt(receipt, provider=FakeProvider())
