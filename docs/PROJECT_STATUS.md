@@ -13,11 +13,11 @@
 - PR #62 contains the code-level Compose storage gate, human profile provisioner, same-context Google OIDC PKCE flow, Keychain-HMAC receipt, 90-day receipt freshness check, pinned profile-generation binding, transparent-browser patch and authenticated-only capture integration.
 - The capture runner used by the founder-approved meeting scheduler checks Compose health, signed S3 receipt/current OAuth identity, profile generation, local Whisper route and Vexa API authentication before consent and POST /bots. Guest fallback remains prohibited.
 - Code validation passed on code head 4bb62c9635dd17f78e105bc661a920b8886c311c: Foundation validation and the dedicated Vexa authenticated Compose/transparent-browser workflow both passed, including upstream Vexa tests, TypeScript builds and Compose contract checks.
-- Current branch head 42da4395d16cac9e85ecad209dc674de460ff0f3 contains documentation/status reconciliation; both Foundation validation (#49093662122) and the dedicated Vexa workflow (#49093661971) also passed on this exact head.
+- Most recent fully verified code+documentation head 42da4395d16cac9e85ecad209dc674de460ff0f3 passed both Foundation validation (#49093662122) and the dedicated Vexa workflow (#49093661971). Subsequent commits only reconcile documentation/status; the workflows are rerunning for the final documentation head.
 - Host preflight verifies the HMAC using macOS Keychain. The bot container checks restored receipt fields, expected generation and visible Google account; it does not independently verify the host HMAC.
 - No Mac Docker containers, volumes, browser profiles, Google credentials, mailbox, calendar or meetings have been modified. No live Google identity or Meet acceptance is claimed.
 
-Last updated: 2026-12-13 (PR #62; Foundation + Vexa CI PASS on current head 42da439)
+Last updated: 2026-12-13 (PR #62; Foundation + Vexa CI PASS on verified head 42da439; docs-only rerun pending)
 
 Overall status: mailbox/calendar/dashboard/attendance-intent code is implemented; authenticated Vexa joining has a conditional code path behind strict Compose, identity, profile-generation, local STT, consent and delegation gates. Live Mac provisioning and Meet acceptance remain BLOCKED; NOT client-ready.
 
