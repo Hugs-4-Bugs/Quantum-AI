@@ -107,10 +107,12 @@ def build_dashboard_snapshot(*, mailbox="contact@prabhat.online",
         "mail_proposals": mail_proposals,
         "attendance_intents": intents.list(),
         "counts": {
-            "inbox": len(inbox),
-            "sent": len(sent),
-            "messages_indexed": len(mail["messages"]),
-            "meeting_candidates": sum(1 for item in mail["messages"] if item["meeting_candidate"]),
+            "inbox": mail.get("total_counts", {}).get("inbox", len(inbox)),
+            "sent": mail.get("total_counts", {}).get("sent", len(sent)),
+            "messages_indexed": mail.get("total_counts", {}).get("messages", len(mail["messages"])),
+            "meeting_candidates": mail.get("total_counts", {}).get(
+                "meeting_candidates", sum(1 for item in mail["messages"] if item["meeting_candidate"])
+            ),
             "calendar_events": len(calendar["events"]),
             "upcoming_meetings": len(upcoming),
             "mail_proposals": len(mail_proposals),
@@ -145,6 +147,9 @@ h2{font-size:24px;margin:0 0 5px}.sub{color:#667587;font-size:13px}
 .metric{font-size:25px;font-weight:700;margin-top:8px}.muted{color:#718094;font-size:12px}
 .grid{display:grid;grid-template-columns:1.2fr 1fr;gap:14px}.panel h3{font-size:15px;margin:0 0 14px}
 .section{display:none}.section.active{display:block}
+input{padding:8px 10px;border:1px solid #ccd5df;border-radius:7px;min-width:180px;max-width:320px}
+button{cursor:pointer;padding:7px 10px;border:1px solid #cbd5df;background:#f7f9fb;border-radius:7px;color:#27394a}
+button:disabled{opacity:.45;cursor:not-allowed}
 table{width:100%;border-collapse:collapse;font-size:13px}th{text-align:left;color:#64748b;font-weight:600;background:#f7f9fb}
 th,td{padding:10px 9px;border-bottom:1px solid #edf1f4;vertical-align:top}td{overflow-wrap:anywhere}
 .tag{display:inline-block;background:#edf2f6;color:#35485a;border-radius:6px;padding:3px 7px;font-size:11px}
@@ -165,8 +170,8 @@ a{color:#175da8;text-decoration:none}a:hover{text-decoration:underline}
 <div id="overview" class="section active"><div class="cards" id="metrics"></div><div class="grid">
 <div class="panel"><h3>Upcoming from confirmed mailbox registry</h3><div id="overview-upcoming"></div></div>
 <div class="panel"><h3>Monitoring summary</h3><div id="monitor-summary"></div></div></div></div>
-<div id="inbox" class="section panel"><h3>Inbox — received client correspondence</h3><div id="inbox-table"></div></div>
-<div id="sent" class="section panel"><h3>Sent — founder's outgoing correspondence</h3><div id="sent-table"></div></div>
+<div id="inbox" class="section panel"><h3>Inbox — received client correspondence</h3><div class="row"><input id="inbox-search" type="search" placeholder="Search sender, recipient or subject"><button id="inbox-search-button">Search</button><button id="inbox-prev">Previous</button><button id="inbox-next">Next</button><span id="inbox-page" class="muted"></span></div><div id="inbox-table"></div></div>
+<div id="sent" class="section panel"><h3>Sent — founder's outgoing correspondence</h3><div class="row"><input id="sent-search" type="search" placeholder="Search recipient, sender or subject"><button id="sent-search-button">Search</button><button id="sent-prev">Previous</button><button id="sent-next">Next</button><span id="sent-page" class="muted"></span></div><div id="sent-table"></div></div>
 <div id="pipeline" class="section panel"><h3>Meeting candidates and invitation provenance</h3><div id="pipeline-table"></div></div>
 <div id="upcoming" class="section panel"><h3>Upcoming meetings</h3><div id="upcoming-table"></div></div>
 <div id="attendance" class="section">
@@ -181,6 +186,21 @@ const $=id=>document.getElementById(id);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const date=v=>{if(!v)return "Time unavailable";const d=new Date(v);return Number.isNaN(d.getTime())?esc(v):d.toLocaleString()};
 function table(rows,cols){if(!rows.length)return '<div class="empty">No indexed records yet.</div>';return '<table><thead><tr>'+cols.map(c=>'<th>'+esc(c[1])+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+cols.map(c=>'<td>'+((c[2]||((x)=>esc(x)))(row[c[0]]))+'</td>').join('')+'</tr>').join('')+'</tbody></table>'}
+const mailPages={inbox:1,sent:1};
+async function loadMailPage(folder){
+ const query=$(folder+"-search").value.trim();
+ const params=new URLSearchParams({folder,page:String(mailPages[folder]),q:query});
+ const response=await fetch("/api/messages?"+params.toString(),{cache:"no-store"});
+ if(!response.ok)throw Error("Mailbox page unavailable");
+ const result=await response.json();
+ const cols=[["date","Date",date],["sender","From"],["recipients","To",v=>esc((v||[]).join(", "))],["subject","Subject"],["folder","Folder"],["attachments","Attachments",v=>esc((v||[]).map(a=>a.filename).join(", ")||"—")],["meeting_candidate","Meeting",v=>v?'<span class="tag">Candidate</span>':'—']];
+ $(folder+"-table").innerHTML=table(result.messages,cols);
+ const first=result.total?((result.page-1)*result.per_page+1):0;
+ const last=Math.min(result.page*result.per_page,result.total);
+ $(folder+"-page").textContent=first+"–"+last+" of "+result.total;
+ $(folder+"-prev").disabled=!result.has_previous;
+ $(folder+"-next").disabled=!result.has_next;
+}
 function render(d){
 $("updated").textContent="Updated "+date(d.generated_at);
 const metrics=[["Inbox messages",d.counts.inbox],["Sent messages",d.counts.sent],["Indexed messages",d.counts.messages_indexed],["Calendar events",d.counts.calendar_events]];
@@ -193,8 +213,8 @@ $("monitor-summary").innerHTML=[
 ].map(x=>'<div class="row"><span class="muted">'+esc(x[0])+'</span><b>'+esc(x[1])+'</b></div>').join('');
 $("overview-upcoming").innerHTML=d.upcoming.slice(0,8).map(x=>'<div class="row"><div><b>'+esc(x.summary||"Meeting")+'</b><div class="muted">'+date(x.starts_at)+' · '+esc(x.timezone||"Calendar timezone")+'</div></div><span class="tag">Calendar</span></div>').join('')||'<div class="empty">No upcoming Calendar events were synced.</div>';
 const msgCols=[["date","Date",date],["sender","From"],["recipients","To",v=>esc((v||[]).join(", "))],["subject","Subject"],["folder","Folder"],["attachments","Attachments",v=>esc((v||[]).map(a=>a.filename).join(", ")||"—")],["meeting_candidate","Meeting",v=>v?'<span class="tag">Candidate</span>':'—']];
-$("inbox-table").innerHTML=table(d.mail.messages.filter(x=>x.role==="inbox"),msgCols);
-$("sent-table").innerHTML=table(d.mail.messages.filter(x=>x.role==="sent"),msgCols);
+loadMailPage("inbox").catch(()=>{$("inbox-table").innerHTML='<div class="empty">Inbox page could not be loaded.</div>';});
+loadMailPage("sent").catch(()=>{$("sent-table").innerHTML='<div class="empty">Sent page could not be loaded.</div>';});
 const mailMeet=d.mail_proposals.map(x=>({source:"Email proposal · "+x.sender,subject:x.title||x.meeting_id,date:x.starts_at,meeting_url:x.meeting_url,status:x.status}));
 const candidateMail=d.mail.messages.filter(x=>x.meeting_candidate).map(x=>({source:x.folder+" · UID "+x.uid,subject:x.subject,date:x.date,meeting_url:"",status:"Email candidate"}));
 $("pipeline-table").innerHTML=table(mailMeet.concat(candidateMail),[["source","Source"],["subject","Meeting / message"],["date","Date",date],["meeting_url","Meet link",v=>v?'<a href="'+esc(v)+'" target="_blank" rel="noopener noreferrer">'+esc(v)+'</a>':"Unresolved"],["status","Status"]]);
@@ -224,6 +244,13 @@ d.mail_proposals.length ? '<div class="notice">There are '+d.mail_proposals.leng
 $("health-cards").innerHTML='<div class="card"><div class="muted">Indexed mailbox items</div><div class="metric">'+d.counts.messages_indexed+'</div></div><div class="card"><div class="muted">Meeting candidates</div><div class="metric">'+d.counts.meeting_candidates+'</div></div><div class="card"><div class="muted">Calendar events</div><div class="metric">'+d.counts.calendar_events+'</div></div><div class="card"><div class="muted">Upcoming meetings</div><div class="metric">'+d.counts.upcoming_meetings+'</div></div>';
 }
 document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll("nav button").forEach(x=>x.classList.remove("active"));document.querySelectorAll(".section").forEach(x=>x.classList.remove("active"));b.classList.add("active");$(b.dataset.tab).classList.add("active");$("heading").textContent=b.textContent;}));
+for(const folder of ["inbox","sent"]){
+ $(folder+"-search-button").addEventListener("click",()=>{mailPages[folder]=1;loadMailPage(folder).catch(()=>{});});
+ $(folder+"-search").addEventListener("keydown",event=>{if(event.key==="Enter"){mailPages[folder]=1;loadMailPage(folder).catch(()=>{});}});
+ $(folder+"-prev").addEventListener("click",()=>{mailPages[folder]=Math.max(1,mailPages[folder]-1);loadMailPage(folder).catch(()=>{});});
+ $(folder+"-next").addEventListener("click",()=>{mailPages[folder]++;loadMailPage(folder).catch(()=>{});});
+}
+
 async function refresh(){try{const response=await fetch("/api/snapshot",{cache:"no-store"});if(!response.ok)throw Error("snapshot unavailable");render(await response.json());}catch(_error){$("updated").textContent="Dashboard data unavailable";}}
 refresh();setInterval(refresh,60000);
 document.addEventListener("click",async event=>{
@@ -279,6 +306,24 @@ class LocalDashboardServer:
                 if urlsplit(self.path).path == "/":
                     self._headers("text/html; charset=utf-8")
                     self.wfile.write(_PAGE.encode("utf-8"))
+                    return
+                if urlsplit(self.path).path == "/api/messages":
+                    from urllib.parse import parse_qs
+                    params = parse_qs(urlsplit(self.path).query, keep_blank_values=False)
+                    try:
+                        folder_role = params.get("folder", ["inbox"])[0]
+                        page = int(params.get("page", ["1"])[0])
+                        query = params.get("q", [""])[0]
+                        result = outer.mail_monitor.list_messages(
+                            mailbox=outer.mailbox, folder_role=folder_role,
+                            query=query, page=page, per_page=50,
+                        )
+                    except (ValueError, TypeError) as exc:
+                        self.send_error(400, str(exc))
+                        return
+                    response = json.dumps(result, ensure_ascii=False).encode("utf-8")
+                    self._headers("application/json; charset=utf-8")
+                    self.wfile.write(response)
                     return
                 if urlsplit(self.path).path == "/api/snapshot":
                     snapshot = build_dashboard_snapshot(
