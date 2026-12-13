@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
 from dataclasses import dataclass
@@ -102,6 +103,55 @@ def _compose_env_map(service: dict) -> dict[str, str]:
             result[key] = value
     return result
 
+
+
+def verify_s3_identity_receipt(vexa_dir: str | Path, runner=subprocess.run):
+    """Fetch the identity receipt from the scoped userdata prefix and verify its Keychain signature."""
+    from .vexa_identity import VexaIdentityError, verify_identity_receipt
+
+    root = Path(vexa_dir).expanduser().resolve()
+    compose_dir = root / "deploy" / "compose"
+    values = parse_env_file(compose_dir / ".env")
+    expected_email = values.get("QUANTUM_GOOGLE_EXPECTED_EMAIL", "").strip()
+    expected_subject = values.get("QUANTUM_GOOGLE_EXPECTED_SUB", "").strip()
+    if not expected_email or not expected_subject:
+        raise VexaComposePreflightError("Same-browser Google identity has not been provisioned in the Compose environment.")
+    if expected_email.casefold() != "mailtoprabhat72@gmail.com":
+        raise VexaComposePreflightError("Compose expected Google identity does not match the approved founder account.")
+    try:
+        host_port = int(values.get("STORAGE_HOST_PORT", "18900"))
+    except ValueError:
+        raise VexaComposePreflightError("STORAGE_HOST_PORT is invalid.") from None
+    if not 1024 <= host_port <= 65535:
+        raise VexaComposePreflightError("STORAGE_HOST_PORT is outside the allowed local port range.")
+    bucket = values.get("BOT_S3_BUCKET", "").strip()
+    prefix = values.get("BOT_USERDATA_S3_PATH", "").strip().strip("/")
+    if not bucket or not prefix:
+        raise VexaComposePreflightError("Scoped userdata bucket/prefix is not configured.")
+    object_uri = f"s3://{bucket}/{prefix}/browser-data/QuantumAI/identity.json"
+    env = dict(os.environ)
+    env["AWS_ACCESS_KEY_ID"] = values.get("BOT_S3_ACCESS_KEY", "")
+    env["AWS_SECRET_ACCESS_KEY"] = values.get("BOT_S3_SECRET_KEY", "")
+    env.setdefault("AWS_DEFAULT_REGION", "us-east-1")
+    try:
+        result = runner(
+            ["aws", "s3", "cp", object_uri, "-", "--endpoint-url", f"http://127.0.0.1:{host_port}"],
+            text=True, capture_output=True, check=False, timeout=20, env=env,
+        )
+    except FileNotFoundError:
+        raise VexaComposePreflightError("AWS CLI is required to verify the provisioned identity receipt.") from None
+    except subprocess.TimeoutExpired:
+        raise VexaComposePreflightError("Identity receipt retrieval timed out.") from None
+    if result.returncode != 0:
+        raise VexaComposePreflightError("Identity receipt could not be retrieved from the scoped userdata prefix.")
+    try:
+        payload = json.loads(result.stdout)
+        identity = verify_identity_receipt(
+            payload, expected_email=expected_email, expected_subject=expected_subject,
+        )
+    except (json.JSONDecodeError, VexaIdentityError):
+        raise VexaComposePreflightError("Stored Vexa Google identity receipt failed signature or OAuth verification.") from None
+    return identity
 
 def verify_authenticated_compose(vexa_dir: str | Path, runner=subprocess.run) -> VexaComposeStatus:
     root = Path(vexa_dir).expanduser().resolve()
