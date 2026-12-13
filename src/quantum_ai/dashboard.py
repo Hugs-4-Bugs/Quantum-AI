@@ -172,6 +172,7 @@ a{color:#175da8;text-decoration:none}a:hover{text-decoration:underline}
 <div class="panel"><h3>Monitoring summary</h3><div id="monitor-summary"></div></div></div></div>
 <div id="inbox" class="section panel"><h3>Inbox — received client correspondence</h3><div class="row"><input id="inbox-search" type="search" placeholder="Search sender, recipient or subject"><button id="inbox-search-button">Search</button><button id="inbox-prev">Previous</button><button id="inbox-next">Next</button><span id="inbox-page" class="muted"></span></div><div id="inbox-table"></div></div>
 <div id="sent" class="section panel"><h3>Sent — founder's outgoing correspondence</h3><div class="row"><input id="sent-search" type="search" placeholder="Search recipient, sender or subject"><button id="sent-search-button">Search</button><button id="sent-prev">Previous</button><button id="sent-next">Next</button><span id="sent-page" class="muted"></span></div><div id="sent-table"></div></div>
+<div id="message-detail" class="panel" hidden style="margin-top:16px"><div class="row"><h3>Message details</h3><button id="message-close">Close</button></div><div id="message-detail-content"></div></div>
 <div id="pipeline" class="section panel"><h3>Meeting candidates and invitation provenance</h3><div id="pipeline-table"></div></div>
 <div id="upcoming" class="section panel"><h3>Upcoming meetings</h3><div id="upcoming-table"></div></div>
 <div id="attendance" class="section">
@@ -185,7 +186,7 @@ a{color:#175da8;text-decoration:none}a:hover{text-decoration:underline}
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const date=v=>{if(!v)return "Time unavailable";const d=new Date(v);return Number.isNaN(d.getTime())?esc(v):d.toLocaleString()};
-function table(rows,cols){if(!rows.length)return '<div class="empty">No indexed records yet.</div>';return '<table><thead><tr>'+cols.map(c=>'<th>'+esc(c[1])+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+cols.map(c=>'<td>'+((c[2]||((x)=>esc(x)))(row[c[0]]))+'</td>').join('')+'</tr>').join('')+'</tbody></table>'}
+function table(rows,cols){if(!rows.length)return '<div class="empty">No indexed records yet.</div>';return '<table><thead><tr>'+cols.map(c=>'<th>'+esc(c[1])+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+cols.map(c=>'<td>'+((c[2]||((x)=>esc(x)))(row[c[0]],row))+'</td>').join('')+'</tr>').join('')+'</tbody></table>'}
 const mailPages={inbox:1,sent:1};
 async function loadMailPage(folder){
  const query=$(folder+"-search").value.trim();
@@ -193,7 +194,7 @@ async function loadMailPage(folder){
  const response=await fetch("/api/messages?"+params.toString(),{cache:"no-store"});
  if(!response.ok)throw Error("Mailbox page unavailable");
  const result=await response.json();
- const cols=[["date","Date",date],["sender","From"],["recipients","To",v=>esc((v||[]).join(", "))],["subject","Subject"],["folder","Folder"],["attachments","Attachments",v=>esc((v||[]).map(a=>a.filename).join(", ")||"—")],["meeting_candidate","Meeting",v=>v?'<span class="tag">Candidate</span>':'—']];
+ const cols=[["date","Date",date],["sender","From"],["recipients","To",v=>esc((v||[]).join(", "))],["subject","Subject"],["folder","Folder"],["attachments","Attachments",v=>esc((v||[]).map(a=>a.filename).join(", ")||"—")],["meeting_candidate","Meeting",v=>v?'<span class="tag">Candidate</span>':'—'],["uid","",(_,row)=>'<button data-view-mail="1" data-folder="'+esc(row.folder)+'" data-uid="'+esc(row.uid)+'">View</button>']];
  $(folder+"-table").innerHTML=table(result.messages,cols);
  const first=result.total?((result.page-1)*result.per_page+1):0;
  const last=Math.min(result.page*result.per_page,result.total);
@@ -253,9 +254,37 @@ for(const folder of ["inbox","sent"]){
 
 async function refresh(){try{const response=await fetch("/api/snapshot",{cache:"no-store"});if(!response.ok)throw Error("snapshot unavailable");render(await response.json());}catch(_error){$("updated").textContent="Dashboard data unavailable";}}
 refresh();setInterval(refresh,60000);
+$("message-close").addEventListener("click",()=>{$("message-detail").hidden=true;});
 document.addEventListener("click",async event=>{
+ const view=event.target.closest("[data-view-mail]");
  const delegate=event.target.closest("[data-delegate-mode]");
  const revoke=event.target.closest("[data-revoke-event-id]");
+ if(view){
+  view.disabled=true;
+  $("message-detail").hidden=false;
+  $("message-detail-content").innerHTML='<div class="muted">Loading selected message from the mailbox using read-only access…</div>';
+  $("message-detail").scrollIntoView({behavior:"smooth",block:"start"});
+  try{
+   const params=new URLSearchParams({folder:view.dataset.folder,uid:view.dataset.uid});
+   const response=await fetch("/api/message?"+params.toString(),{cache:"no-store"});
+   const message=await response.json();
+   if(!response.ok)throw Error(message.error||"Message is unavailable");
+   const attachments=(message.attachments||[]).map(item=>
+    '<div class="panel" style="margin:8px 0"><b>'+esc(item.filename||"Attachment")+'</b><div class="muted">'+esc(item.content_type)+' · '+esc(item.size_bytes)+' bytes · '+esc(item.extraction_status)+'</div>'+
+    (item.extracted_text?'<pre style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(item.extracted_text)+'</pre>':'<div class="muted">No safe text extraction available.</div>')+'</div>'
+   ).join('')||'<div class="muted">No attachments.</div>';
+   $("message-detail-content").innerHTML=
+    '<div class="row"><span>Folder</span><b>'+esc(message.folder)+'</b></div>'+
+    '<div class="row"><span>From</span><b>'+esc(message.sender)+'</b></div>'+
+    '<div class="row"><span>To / Cc</span><b>'+esc((message.recipients||[]).join(", "))+'</b></div>'+
+    '<div class="row"><span>Date</span><b>'+esc(message.date)+'</b></div>'+
+    '<h3>'+esc(message.subject)+'</h3><pre style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(message.body_text||"No text body.")+'</pre>'+
+    '<h3>Attachments</h3>'+attachments+
+    '<div class="muted">'+esc(message.retention)+'</div>';
+  }catch(error){$("message-detail-content").innerHTML='<div class="notice">'+esc(error.message)+'</div>';}
+  finally{view.disabled=false;}
+  return;
+ }
  if(!delegate&&!revoke)return;
  const button=delegate||revoke;
  button.disabled=true;
@@ -306,6 +335,31 @@ class LocalDashboardServer:
                 if urlsplit(self.path).path == "/":
                     self._headers("text/html; charset=utf-8")
                     self.wfile.write(_PAGE.encode("utf-8"))
+                    return
+                if urlsplit(self.path).path == "/api/message":
+                    from urllib.parse import parse_qs
+                    params = parse_qs(urlsplit(self.path).query, keep_blank_values=False)
+                    try:
+                        folder = params.get("folder", [""])[0]
+                        uid = params.get("uid", [""])[0]
+                        result = outer.mail_monitor.fetch_message(
+                            mailbox=outer.mailbox, folder=folder, uid=uid,
+                        )
+                    except (ValueError, TypeError) as exc:
+                        self.send_error(400, str(exc))
+                        return
+                    except Exception as exc:
+                        response = json.dumps({"error": str(exc)[:300]}).encode("utf-8")
+                        self.send_response(404)
+                        self.send_header("Content-Type", "application/json; charset=utf-8")
+                        self.send_header("Cache-Control", "no-store")
+                        self.send_header("X-Content-Type-Options", "nosniff")
+                        self.end_headers()
+                        self.wfile.write(response)
+                        return
+                    response = json.dumps(result, ensure_ascii=False).encode("utf-8")
+                    self._headers("application/json; charset=utf-8")
+                    self.wfile.write(response)
                     return
                 if urlsplit(self.path).path == "/api/messages":
                     from urllib.parse import parse_qs
