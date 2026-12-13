@@ -187,6 +187,50 @@ class HostingerMailboxMonitor:
         return MailMonitorResult(mailbox, len(folders), scanned, candidates,
                                  skipped_oversize, skipped_size_unavailable, backlog, completed_at)
 
+    def list_messages(self, *, mailbox: str = "contact@prabhat.online",
+                      folder_role: str = "inbox", query: str = "",
+                      page: int = 1, per_page: int = 50) -> dict:
+        if folder_role not in {"inbox", "sent"}:
+            raise ValueError("folder_role must be inbox or sent.")
+        if isinstance(page, bool) or not isinstance(page, int) or page < 1 or page > 100000:
+            raise ValueError("page must be between 1 and 100000.")
+        if isinstance(per_page, bool) or not isinstance(per_page, int) or not 1 <= per_page <= 100:
+            raise ValueError("per_page must be between 1 and 100.")
+        if not isinstance(query, str) or len(query) > 256:
+            raise ValueError("query must be at most 256 characters.")
+        terms = query.strip().casefold()
+        where = "mailbox=? AND role=?"
+        params: list[object] = [mailbox.casefold(), folder_role]
+        if terms:
+            where += " AND (lower(sender) LIKE ? ESCAPE '\\' OR lower(subject) LIKE ? ESCAPE '\\' OR lower(recipients_json) LIKE ? ESCAPE '\\')"
+            escaped = terms.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+            pattern = "%" + escaped + "%"
+            params.extend((pattern, pattern, pattern))
+        offset = (page - 1) * per_page
+        with self._connect() as db:
+            total = db.execute("SELECT COUNT(*) FROM mailbox_messages WHERE " + where, params).fetchone()[0]
+            rows = db.execute("""SELECT folder,uid,role,sender,recipients_json,subject,
+                message_date,attachments_json,meeting_candidate,scanned_at
+                FROM mailbox_messages WHERE """ + where +
+                " ORDER BY message_date DESC, CAST(uid AS INTEGER) DESC LIMIT ? OFFSET ?",
+                (*params, per_page, offset)).fetchall()
+        return {
+            "folder_role": folder_role,
+            "page": page,
+            "per_page": per_page,
+            "total": total,
+            "has_previous": page > 1,
+            "has_next": offset + len(rows) < total,
+            "messages": [{
+                "folder": row["folder"], "uid": row["uid"], "role": row["role"],
+                "sender": row["sender"], "recipients": json.loads(row["recipients_json"]),
+                "subject": row["subject"], "date": row["message_date"],
+                "attachments": json.loads(row["attachments_json"]),
+                "meeting_candidate": bool(row["meeting_candidate"]),
+                "scanned_at": row["scanned_at"],
+            } for row in rows],
+        }
+
     def dashboard_snapshot(self, *, mailbox: str = "contact@prabhat.online",
                            limit: int = 100) -> dict:
         if not 1 <= limit <= 500:
@@ -201,9 +245,21 @@ class HostingerMailboxMonitor:
                 ORDER BY message_date DESC LIMIT ?""", (mailbox.casefold(), limit)).fetchall()
             cursors = db.execute("""SELECT folder,uidvalidity,last_uid,updated_at
                 FROM mailbox_cursors WHERE mailbox=? ORDER BY folder""", (mailbox.casefold(),)).fetchall()
+            counts = db.execute("""SELECT
+                COUNT(*) AS total,
+                SUM(CASE WHEN role='inbox' THEN 1 ELSE 0 END) AS inbox,
+                SUM(CASE WHEN role='sent' THEN 1 ELSE 0 END) AS sent,
+                SUM(CASE WHEN meeting_candidate=1 THEN 1 ELSE 0 END) AS candidates
+                FROM mailbox_messages WHERE mailbox=?""", (mailbox.casefold(),)).fetchone()
         return {
             "state": dict(state) if state else None,
             "folders": [dict(row) for row in cursors],
+            "total_counts": {
+                "messages": counts["total"] or 0,
+                "inbox": counts["inbox"] or 0,
+                "sent": counts["sent"] or 0,
+                "meeting_candidates": counts["candidates"] or 0,
+            },
             "messages": [{
                 "folder": row["folder"], "uid": row["uid"], "role": row["role"],
                 "sender": row["sender"], "recipients": json.loads(row["recipients_json"]),
