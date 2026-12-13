@@ -296,9 +296,12 @@ multiple batches; the dashboard shows whether a backlog remains. If the Mac
 sleeps or is shut down, monitoring pauses and catches up at the next run.
 7. The dashboard's Attendance Queue can record a local, per-event instruction using one of the two modes:
 `WITH_FOUNDER` and `ON_BEHALF`. The founder may select a confirmed Calendar
-meeting or a complete mail-only invitation with a timezone-aware start/end and
-canonical Meet URL. The selected Google account must be an organizer or attendee;
-otherwise the instruction remains blocked and no invite is sent. These controls
-do not start a Vexa bot. Actual automatic attendance is not enabled until the
+meeting or explicitly select a complete mail-only invitation with a timezone-aware
+start/end and canonical Meet URL. Mail-only selection records intent but always
+remains `queued_blocked_access`: ICS/header attendee names cannot prove Meet access.
+If the exact iCalUID and occurrence match Calendar, select that Calendar entry,
+where organizer ownership or `responseStatus=accepted` proves access. Otherwise
+separately verified supported meeting-space membership is required. No invite is
+sent automatically. These controls do not start a Vexa bot. Actual automatic attendance is not enabled until the
 authenticated Vexa profile, account binding, host access, disclosure, consent and
 live capture gates are verified. Both modes remain CAPTURE_ONLY with speech off.
