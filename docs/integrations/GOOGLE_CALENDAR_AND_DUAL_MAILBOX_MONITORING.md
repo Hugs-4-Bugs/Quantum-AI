@@ -8,7 +8,7 @@ This integration supports a Mac-local meeting operations service for Quantum-AI.
 |---|---|---|
 | Canonical meeting schedule, time, timezone, recurrence, cancellation and Meet link | Google Calendar for `mailtoprabhat72@gmail.com` | Schedule source of truth |
 | Client correspondence, outreach/inreach and client attachments | Hostinger `contact@prabhat.online` | Primary client-context source; read-only |
-| Additional Gmail correspondence and attachments | Gmail for `mailtoprabhat72@gmail.com` | Optional, explicitly enabled, read-only context only |
+| Gmail message content | Gmail for `mailtoprabhat72@gmail.com` | NOT monitored in this phase; Google OAuth is used for identity and Calendar only |
 | Permission to join a meeting | Explicit founder delegation for one exact Calendar event occurrence | Only source of join authority |
 | Browser identity | Authenticated Google Meet browser session | Must match the verified Google OAuth identity |
 
@@ -30,7 +30,7 @@ The Vexa browser session must be provisioned through an explicit Google login an
 Use Calendar API read-only event access. Perform an initial bounded sync and persist the sync token. Subsequent syncs use the saved token; process additions, updates, cancellations and deletions idempotently. If Google reports an invalid/expired sync token (HTTP 410), perform a controlled full resync and reconcile local records without deleting audit history.
 
 Requirements:
-- Store event ID, recurring-event ID, original instance start, start/end, timezone, organizer, attendees/response statuses, conference entry point, updated timestamp, status and sync provenance.
+- Store event ID, Google `iCalUID`, recurring-event ID, original instance start, start/end, timezone, organizer, attendees/response statuses, conference entry point, updated timestamp, status and sync provenance.
 - Normalize times to aware UTC while preserving the source timezone and original recurrence identity.
 - Treat cancelled/deleted events and reschedules as revocation/update events; a changed time or Meet link invalidates any existing delegation and requires a fresh founder decision.
 - Handle pagination and recurrence instances correctly.
@@ -43,7 +43,7 @@ For the first local Mac release, periodic bounded polling is the baseline. Calen
 
 ### Hostinger client mailbox
 
-Keep the existing IMAPS reader for `contact@prabhat.online` as read-only. Preserve EXAMINE and BODY.PEEK behavior, attachment size/type limits, MIME parsing limits, no message mutation, no body/attachment text in logs, and no automatic sending. Client messages are matched to a meeting only through deterministic evidence (participants, organization/domain, event metadata, thread references) and remain subject to founder review when ambiguous.
+Keep the existing IMAPS reader for `contact@prabhat.online` read-only and scan both Inbox and the server-identified Sent folder. Preserve read-only selection, RFC822.SIZE checks and BODY.PEEK behavior, attachment size/type limits, MIME parsing limits, no message mutation, no body/attachment text in the mailbox index or logs, and no automatic sending. For an ICS invitation, an email candidate is marked as a Calendar match only when its iCalendar UID equals Google Calendar `iCalUID` and its normalized start and end instants exactly equal one Calendar occurrence. A shared UID with a different time is a mismatch, not a match. Plain-text or booking e-mails without a stable Calendar UID remain email proposals unless another supported exact match exists; subject/name similarity is never enough.
 
 ### Google Gmail
 
@@ -58,18 +58,18 @@ The Gmail mailbox itself is not monitored in this phase. Only Google OAuth ident
 
 ## Founder control surface and event selection
 
-The local Mac control surface should show:
+The loopback-only Mac dashboard (`quantum-ai dashboard`) shows:
 - Google identity status and browser-session identity status.
 - Calendar sync freshness and connector health.
 - Upcoming meetings, organizer, attendee response status, time, timezone and Meet-link validation.
-- Related Hostinger/Gmail thread and attachment summaries with provenance.
+- Related Hostinger Inbox/Sent message provenance and attachment metadata; full message content is fetched on demand from IMAP and is not kept in the metadata index.
 - Eligibility reason and any missing conditions.
 - A clear **Delegate this meeting** action for one exact event occurrence, plus revoke/stop controls.
 - Active capture state, consent state, Vexa/STT health and private report location.
 
 Monitoring and preparation may happen continuously, but no event is joined merely because it exists in Calendar or appears in mail. Delegation must identify one event occurrence, have an expiry, and be revocable. A rescheduled or cancelled event loses the old delegation.
 
-The first release is Mac-only. It must start locally on login only after the founder enables it, and show an obvious running/paused state. If the Mac sleeps or required local services are unavailable, report that monitoring is paused; do not claim cloud availability.
+The first release is Mac-only. The LaunchAgent installer provides login start and a 60-minute monitor interval after the founder runs it; it does not silently install itself. The dashboard is a separate local LaunchAgent. Show clear scan freshness, failure and backlog state. If the Mac sleeps or required local services are unavailable, report that monitoring is paused; do not claim cloud availability.
 
 ## Authenticated Meet join and lobby policy
 
@@ -92,6 +92,6 @@ Outbound email, reply, forwarding, event creation/update/cancellation and invita
 - Mac-only local processing; check available disk/RAM before any install or container rebuild.
 - No hidden browser fingerprint evasion, CAPTCHA bypass or concealed AI identity.
 - Google OAuth scopes and restricted-scope verification/security assessment must be reviewed before connecting Gmail.
-- Local sync, deduplication, reschedule/cancellation, recurrence, expired-cursor recovery, account mismatch, token revocation, attachment limits and injection tests must pass.
+- Local sync, deduplication, reschedule/cancellation, recurrence, expired-cursor recovery, account mismatch, token revocation, attachment limits and injection tests must pass. Email-to-Calendar reconciliation is exact iCalUID plus occurrence start/end; all other candidates remain visibly unconfirmed.
 - A consented internal live meeting must prove authenticated identity, access, lobby behavior, consent stop, local transcription, report export and clean shutdown.
 - CI success is not proof of live Google/Vexa/browser behavior.
