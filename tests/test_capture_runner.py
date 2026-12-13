@@ -24,7 +24,7 @@ class CaptureRunnerTests(unittest.TestCase):
 
     def test_capture_refuses_without_operator_consent_confirmation(self):
         from unittest.mock import Mock, patch
-        with patch("quantum_ai.vexa_preflight.verify_compose_stt", return_value=Mock(endpoint="http://vexa-lite-whisper:8000", docker_network="vexa-lite-net")), \
+        with patch("quantum_ai.vexa_compose_stt_preflight.verify_compose_stt_route", return_value=Mock(endpoint="http://vexa-lite-whisper:8000", docker_network="vexa-lite-net")), \
              patch("quantum_ai.vexa_compose_preflight.verify_authenticated_vexa_runtime", return_value=authenticated_runtime()), \
              patch("quantum_ai.vexa.VexaClient"), \
              patch("quantum_ai.vexa.load_local_vexa_key", return_value="local-test-key"), \
@@ -45,12 +45,12 @@ class CaptureRunnerTests(unittest.TestCase):
 
     def test_capture_fails_closed_when_local_stt_preflight_fails(self):
         from unittest.mock import patch
-        from quantum_ai.vexa_preflight import VexaSTTPreflightError
+        from quantum_ai.vexa_compose_stt_preflight import VexaComposeSTTPreflightError
         now = datetime(2026, 12, 10, 10, 0, tzinfo=timezone.utc)
         messages = []
         with patch("quantum_ai.vexa_compose_preflight.verify_authenticated_vexa_runtime", return_value=authenticated_runtime()), \
-             patch("quantum_ai.vexa_preflight.verify_compose_stt",
-                   side_effect=VexaSTTPreflightError("local STT unavailable")):
+             patch("quantum_ai.vexa_compose_stt_preflight.verify_compose_stt_route",
+                   side_effect=VexaComposeSTTPreflightError("local STT unavailable")):
             with self.assertRaisesRegex(CaptureCommandError, "Local STT preflight failed"):
                 run_capture_command(
                     meeting_url="https://meet.google.com/abc-defg-hij",
@@ -72,7 +72,7 @@ class CaptureRunnerTests(unittest.TestCase):
         supervisor = Mock()
         supervisor.poll_once.return_value = 0
         ticks = iter((0.0, 0.0, 0.0, 0.0, 11.0))
-        with patch("quantum_ai.vexa_preflight.verify_compose_stt",
+        with patch("quantum_ai.vexa_compose_stt_preflight.verify_compose_stt_route",
                    return_value=Mock(endpoint="http://vexa-lite-whisper:8000", docker_network="vexa-lite-net")), \
              patch("quantum_ai.vexa_compose_preflight.verify_authenticated_vexa_runtime", return_value=authenticated_runtime()), \
              patch("quantum_ai.vexa.VexaClient"), \
@@ -102,7 +102,7 @@ class CaptureRunnerTests(unittest.TestCase):
         now = datetime(2026, 12, 10, 10, 0, tzinfo=timezone.utc)
         messages = []
         confirm = Mock(return_value="YES")
-        with patch("quantum_ai.vexa_preflight.verify_compose_stt",
+        with patch("quantum_ai.vexa_compose_stt_preflight.verify_compose_stt_route",
                    return_value=Mock(endpoint="http://vexa-lite-whisper:8000", docker_network="vexa-lite-net")), \
              patch("quantum_ai.vexa_compose_preflight.verify_authenticated_vexa_runtime", return_value=authenticated_runtime()), \
              patch("quantum_ai.vexa.VexaClient") as client_factory, \
@@ -130,7 +130,7 @@ class CaptureRunnerTests(unittest.TestCase):
         supervisor = Mock()
         supervisor.export_founder_report.return_value = "private-report.pdf"
         ticks = iter((0.0, 0.0, 0.0, 61.0))
-        with patch("quantum_ai.vexa_preflight.verify_compose_stt", return_value=Mock(endpoint="http://vexa-lite-whisper:8000", docker_network="vexa-lite-net")), \
+        with patch("quantum_ai.vexa_compose_stt_preflight.verify_compose_stt_route", return_value=Mock(endpoint="http://vexa-lite-whisper:8000", docker_network="vexa-lite-net")), \
              patch("quantum_ai.vexa_compose_preflight.verify_authenticated_vexa_runtime", return_value=authenticated_runtime()), \
              patch("quantum_ai.vexa.VexaClient"), \
              patch("quantum_ai.vexa.load_local_vexa_key", return_value="local-test-key"), \
