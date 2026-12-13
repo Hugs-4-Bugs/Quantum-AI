@@ -49,11 +49,16 @@ def apply(root: Path, verify: bool = True) -> None:
         verify_tag(root)
 
     browser = read(root, "browser")
-    current = "\n".join(read(root, key) for key in TARGETS)
-    if ("puppeteer-extra-plugin-stealth" not in current and "AutomationControlled" not in current
-            and "HumanizedInteractor" not in current and "use-fake-ui-for-media-stream" not in current
-            and "import { chromium } from 'playwright';" in browser
-            and "Ordinary Playwright interactions only." in read(root, "join")):
+    args_current = read(root, "args")
+    join_args_current = read(root, "join_args")
+    join_current = read(root, "join")
+    if ("import { chromium } from 'playwright';" in browser
+            and "StealthPlugin" not in browser
+            and "Anti-detection the stealth plugin misses" not in browser
+            and "Ordinary Playwright interactions only." in join_current
+            and "HumanizedInteractor" not in join_current
+            and "AutomationControlled" not in args_current + join_args_current
+            and "use-fake-ui-for-media-stream" not in args_current + join_args_current):
         return  # already patched; safe and idempotent
     browser = replace_once(browser,
         "import { chromium } from 'playwright-extra';\nimport StealthPlugin from 'puppeteer-extra-plugin-stealth';",
