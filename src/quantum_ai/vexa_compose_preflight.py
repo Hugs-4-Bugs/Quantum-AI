@@ -169,8 +169,9 @@ def verify_s3_identity_receipt(vexa_dir: str | Path, runner=subprocess.run):
     values = parse_env_file(compose_dir / ".env")
     expected_email = values.get("QUANTUM_GOOGLE_EXPECTED_EMAIL", "").strip()
     expected_subject = values.get("QUANTUM_GOOGLE_EXPECTED_SUB", "").strip()
-    if not expected_email or not expected_subject:
-        raise VexaComposePreflightError("Same-browser Google identity has not been provisioned in the Compose environment.")
+    expected_generation = values.get("QUANTUM_GOOGLE_EXPECTED_PROFILE_GENERATION", "").strip()
+    if not expected_email or not expected_subject or not expected_generation:
+        raise VexaComposePreflightError("Same-browser Google identity and profile generation have not been provisioned in the Compose environment.")
     if expected_email.casefold() != "mailtoprabhat72@gmail.com":
         raise VexaComposePreflightError("Compose expected Google identity does not match the approved founder account.")
     try:
@@ -203,6 +204,7 @@ def verify_s3_identity_receipt(vexa_dir: str | Path, runner=subprocess.run):
         payload = json.loads(result.stdout)
         identity = verify_identity_receipt(
             payload, expected_email=expected_email, expected_subject=expected_subject,
+            expected_profile_generation=expected_generation,
         )
     except (json.JSONDecodeError, VexaIdentityError):
         raise VexaComposePreflightError("Stored Vexa Google identity receipt failed signature or OAuth verification.") from None
@@ -246,8 +248,9 @@ def verify_authenticated_compose(vexa_dir: str | Path, runner=subprocess.run) ->
         raise VexaComposePreflightError("Rendered meeting-api config does not enable authenticated mode.")
     expected_email = meeting_env.get("QUANTUM_GOOGLE_EXPECTED_EMAIL", "").strip()
     expected_subject = meeting_env.get("QUANTUM_GOOGLE_EXPECTED_SUB", "").strip()
-    if expected_email.casefold() != "mailtoprabhat72@gmail.com" or not expected_subject:
-        raise VexaComposePreflightError("Rendered meeting-api config is missing the approved Google identity binding.")
+    expected_generation = meeting_env.get("QUANTUM_GOOGLE_EXPECTED_PROFILE_GENERATION", "").strip()
+    if expected_email.casefold() != "mailtoprabhat72@gmail.com" or not expected_subject or not expected_generation:
+        raise VexaComposePreflightError("Rendered meeting-api config is missing the approved Google identity/profile-generation binding.")
     storage_init_env = _compose_env_map(services["storage-init"])
     for key in ("BOT_S3_ENDPOINT", "BOT_S3_BUCKET", "BOT_S3_ACCESS_KEY", "BOT_S3_SECRET_KEY", "BOT_USERDATA_S3_PATH"):
         if not storage_init_env.get(key):
