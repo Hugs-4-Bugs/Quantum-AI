@@ -270,7 +270,7 @@ async function loadMailPage(folder){
  const response=await fetch("/api/messages?"+params.toString(),{cache:"no-store"});
  if(!response.ok)throw Error("Mailbox page unavailable");
  const result=await response.json();
- const cols=[["date","Date",date],["sender","From"],["recipients","To",v=>esc((v||[]).join(", "))],["subject","Subject"],["folder","Folder"],["attachments","Attachments",v=>esc((v||[]).map(a=>a.filename).join(", ")||"—")],["meeting_candidate","Meeting",v=>v?'<span class="tag">Candidate</span>':'—'],["uid","",(_,row)=>'<button data-view-mail="1" data-folder="'+esc(row.folder)+'" data-uid="'+esc(row.uid)+'">View</button>']];
+ const cols=[["date","Date",date],["sender","From"],["recipients","To",v=>esc((v||[]).join(", "))],["subject","Subject"],["folder","Folder"],["attachments","Attachments",v=>esc((v||[]).map(a=>a.filename).join(", ")||"—")],["meeting_candidate","Meeting",v=>v?'<span class="tag">Candidate</span>':'—'],["uid","",(_,row)=>'<button data-view-mail="1" data-folder="'+esc(row.folder)+'" data-uid="'+esc(row.uid)+'" data-uidvalidity="'+esc(row.uidvalidity)+'">View</button>']];
  $(folder+"-table").innerHTML=table(result.messages,cols);
  const first=result.total?((result.page-1)*result.per_page+1):0;
  const last=Math.min(result.page*result.per_page,result.total);
@@ -356,6 +356,7 @@ $("message-close").addEventListener("click",()=>{$("message-detail").hidden=true
 document.addEventListener("click",async event=>{
  const view=event.target.closest("[data-view-mail]");
  const delegate=event.target.closest("[data-delegate-mode]");
+ const delegateEmail=event.target.closest("[data-delegate-email-mode]");
  const revoke=event.target.closest("[data-revoke-event-id]");
  if(view){
   view.disabled=true;
@@ -363,7 +364,9 @@ document.addEventListener("click",async event=>{
   $("message-detail-content").innerHTML='<div class="muted">Loading selected message from the mailbox using read-only access…</div>';
   $("message-detail").scrollIntoView({behavior:"smooth",block:"start"});
   try{
-   const params=new URLSearchParams({folder:view.dataset.folder,uid:view.dataset.uid});
+   const params=new URLSearchParams({
+    folder:view.dataset.folder,uid:view.dataset.uid,uidvalidity:view.dataset.uidvalidity
+   });
    const response=await fetch("/api/message?"+params.toString(),{cache:"no-store"});
    const message=await response.json();
    if(!response.ok)throw Error(message.error||"Message is unavailable");
@@ -383,11 +386,17 @@ document.addEventListener("click",async event=>{
   finally{view.disabled=false;}
   return;
  }
- if(!delegate&&!revoke)return;
- const button=delegate||revoke;
+ if(!delegate&&!delegateEmail&&!revoke)return;
+ const button=delegate||delegateEmail||revoke;
  button.disabled=true;
- const endpoint=delegate?"/api/attendance/delegate":"/api/attendance/revoke";
- const payload=delegate?{event_id:delegate.dataset.eventId,mode:delegate.dataset.delegateMode}:{event_id:revoke.dataset.revokeEventId};
+ const endpoint=delegate?"/api/attendance/delegate":(
+  delegateEmail?"/api/attendance/delegate-email":"/api/attendance/revoke"
+ );
+ const payload=delegate?{event_id:delegate.dataset.eventId,mode:delegate.dataset.delegateMode}:(
+  delegateEmail?{event_key:delegateEmail.dataset.eventKey,mode:delegateEmail.dataset.delegateEmailMode}:{
+   event_id:revoke.dataset.revokeEventId
+  }
+ );
  try{
   const response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
   const result=await response.json();
@@ -449,6 +458,36 @@ class LocalDashboardServer:
                     except Exception as exc:
                         response = json.dumps({"error": str(exc)[:300]}).encode("utf-8")
                         self.send_response(404)
+                        self.send_header("Content-Type", "application/json; charset=utf-8")
+                        self.send_header("Cache-Control", "no-store")
+                        self.send_header("X-Content-Type-Options", "nosniff")
+                        self.end_headers()
+                        self.wfile.write(response)
+                        return
+                    response = json.dumps(result, ensure_ascii=False).encode("utf-8")
+                    self._headers("application/json; charset=utf-8")
+                    self.wfile.write(response)
+                    return
+                if urlsplit(self.path).path == "/api/message":
+                    from urllib.parse import parse_qs
+                    from .mail_intelligence import MailIntelligenceError
+                    params = parse_qs(urlsplit(self.path).query, keep_blank_values=False)
+                    try:
+                        folder_name = params.get("folder", [""])[0]
+                        uid = params.get("uid", [""])[0]
+                        uidvalidity = params.get("uidvalidity", [""])[0]
+                        if not folder_name or not uid or not uidvalidity:
+                            raise ValueError("folder, uid and uidvalidity are required.")
+                        result = outer.mail_monitor.fetch_message(
+                            mailbox=outer.mailbox, folder_name=folder_name,
+                            uid=uid, uidvalidity=uidvalidity,
+                        )
+                    except (ValueError, TypeError) as exc:
+                        self.send_error(400, str(exc))
+                        return
+                    except MailIntelligenceError as exc:
+                        response = json.dumps({"error": str(exc)}).encode("utf-8")
+                        self.send_response(422)
                         self.send_header("Content-Type", "application/json; charset=utf-8")
                         self.send_header("Cache-Control", "no-store")
                         self.send_header("X-Content-Type-Options", "nosniff")
