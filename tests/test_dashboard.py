@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from quantum_ai.dashboard import build_dashboard_snapshot
+from quantum_ai.dashboard import _PAGE, build_dashboard_snapshot
 from quantum_ai.attendance_intents import AttendanceIntentStore
 
 
@@ -216,6 +216,16 @@ class DashboardSnapshotTests(unittest.TestCase):
         self.assertEqual(snapshot["mail_proposals"][0]["calendar_match_status"], "calendar_time_mismatch")
         self.assertIsNone(snapshot["mail_proposals"][0]["calendar_event_id"])
         self.assertIn("client@example.com", snapshot["mail_proposals"][0]["attendees"])
+
+
+
+    def test_dashboard_wires_mail_view_and_mail_only_attendance_controls(self):
+        self.assertIn('fetch("/api/message?"', _PAGE)
+        self.assertIn('data-view-mail="1"', _PAGE)
+        self.assertIn('data-delegate-email-mode="WITH_FOUNDER"', _PAGE)
+        self.assertIn('"/api/attendance/delegate-email"', _PAGE)
+        self.assertLess(_PAGE.index("const attendeeSummary="), _PAGE.index("const mailMeet="))
+        self.assertIn('data-delegate-email-mode="ON_BEHALF"', _PAGE)
 
 
 
