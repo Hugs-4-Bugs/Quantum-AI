@@ -59,3 +59,6 @@
 
 
 | 2026-12-13 | PR #57 final current-head verification | FOUNDATION CI-PASSED (#411, 279 tests); VEXA OVERLAY CI-PASSED (#148) | Current PR head `7d59ce1110ef52d266a811e770628e5da6865457`: Foundation contracts/install/deterministic suite/context checks all pass; Vexa v0.12.28 overlay patch is idempotent, join-module tests/TypeScript and thin Dockerfile validation pass. | Overlay CI is not authenticated browser-session or real Meet E2E proof. PR remains draft/unmerged; live Mac, Vexa profile, storage compatibility, browser/OAuth identity binding and consented meeting remain blocked. |
+
+
+| 2026-12-13 | ADR-0025 implementation amendment | Compose-only authenticated provisioning + transparent browser policy — IN PROGRESS / JOIN FAIL-CLOSED | Upstream Vexa v0.12.28 authenticated-bots guide supports Compose, not Lite; Compose storage-init proves a dedicated userdata prefix policy. Upstream source also contains stealth/fingerprint spoofing, fake-media and humanized-input behavior that conflicts with Quantum-AI transparency. | Separate pinned Compose checkout; human provisioning; same-browser OIDC identity proof; standard Playwright only; no guest fallback. Issues #58–#61 and blueprint docs/blueprints/AUTHENTICATED_VEXA_RUNTIME.md track implementation. Existing Lite deployment and volumes remain untouched. |
