@@ -99,5 +99,29 @@ class MailboxMonitorTests(unittest.TestCase):
             self.assertEqual(tuple(cursor), ("new-validity", 0))
 
 
+    def test_failed_uid_fetch_is_reported_as_backlog_and_cursor_is_not_advanced(self):
+        mailbox = FakeMailbox()
+        mailbox.batches[("INBOX", 0)] = FolderScanBatch(
+            "INBOX", "inbox", "uidvalidity-1", (), 0, True,
+        )
+        mailbox.batches[("INBOX.Sent", 0)] = FolderScanBatch(
+            "INBOX.Sent", "sent", "uidvalidity-1", (), 0, False,
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            monitor = HostingerMailboxMonitor(
+                mailbox_client=mailbox, meeting_registry=FakeRegistry(),
+                database_path=Path(tmp) / "monitor.sqlite3",
+            )
+            result = monitor.scan_once(mailbox="contact@prabhat.online", username="u", password="p")
+            self.assertTrue(result.backlog)
+            with monitor._connect() as db:
+                cursor = db.execute(
+                    "SELECT last_uid FROM mailbox_cursors WHERE mailbox=? AND folder='INBOX'",
+                    ("contact@prabhat.online",),
+                ).fetchone()
+            self.assertEqual(cursor[0], 0)
+
+
+
 if __name__ == "__main__":
     unittest.main()
