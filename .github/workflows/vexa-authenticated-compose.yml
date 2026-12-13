@@ -34,6 +34,8 @@ jobs:
           python3 -m py_compile \
             scripts/patch-vexa-transparent-browser.py \
             scripts/clean-vexa-browser-dependencies.py
+          bash -n scripts/prepare-vexa-authenticated-compose.sh
+          bash -n scripts/start-vexa-self-hosted.sh
 
       - name: Checkout pinned upstream Vexa
         uses: actions/checkout@v4
