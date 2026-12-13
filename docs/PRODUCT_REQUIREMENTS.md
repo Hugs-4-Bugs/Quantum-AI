@@ -40,7 +40,7 @@ Quantum-AI is a founder-controlled AI business representative for Paragonel Tech
 - FR-17 Founder-approved, versioned business context with provenance.
 - FR-18 Redact and separate founder-only vs client-safe information.
 - FR-19 Founder can inspect/correct extracted decisions before external use.
-- FR-20 Never create/schedule/reschedule/cancel Calendar events or send meeting invitations. Outbound email/reply/forward and external report sharing remain disabled until separately authorized by an explicit founder decision; draft-only is the default.
+- FR-20 Never create/schedule/reschedule/cancel Calendar events or automatically send email/replies/forwards/invitations/reminders. The founder sends email and invitations manually; reports remain private.
 - FR-21 Normalized transcript evidence ingestion is consent-gated, bounded, deduplicated and in-memory by default; speaker labels require explicit mapping.
 - FR-22 Consent withdrawal immediately disables capture and purges the in-memory evidence buffer.
 - FR-23 Meeting reports must link claims to evidence references and clearly label unverified statements.
@@ -106,3 +106,13 @@ All critical quality gates must pass on the exact deployment configuration. No s
 - FR-55 Current runtime remains CAPTURE_ONLY for both modes: no participant-facing speech, answers, negotiation or commitments. Participant-facing speech requires separate official provider authorization and live audio acceptance.
 - FR-56 Unexpected lobby entrants remain under human host control; invitation/name matching alone never authorizes Quantum-AI to admit a person.
 - FR-57 The dashboard must clearly separate Google Calendar-confirmed meetings from email-derived proposals/candidates and must show which mail message/folder supplied the evidence.
+
+
+## Authenticated Vexa browser compliance gate (ADR-0025)
+
+- FR-58 Authenticated joining must use a founder-provisioned persistent Vexa browser profile belonging to `mailtoprabhat72@gmail.com`; missing, mismatched or unverified profile means no join and no guest fallback.
+- FR-59 Browser identity must be tied to the Google OAuth identity through a supported stable signal. A successful OAuth connection or display-name match alone is insufficient.
+- FR-60 No anti-detection plugin, browser fingerprint spoofing, CAPTCHA evasion, fake-media injection, or concealment of AI identity may be used. If the supported join flow cannot work without them, authenticated joining remains blocked.
+- FR-61 The local profile store must be zero-cost, host-protected, secret-safe, and restored before each bot run; session write-back must not weaken or overwrite unrelated user browser data.
+- FR-62 Do not start capture until AI identity disclosure, required participant consent, platform permission and local STT readiness pass. Current runtime remains CAPTURE_ONLY.
+- FR-63 Lobby admission requires explicit approval from the actual host identified by a supported authenticated platform signal. Invitation membership, display-name similarity, or another attendee's vouch is insufficient.
