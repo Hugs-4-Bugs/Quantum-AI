@@ -74,6 +74,8 @@ If Google Meet blocks standard automation, the bot must fail and report the limi
 
 The founder's existing Whisper container was previously verified on the Vexa Lite Docker network. The new Compose deployment uses a different project network by default. Issue #61 must implement a read-only network preflight and a safe, reversible way for the Compose-spawned bot to reach the existing self-hosted Whisper endpoint without hosted STT, LAN exposure or destructive container recreation.
 
+A reversible helper is now prepared for the final acceptance window: scripts/manage-vexa-whisper-network.sh. It is read-only until the explicit QUANTUM_APPROVE_STT_NETWORK_CONNECT=YES environment gate is supplied. It preserves the original vexa-lite-net attachment and does not restart/recreate the Whisper container or touch volumes. After the approved attachment, run quantum-ai vexa compose-stt-preflight --vexa-dir "$HOME/.local/share/quantum-ai/vexa-compose-v0.12.28". To roll back, set QUANTUM_APPROVE_STT_NETWORK_DISCONNECT=YES and invoke the same script with --rollback. Do not run either network-changing path before the founder approves the live Mac acceptance step.
+
 Do not change the Whisper container, its volumes or network attachments until the preflight and rollback plan are reviewed and the founder explicitly approves the Mac-side action.
 
 ## Runtime gates
