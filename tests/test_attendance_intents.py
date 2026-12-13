@@ -232,5 +232,18 @@ class AttendanceIntentTests(unittest.TestCase):
 
 
 
+    def test_mail_only_invitation_with_cancelled_calendar_uid_is_blocked(self):
+        invitation = self.add_mail_invitation()
+        db = sqlite3.connect(self.calendar)
+        db.execute("""UPDATE calendar_events
+            SET calendar_uid=?,status='cancelled'
+            WHERE event_id='event-1'""", (invitation.calendar_uid,))
+        db.commit()
+        db.close()
+        with self.assertRaisesRegex(AttendanceIntentError, "iCalendar UID as cancelled"):
+            self.store.delegate_mail(invitation.event_key, "ON_BEHALF", now=self.now)
+
+
+
 if __name__ == "__main__":
     unittest.main()
