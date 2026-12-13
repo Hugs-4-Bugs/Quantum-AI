@@ -138,8 +138,9 @@ This is CI evidence only. The founder must still run `quantum-ai vexa doctor` on
 - CI runs #49063179570 (PR) and #49063175125 (push) both passed on
   the final source revision: patcher idempotence, complete `@vexa/join`
   test suite, TypeScript build, thin overlay Dockerfile and script validation.
-  Quantum-AI deterministic CI run #49063179641 also passed. PR #56 is ready
-  for merge; these are CI results, not a live Meet acceptance test.
+  Quantum-AI deterministic CI run #49063179641 also passed. PR #56 was
+  squash-merged into main as commit d23de58c21f14f593ba44fc9db535d8ed26cf4dd.
+  These are CI results, not a live Meet acceptance test.
 - The build helper is designed to create a thin overlay on the exact running
   Vexa Lite image and copy only the compiled join module. It skips the
   optional non-Google-Meet Hugging Face cache warm step; it does not replace
