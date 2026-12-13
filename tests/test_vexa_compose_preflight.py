@@ -165,7 +165,10 @@ class VexaComposePreflightTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / ".git").mkdir()
-            (root / "deploy" / "compose").mkdir(parents=True)
+            compose_dir = root / "deploy" / "compose"
+            compose_dir.mkdir(parents=True)
+            (compose_dir / "docker-compose.yml").write_text("storage-init: BOT_AUTHENTICATED BOT_USERDATA_S3_PATH BOT_S3_ACCESS_KEY BOT_S3_SECRET_KEY", encoding="utf-8")
+            (compose_dir / ".env").write_text("\n".join(f"{k}={v}" for k, v in valid_env().items()), encoding="utf-8")
             tag = SimpleNamespace(returncode=0, stdout="main\n", stderr="")
             with patch("quantum_ai.vexa_compose_preflight.subprocess.run", return_value=tag):
                 with self.assertRaisesRegex(VexaComposePreflightError, "pinned exactly"):
