@@ -159,7 +159,7 @@ def build_dashboard_snapshot(*, mailbox="contact@prabhat.online",
         if matched:
             event_mail_sources.setdefault(matched["event_id"], []).append({
                 "mailbox": item["mailbox"],
-                "folder": "Inbox/Sent",
+                "folder": item["source_folder"],
                 "uid": item["source_uid"],
                 "sender": item["sender"],
                 "subject": item["title"],
@@ -282,7 +282,7 @@ const state=d.mail.state;
 $("monitor-summary").innerHTML=[
 ["Mailbox",d.mailbox],["Last mailbox scan",state?date(state.last_scan_at):"Not scanned"],
 ["Scan status",state?.status||"Not configured"],["Last scan error",state?.error_code||"None"],
-["Initial backlog",state?.backlog?"Remaining":"Clear"],
+["Initial backlog",state?(state.backlog?"Remaining":"Clear"):"Not scanned"],
 ["Meeting candidates",d.counts.meeting_candidates],["Google identity",d.google_account],
 ].map(x=>'<div class="row"><span class="muted">'+esc(x[0])+'</span><b>'+esc(x[1])+'</b></div>').join('');
 $("overview-upcoming").innerHTML=d.upcoming.slice(0,8).map(x=>'<div class="row"><div><b>'+esc(x.summary||"Meeting")+'</b><div class="muted">'+date(x.starts_at)+' · '+esc(x.timezone||"Calendar timezone")+'</div></div><span class="tag">Calendar</span></div>').join('')||'<div class="empty">No upcoming Calendar events were synced.</div>';
@@ -290,7 +290,7 @@ const msgCols=[["date","Date",date],["sender","From"],["recipients","To",v=>esc(
 loadMailPage("inbox").catch(()=>{$("inbox-table").innerHTML='<div class="empty">Inbox page could not be loaded.</div>';});
 loadMailPage("sent").catch(()=>{$("sent-table").innerHTML='<div class="empty">Sent page could not be loaded.</div>';});
 const mailMeet=d.mail_proposals.map(x=>({
- source:"Email · "+x.mailbox+" · UID "+x.source_uid,subject:x.title||x.meeting_id,
+ source:"Email · "+x.source_folder+" · UID "+x.source_uid,subject:x.title||x.meeting_id,
  date:x.starts_at,meeting_url:x.meeting_url,status:x.status,
  calendar_match:x.calendar_match_status==="matched_calendar"?"Calendar confirmed":(
   x.calendar_match_status==="calendar_time_mismatch"?"UID matched; time differs":
@@ -318,7 +318,7 @@ $("attendance-intents").innerHTML=d.attendance_intents.length?d.attendance_inten
 const health=[
 ["Hostinger mailbox",state?.status||"Not configured"],
 ["Inbox/Sent folders",(d.mail.folders||[]).map(x=>x.folder).join(", ")||"Not discovered"],
-["Backfill",state?.backlog?"In progress":"No outstanding backlog"],
+["Backfill",state?(state.backlog?"In progress":"No outstanding backlog"):"Not scanned"],
 ["Oversized messages skipped",state?.skipped_oversize??0],
 ["Messages skipped (size unavailable)",state?.skipped_size_unavailable??0],
 ["Google Calendar",d.calendar.connected?"Local sync database found":"Not synced"],
