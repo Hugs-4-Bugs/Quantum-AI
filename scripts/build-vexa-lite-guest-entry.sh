@@ -89,10 +89,18 @@ corepack pnpm --filter @vexa/join build
 git diff --check
 
 echo
+echo "Preparing a minimal Docker build context (Dockerfile + compiled join module only)..."
+OVERLAY_CONTEXT="$BUILD_DIR/.quantum-ai-overlay-context"
+mkdir -p "$OVERLAY_CONTEXT/core/meetings/modules/join"
+cp -R core/meetings/modules/join/dist "$OVERLAY_CONTEXT/core/meetings/modules/join/"
+cp deploy/lite/Dockerfile.quantum-ai-guest-entry "$OVERLAY_CONTEXT/Dockerfile"
+
+echo
 echo "Building a thin overlay on the exact image already running on this Mac:"
 echo "  base:  $BASE_IMAGE"
 echo "  image: $IMAGE_TAG"
-docker build -f deploy/lite/Dockerfile.quantum-ai-guest-entry -t "$IMAGE_TAG" .
+echo "  context: compiled @vexa/join only (no .env, source tree or .git)"
+docker build -f "$OVERLAY_CONTEXT/Dockerfile" -t "$IMAGE_TAG" "$OVERLAY_CONTEXT"
 
 echo
 echo "BUILD COMPLETE. The running vexa-lite container was NOT replaced or restarted."
