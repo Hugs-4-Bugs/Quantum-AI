@@ -316,10 +316,11 @@ def main() -> int:
                 "onAuthenticated?: (page: Page)" in read(root, "login"),
                 "verifyGoogleIdentityInProvisioningContext" in read(root, "provision"),
                 "QuantumAI/identity.json" in read(root, "session_store"),
-                "expectedIdentity?: { email: string; sub: string }" in read(root, "validate"),
+                "expectedIdentity?: { email: string; sub: string; profile_generation?: string }" in read(root, "validate"),
                 "validateLoggedIn(page, 'google', dataDir" in read(root, "capture_bridge"),
                 "QUANTUM_GOOGLE_EXPECTED_SUB" in read(root, "meeting_service"),
-                "QUANTUM_GOOGLE_EXPECTED_SUB" in read(root, "compose"),
+                "QUANTUM_GOOGLE_EXPECTED_PROFILE_GENERATION" in read(root, "meeting_service"),
+                "QUANTUM_GOOGLE_EXPECTED_PROFILE_GENERATION" in read(root, "compose"),
             ]
             if not all(checks):
                 raise PatchError("Same-browser Google identity patch is incomplete.")
