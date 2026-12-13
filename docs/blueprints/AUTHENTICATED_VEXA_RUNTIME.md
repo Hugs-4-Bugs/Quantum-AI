@@ -100,6 +100,17 @@ Required binding flow:
 
 Issue #60 now has a same-context Google OIDC provisioning bridge in code: the Vexa provisioning browser completes PKCE authorization, verifies email_verified + exact email + stable sub, writes a Keychain-HMAC-signed receipt into the same browser profile, and syncs that receipt under the dedicated userdata prefix. The bot receives the expected email/sub from meeting-api and verifies the restored receipt plus visible Google account email before joining. Quantum-AI independently downloads the S3 receipt and verifies its signature and current Keychain OAuth identity before any bot request. This is code-level implementation only; source CI and live Mac/browser acceptance must still pass before it is enabled.
 
+### Implementation boundary and current verification
+
+The same-context OIDC callback returns the provisioning Playwright page to https://myaccount.google.com/ before the login validator checks the visible account. This is required because the OAuth callback itself is served by the local loopback listener and its page body does not contain the Google account identity. A dedicated smoke test covers this return-to-account step and rejects a mismatched visible email.
+
+The signed receipt is verified by Quantum-AI on the host using the macOS Keychain HMAC key before any POST /bots request. The Vexa bot container does not receive that Keychain key; its startup check validates the restored receipt's identity fields and the visible Google account. Do not describe this as an in-container HMAC verification.
+
+Remaining automated coverage before code closure: tampered receipt signature, expired/revoked OAuth refresh, callback state mismatch, PKCE failure, and stale/replaced profile cases. These are not yet demonstrated by the current tests. The live Mac provisioning, storage-init prefix proof, profile restore/write-back, Whisper network attachment and real Meet admission remain separate founder acceptance gates.
+
+Current CI evidence is commit-specific. Foundation validation passed on cc3f9195824c5307fa4de84844fdd7b05b3f1102; the dedicated upstream Vexa test/build workflow for that head was still running at the time of this update. Earlier green runs do not substitute for the latest run.
+
+
 
 ## 7. Runtime preflight and join gates
 
