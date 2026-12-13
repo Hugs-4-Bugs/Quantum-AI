@@ -18,6 +18,7 @@ def valid_env():
         "BOT_AUTHENTICATED": "true",
         "QUANTUM_GOOGLE_EXPECTED_EMAIL": "mailtoprabhat72@gmail.com",
         "QUANTUM_GOOGLE_EXPECTED_SUB": "google-subject-123",
+        "QUANTUM_GOOGLE_EXPECTED_PROFILE_GENERATION": "profile-generation-1",
         "BOT_USERDATA_S3_PATH": "userdata/quantum-ai-google-account",
         "BOT_S3_ENDPOINT": "http://storage:9000",
         "BOT_S3_BUCKET": "vexa",
@@ -42,7 +43,7 @@ def compose_config():
         "services": {
             "storage": {},
             "storage-init": {"environment": env},
-            "meeting-api": {"environment": {"BOT_AUTHENTICATED": "true", "QUANTUM_GOOGLE_EXPECTED_EMAIL": "mailtoprabhat72@gmail.com", "QUANTUM_GOOGLE_EXPECTED_SUB": "google-subject-123"}},
+            "meeting-api": {"environment": {"BOT_AUTHENTICATED": "true", "QUANTUM_GOOGLE_EXPECTED_EMAIL": "mailtoprabhat72@gmail.com", "QUANTUM_GOOGLE_EXPECTED_SUB": "google-subject-123", "QUANTUM_GOOGLE_EXPECTED_PROFILE_GENERATION": "profile-generation-1"}},
             "runtime": {},
             "gateway": {},
         }
