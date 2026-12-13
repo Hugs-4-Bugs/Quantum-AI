@@ -70,6 +70,68 @@ The bot/API stack and speech-to-text (STT) are separate components. Vexa's curre
 
 The MacBook Air previously reported for this project has 8 GB RAM and limited free disk. Do not assume it can run the full Vexa stack plus real-time STT reliably. Start with the upstream prebuilt images (`make all`); do not use the contributor build target (`make dev`) on this machine. Check Docker Desktop memory/disk usage before enabling a local STT model. A CPU transcription service may be slow; performance must be measured, not assumed.
 
+## Google Meet guest-entry compatibility patch (Vexa v0.12.28)
+
+The pinned Lite image reaches the Google Meet pre-join page but the anonymous
+join flow waits for a guest name field before clicking **Continue as guest**.
+On the signed-out landing page in the supplied screenshot, that field is not
+rendered until the guest option is selected. The overlay adds this missing
+transition without changing Quantum-AI's capture runner or Vexa API.
+
+The overlay selects only the explicit **Continue as guest** control. It never
+substitutes **Sign in with Google**. It preserves the older layout where the
+name field is already visible, uses Vexa's existing humanized click path,
+captures a diagnostic screenshot after the guest transition, and adds tests
+for direct-name, guest-selection and sign-in-only layouts.
+
+Build the patched image in an isolated Vexa checkout:
+
+    ./scripts/build-vexa-lite-guest-entry.sh
+
+The helper:
+- Checks that the running vexa-lite container is the exact pinned v0.12.28
+  base image before proceeding.
+- Creates a separate checkout under
+  ~/.local/share/quantum-ai/vexa-guest-entry-v0.12.28 by default. Set
+  QUANTUM_VEXA_SOURCE_DIR if the existing Vexa checkout containing .env
+  lives elsewhere.
+- Copies .env into the isolated checkout with owner-only permissions; it
+  does not print the secret values.
+- Applies the version-pinned patch, installs only the @vexa/join workspace
+  dependency graph, runs its complete test suite and TypeScript build.
+- Skips the optional non-Google-Meet Hugging Face cache warm step.
+- Builds a thin image layer on top of the exact running Vexa digest. Its
+  temporary Docker build context contains only the Dockerfile and compiled
+  @vexa/join output; it does not send the copied .env, the source tree or .git
+  to the Docker build daemon. It does not rebuild the Vexa Lite services, add
+  a model, or activate/restart the running container.
+
+The resulting local image is **vexa-lite:quantum-ai-guest-entry**. Build
+completion does not mean the change is active. Review the copied .env and
+compare the actual sidecar names, network and ports before activation:
+
+    docker ps --format 'table {{.Names}}\t{{.Image}}\t{{.Ports}}'
+
+The upstream Lite Makefile defaults to sidecars vexa-lite-postgres and
+vexa-lite-storage, network vexa-lite-net, and host ports 8056/3001/8100.
+Do not use the activation command unchanged if your existing deployment differs.
+When the defaults match and the copied .env is verified, activate from the
+isolated checkout:
+
+    TAG=quantum-ai-guest-entry make -C "$HOME/.local/share/quantum-ai/vexa-guest-entry-v0.12.28/deploy/lite" up
+
+Activation replaces only the vexa-lite application container. It is intended
+to reuse the existing named Postgres/storage sidecars and their volumes. Do not
+run make down, docker volume prune, or delete any volumes as part of this
+change. If activation fails, preserve the original image and containers so the
+old Vexa Lite image remains available for rollback.
+
+This overlay has only source/CI verification until it is built and tested on
+the founder's Mac. A fresh, consenting internal Meet must still prove guest
+entry, name form, host waiting-room admission, finalized transcript segments,
+clean remote stop and the private founder report. CAPTURE_ONLY remains enforced:
+no participant-facing model inference, speech or autonomous actions.
+
 ## Connect Quantum-AI
 
 Quantum-AI's capture adapter intentionally accepts only loopback HTTP endpoints. This is suitable for the local Docker gateway and prevents API keys being sent to arbitrary remote hosts. Default:

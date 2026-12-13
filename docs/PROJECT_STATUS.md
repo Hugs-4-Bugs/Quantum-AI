@@ -1,6 +1,6 @@
 # Project Status & Capability Ledger
 
-Last updated: 2026-12-12 (post PR #53; live-capture readiness CI)
+Last updated: 2026-12-13 (Vexa v0.12.28 guest-entry overlay CI)
 
 Overall status: deterministic foundation and consented capture/report path implemented; NOT client-ready.
 
@@ -15,6 +15,7 @@ Overall status: deterministic foundation and consented capture/report path imple
 | Meeting lifecycle, disclosure, consent, withdrawal, handover, commitment gate | IMPLEMENTED / UNIT-TESTED | Deterministic state machine; no live meeting control |
 | Lobby admission policy | IMPLEMENTED / UNIT-TESTED | admission.py; live waiting-room UI and host permissions unavailable through documented Meet REST API |
 | Google Meet join/leave | IMPLEMENTED / SERVICE UNVERIFIED | Vexa adapter exists; local service and live Meet session not verified |
+| Vexa Google Meet guest-entry overlay | IMPLEMENTED / CI-PASSED; LOCAL BUILD & LIVE JOIN UNVERIFIED | Version-pinned v0.12.28 overlay adds an explicit Continue as guest transition and preserves direct-name layout; join suite and TypeScript build pass in CI. Local image build, activation and live capture remain outstanding |
 | Google OAuth and conference discovery | IMPLEMENTED / MOCK-TESTED | OAuth/PKCE and read-only discovery; live Google API access unverified |
 | Google Meet participant API and founder identity monitor | IMPLEMENTED / MOCK-TESTED | Exact signed-in Google user resource matching; live account and identity semantics unverified |
 | Transcript evidence pipeline | IMPLEMENTED / CI-TESTED | Consent-gated, bounded, in-memory, deduplicated final segments; withdrawal purges buffer |
@@ -120,3 +121,32 @@ This is CI evidence only. The founder must still run `quantum-ai vexa doctor` on
 - Added tests for distinct client links, deduplication, timezone handling, reschedule/cancellation, approval gates and per-event URL dispatch.
 - Operational boundaries: the watcher is foreground/interactive, requires the Mac and local Vexa/Whisper to stay running, and currently handles one meeting at a time. Participant consent and manual host admission remain required. No autonomous speaking or paid cloud fallback is introduced.
 - CI and merge status must be checked on the PR before this work is considered complete.
+
+## Vexa Google Meet guest-entry compatibility (2026-12-13)
+
+- Live browser screenshots showed the Vexa v0.12.28 bot on the signed-out
+  Google Meet landing page with a separate **Continue as guest** control.
+- The v0.12.28 anonymous join source waited for a name input before clicking
+  that control. The name input therefore never appeared and the bot never
+  reached the meeting's waiting room.
+- Feature branch
+  `fix/vexa-google-meet-guest-entry-v0128` adds a version-pinned patcher and
+  an explicit guest-entry transition. It first checks for the existing
+  direct-name layout; otherwise it clicks only **Continue as guest** through
+  Vexa's humanized interaction path, then waits for the name field. It never
+  substitutes **Sign in with Google**.
+- CI runs #49063179570 (PR) and #49063175125 (push) both passed on
+  the final source revision: patcher idempotence, complete `@vexa/join`
+  test suite, TypeScript build, thin overlay Dockerfile and script validation.
+  Quantum-AI deterministic CI run #49063179641 also passed. PR #56 is ready
+  for merge; these are CI results, not a live Meet acceptance test.
+- The build helper is designed to create a thin overlay on the exact running
+  Vexa Lite image and copy only the compiled join module. It skips the
+  optional non-Google-Meet Hugging Face cache warm step; it does not replace
+  the running container automatically or delete any volumes.
+- **Not yet live-verified:** the overlay has not yet been built or activated
+  on the founder's Mac. A fresh, consented internal meeting must verify
+  guest selection, name entry, manual host admission, finalized transcript
+  delivery, safe stop and private report export.
+- CAPTURE_ONLY remains mandatory. No inference, participant-facing speech,
+  autonomous decisions or external actions are enabled by this patch.
