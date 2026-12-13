@@ -135,6 +135,7 @@ class DashboardSnapshotTests(unittest.TestCase):
             status="pending_approval",
             approval_state="pending",
             source_uid="12",
+            source_folder="INBOX",
             calendar_uid="invite-uid@example.com",
             sequence=0,
             mailbox="contact@prabhat.online",
@@ -167,6 +168,7 @@ class DashboardSnapshotTests(unittest.TestCase):
         self.assertEqual(snapshot["mail_proposals"][0]["calendar_match_status"], "matched_calendar")
         self.assertEqual(snapshot["mail_proposals"][0]["calendar_event_id"], "event-9")
         self.assertEqual(snapshot["upcoming"][0]["mail_sources"][0]["uid"], "12")
+        self.assertEqual(snapshot["upcoming"][0]["mail_sources"][0]["folder"], "INBOX")
 
     def test_same_calendar_uid_with_different_time_is_not_matched(self):
         from datetime import datetime, timedelta, timezone
@@ -179,7 +181,8 @@ class DashboardSnapshotTests(unittest.TestCase):
             meeting_url="https://meet.google.com/abc-defg-hij", starts_at=start.isoformat(),
             ends_at=end.isoformat(), title="Client discovery", organizer="client@example.com",
             sender="client@example.com", status="pending_approval", approval_state="pending",
-            source_uid="13", calendar_uid="invite-uid@example.com", sequence=0,
+            source_uid="13", source_folder="INBOX.Sent",
+            calendar_uid="invite-uid@example.com", sequence=0,
             mailbox="contact@prabhat.online",
         )
         with tempfile.TemporaryDirectory() as tmp:
