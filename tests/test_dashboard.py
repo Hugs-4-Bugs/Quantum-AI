@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from quantum_ai.dashboard import _PAGE, build_dashboard_snapshot
+from quantum_ai.dashboard import _PAGE, LocalDashboardServer, build_dashboard_snapshot
 from quantum_ai.attendance_intents import AttendanceIntentStore
 
 
@@ -222,11 +222,14 @@ class DashboardSnapshotTests(unittest.TestCase):
     def test_dashboard_wires_mail_view_and_mail_only_attendance_controls(self):
         self.assertIn('fetch("/api/message?"', _PAGE)
         self.assertIn('data-view-mail="1"', _PAGE)
-        self.assertIn('data-uidvalidity', _PAGE) if 'data-uidvalidity' in _PAGE else None
         self.assertIn('data-delegate-email-mode="WITH_FOUNDER"', _PAGE)
         self.assertIn('"/api/attendance/delegate-email"', _PAGE)
         self.assertIn('delegateEmail=event.target.closest("[data-delegate-email-mode]")', _PAGE)
-        self.assertIn('"/api/message":', _PAGE) if '"/api/message":' in _PAGE else None
+        import inspect
+        server_source = inspect.getsource(LocalDashboardServer)
+        self.assertEqual(server_source.count('path == "/api/message"'), 1)
+        self.assertIn('fetch_message(', server_source)
+        self.assertIn('delegate_mail(', server_source)
         self.assertLess(_PAGE.index("const attendeeSummary="), _PAGE.index("const mailMeet="))
         self.assertIn('data-delegate-email-mode="ON_BEHALF"', _PAGE)
 
