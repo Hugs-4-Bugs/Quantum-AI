@@ -75,6 +75,21 @@ class GoogleTokenProvider:
         self._opener = opener
         self._identity_opener = identity_opener
 
+    @classmethod
+    def from_vault(cls) -> "GoogleTokenProvider":
+        _secure_vault()
+        raw = keyring.get_password(SERVICE, ACCOUNT)
+        if not raw:
+            raise GoogleOAuthError("Google account is not connected; run quantum-ai google auth-login.")
+        try:
+            saved = json.loads(raw)
+        except Exception:
+            raise GoogleOAuthError("Stored Google authorization is invalid.") from None
+        client_id, client_secret = saved.get("client_id"), saved.get("client_secret")
+        if not isinstance(client_id, str) or not isinstance(client_secret, str) or not client_secret:
+            raise GoogleOAuthError("Google OAuth client configuration is not stored; reconnect the approved account.")
+        return cls(client_id, client_secret)
+
     def _load(self) -> dict[str, Any]:
         raw = keyring.get_password(SERVICE, ACCOUNT)
         if not raw:
