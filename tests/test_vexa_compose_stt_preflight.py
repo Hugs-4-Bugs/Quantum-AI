@@ -28,9 +28,11 @@ def rendered_config():
             "runtime": {
                 "environment": {
                     "DOCKER_NETWORK": "vexa-v012_vexa",
-                }
+                },
+                "networks": {"vexa": {}},
             }
-        }
+        },
+        "networks": {"vexa": {"name": "vexa-v012_vexa"}},
     }
 
 
