@@ -1,0 +1,62 @@
+name: Vexa Google Meet guest-entry patch
+
+on:
+  push:
+    branches: [main, "fix/**", "feature/**"]
+    paths:
+      - "scripts/patch-vexa-google-guest-entry.py"
+      - "patches/**"
+      - ".github/workflows/vexa-guest-entry-patch.yml"
+  pull_request:
+    paths:
+      - "scripts/patch-vexa-google-guest-entry.py"
+      - "patches/**"
+      - ".github/workflows/vexa-guest-entry-patch.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-vexa-overlay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout Quantum-AI
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.16.0"
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: "11.7.0"
+
+      - name: Checkout the exact Vexa release
+        run: |
+          git clone --depth 1 --branch v0.12.28 --single-branch \
+            https://github.com/Vexa-ai/vexa.git "$RUNNER_TEMP/vexa"
+
+      - name: Apply the guarded Quantum-AI overlay
+        run: |
+          python3 scripts/patch-vexa-google-guest-entry.py \
+            --vexa-dir "$RUNNER_TEMP/vexa"
+          git -C "$RUNNER_TEMP/vexa" diff --check
+
+      - name: Install join-module dependencies
+        run: |
+          cd "$RUNNER_TEMP/vexa"
+          pnpm install --filter '@vexa/join...' --no-frozen-lockfile
+
+      - name: Run join-module tests
+        run: |
+          cd "$RUNNER_TEMP/vexa"
+          pnpm --filter @vexa/join test
+
+      - name: TypeScript build
+        run: |
+          cd "$RUNNER_TEMP/vexa"
+          pnpm --filter @vexa/join build

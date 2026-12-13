@@ -70,6 +70,48 @@ The bot/API stack and speech-to-text (STT) are separate components. Vexa's curre
 
 The MacBook Air previously reported for this project has 8 GB RAM and limited free disk. Do not assume it can run the full Vexa stack plus real-time STT reliably. Start with the upstream prebuilt images (`make all`); do not use the contributor build target (`make dev`) on this machine. Check Docker Desktop memory/disk usage before enabling a local STT model. A CPU transcription service may be slow; performance must be measured, not assumed.
 
+## Google Meet guest-entry compatibility patch (Vexa v0.12.28)
+
+The pinned Lite image can reach the Google Meet pre-join page but the
+anonymous join flow waits for the guest name field before clicking **Continue
+as guest**. On this signed-out landing page, that field does not exist until
+the guest option is selected. Quantum-AI carries a small, version-pinned
+overlay that adds this transition without changing the Vexa API or capture
+pipeline.
+
+The overlay selects only the explicit **Continue as guest** control; it never
+substitutes **Sign in with Google**. It preserves the older layout where the
+name field is already visible, uses the existing humanized click path, captures
+a diagnostic screenshot after the guest transition, and adds deterministic
+tests for direct-name, guest-selection, and sign-in-only layouts. CI applies
+the overlay to Vexa v0.12.28 and runs the join test suite plus TypeScript build.
+
+Build the patched image in an isolated Vexa checkout:
+
+    ./scripts/build-vexa-lite-guest-entry.sh
+
+The helper creates a separate checkout under
+~/.local/share/quantum-ai/vexa-guest-entry-v0.12.28 by default. It does not
+edit the existing Vexa checkout, replace the running vexa-lite container, or
+remove/modify database and storage volumes. When it finds the existing Vexa
+checkout's .env (default ~/.local/share/quantum-ai/vexa/.env), it copies it
+with owner-only permissions into the isolated build checkout. Set
+QUANTUM_VEXA_SOURCE_DIR if your current Vexa checkout is elsewhere.
+
+The build creates the local image **vexa-lite:quantum-ai-guest-entry**; it does
+not activate it automatically. After reviewing the copied .env and confirming
+that the existing sidecars use the default names vexa-lite-postgres and
+vexa-lite-storage, activate from the isolated checkout with:
+
+    TAG=quantum-ai-guest-entry make -C "$HOME/.local/share/quantum-ai/vexa-guest-entry-v0.12.28/deploy/lite" up
+
+Activation replaces the vexa-lite application container but is designed to
+reuse the existing named Postgres and storage sidecars/volumes. Do not run
+make down, docker volume prune, or delete any Vexa volumes as part of this
+change. If your install uses custom container names, ports, or volumes,
+reconcile those settings before activation rather than using the default
+command blindly.
+
 ## Connect Quantum-AI
 
 Quantum-AI's capture adapter intentionally accepts only loopback HTTP endpoints. This is suitable for the local Docker gateway and prevents API keys being sent to arbitrary remote hosts. Default:
