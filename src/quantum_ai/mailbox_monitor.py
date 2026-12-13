@@ -145,6 +145,7 @@ class HostingerMailboxMonitor:
                 batch = self.mailbox_client.fetch_after_uid(
                     mailbox, username, password, folder=folder,
                     after_uid=after_uid, limit=self.page_size,
+                    expected_uidvalidity=saved_uidvalidity,
                 )
                 previous = 0 if saved_uidvalidity and saved_uidvalidity != batch.uidvalidity else after_uid
                 candidate_uids: set[str] = set()
