@@ -25,7 +25,7 @@ def _calendar_snapshot(path: Path) -> dict:
         db.row_factory = sqlite3.Row
         try:
             event_count = db.execute("SELECT COUNT(*) FROM calendar_events").fetchone()[0]
-            events = db.execute("""SELECT event_id,recurring_event_id,original_start_time,
+            events = db.execute("""SELECT event_id,calendar_uid,recurring_event_id,original_start_time,
                 status,summary,starts_at,ends_at,timezone,organizer_email,attendees_json,
                 meet_url,updated FROM calendar_events
                 WHERE status != 'cancelled' AND starts_at IS NOT NULL
@@ -41,6 +41,7 @@ def _calendar_snapshot(path: Path) -> dict:
                 "event_count": event_count,
                 "events": [{
                     "event_id": row["event_id"],
+                    "calendar_uid": row["calendar_uid"],
                     "recurring_event_id": row["recurring_event_id"],
                     "original_start_time": row["original_start_time"],
                     "status": row["status"],
@@ -95,10 +96,72 @@ def build_dashboard_snapshot(*, mailbox="contact@prabhat.online",
         except (TypeError, ValueError):
             continue
     upcoming.sort(key=lambda item: item["starts_at"])
-    mail_proposals = [
-        item for item in meetings
-        if item["status"] not in {"completed", "failed", "cancelled"}
-    ]
+    def instant(value):
+        if not isinstance(value, str) or not value:
+            return None
+        try:
+            parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        except ValueError:
+            return None
+        if parsed.tzinfo is None or parsed.utcoffset() is None:
+            return None
+        return parsed.astimezone(timezone.utc)
+
+    mail_proposals = []
+    event_mail_sources: dict[str, list[dict]] = {}
+    for item in meetings:
+        if item["status"] in {"completed", "failed", "cancelled"}:
+            continue
+        candidates = []
+        if item["calendar_uid"]:
+            candidates = [
+                event for event in calendar["events"]
+                if event.get("calendar_uid") == item["calendar_uid"]
+            ]
+        exact_matches = [
+            event for event in candidates
+            if instant(event.get("starts_at")) == instant(item["starts_at"])
+            and instant(event.get("ends_at")) == instant(item["ends_at"])
+        ] if candidates and instant(item["starts_at"]) and instant(item["ends_at"]) else []
+        if len(exact_matches) == 1:
+            match_status = "matched_calendar"
+            matched = exact_matches[0]
+        elif len(exact_matches) > 1:
+            match_status = "ambiguous_calendar_match"
+            matched = None
+        elif candidates:
+            match_status = "calendar_time_mismatch"
+            matched = None
+        else:
+            match_status = "email_only_proposal"
+            matched = None
+        proposal = {
+            "event_key": item["event_key"],
+            "calendar_uid": item["calendar_uid"],
+            "title": item["title"],
+            "meeting_id": item["meeting_id"],
+            "meeting_url": item["meeting_url"],
+            "starts_at": item["starts_at"],
+            "ends_at": item["ends_at"],
+            "sender": item["sender"],
+            "organizer": item["organizer"],
+            "mailbox": item["mailbox"],
+            "source_uid": item["source_uid"],
+            "status": item["status"],
+            "calendar_match_status": match_status,
+            "calendar_event_id": matched["event_id"] if matched else None,
+        }
+        mail_proposals.append(proposal)
+        if matched:
+            event_mail_sources.setdefault(matched["event_id"], []).append({
+                "mailbox": item["mailbox"],
+                "folder": "Inbox/Sent",
+                "uid": item["source_uid"],
+                "sender": item["sender"],
+                "subject": item["title"],
+            })
+    for event in upcoming:
+        event["mail_sources"] = event_mail_sources.get(event["event_id"], [])
     inbox = [item for item in mail["messages"] if item["role"] == "inbox"]
     sent = [item for item in mail["messages"] if item["role"] == "sent"]
     return {
