@@ -1,6 +1,6 @@
 # Vexa self-hosted deployment for Quantum-AI
 
-## Current decision: authenticated Compose only
+## Current decision: authenticated Compose only — implementation in PR #62
 
 Quantum-AI requires the Google browser profile to join as the founder-approved account. The pinned upstream Vexa v0.12.28 documentation states that authenticated-bot provisioning is supported on the Compose deployment surface and is not available on Lite.
 
@@ -51,7 +51,7 @@ The old scripts/start-vexa-self-hosted.sh entrypoint now delegates to this safe 
 
 ## Authenticated storage and login configuration
 
-Do not start Compose until issue #58 implements and validates the full preflight. The required configuration will include:
+Do not start the full Compose stack until PR #62 CI is green, the separate .env is configured, and the storage-only preflight is ready. The required configuration is:
 - BOT_AUTHENTICATED=true.
 - A dedicated BOT_USERDATA_S3_PATH for the single founder-approved identity.
 - BOT_S3_ENDPOINT reachable from Vexa containers (upstream Compose internal endpoint is http://storage:9000).
@@ -73,7 +73,7 @@ The same-context Google identity provisioner is now implemented in the feature b
 It loads the approved Google Desktop OAuth client from macOS Keychain, temporarily uses the host-published S3 endpoint only for make login, opens the dedicated Vexa browser, performs Google OIDC in that exact browser context, signs the receipt using a Keychain-held HMAC key, and uploads QuantumAI/identity.json to the dedicated userdata prefix. It then verifies the stored S3 receipt against the existing Keychain Google OAuth subject. It does not start or restart Compose services.
 
 The helper writes the expected verified email and stable Google subject into the protected Compose .env. Start/recreate meeting-api only after profile provisioning succeeds so its bot-spawn contract can pass those expected identity values to the bot container. Do not print or share the .env or identity receipt.
- That browser session must be tied to the exact Google OAuth identity using the same-context identity proof tracked by issue #60. A separate system-browser OAuth login, a visible display name, or Vexa /auth/me does not prove the bot profile identity.
+ The browser session is tied to the exact Google OAuth identity through the same-context OIDC proof implemented for issue #60. A separate system-browser OAuth login, a visible display name, or Vexa /auth/me alone does not prove the bot profile identity.
 
 ## Transparent browser requirement
 
@@ -83,7 +83,7 @@ If Google Meet blocks standard automation, the bot must fail and report the limi
 
 ## Local Whisper STT integration
 
-The founder's existing Whisper container was previously verified on the Vexa Lite Docker network. The new Compose deployment uses a different project network by default. Issue #61 must implement a read-only network preflight and a safe, reversible way for the Compose-spawned bot to reach the existing self-hosted Whisper endpoint without hosted STT, LAN exposure or destructive container recreation.
+The founder's existing Whisper container was previously verified on the Vexa Lite Docker network. The new Compose deployment uses a different project network by default. Issue #61's code now includes a read-only runtime-to-Whisper preflight and a safe, reversible way to attach the existing self-hosted Whisper container to the Compose bot network without hosted STT, LAN exposure or destructive container recreation.
 
 A reversible helper is now prepared for the final acceptance window: scripts/manage-vexa-whisper-network.sh. It is read-only until the explicit QUANTUM_APPROVE_STT_NETWORK_CONNECT=YES environment gate is supplied. It preserves the original vexa-lite-net attachment and does not restart/recreate the Whisper container or touch volumes. After the approved attachment, run quantum-ai vexa compose-stt-preflight --vexa-dir "$HOME/.local/share/quantum-ai/vexa-compose-v0.12.28". To roll back, set QUANTUM_APPROVE_STT_NETWORK_DISCONNECT=YES and invoke the same script with --rollback. Do not run either network-changing path before the founder approves the live Mac acceptance step.
 
@@ -103,10 +103,10 @@ Before any bot request:
 - No concurrent bot uses the same identity/session.
 - Zero-cost policy passes.
 
-The Quantum-AI adapter currently fails closed and does not send POST /bots until these conditions are implemented. No guest fallback.
+The Quantum-AI adapter now sends POST /bots only after the pinned Compose services, storage-init proof, Keychain-verified signed S3 identity receipt, transparent-browser deployment, local Whisper route, Vexa API authentication, founder delegation, disclosure and consent gates pass. It requests transcription with audio recording disabled. Any missing gate blocks bot creation; no guest fallback.
 
 ## Current acceptance status
 
-Code/CI can validate configuration parsing, source patching, storage policy contracts, module tests and fail-closed behavior. Only the founder's Mac can validate actual Keychain access, Docker resource use, profile provisioning, identity persistence, STT network reachability, Google Meet admission, transcript delivery, remote leave and private report export.
+Code/CI validates configuration parsing, source patching, storage policy contracts, same-browser identity binding, adapter request gating and deterministic tests. Only the founder's Mac can validate actual Keychain access, Docker resource use, profile provisioning, identity persistence, the approved STT network attachment, Google Meet admission, transcript delivery, remote leave and private report export.
 
 Do not label the authenticated runtime ready until both code CI and the founder-controlled live acceptance checklist pass.
