@@ -186,8 +186,8 @@ export function getJoinBrowserArgs(): string[] {
     )
     join_env_dockerfile = replace_once(
         join_env_dockerfile,
-        `      xvfb x11vnc websockify novnc xdotool xclip \\\n`,
-        `      xvfb x11vnc websockify novnc xclip \\\n`,
+        "      xvfb x11vnc websockify novnc xdotool xclip \\\n",
+        "      xvfb x11vnc websockify novnc xclip \\\n",
         "remove xdotool from the join environment image",
     )
     bot_dockerfile = replace_once(
