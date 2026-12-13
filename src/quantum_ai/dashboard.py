@@ -79,6 +79,7 @@ def build_dashboard_snapshot(*, mailbox="contact@prabhat.online",
         "mailbox": item.mailbox,
         "source_uid": item.source_uid,
         "source_folder": item.source_folder,
+        "attendees": list(item.attendees),
         "meeting_id": item.meeting_id,
         "meeting_url": item.meeting_url,
         "starts_at": item.starts_at,
@@ -150,6 +151,7 @@ def build_dashboard_snapshot(*, mailbox="contact@prabhat.online",
             "ends_at": item["ends_at"],
             "sender": item["sender"],
             "organizer": item["organizer"],
+            "attendees": item["attendees"],
             "mailbox": item["mailbox"],
             "source_uid": item["source_uid"],
             "status": item["status"],
@@ -251,6 +253,7 @@ a{color:#175da8;text-decoration:none}a:hover{text-decoration:underline}
 <div id="attendance" class="section">
 <div class="notice">Choose one exact upcoming Google Calendar event and an attendance mode. Delegation is recorded locally, but joining remains blocked until authenticated Vexa identity, normal Google access, disclosure and consent gates are verified. Current mode: CAPTURE_ONLY — no speaking, answers, negotiation or commitments.</div>
 <div class="panel"><h3>Delegate an upcoming Calendar event</h3><div id="attendance-events"></div></div>
+<div class="panel" style="margin-top:14px"><h3>Delegate an Inbox/Sent meeting invitation</h3><div class="muted">Selecting a mail candidate explicitly confirms that exact invitation for attendance. The verified Google account must still be an organizer/attendee or have a separately authorized meeting-space membership. No invitations are sent automatically.</div><div id="attendance-mail-events"></div></div>
 <div class="panel" style="margin-top:14px"><h3>Your attendance instructions</h3><div id="attendance-intents"></div></div></div>
 <div id="reports" class="section panel"><h3>Private meeting reports</h3><div class="notice">Reports are stored locally. Automatic email delivery or external sharing is disabled.</div><div class="empty">Report indexing will appear after a verified consented capture.</div></div>
 <div id="health" class="section"><div class="cards" id="health-cards"></div><div class="panel"><h3>System details</h3><div id="health-details"></div></div></div>
@@ -292,7 +295,7 @@ loadMailPage("inbox").catch(()=>{$("inbox-table").innerHTML='<div class="empty">
 loadMailPage("sent").catch(()=>{$("sent-table").innerHTML='<div class="empty">Sent page could not be loaded.</div>';});
 const mailMeet=d.mail_proposals.map(x=>({
  source:"Email · "+x.source_folder+" · UID "+x.source_uid,subject:x.title||x.meeting_id,
- date:x.starts_at,meeting_url:x.meeting_url,status:x.status,
+ date:x.starts_at,meeting_url:x.meeting_url,attendees:attendeeSummary(x),status:x.status,
  calendar_match:x.calendar_match_status==="matched_calendar"?"Calendar confirmed":(
   x.calendar_match_status==="calendar_time_mismatch"?"UID matched; time differs":
   x.calendar_match_status==="ambiguous_calendar_match"?"Ambiguous Calendar occurrence":"Email only"
@@ -305,13 +308,18 @@ const candidateMail=d.mail.messages.filter(x=>x.meeting_candidate).map(x=>({
 $("pipeline-table").innerHTML=table(mailMeet.concat(candidateMail),[
  ["source","Source"],["subject","Meeting / message"],["date","Date",date],
  ["meeting_url","Meet link",v=>v?'<a href="'+esc(v)+'" target="_blank" rel="noopener noreferrer">'+esc(v)+'</a>':"Unresolved"],
- ["calendar_match","Calendar match"],["status","Mail status"]
+ ["attendees","Invitees"],["calendar_match","Calendar match"],["status","Mail status"]
 ]);
 $("upcoming-table").innerHTML=table(d.upcoming,[["starts_at","Start",date],["summary","Meeting"],["organizer","Organizer"],["meet_url","Meet link",v=>v?'<a href="'+esc(v)+'" target="_blank" rel="noopener noreferrer">'+esc(v)+'</a>':"Unavailable"],["mail_sources","Mail source",v=>esc((v||[]).map(x=>x.mailbox+" · UID "+x.uid).join(", ")||"No exact email match")],["status","Status"]]);
-const attendeeSummary=event=>(event.attendees||[]).slice(0,12).map(x=>esc(x[0])+" ("+esc(x[1])+")").join(", ")||"No attendee metadata";
+const attendeeSummary=event=>(event.attendees||[]).slice(0,12).map(x=>Array.isArray(x)?esc(x[0])+" ("+esc(x[1]||"response unknown")+")":(typeof x==="string"?esc(x):esc(x.email||"unknown attendee"))).join(", ")||"No attendee metadata";
 $("attendance-events").innerHTML=d.upcoming.length?d.upcoming.map(event=>
 '<div class="row" style="align-items:flex-start"><div style="flex:1;min-width:0"><b>'+esc(event.summary||"Meeting")+'</b><div class="muted">'+date(event.starts_at)+' · '+esc(event.timezone||"Calendar timezone")+'</div><div class="muted">Organizer: '+esc(event.organizer||"Unknown")+'</div><div class="muted">Attendees: '+attendeeSummary(event)+'</div><div class="muted">'+(event.meet_url?'<a href="'+esc(event.meet_url)+'" target="_blank" rel="noopener noreferrer">'+esc(event.meet_url)+'</a>':'Meet link unavailable')+'</div></div><div style="display:flex;flex-direction:column;gap:6px"><button data-delegate-mode="WITH_FOUNDER" data-event-id="'+esc(event.event_id)+'">Join alongside me</button><button data-delegate-mode="ON_BEHALF" data-event-id="'+esc(event.event_id)+'">Attend on my behalf</button></div></div>'
 ).join(''):'<div class="empty">No upcoming timed Google Calendar events are available to delegate.</div>';
+const mailDelegatable=d.mail_proposals.filter(x=>x.calendar_match_status!=="matched_calendar");
+$("attendance-mail-events").innerHTML=mailDelegatable.length?mailDelegatable.map(event=>{
+ const ready=!!(event.starts_at&&event.ends_at&&event.meeting_url);
+ return '<div class="row" style="align-items:flex-start"><div style="flex:1;min-width:0"><b>'+esc(event.title||event.meeting_id)+'</b><div class="muted">'+date(event.starts_at)+' · '+esc(event.source_folder)+' · UID '+esc(event.source_uid)+'</div><div class="muted">Organizer: '+esc(event.organizer||event.sender||"Unknown")+'</div><div class="muted">Attendees: '+attendeeSummary(event)+'</div><div class="muted">'+(event.meeting_url?'<a href="'+esc(event.meeting_url)+'" target="_blank" rel="noopener noreferrer">'+esc(event.meeting_url)+'</a>':'Meet link unavailable')+'</div><div class="muted">Calendar match: '+esc(event.calendar_match_status)+'</div></div>'+(ready?'<div style="display:flex;flex-direction:column;gap:6px"><button data-delegate-email-mode="WITH_FOUNDER" data-event-key="'+esc(event.event_key)+'">Join alongside me</button><button data-delegate-email-mode="ON_BEHALF" data-event-key="'+esc(event.event_key)+'">Attend on my behalf</button></div>':'<span class="tag">Needs time/link review</span>')+'</div>';
+}).join(''):'<div class="empty">No unlinked, complete Inbox/Sent invitations are available for explicit attendance delegation.</div>';
 $("attendance-intents").innerHTML=d.attendance_intents.length?d.attendance_intents.map(item=>
 '<div class="row" style="align-items:flex-start"><div><b>'+esc(item.title)+'</b><div class="muted">'+date(item.starts_at)+' · '+esc(item.mode)+'</div><div class="muted">Status: '+esc(item.status)+'</div><div class="muted">'+esc(item.blocker||"")+'</div></div>'+(item.status==="revoked"||item.status==="expired"?"":'<button data-revoke-event-id="'+esc(item.event_id)+'">Revoke</button>')+'</div>'
 ).join(''):'<div class="empty">No attendance instructions have been recorded.</div>';
@@ -502,6 +510,10 @@ class LocalDashboardServer:
                     path = urlsplit(self.path).path
                     if path == "/api/attendance/delegate" and set(payload) == {"event_id", "mode"}:
                         result = outer.attendance_store.delegate(payload["event_id"], payload["mode"])
+                    elif path == "/api/attendance/delegate-email" and set(payload) == {"event_key", "mode"}:
+                        result = outer.attendance_store.delegate_mail(
+                            payload["event_key"], payload["mode"], mailbox=outer.mailbox,
+                        )
                     elif path == "/api/attendance/revoke" and set(payload) == {"event_id"}:
                         result = outer.attendance_store.revoke(payload["event_id"])
                     else:
