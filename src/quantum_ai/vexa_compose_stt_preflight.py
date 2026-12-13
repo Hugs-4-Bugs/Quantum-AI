@@ -22,12 +22,15 @@ def verify_compose_stt_route(
     compose_dir = root / "deploy" / "compose"
     if not (compose_dir / "docker-compose.yml").is_file():
         raise VexaComposeSTTPreflightError("Supported Vexa Compose checkout is missing.")
-    values = parse_env_file(compose_dir / ".env")
+    try:
+        values = parse_env_file(compose_dir / ".env")
+    except VexaComposePreflightError as exc:
+        raise VexaComposeSTTPreflightError(str(exc)) from None
     endpoint = values.get("TRANSCRIPTION_SERVICE_URL", "").strip()
     if not endpoint:
         raise VexaComposeSTTPreflightError("TRANSCRIPTION_SERVICE_URL is not configured.")
     parsed = urlsplit(endpoint)
-    if parsed.scheme != "http" or parsed.hostname not in {"vexa-lite-whisper", "host.docker.internal"}:
+    if parsed.scheme != "http" or parsed.hostname != "vexa-lite-whisper":
         raise VexaComposeSTTPreflightError("STT endpoint must resolve to the existing local Whisper service; hosted endpoints are prohibited.")
     if parsed.port != 8000:
         raise VexaComposeSTTPreflightError("Local Whisper endpoint must use the verified container port 8000.")
