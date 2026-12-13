@@ -5,14 +5,14 @@ Founder-delegated AI meeting representative for Paragonel Technologies Pvt. Ltd.
 > **Status: deterministic capture/report foundation implemented; not ready for autonomous or client meetings.** Local macOS audio/TTS and a consented Vexa capture path have code and automated tests, but live platform, hardware, inference-policy and end-to-end acceptance gates remain.
 
 ## Non-negotiable principles
-- Explicit founder delegation for one existing meeting only; no calendar-wide auto-join.
+- Continuous local monitoring of the selected Google Calendar and explicitly connected mailboxes; every join still requires founder delegation for one exact event occurrence.
 - Transparent AI identity; never impersonate the founder or a human.
 - Obtain required AI/recording disclosure and consent before capture or participation.
 - Truthful business representation; no fabricated traction, capabilities, staffing, pricing, or commitments.
 - Deterministic approval gates for commercial, legal, financial, hiring, and other consequential actions.
 - ₹0 incremental spend. No paid APIs, subscriptions, VPS, paid bot minutes, paid speech/transcription, paid trials, or auto-charge risks.
 - ChatGPT Go is the only intended reasoning model, and only through an official, authorized plan-usage integration. No API billing, other models, local models, unofficial endpoints, or browser-cookie workarounds.
-- No meeting creation, scheduling, rescheduling, cancellation, invitations, or automatic follow-up emails.
+- No Calendar mutations or meeting invitations. Outbound email remains disabled pending a separate explicit authorization decision.
 
 ## Mandatory reading
 1. `AGENTS.md` — operating contract for every agent/developer.
@@ -146,3 +146,16 @@ quantum-ai meetings list
 quantum-ai meetings approve <full-event-key>
 quantum-ai meetings watch
 ```
+
+
+## Local Calendar and dual-mailbox monitoring
+
+The selected Google account is `mailtoprabhat72@gmail.com`; its Google Calendar is
+the canonical meeting schedule and its Google Meet identity must be verified
+before authenticated joining. Hostinger `contact@prabhat.online` remains the
+primary client correspondence mailbox. Gmail on the selected Google account is
+optional read-only context enrichment. Mail never authorizes a join; the founder
+must delegate one exact event occurrence in the Mac-local control surface.
+Phone/cloud operation is deferred. See
+[`docs/integrations/GOOGLE_CALENDAR_AND_DUAL_MAILBOX_MONITORING.md`](docs/integrations/GOOGLE_CALENDAR_AND_DUAL_MAILBOX_MONITORING.md)
+and ADR-0023.
