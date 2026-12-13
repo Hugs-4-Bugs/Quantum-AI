@@ -10,6 +10,7 @@ from urllib.parse import urlsplit
 
 from .mailbox_monitor import HostingerMailboxMonitor
 from .meeting_invitations import MeetingRegistry
+from .attendance_intents import AttendanceIntentStore, AttendanceIntentError
 
 
 def _default_calendar_db() -> Path:
@@ -55,10 +56,11 @@ def _calendar_snapshot(path: Path) -> dict:
 
 
 def build_dashboard_snapshot(*, mailbox="contact@prabhat.online",
-                             mail_monitor=None, meeting_registry=None,
+                             mail_monitor=None, meeting_registry=None, attendance_store=None,
                              calendar_db_path=None) -> dict:
     monitor = mail_monitor or HostingerMailboxMonitor()
     registry = meeting_registry or MeetingRegistry()
+    intents = attendance_store or AttendanceIntentStore(calendar_db_path=calendar_db_path)
     try:
         mail = monitor.dashboard_snapshot(mailbox=mailbox, limit=500)
     except Exception:
@@ -103,6 +105,7 @@ def build_dashboard_snapshot(*, mailbox="contact@prabhat.online",
         "meetings": meetings,
         "upcoming": upcoming,
         "mail_proposals": mail_proposals,
+        "attendance_intents": intents.list(),
         "counts": {
             "inbox": len(inbox),
             "sent": len(sent),
@@ -166,10 +169,10 @@ a{color:#175da8;text-decoration:none}a:hover{text-decoration:underline}
 <div id="sent" class="section panel"><h3>Sent — founder's outgoing correspondence</h3><div id="sent-table"></div></div>
 <div id="pipeline" class="section panel"><h3>Meeting candidates and invitation provenance</h3><div id="pipeline-table"></div></div>
 <div id="upcoming" class="section panel"><h3>Upcoming meetings</h3><div id="upcoming-table"></div></div>
-<div id="attendance" class="section"><div class="notice">Attendance requires your explicit selection of one exact meeting. The current runtime is CAPTURE_ONLY: no participant-facing speech, answers, negotiation or commitments.</div>
-<div class="panel"><h3>Available attendance modes</h3><div class="row"><b>Join alongside me</b><span class="tag">WITH_FOUNDER · Capture only</span></div>
-<div class="row"><b>Attend on my behalf</b><span class="tag">ON_BEHALF · Capture only</span></div>
-<p class="muted">The delegation controls remain unavailable until authenticated Vexa session, access, host admission and consent gates are verified on this Mac. Email/calendar discovery never grants attendance permission.</p></div></div>
+<div id="attendance" class="section">
+<div class="notice">Choose one exact upcoming Google Calendar event and an attendance mode. Delegation is recorded locally, but joining remains blocked until authenticated Vexa identity, normal Google access, disclosure and consent gates are verified. Current mode: CAPTURE_ONLY — no speaking, answers, negotiation or commitments.</div>
+<div class="panel"><h3>Delegate an upcoming Calendar event</h3><div id="attendance-events"></div></div>
+<div class="panel" style="margin-top:14px"><h3>Your attendance instructions</h3><div id="attendance-intents"></div></div></div>
 <div id="reports" class="section panel"><h3>Private meeting reports</h3><div class="notice">Reports are stored locally. Automatic email delivery or external sharing is disabled.</div><div class="empty">Report indexing will appear after a verified consented capture.</div></div>
 <div id="health" class="section"><div class="cards" id="health-cards"></div><div class="panel"><h3>System details</h3><div id="health-details"></div></div></div>
 </main></div>
@@ -196,6 +199,14 @@ const mailMeet=d.mail_proposals.map(x=>({source:"Email proposal · "+x.sender,su
 const candidateMail=d.mail.messages.filter(x=>x.meeting_candidate).map(x=>({source:x.folder+" · UID "+x.uid,subject:x.subject,date:x.date,meeting_url:"",status:"Email candidate"}));
 $("pipeline-table").innerHTML=table(mailMeet.concat(candidateMail),[["source","Source"],["subject","Meeting / message"],["date","Date",date],["meeting_url","Meet link",v=>v?'<a href="'+esc(v)+'" target="_blank" rel="noopener noreferrer">'+esc(v)+'</a>':"Unresolved"],["status","Status"]]);
 $("upcoming-table").innerHTML=table(d.upcoming,[["starts_at","Start",date],["summary","Meeting"],["organizer","Organizer"],["meet_url","Meet link",v=>v?'<a href="'+esc(v)+'" target="_blank" rel="noopener noreferrer">'+esc(v)+'</a>':"Unavailable"],["status","Status"]]);
+const attendeeSummary=event=>(event.attendees||[]).slice(0,12).map(x=>esc(x[0])+" ("+esc(x[1])+")").join(", ")||"No attendee metadata";
+$("attendance-events").innerHTML=d.upcoming.length?d.upcoming.map(event=>
+'<div class="row" style="align-items:flex-start"><div style="flex:1;min-width:0"><b>'+esc(event.summary||"Meeting")+'</b><div class="muted">'+date(event.starts_at)+' · '+esc(event.timezone||"Calendar timezone")+'</div><div class="muted">Organizer: '+esc(event.organizer||"Unknown")+'</div><div class="muted">Attendees: '+attendeeSummary(event)+'</div><div class="muted">'+(event.meet_url?'<a href="'+esc(event.meet_url)+'" target="_blank" rel="noopener noreferrer">'+esc(event.meet_url)+'</a>':'Meet link unavailable')+'</div></div><div style="display:flex;flex-direction:column;gap:6px"><button data-delegate-mode="WITH_FOUNDER" data-event-id="'+esc(event.event_id)+'">Join alongside me</button><button data-delegate-mode="ON_BEHALF" data-event-id="'+esc(event.event_id)+'">Attend on my behalf</button></div></div>'
+).join(''):'<div class="empty">No upcoming timed Google Calendar events are available to delegate.</div>';
+$("attendance-intents").innerHTML=d.attendance_intents.length?d.attendance_intents.map(item=>
+'<div class="row" style="align-items:flex-start"><div><b>'+esc(item.title)+'</b><div class="muted">'+date(item.starts_at)+' · '+esc(item.mode)+'</div><div class="muted">Status: '+esc(item.status)+'</div><div class="muted">'+esc(item.blocker||"")+'</div></div>'+(item.status==="revoked"||item.status==="expired"?"":'<button data-revoke-event-id="'+esc(item.event_id)+'">Revoke</button>')+'</div>'
+).join(''):'<div class="empty">No attendance instructions have been recorded.</div>';
+
 const health=[
 ["Hostinger mailbox",state?.status||"Not configured"],
 ["Inbox/Sent folders",(d.mail.folders||[]).map(x=>x.folder).join(", ")||"Not discovered"],
@@ -213,18 +224,35 @@ d.mail_proposals.length ? '<div class="notice">There are '+d.mail_proposals.leng
 $("health-cards").innerHTML='<div class="card"><div class="muted">Indexed mailbox items</div><div class="metric">'+d.counts.messages_indexed+'</div></div><div class="card"><div class="muted">Meeting candidates</div><div class="metric">'+d.counts.meeting_candidates+'</div></div><div class="card"><div class="muted">Calendar events</div><div class="metric">'+d.counts.calendar_events+'</div></div><div class="card"><div class="muted">Upcoming candidates</div><div class="metric">'+d.counts.upcoming_mail_candidates+'</div></div>';
 }
 document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll("nav button").forEach(x=>x.classList.remove("active"));document.querySelectorAll(".section").forEach(x=>x.classList.remove("active"));b.classList.add("active");$(b.dataset.tab).classList.add("active");$("heading").textContent=b.textContent;}));
-fetch("/api/snapshot",{cache:"no-store"}).then(r=>{if(!r.ok)throw Error("snapshot unavailable");return r.json()}).then(render).catch(()=>{$("updated").textContent="Dashboard data unavailable";});
+async function refresh(){try{const response=await fetch("/api/snapshot",{cache:"no-store"});if(!response.ok)throw Error("snapshot unavailable");render(await response.json());}catch(_error){$("updated").textContent="Dashboard data unavailable";}}
+refresh();setInterval(refresh,60000);
+document.addEventListener("click",async event=>{
+ const delegate=event.target.closest("[data-delegate-mode]");
+ const revoke=event.target.closest("[data-revoke-event-id]");
+ if(!delegate&&!revoke)return;
+ const button=delegate||revoke;
+ button.disabled=true;
+ const endpoint=delegate?"/api/attendance/delegate":"/api/attendance/revoke";
+ const payload=delegate?{event_id:delegate.dataset.eventId,mode:delegate.dataset.delegateMode}:{event_id:revoke.dataset.revokeEventId};
+ try{
+  const response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+  const result=await response.json();
+  if(!response.ok)throw Error(result.error||"Action rejected");
+  await refresh();
+ }catch(error){alert("Attendance instruction was not changed: "+error.message);button.disabled=false;}
+});
 </script></body></html>"""
 
 
 class LocalDashboardServer:
-    def __init__(self, *, mail_monitor=None, meeting_registry=None,
+    def __init__(self, *, mail_monitor=None, meeting_registry=None, attendance_store=None,
                  calendar_db_path=None, mailbox="contact@prabhat.online", port=8765):
         if isinstance(port, bool) or not 1024 <= port <= 65535:
             raise ValueError("Dashboard port must be between 1024 and 65535.")
         self.mail_monitor = mail_monitor or HostingerMailboxMonitor()
         self.meeting_registry = meeting_registry or MeetingRegistry()
         self.calendar_db_path = Path(calendar_db_path or _default_calendar_db())
+        self.attendance_store = attendance_store or AttendanceIntentStore(calendar_db_path=self.calendar_db_path)
         self.mailbox = mailbox
         self.port = port
 
@@ -256,6 +284,7 @@ class LocalDashboardServer:
                     snapshot = build_dashboard_snapshot(
                         mailbox=outer.mailbox, mail_monitor=outer.mail_monitor,
                         meeting_registry=outer.meeting_registry,
+                        attendance_store=outer.attendance_store,
                         calendar_db_path=outer.calendar_db_path,
                     )
                     raw = json.dumps(snapshot, ensure_ascii=False).encode("utf-8")
@@ -263,6 +292,49 @@ class LocalDashboardServer:
                     self.wfile.write(raw)
                     return
                 self.send_error(404)
+
+            def do_POST(self):
+                host = self.headers.get("Host", "")
+                allowed_hosts = {f"127.0.0.1:{outer.port}", f"localhost:{outer.port}"}
+                allowed_origins = {f"http://127.0.0.1:{outer.port}", f"http://localhost:{outer.port}"}
+                if host not in allowed_hosts or self.headers.get("Origin") not in allowed_origins:
+                    self.send_error(403)
+                    return
+                if self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower() != "application/json":
+                    self.send_error(415)
+                    return
+                raw_length = self.headers.get("Content-Length", "")
+                if not raw_length.isdigit() or int(raw_length) > 4096:
+                    self.send_error(413)
+                    return
+                try:
+                    payload = json.loads(self.rfile.read(int(raw_length)).decode("utf-8"))
+                    if not isinstance(payload, dict):
+                        raise ValueError()
+                    path = urlsplit(self.path).path
+                    if path == "/api/attendance/delegate" and set(payload) == {"event_id", "mode"}:
+                        result = outer.attendance_store.delegate(payload["event_id"], payload["mode"])
+                    elif path == "/api/attendance/revoke" and set(payload) == {"event_id"}:
+                        result = outer.attendance_store.revoke(payload["event_id"])
+                    else:
+                        self.send_error(404)
+                        return
+                    response = json.dumps({"ok": True, "result": result}, ensure_ascii=False).encode("utf-8")
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/json; charset=utf-8")
+                    self.send_header("Cache-Control", "no-store")
+                    self.send_header("X-Content-Type-Options", "nosniff")
+                    self.end_headers()
+                    self.wfile.write(response)
+                except AttendanceIntentError as exc:
+                    response = json.dumps({"ok": False, "error": str(exc)}).encode("utf-8")
+                    self.send_response(422)
+                    self.send_header("Content-Type", "application/json; charset=utf-8")
+                    self.send_header("Cache-Control", "no-store")
+                    self.end_headers()
+                    self.wfile.write(response)
+                except (ValueError, UnicodeDecodeError, TypeError):
+                    self.send_error(400)
 
             def log_message(self, *_args):
                 return
