@@ -1,0 +1,170 @@
+"""Founder-selected, per-event attendance intents. No join side effects are performed here."""
+from __future__ import annotations
+
+import re
+import sqlite3
+from contextlib import contextmanager
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Literal
+
+from .vexa import parse_google_meet_url, VexaError
+
+AttendanceMode = Literal["WITH_FOUNDER", "ON_BEHALF"]
+_BLOCKED_REASON = (
+    "Queued only. Automatic join remains blocked until authenticated Vexa identity, "
+    "Google meeting access, disclosure, consent and local runtime preflight are verified."
+)
+
+
+class AttendanceIntentError(ValueError):
+    pass
+
+
+class AttendanceIntentStore:
+    """Record/revoke explicit founder attendance requests against exact Calendar events."""
+
+    def __init__(self, *, calendar_db_path=None, database_path=None):
+        self.calendar_db_path = Path(
+            calendar_db_path or Path.home() / ".local/share/quantum-ai/calendar.sqlite3"
+        ).expanduser()
+        self.database_path = Path(
+            database_path or Path.home() / ".local/share/quantum-ai/attendance.sqlite3"
+        ).expanduser()
+        self.database_path.parent.mkdir(parents=True, exist_ok=True)
+        with self._connect() as db:
+            db.execute("""CREATE TABLE IF NOT EXISTS attendance_intents (
+                event_id TEXT PRIMARY KEY, calendar_id TEXT NOT NULL, mode TEXT NOT NULL,
+                title TEXT NOT NULL, starts_at TEXT NOT NULL, ends_at TEXT NOT NULL,
+                meet_url TEXT NOT NULL, delegated_at TEXT NOT NULL, expires_at TEXT NOT NULL,
+                status TEXT NOT NULL, blocker TEXT NOT NULL, updated_at TEXT NOT NULL
+            )""")
+        try:
+            self.database_path.chmod(0o600)
+        except OSError:
+            pass
+
+    @contextmanager
+    def _connect(self):
+        db = sqlite3.connect(self.database_path, timeout=10)
+        db.row_factory = sqlite3.Row
+        try:
+            with db:
+                yield db
+        finally:
+            db.close()
+
+    def _calendar_event(self, event_id: str, calendar_id: str):
+        if not self.calendar_db_path.exists():
+            raise AttendanceIntentError("Google Calendar has not been synchronized on this Mac.")
+        try:
+            db = sqlite3.connect(self.calendar_db_path, timeout=5)
+            db.row_factory = sqlite3.Row
+            try:
+                row = db.execute(
+                    "SELECT * FROM calendar_events WHERE calendar_id=? AND event_id=?",
+                    (calendar_id, event_id),
+                ).fetchone()
+            finally:
+                db.close()
+        except sqlite3.Error:
+            raise AttendanceIntentError("Google Calendar event registry is unavailable.") from None
+        if not row:
+            raise AttendanceIntentError("The selected event is not in the local Google Calendar index.")
+        return dict(row)
+
+    @staticmethod
+    def _aware(value: str, field: str) -> datetime:
+        try:
+            parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        except (TypeError, ValueError):
+            raise AttendanceIntentError("The Calendar event has an invalid " + field + ".") from None
+        if parsed.tzinfo is None or parsed.utcoffset() is None:
+            raise AttendanceIntentError("The Calendar event " + field + " has no timezone.")
+        return parsed.astimezone(timezone.utc)
+
+    def delegate(self, event_id: str, mode: str, *, calendar_id="primary",
+                 now: datetime | None = None) -> dict:
+        if not isinstance(event_id, str) or not event_id or len(event_id) > 512:
+            raise AttendanceIntentError("A valid exact Calendar event ID is required.")
+        if mode not in {"WITH_FOUNDER", "ON_BEHALF"}:
+            raise AttendanceIntentError("Attendance mode must be WITH_FOUNDER or ON_BEHALF.")
+        current = now or datetime.now(timezone.utc)
+        if current.tzinfo is None or current.utcoffset() is None:
+            raise AttendanceIntentError("Delegation clock must be timezone-aware.")
+        current = current.astimezone(timezone.utc)
+        event = self._calendar_event(event_id, calendar_id)
+        if event["status"] != "confirmed":
+            raise AttendanceIntentError("Only confirmed Google Calendar events can be delegated.")
+        if not event["meet_url"]:
+            raise AttendanceIntentError("The selected Calendar event has no validated Google Meet link.")
+        try:
+            canonical_url = "https://meet.google.com/" + parse_google_meet_url(event["meet_url"]).native_meeting_id
+        except (VexaError, TypeError):
+            raise AttendanceIntentError("The selected Calendar event has an invalid Google Meet link.") from None
+        starts = self._aware(event["starts_at"], "start time") if event["starts_at"] else None
+        ends = self._aware(event["ends_at"], "end time") if event["ends_at"] else None
+        if starts is None or ends is None or ends <= starts:
+            raise AttendanceIntentError("A timed Calendar event with a valid end time is required.")
+        if starts <= current or starts - current > timedelta(days=365):
+            raise AttendanceIntentError("Only a future Calendar event within the next year can be delegated.")
+        if current + timedelta(minutes=5) >= starts:
+            raise AttendanceIntentError("The meeting is too close to start for a safe new delegation.")
+        expiry = ends + timedelta(minutes=15)
+        title = str(event["summary"] or "Meeting")[:500]
+        now_iso = current.isoformat()
+        record = {
+            "event_id": event_id, "calendar_id": calendar_id, "mode": mode,
+            "title": title, "starts_at": starts.isoformat(), "ends_at": ends.isoformat(),
+            "meet_url": canonical_url, "delegated_at": now_iso,
+            "expires_at": expiry.isoformat(), "status": "queued_blocked_preflight",
+            "blocker": _BLOCKED_REASON, "updated_at": now_iso,
+        }
+        with self._connect() as db:
+            db.execute("""INSERT INTO attendance_intents VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
+                ON CONFLICT(event_id) DO UPDATE SET calendar_id=excluded.calendar_id,
+                mode=excluded.mode,title=excluded.title,starts_at=excluded.starts_at,
+                ends_at=excluded.ends_at,meet_url=excluded.meet_url,
+                delegated_at=excluded.delegated_at,expires_at=excluded.expires_at,
+                status=excluded.status,blocker=excluded.blocker,updated_at=excluded.updated_at""",
+                tuple(record[key] for key in (
+                    "event_id", "calendar_id", "mode", "title", "starts_at", "ends_at",
+                    "meet_url", "delegated_at", "expires_at", "status", "blocker", "updated_at",
+                )))
+        return record
+
+    def revoke(self, event_id: str, *, now: datetime | None = None) -> dict:
+        if not isinstance(event_id, str) or not event_id or len(event_id) > 512:
+            raise AttendanceIntentError("A valid Calendar event ID is required.")
+        current = now or datetime.now(timezone.utc)
+        if current.tzinfo is None or current.utcoffset() is None:
+            raise AttendanceIntentError("Revocation time must be timezone-aware.")
+        with self._connect() as db:
+            row = db.execute("SELECT event_id,status FROM attendance_intents WHERE event_id=?",
+                             (event_id,)).fetchone()
+            if not row:
+                raise AttendanceIntentError("No attendance delegation exists for this event.")
+            if row["status"] == "revoked":
+                return {"event_id": event_id, "status": "revoked"}
+            db.execute("""UPDATE attendance_intents SET status='revoked',
+                blocker='Founder revoked this event delegation.', updated_at=? WHERE event_id=?""",
+                (current.astimezone(timezone.utc).isoformat(), event_id))
+        return {"event_id": event_id, "status": "revoked"}
+
+    def list(self) -> list[dict]:
+        now = datetime.now(timezone.utc)
+        with self._connect() as db:
+            rows = db.execute(
+                "SELECT * FROM attendance_intents ORDER BY starts_at"
+            ).fetchall()
+        result = []
+        for row in rows:
+            item = dict(row)
+            if item["status"] == "queued_blocked_preflight":
+                try:
+                    if datetime.fromisoformat(item["expires_at"]).astimezone(timezone.utc) < now:
+                        item["status"] = "expired"
+                except ValueError:
+                    item["status"] = "invalid"
+            result.append(item)
+        return result
