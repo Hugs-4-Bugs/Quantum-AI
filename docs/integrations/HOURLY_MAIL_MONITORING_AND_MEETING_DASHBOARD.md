@@ -35,7 +35,7 @@ Each indexed message shows source folder (Inbox/Sent), sender, recipients, subje
 - Parse canonical Google Meet URLs and only explicit, timezone-aware plain-text start times or supported structured booking notifications.
 - Associate both incoming and outgoing copies of the same ICS event through the event UID and deduplicate.
 - Match mail candidates to Google Calendar using event identity/recurrence instance, time, organizer/attendees and Meet URL. Do not merge based only on similar names or subject lines.
-- A Calendar event is a **confirmed scheduled meeting**. A date/link found only in email is an **email proposal/candidate** until corroborated; missing timezones, ambiguous natural-language dates and conflicting details are **Needs review**.
+- A Calendar event is a **confirmed scheduled meeting**. A date/link found only in email is an **email proposal/candidate** until corroborated; missing timezones, ambiguous natural-language dates and conflicting details are **Needs review**. Same-UID exact matches must use Calendar; same-UID/different-time and ambiguous matches cannot be delegated as mail-only events.
 - A later cancellation/reschedule or changed Meet link updates the dashboard and invalidates a previous attendance delegation.
 
 ## Dashboard information architecture
@@ -69,12 +69,12 @@ Each indexed message shows source folder (Inbox/Sent), sender, recipients, subje
 ### 6. Attendance Queue
 - Founder may select either a confirmed Calendar event or an exact mail-only invitation from Inbox/Sent and choose one of two modes. A mail-only selection is an explicit founder confirmation of that particular invitation; it stays labelled as mail-only and does not create or modify a Calendar event.
 - A mail-only candidate is eligible for selection only when it has a full timezone-aware start and end and a canonical Google Meet URL. The verified Google account must appear as organizer or attendee in the invitation; otherwise the queue records `queued_blocked_access` and shows the access blocker. No automatic invitation is sent.
-- Founder selects a specific event and chooses one of two modes:
+- Founder selects a specific Calendar event or explicitly confirms one exact unmatched mail invitation and chooses one of two modes:
   - **Join alongside me** (`WITH_FOUNDER`): Quantum-AI joins as an additional disclosed participant while the founder also attends.
   - **Attend on my behalf** (`ON_BEHALF`): Quantum-AI joins as the disclosed AI representative when the founder is absent.
 - Both modes are CAPTURE_ONLY in the current release: no participant-facing speech, no answers, no negotiation, no commitments. They capture only after required disclosure and consent, then create a private evidence-linked report.
 - Delegation is per event occurrence, expiring and revocable. The selected mode is visible in the dashboard and audit history.
-- No meeting is joined simply because it appears in Inbox, Sent or Calendar. An explicit selection writes a local, event-scoped intent only; it does not start Vexa. The eventual join remains blocked until authenticated Vexa identity, meeting access, disclosure, consent and local readiness are verified.
+- No meeting is joined simply because it appears in Inbox, Sent or Calendar. A mail-only choice records intent only and remains `queued_blocked_access`: e-mail/ICS cannot prove Meet admission. The event must be visible in verified Google Calendar with organizer or `responseStatus=accepted` access, or authorized meeting-space membership must be independently verified. Calendar UID/time conflicts and ambiguous matches are blocked. An explicit selection writes a local, event-scoped intent only; it does not start Vexa. The eventual join remains blocked until authenticated Vexa identity, meeting access, disclosure, consent and local readiness are verified.
 
 ### 7. Attendance History and Reports
 - Previous delegated meetings, selected mode, join/leave outcomes, consent result, failures, report location and evidence references.
@@ -95,7 +95,7 @@ Before the local service creates a Vexa bot:
 1. The founder's delegation is current and references either the exact Calendar occurrence or exact mail invitation and Meet URL.
 2. The source event remains current and has not been cancelled/rescheduled; for mail-only source, the registry's UID/sequence/time/link must still match the selected invitation.
 3. The Vexa browser is authenticated as exactly `mailtoprabhat72@gmail.com`; no guest fallback.
-4. The Google account is the organizer/invitee or an explicitly authorised meeting-space member. If not invited, display that fact; do not auto-invite or bypass host admission.
+4. The Google account is the Calendar organizer or an attendee with `responseStatus=accepted`, or an explicitly authorised meeting-space member. E-mail/ICS attendee data is not access proof. If not invited, display that fact; do not auto-invite or bypass host admission.
 5. Vexa and local STT are healthy and zero-cost; recording/transcription egress is documented.
 6. AI identity and recording/transcription notice have been provided and required participant consent/platform permission are present.
 
