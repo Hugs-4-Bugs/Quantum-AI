@@ -5,6 +5,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from quantum_ai.attendance_intents import AttendanceIntentError, AttendanceIntentStore
+from quantum_ai.meeting_invitations import MeetingInvitation, MeetingRegistry
 
 
 class AttendanceIntentTests(unittest.TestCase):
@@ -13,6 +14,7 @@ class AttendanceIntentTests(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.calendar = Path(self.tmp.name) / "calendar.sqlite3"
         self.intents = Path(self.tmp.name) / "attendance.sqlite3"
+        self.meetings = Path(self.tmp.name) / "meetings.sqlite3"
         db = sqlite3.connect(self.calendar)
         db.execute("""CREATE TABLE calendar_events (
             event_key TEXT, calendar_id TEXT, event_id TEXT, recurring_event_id TEXT,
@@ -39,7 +41,33 @@ class AttendanceIntentTests(unittest.TestCase):
               (self.now + timedelta(hours=5)).isoformat(), self.now.isoformat()))
         db.commit()
         db.close()
-        self.store = AttendanceIntentStore(calendar_db_path=self.calendar, database_path=self.intents)
+        self.store = AttendanceIntentStore(
+            calendar_db_path=self.calendar, database_path=self.intents,
+            meeting_registry_path=self.meetings,
+        )
+
+    def add_mail_invitation(self, *, event_key="mail-event-1", start=None,
+                            attendees=("mailtoprabhat72@gmail.com",), ends_at=True):
+        starts = start or (self.now + timedelta(hours=5))
+        end = starts + timedelta(minutes=45) if ends_at else None
+        invitation = MeetingInvitation(
+            event_key=event_key,
+            calendar_uid=event_key + "@example.com",
+            sequence=0,
+            meeting_url="https://meet.google.com/abc-defg-hij",
+            meeting_id="abc-defg-hij",
+            starts_at=starts.isoformat(),
+            ends_at=end.isoformat() if end else None,
+            title="Mail-only client meeting",
+            organizer="client@example.com",
+            sender="contact@prabhat.online",
+            mailbox="contact@prabhat.online",
+            source_uid="400",
+            source_folder="INBOX.Sent",
+            attendees=tuple(attendees),
+        )
+        MeetingRegistry(self.meetings).upsert(invitation)
+        return invitation
 
     def test_delegates_exact_calendar_event_without_starting_a_bot(self):
         result = self.store.delegate("event-1", "WITH_FOUNDER", now=self.now)
@@ -97,6 +125,61 @@ class AttendanceIntentTests(unittest.TestCase):
         intent = self.store.list()[0]
         self.assertEqual(intent["status"], "calendar_changed")
         self.assertIn("no longer confirmed", intent["blocker"])
+
+
+
+    def test_mail_only_invitation_can_be_explicitly_delegated_when_google_account_is_invited(self):
+        self.add_mail_invitation()
+        result = self.store.delegate_mail("mail-event-1", "ON_BEHALF", now=self.now)
+        self.assertEqual(result["event_id"], "mail:mail-event-1")
+        self.assertEqual(result["calendar_id"], "mailbox:contact@prabhat.online")
+        self.assertEqual(result["mode"], "ON_BEHALF")
+        self.assertEqual(result["status"], "queued_blocked_preflight")
+        self.assertIn("authenticated Vexa", result["blocker"])
+
+    def test_mail_only_invitation_without_google_identity_is_queued_blocked_access(self):
+        self.add_mail_invitation(attendees=("client@example.com",))
+        result = self.store.delegate_mail("mail-event-1", "WITH_FOUNDER", now=self.now)
+        self.assertEqual(result["status"], "queued_blocked_access")
+        self.assertIn("mailtoprabhat72@gmail.com is not listed", result["blocker"])
+        self.assertEqual(self.store.list()[0]["status"], "queued_blocked_access")
+
+    def test_mail_only_invitation_requires_complete_timed_event_and_meet_link(self):
+        self.add_mail_invitation(ends_at=False)
+        with self.assertRaisesRegex(AttendanceIntentError, "valid end time"):
+            self.store.delegate_mail("mail-event-1", "ON_BEHALF", now=self.now)
+
+    def test_mail_invitation_reschedule_invalidates_existing_delegation(self):
+        first = self.add_mail_invitation()
+        self.store.delegate_mail(first.event_key, "ON_BEHALF", now=self.now)
+        changed_start = self.now + timedelta(hours=7)
+        changed = MeetingInvitation(
+            event_key=first.event_key,
+            calendar_uid=first.calendar_uid,
+            sequence=1,
+            meeting_url=first.meeting_url,
+            meeting_id=first.meeting_id,
+            starts_at=changed_start.isoformat(),
+            ends_at=(changed_start + timedelta(minutes=45)).isoformat(),
+            title=first.title,
+            organizer=first.organizer,
+            sender=first.sender,
+            mailbox=first.mailbox,
+            source_uid="401",
+            source_folder="INBOX",
+            attendees=("mailtoprabhat72@gmail.com",),
+        )
+        MeetingRegistry(self.meetings).upsert(changed)
+        intent = self.store.list()[0]
+        self.assertEqual(intent["status"], "event_changed")
+        self.assertIn("time or Meet link changed", intent["blocker"])
+
+    def test_mail_only_event_overlapping_calendar_delegation_is_blocked(self):
+        self.store.delegate("event-1", "WITH_FOUNDER", now=self.now)
+        start = datetime.fromisoformat(self.start)
+        self.add_mail_invitation(start=start)
+        with self.assertRaisesRegex(AttendanceIntentError, "overlaps"):
+            self.store.delegate_mail("mail-event-1", "ON_BEHALF", now=self.now)
 
 
 
