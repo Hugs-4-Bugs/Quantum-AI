@@ -14,6 +14,7 @@ def fixture(tmp):
     root = Path(tmp)
     compose = root / "deploy" / "compose"
     compose.mkdir(parents=True)
+    (root / ".git").mkdir()
     (compose / "docker-compose.yml").write_text("services: {}", encoding="utf-8")
     (compose / ".env").write_text(
         "TRANSCRIPTION_SERVICE_URL=http://vexa-lite-whisper:8000\n",
@@ -42,6 +43,7 @@ class VexaComposeSTTPreflightTests(unittest.TestCase):
             root, _ = fixture(tmp)
             inspect = [{"NetworkSettings": {"Networks": {"vexa-v012_vexa": {}}}}]
             outputs = iter([
+                "v0.12.28\\n",
                 json.dumps(inspect),
                 json.dumps(rendered_config()),
                 "200\n",
@@ -59,7 +61,7 @@ class VexaComposeSTTPreflightTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root, _ = fixture(tmp)
             inspect = [{"NetworkSettings": {"Networks": {"vexa-lite-net": {}}}}]
-            outputs = iter([json.dumps(inspect), json.dumps(rendered_config())])
+            outputs = iter(["v0.12.28\\n", json.dumps(inspect), json.dumps(rendered_config())])
             def runner(command, **kwargs):
                 return SimpleNamespace(returncode=0, stdout=next(outputs), stderr="")
             with self.assertRaisesRegex(VexaComposeSTTPreflightError, "not attached"):
@@ -72,8 +74,10 @@ class VexaComposeSTTPreflightTests(unittest.TestCase):
                 "TRANSCRIPTION_SERVICE_URL=https://api.example.com/v1\n",
                 encoding="utf-8",
             )
+            def runner(command, **kwargs):
+                return SimpleNamespace(returncode=0, stdout="v0.12.28\\n", stderr="")
             with self.assertRaisesRegex(VexaComposeSTTPreflightError, "local Whisper"):
-                verify_compose_stt_route(root, runner=lambda *a, **k: None)
+                verify_compose_stt_route(root, runner=runner)
 
     def test_non_200_health_response_fails(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -88,8 +92,10 @@ class VexaComposeSTTPreflightTests(unittest.TestCase):
     def test_missing_container_fails_without_network_changes(self):
         with tempfile.TemporaryDirectory() as tmp:
             root, _ = fixture(tmp)
+            outputs = iter(["v0.12.28\\n", ""])
             def runner(command, **kwargs):
-                return SimpleNamespace(returncode=1, stdout="", stderr="not found")
+                value = next(outputs)
+                return SimpleNamespace(returncode=1 if value == "" else 0, stdout=value, stderr="not found")
             with self.assertRaisesRegex(VexaComposeSTTPreflightError, "could not be inspected"):
                 verify_compose_stt_route(root, runner=runner)
 
