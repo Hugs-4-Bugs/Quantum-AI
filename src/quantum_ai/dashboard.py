@@ -270,7 +270,7 @@ async function loadMailPage(folder){
  const response=await fetch("/api/messages?"+params.toString(),{cache:"no-store"});
  if(!response.ok)throw Error("Mailbox page unavailable");
  const result=await response.json();
- const cols=[["date","Date",date],["sender","From"],["recipients","To",v=>esc((v||[]).join(", "))],["subject","Subject"],["folder","Folder"],["attachments","Attachments",v=>esc((v||[]).map(a=>a.filename).join(", ")||"—")],["meeting_candidate","Meeting",v=>v?'<span class="tag">Candidate</span>':'—'],["uid","",(_,row)=>'<button data-view-mail="1" data-folder="'+esc(row.folder)+'" data-uid="'+esc(row.uid)+'" data-uidvalidity="'+esc(row.uidvalidity)+'">View</button>']];
+ const cols=[["date","Date",date],["sender","From"],["recipients","To",v=>esc((v||[]).join(", "))],["subject","Subject"],["folder","Folder"],["attachments","Attachments",v=>esc((v||[]).map(a=>a.filename).join(", ")||"—")],["meeting_candidate","Meeting",v=>v?'<span class="tag">Candidate</span>':'—'],["uid","",(_,row)=>'<button data-view-mail="1" data-folder="'+esc(row.folder)+'" data-uid="'+esc(row.uid)+'">View</button>']];
  $(folder+"-table").innerHTML=table(result.messages,cols);
  const first=result.total?((result.page-1)*result.per_page+1):0;
  const last=Math.min(result.page*result.per_page,result.total);
@@ -364,9 +364,7 @@ document.addEventListener("click",async event=>{
   $("message-detail-content").innerHTML='<div class="muted">Loading selected message from the mailbox using read-only access…</div>';
   $("message-detail").scrollIntoView({behavior:"smooth",block:"start"});
   try{
-   const params=new URLSearchParams({
-    folder:view.dataset.folder,uid:view.dataset.uid,uidvalidity:view.dataset.uidvalidity
-   });
+   const params=new URLSearchParams({folder:view.dataset.folder,uid:view.dataset.uid});
    const response=await fetch("/api/message?"+params.toString(),{cache:"no-store"});
    const message=await response.json();
    if(!response.ok)throw Error(message.error||"Message is unavailable");
@@ -475,12 +473,10 @@ class LocalDashboardServer:
                     try:
                         folder_name = params.get("folder", [""])[0]
                         uid = params.get("uid", [""])[0]
-                        uidvalidity = params.get("uidvalidity", [""])[0]
-                        if not folder_name or not uid or not uidvalidity:
-                            raise ValueError("folder, uid and uidvalidity are required.")
+                        if not folder_name or not uid:
+                            raise ValueError("folder and uid are required.")
                         result = outer.mail_monitor.fetch_message(
-                            mailbox=outer.mailbox, folder_name=folder_name,
-                            uid=uid, uidvalidity=uidvalidity,
+                            folder=folder_name, uid=uid,
                         )
                     except (ValueError, TypeError) as exc:
                         self.send_error(400, str(exc))
