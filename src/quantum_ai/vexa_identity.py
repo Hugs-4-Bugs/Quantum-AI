@@ -5,6 +5,7 @@ import hashlib
 import hmac
 import json
 from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -14,6 +15,7 @@ from .google_oauth import EXPECTED_GOOGLE_EMAIL, GoogleOAuthError, GoogleTokenPr
 
 KEYRING_SERVICE = "quantum-ai-vexa-profile"
 KEYRING_ACCOUNT = "founder-receipt-hmac-key"
+RECEIPT_MAX_AGE = timedelta(days=90)
 
 
 class VexaIdentityError(RuntimeError):
@@ -55,6 +57,15 @@ def verify_identity_receipt(
         raise VexaIdentityError("Vexa browser profile Google subject is missing or mismatched.")
     if not isinstance(generation, str) or not generation or not isinstance(issued_at, str):
         raise VexaIdentityError("Vexa browser profile generation metadata is invalid.")
+    try:
+        issued = datetime.fromisoformat(issued_at.replace("Z", "+00:00"))
+        if issued.tzinfo is None or issued.utcoffset() is None:
+            raise ValueError("timezone required")
+        age = datetime.now(timezone.utc) - issued.astimezone(timezone.utc)
+    except (TypeError, ValueError, OverflowError):
+        raise VexaIdentityError("Vexa browser profile receipt timestamp is invalid.") from None
+    if age < timedelta(minutes=-5) or age > RECEIPT_MAX_AGE:
+        raise VexaIdentityError("Vexa browser identity receipt is stale or not yet valid; re-provision the profile.")
     if not isinstance(signature, str) or len(signature) != 64:
         raise VexaIdentityError("Vexa browser identity receipt signature is missing.")
 
