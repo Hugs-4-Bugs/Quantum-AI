@@ -109,7 +109,51 @@ class AttendanceIntentStore:
             "attendees_json": json.dumps(attendees),
             "source_folder": row["source_folder"] if "source_folder" in row.keys() else "INBOX",
             "source_uid": row["source_uid"],
+            "calendar_uid": row["calendar_uid"],
         }
+
+    def _validate_mail_calendar_consistency(self, event: dict,
+                                            starts: datetime, ends: datetime) -> None:
+        """Reject mail invitations that conflict with or duplicate a Calendar occurrence."""
+        calendar_uid = event.get("calendar_uid")
+        if not calendar_uid or not self.calendar_db_path.exists():
+            return
+        try:
+            db = sqlite3.connect(self.calendar_db_path, timeout=5)
+            try:
+                rows = db.execute(
+                    """SELECT event_id,starts_at,ends_at FROM calendar_events
+                       WHERE calendar_uid=? AND status!='cancelled'""",
+                    (calendar_uid,),
+                ).fetchall()
+            finally:
+                db.close()
+        except sqlite3.Error:
+            raise AttendanceIntentError("Google Calendar could not be checked for a matching invitation.") from None
+        if not rows:
+            return
+        exact = []
+        for row in rows:
+            try:
+                row_start = self._aware(row[1], "Calendar occurrence start")
+                row_end = self._aware(row[2], "Calendar occurrence end")
+            except AttendanceIntentError:
+                continue
+            if row_start == starts and row_end == ends:
+                exact.append(row)
+        if len(exact) == 1:
+            raise AttendanceIntentError(
+                "This e-mail invitation already matches a Google Calendar event. "
+                "Use the Calendar entry in the Attendance Queue instead."
+            )
+        if len(exact) > 1:
+            raise AttendanceIntentError(
+                "This e-mail invitation matches multiple Calendar occurrences. Resolve the ambiguity first."
+            )
+        raise AttendanceIntentError(
+            "This e-mail invitation shares an iCalendar UID with a different Calendar time. "
+            "Resolve the reschedule/update before delegation."
+        )
 
     def _intent_event(self, event_id: str, calendar_id: str) -> dict:
         if calendar_id.startswith("mailbox:"):
@@ -285,6 +329,7 @@ class AttendanceIntentStore:
         current = current.astimezone(timezone.utc)
         event = self._mail_event(event_key, mailbox)
         starts, ends, canonical_url = self._prepare_event(event, current)
+        self._validate_mail_calendar_consistency(event, starts, ends)
         intent_id = "mail:" + event_key
         intent_calendar = "mailbox:" + mailbox.casefold()
         self._check_no_overlap(event_id=intent_id, starts=starts, ends=ends, current=current)
@@ -329,6 +374,12 @@ class AttendanceIntentStore:
                         item["blocker"] = "The event attendance window has expired."
                     else:
                         event = self._intent_event(item["event_id"], item["calendar_id"])
+                        if item["calendar_id"].startswith("mailbox:"):
+                            self._validate_mail_calendar_consistency(
+                                event,
+                                self._aware(event["starts_at"], "mail event start"),
+                                self._aware(event["ends_at"], "mail event end"),
+                            )
                         if event["status"] != "confirmed":
                             item["status"] = "event_changed"
                             item["blocker"] = "The source event is no longer current; review it before delegating again."
