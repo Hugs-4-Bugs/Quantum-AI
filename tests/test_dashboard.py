@@ -168,6 +168,7 @@ class DashboardSnapshotTests(unittest.TestCase):
             )
         self.assertEqual(snapshot["mail_proposals"][0]["calendar_match_status"], "matched_calendar")
         self.assertEqual(snapshot["mail_proposals"][0]["calendar_event_id"], "event-9")
+        self.assertIn("mailtoprabhat72@gmail.com", snapshot["mail_proposals"][0]["attendees"])
         self.assertEqual(snapshot["upcoming"][0]["mail_sources"][0]["uid"], "12")
         self.assertEqual(snapshot["upcoming"][0]["mail_sources"][0]["folder"], "INBOX")
 
@@ -214,6 +215,7 @@ class DashboardSnapshotTests(unittest.TestCase):
             )
         self.assertEqual(snapshot["mail_proposals"][0]["calendar_match_status"], "calendar_time_mismatch")
         self.assertIsNone(snapshot["mail_proposals"][0]["calendar_event_id"])
+        self.assertIn("client@example.com", snapshot["mail_proposals"][0]["attendees"])
 
 
 
