@@ -7,6 +7,34 @@ export interface GoogleBrowserIdentity {
   sub: string;
 }
 
+export function createPkceChallenge(verifier: string): string {
+  if (!verifier || verifier.length < 43) throw new Error('Google OAuth PKCE verifier is invalid.');
+  return createHash('sha256').update(verifier).digest('base64url');
+}
+
+export function parseGoogleOAuthCallback(callbackUrl: string, expectedState: string): string {
+  const callback = new URL(callbackUrl, 'http://127.0.0.1');
+  if (callback.pathname !== '/') throw new Error('Google OAuth callback path is invalid.');
+  if (!expectedState || callback.searchParams.get('state') !== expectedState) {
+    throw new Error('Google OAuth state validation failed.');
+  }
+  if (callback.searchParams.get('error')) throw new Error('Google authorization was declined.');
+  const code = callback.searchParams.get('code');
+  if (!code) throw new Error('Google did not return an authorization code.');
+  return code;
+}
+
+export function validateGoogleUserInfo(
+  userInfo: { sub?: string; email?: string; email_verified?: boolean },
+  expectedEmail: string,
+): GoogleBrowserIdentity {
+  const email = (userInfo.email || '').trim().toLowerCase();
+  if (userInfo.email_verified !== true || email !== expectedEmail.trim().toLowerCase() || !userInfo.sub) {
+    throw new Error('The Vexa provisioning browser is not authenticated as the approved, verified Google account.');
+  }
+  return identity;
+}
+
 /**
  * Complete a least-privilege Google OIDC authorization in the SAME Playwright
  * persistent context used for Vexa provisioning. A separate system-browser OAuth
@@ -25,7 +53,7 @@ export async function verifyGoogleIdentityInProvisioningContext(
 
   const state = randomBytes(32).toString('base64url');
   const verifier = randomBytes(48).toString('base64url');
-  const challenge = createHash('sha256').update(verifier).digest('base64url');
+  const challenge = createPkceChallenge(verifier);
   let resolveCode!: (code: string) => void;
   let rejectCode!: (error: Error) => void;
   const codePromise = new Promise<string>((resolve, reject) => {
@@ -36,27 +64,7 @@ export async function verifyGoogleIdentityInProvisioningContext(
   const server = createServer((request, response) => {
     try {
       const callback = new URL(request.url || '/', 'http://127.0.0.1');
-      if (callback.pathname !== '/') {
-        response.writeHead(404, { 'Cache-Control': 'no-store' }).end('Not found.');
-        return;
-      }
-      if (callback.searchParams.get('state') !== state) {
-        response.writeHead(400, { 'Cache-Control': 'no-store' }).end('OAuth state mismatch. Return to Quantum-AI.');
-        rejectCode(new Error('Google OAuth state validation failed.'));
-        return;
-      }
-      const oauthError = callback.searchParams.get('error');
-      if (oauthError) {
-        response.writeHead(400, { 'Cache-Control': 'no-store' }).end('Google authorization was declined. Return to Quantum-AI.');
-        rejectCode(new Error('Google authorization was declined.'));
-        return;
-      }
-      const code = callback.searchParams.get('code');
-      if (!code) {
-        response.writeHead(400, { 'Cache-Control': 'no-store' }).end('Google authorization code is missing.');
-        rejectCode(new Error('Google did not return an authorization code.'));
-        return;
-      }
+      const code = parseGoogleOAuthCallback(callback.toString(), state);
       response.writeHead(200, {
         'Cache-Control': 'no-store, max-age=0',
         'Content-Type': 'text/plain; charset=utf-8',
@@ -135,10 +143,8 @@ export async function verifyGoogleIdentityInProvisioningContext(
   });
   if (!userInfoResponse.ok) throw new Error('Google OIDC userinfo verification failed (HTTP ' + userInfoResponse.status + ').');
   const userInfo = await userInfoResponse.json() as { sub?: string; email?: string; email_verified?: boolean };
-  const email = (userInfo.email || '').trim().toLowerCase();
-  if (userInfo.email_verified !== true || email !== expected || !userInfo.sub) {
-    throw new Error('The Vexa provisioning browser is not authenticated as the approved, verified Google account.');
-  }
+  const identity = validateGoogleUserInfo(userInfo, expected);
+  const email = identity.email;
   // The OAuth callback leaves the Playwright page on the local callback URL. Return
   // to Google's account page in the SAME persistent context before login.ts performs
   // its cookie + visible-account validation; otherwise that check reads callback text.
