@@ -62,7 +62,18 @@ Do not start Compose until issue #58 implements and validates the full preflight
 
 The upstream Compose storage-init service must complete its prefix-isolation proof before meeting-api is allowed to start. A failed policy check must block startup; never widen the bucket policy to make the test pass.
 
-Only after the environment preflight passes will the founder run the human make login flow in the dedicated Vexa provisioning browser. That browser session must be tied to the exact Google OAuth identity using the same-context identity proof tracked by issue #60. A separate system-browser OAuth login, a visible display name, or Vexa /auth/me does not prove the bot profile identity.
+Before opening the provisioning browser, run the read-only storage gate:
+
+    quantum-ai vexa compose-storage-preflight --vexa-dir "$HOME/.local/share/quantum-ai/vexa-compose-v0.12.28"
+
+The same-context Google identity provisioner is now implemented in the feature branch. After the storage gate passes, the human-controlled command is:
+
+    python3 scripts/provision-vexa-authenticated-profile.py --vexa-dir "$HOME/.local/share/quantum-ai/vexa-compose-v0.12.28"
+
+It loads the approved Google Desktop OAuth client from macOS Keychain, temporarily uses the host-published S3 endpoint only for make login, opens the dedicated Vexa browser, performs Google OIDC in that exact browser context, signs the receipt using a Keychain-held HMAC key, and uploads QuantumAI/identity.json to the dedicated userdata prefix. It then verifies the stored S3 receipt against the existing Keychain Google OAuth subject. It does not start or restart Compose services.
+
+The helper writes the expected verified email and stable Google subject into the protected Compose .env. Start/recreate meeting-api only after profile provisioning succeeds so its bot-spawn contract can pass those expected identity values to the bot container. Do not print or share the .env or identity receipt.
+ That browser session must be tied to the exact Google OAuth identity using the same-context identity proof tracked by issue #60. A separate system-browser OAuth login, a visible display name, or Vexa /auth/me does not prove the bot profile identity.
 
 ## Transparent browser requirement
 
