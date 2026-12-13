@@ -85,4 +85,11 @@ The new feature branch adds a version-pinned transparent-browser patch and CI wo
 
 Identity proof is still a hard blocker. The OAuth identity must be authorized in the exact Vexa provisioning browser context and revalidated before every join. A separate OAuth login, visible display name, or Vexa /auth/me response is insufficient. The current join adapter remains fail-closed until issue #60 and issue #61 are complete and tested.
 
+### Implementation boundary clarification — 2026-12-13
+
+PR #62 now implements the same-context Google OIDC flow and host-side signed-receipt preflight. The OIDC callback returns the Playwright page to Google Account in the same context before visible-account validation. Quantum-AI verifies the receipt HMAC with macOS Keychain and revalidates the current Google OAuth subject before POST /bots. The bot container itself does not hold the host Keychain key; it checks restored receipt identity fields and the visible Google account. Do not claim that the container independently verifies the HMAC.
+
+The current automated suite still needs explicit tampered-signature, expired/revoked OAuth, OAuth state/PKCE failure and stale/replaced-profile coverage. CI success proves the patch/build and deterministic checks only. No Mac Compose profile, live Google Meet admission, transcript, leave or report acceptance has been demonstrated. Authenticated joining remains BLOCKED for production/client use until those gates pass.
+
+
 The existing Vexa Lite deployment, containers and volumes must remain untouched while the Compose deployment is prepared and reviewed. No automatic migration, start, stop, rebuild or data deletion is authorized by this code branch.
