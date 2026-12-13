@@ -40,6 +40,7 @@ def verify_identity_receipt(
     *,
     expected_email: str = EXPECTED_GOOGLE_EMAIL,
     expected_subject: str | None = None,
+    expected_profile_generation: str | None = None,
     provider: GoogleTokenProvider | None = None,
 ) -> VexaGoogleIdentity:
     if not isinstance(receipt, dict) or receipt.get("version") != 1:
@@ -57,6 +58,8 @@ def verify_identity_receipt(
         raise VexaIdentityError("Vexa browser profile Google subject is missing or mismatched.")
     if not isinstance(generation, str) or not generation or not isinstance(issued_at, str):
         raise VexaIdentityError("Vexa browser profile generation metadata is invalid.")
+    if expected_profile_generation is not None and generation != expected_profile_generation:
+        raise VexaIdentityError("Vexa browser profile generation is stale or replaced.")
     try:
         issued = datetime.fromisoformat(issued_at.replace("Z", "+00:00"))
         if issued.tzinfo is None or issued.utcoffset() is None:
