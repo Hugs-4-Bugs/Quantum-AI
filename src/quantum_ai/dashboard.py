@@ -279,6 +279,7 @@ async function loadMailPage(folder){
  $(folder+"-next").disabled=!result.has_next;
 }
 function render(d){
+const attendeeSummary=event=>(event.attendees||[]).slice(0,12).map(x=>Array.isArray(x)?esc(x[0])+" ("+esc(x[1]||"response unknown")+")":(typeof x==="string"?esc(x):esc(x.email||"unknown attendee"))).join(", ")||"No attendee metadata";
 $("updated").textContent="Updated "+date(d.generated_at);
 const metrics=[["Inbox messages",d.counts.inbox],["Sent messages",d.counts.sent],["Indexed messages",d.counts.messages_indexed],["Calendar events",d.counts.calendar_events]];
 $("metrics").innerHTML=metrics.map(x=>'<div class="card"><div class="muted">'+esc(x[0])+'</div><div class="metric">'+x[1]+'</div></div>').join('');
@@ -311,7 +312,7 @@ $("pipeline-table").innerHTML=table(mailMeet.concat(candidateMail),[
  ["attendees","Invitees"],["calendar_match","Calendar match"],["status","Mail status"]
 ]);
 $("upcoming-table").innerHTML=table(d.upcoming,[["starts_at","Start",date],["summary","Meeting"],["organizer","Organizer"],["meet_url","Meet link",v=>v?'<a href="'+esc(v)+'" target="_blank" rel="noopener noreferrer">'+esc(v)+'</a>':"Unavailable"],["mail_sources","Mail source",v=>esc((v||[]).map(x=>x.mailbox+" · UID "+x.uid).join(", ")||"No exact email match")],["status","Status"]]);
-const attendeeSummary=event=>(event.attendees||[]).slice(0,12).map(x=>Array.isArray(x)?esc(x[0])+" ("+esc(x[1]||"response unknown")+")":(typeof x==="string"?esc(x):esc(x.email||"unknown attendee"))).join(", ")||"No attendee metadata";
+
 $("attendance-events").innerHTML=d.upcoming.length?d.upcoming.map(event=>
 '<div class="row" style="align-items:flex-start"><div style="flex:1;min-width:0"><b>'+esc(event.summary||"Meeting")+'</b><div class="muted">'+date(event.starts_at)+' · '+esc(event.timezone||"Calendar timezone")+'</div><div class="muted">Organizer: '+esc(event.organizer||"Unknown")+'</div><div class="muted">Attendees: '+attendeeSummary(event)+'</div><div class="muted">'+(event.meet_url?'<a href="'+esc(event.meet_url)+'" target="_blank" rel="noopener noreferrer">'+esc(event.meet_url)+'</a>':'Meet link unavailable')+'</div></div><div style="display:flex;flex-direction:column;gap:6px"><button data-delegate-mode="WITH_FOUNDER" data-event-id="'+esc(event.event_id)+'">Join alongside me</button><button data-delegate-mode="ON_BEHALF" data-event-id="'+esc(event.event_id)+'">Attend on my behalf</button></div></div>'
 ).join(''):'<div class="empty">No upcoming timed Google Calendar events are available to delegate.</div>';
