@@ -159,3 +159,37 @@ must delegate one exact event occurrence in the Mac-local control surface.
 Phone/cloud operation is deferred. See
 [`docs/integrations/GOOGLE_CALENDAR_AND_DUAL_MAILBOX_MONITORING.md`](docs/integrations/GOOGLE_CALENDAR_AND_DUAL_MAILBOX_MONITORING.md)
 and ADR-0023.
+
+
+## Hourly Inbox/Sent monitoring and local dashboard
+
+Quantum-AI can incrementally scan both Inbox and the server-identified Sent folder
+of `contact@prabhat.online` in read-only mode, while Google Calendar for
+`mailtoprabhat72@gmail.com` remains the canonical schedule. The first run
+backfills existing UIDs in bounded batches; later runs process newer messages
+using per-folder UIDVALIDITY cursors. Only message/attachment metadata is stored
+in the mailbox index. Raw bodies and extracted attachment text remain transient.
+
+Store the Hostinger IMAP credential in macOS Keychain:
+
+```bash
+quantum-ai mail auth-save
+quantum-ai mail status
+quantum-ai monitor once
+quantum-ai dashboard
+```
+
+Install the Mac LaunchAgent for login + hourly monitoring after Google OAuth is
+connected and the Hostinger password is stored:
+
+```bash
+sh scripts/install-quantum-ai-monitor-launch-agent.sh
+```
+
+The dashboard listens only on `127.0.0.1:8765`. It displays Inbox/Sent
+metadata, mail-derived meeting proposals, Google Calendar events, mailbox
+backlog and system readiness. Mail does not authorize attendance. The current
+meeting runtime is CAPTURE_ONLY; no participant-facing speech or automatic
+email sending is enabled. See
+[`docs/integrations/HOURLY_MAIL_MONITORING_AND_MEETING_DASHBOARD.md`](docs/integrations/HOURLY_MAIL_MONITORING_AND_MEETING_DASHBOARD.md)
+and ADR-0024.
