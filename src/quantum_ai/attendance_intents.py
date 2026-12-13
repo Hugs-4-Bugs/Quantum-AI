@@ -139,13 +139,16 @@ class AttendanceIntentStore:
         except (TypeError, ValueError):
             attendees = []
         for item in attendees if isinstance(attendees, list) else ():
-            if isinstance(item, str) and item.casefold() == GOOGLE_JOIN_EMAIL:
-                return True
-            if isinstance(item, (list, tuple)) and item and isinstance(item[0], str):
-                if item[0].casefold() == GOOGLE_JOIN_EMAIL:
+            # Google Calendar responseStatus is authoritative for a Calendar
+            # attendee: presence alone is not enough to treat a declined or
+            # unanswered invitation as accepted.
+            if isinstance(item, (list, tuple)) and len(item) >= 2:
+                if (isinstance(item[0], str) and item[0].casefold() == GOOGLE_JOIN_EMAIL
+                        and str(item[1]).casefold() == "accepted"):
                     return True
             if isinstance(item, dict) and isinstance(item.get("email"), str):
-                if item["email"].casefold() == GOOGLE_JOIN_EMAIL:
+                if (item["email"].casefold() == GOOGLE_JOIN_EMAIL
+                        and str(item.get("responseStatus", "")).casefold() == "accepted"):
                     return True
         return False
 
@@ -194,13 +197,27 @@ class AttendanceIntentStore:
     def _save_intent(self, *, event_id: str, calendar_id: str, mode: str,
                      event: dict, current: datetime, starts: datetime,
                      ends: datetime, canonical_url: str) -> dict:
-        access_ok = self._account_is_invited(event)
+        mail_only = calendar_id.startswith("mailbox:")
+        # ICS and message headers are untrusted mail content, not proof of
+        # Google Meet admission. A mail-only proposal remains blocked until
+        # it is independently represented by Calendar or supported membership.
+        access_ok = not mail_only and self._account_is_invited(event)
         status = "queued_blocked_preflight" if access_ok else "queued_blocked_access"
-        blocker = _BLOCKED_REASON if access_ok else (
-            f"{GOOGLE_JOIN_EMAIL} is not listed as organizer or attendee. "
-            "Add the authenticated AI account to the invitation or verify authorized "
-            "meeting-space membership before any join; Quantum-AI will not auto-invite."
-        )
+        if mail_only:
+            blocker = (
+                "This meeting exists only in e-mail. ICS attendees and mail headers "
+                "cannot prove Google Meet access. Add/accept the verified Google account "
+                "in the real Calendar invitation or verify authorized meeting-space "
+                "membership; Quantum-AI will not auto-invite or bypass the host."
+            )
+        elif access_ok:
+            blocker = _BLOCKED_REASON
+        else:
+            blocker = (
+                f"{GOOGLE_JOIN_EMAIL} is not listed as organizer or an accepted attendee. "
+                "Accept the Calendar invitation or verify authorized meeting-space "
+                "membership before any join; Quantum-AI will not auto-invite."
+            )
         record = {
             "event_id": event_id, "calendar_id": calendar_id, "mode": mode,
             "title": str(event.get("summary") or "Meeting")[:500],
@@ -326,10 +343,17 @@ class AttendanceIntentStore:
                                     or ends.isoformat() != item["ends_at"] or canonical_link != item["meet_url"]):
                                 item["status"] = "event_changed"
                                 item["blocker"] = "The event time or Meet link changed; revoke and issue a fresh delegation."
+                            elif item["calendar_id"].startswith("mailbox:"):
+                                item["status"] = "queued_blocked_access"
+                                item["blocker"] = (
+                                    "This meeting is present only in e-mail. E-mail/ICS attendee "
+                                    "metadata cannot prove Meet access; Calendar attendance or "
+                                    "authorized meeting-space membership must be independently verified."
+                                )
                             elif not self._account_is_invited(event):
                                 item["status"] = "queued_blocked_access"
                                 item["blocker"] = (
-                                    f"{GOOGLE_JOIN_EMAIL} is not listed as organizer or attendee. "
+                                    f"{GOOGLE_JOIN_EMAIL} is not listed as organizer or an accepted attendee. "
                                     "Authorized meeting-space membership is not currently verified."
                                 )
                             else:
