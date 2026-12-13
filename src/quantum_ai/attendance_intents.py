@@ -245,70 +245,37 @@ class AttendanceIntentStore:
         event = self._calendar_event(event_id, calendar_id)
         if event["status"] != "confirmed":
             raise AttendanceIntentError("Only confirmed Google Calendar events can be delegated.")
-        if not event["meet_url"]:
-            raise AttendanceIntentError("The selected Calendar event has no validated Google Meet link.")
-        try:
-            canonical_url = "https://meet.google.com/" + parse_google_meet_url(event["meet_url"]).native_meeting_id
-        except (VexaError, TypeError):
-            raise AttendanceIntentError("The selected Calendar event has an invalid Google Meet link.") from None
-        starts = self._aware(event["starts_at"], "start time") if event["starts_at"] else None
-        ends = self._aware(event["ends_at"], "end time") if event["ends_at"] else None
-        if starts is None or ends is None or ends <= starts:
-            raise AttendanceIntentError("A timed Calendar event with a valid end time is required.")
-        if starts <= current or starts - current > timedelta(days=365):
-            raise AttendanceIntentError("Only a future Calendar event within the next year can be delegated.")
-        if current + timedelta(minutes=5) >= starts:
-            raise AttendanceIntentError("The meeting is too close to start for a safe new delegation.")
-        with self._connect() as db:
-            conflicts = db.execute("""SELECT event_id,calendar_id,starts_at,ends_at,meet_url,expires_at
-                FROM attendance_intents WHERE status='queued_blocked_preflight' AND event_id<>?""",
-                (event_id,)).fetchall()
-        for conflict in conflicts:
-            try:
-                conflict_expiry = self._aware(conflict["expires_at"], "existing delegation expiry")
-                if conflict_expiry < current:
-                    continue
-                old_event = self._calendar_event(conflict["event_id"], conflict["calendar_id"])
-                if old_event["status"] != "confirmed" or not old_event["starts_at"] or not old_event["ends_at"]:
-                    continue
-                conflict_start = self._aware(old_event["starts_at"], "existing Calendar start")
-                conflict_end = self._aware(old_event["ends_at"], "existing Calendar end")
-                try:
-                    old_link = "https://meet.google.com/" + parse_google_meet_url(old_event["meet_url"]).native_meeting_id
-                except (VexaError, TypeError):
-                    continue
-                if (conflict_start.isoformat() != conflict["starts_at"]
-                        or conflict_end.isoformat() != conflict["ends_at"]
-                        or old_link != conflict["meet_url"]):
-                    continue
-            except AttendanceIntentError:
-                continue
-            if starts < conflict_end and ends > conflict_start:
-                raise AttendanceIntentError(
-                    "This meeting overlaps an already delegated meeting; concurrent attendance is disabled."
-                )
-        expiry = ends + timedelta(minutes=15)
-        title = str(event["summary"] or "Meeting")[:500]
-        now_iso = current.isoformat()
-        record = {
-            "event_id": event_id, "calendar_id": calendar_id, "mode": mode,
-            "title": title, "starts_at": starts.isoformat(), "ends_at": ends.isoformat(),
-            "meet_url": canonical_url, "delegated_at": now_iso,
-            "expires_at": expiry.isoformat(), "status": "queued_blocked_preflight",
-            "blocker": _BLOCKED_REASON, "updated_at": now_iso,
-        }
-        with self._connect() as db:
-            db.execute("""INSERT INTO attendance_intents VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
-                ON CONFLICT(event_id) DO UPDATE SET calendar_id=excluded.calendar_id,
-                mode=excluded.mode,title=excluded.title,starts_at=excluded.starts_at,
-                ends_at=excluded.ends_at,meet_url=excluded.meet_url,
-                delegated_at=excluded.delegated_at,expires_at=excluded.expires_at,
-                status=excluded.status,blocker=excluded.blocker,updated_at=excluded.updated_at""",
-                tuple(record[key] for key in (
-                    "event_id", "calendar_id", "mode", "title", "starts_at", "ends_at",
-                    "meet_url", "delegated_at", "expires_at", "status", "blocker", "updated_at",
-                )))
-        return record
+        starts, ends, canonical_url = self._prepare_event(event, current)
+        self._check_no_overlap(event_id=event_id, starts=starts, ends=ends, current=current)
+        return self._save_intent(
+            event_id=event_id, calendar_id=calendar_id, mode=mode,
+            event=event, current=current, starts=starts, ends=ends,
+            canonical_url=canonical_url,
+        )
+
+    def delegate_mail(self, event_key: str, mode: str, *,
+                      mailbox: str = DEFAULT_MAILBOX,
+                      now: datetime | None = None) -> dict:
+        if not isinstance(event_key, str) or not event_key or len(event_key) > 512:
+            raise AttendanceIntentError("A valid exact mail invitation key is required.")
+        if mode not in {"WITH_FOUNDER", "ON_BEHALF"}:
+            raise AttendanceIntentError("Attendance mode must be WITH_FOUNDER or ON_BEHALF.")
+        if not isinstance(mailbox, str) or mailbox.casefold() != DEFAULT_MAILBOX:
+            raise AttendanceIntentError("Only the configured Hostinger client mailbox may provide mail event authority.")
+        current = now or datetime.now(timezone.utc)
+        if current.tzinfo is None or current.utcoffset() is None:
+            raise AttendanceIntentError("Delegation clock must be timezone-aware.")
+        current = current.astimezone(timezone.utc)
+        event = self._mail_event(event_key, mailbox)
+        starts, ends, canonical_url = self._prepare_event(event, current)
+        intent_id = "mail:" + event_key
+        intent_calendar = "mailbox:" + mailbox.casefold()
+        self._check_no_overlap(event_id=intent_id, starts=starts, ends=ends, current=current)
+        return self._save_intent(
+            event_id=intent_id, calendar_id=intent_calendar, mode=mode,
+            event=event, current=current, starts=starts, ends=ends,
+            canonical_url=canonical_url,
+        )
 
     def revoke(self, event_id: str, *, now: datetime | None = None) -> dict:
         if not isinstance(event_id, str) or not event_id or len(event_id) > 512:
