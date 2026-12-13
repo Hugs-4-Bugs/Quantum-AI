@@ -17,10 +17,11 @@ the exact Mac configuration.
 - The later `main` status-record commit is
   `4acc4f0230696295821f517ac25376c4f017fd33`.
 - PR #62, Implement authenticated Vexa Compose runtime foundation, is open in Draft on
-  feat/authenticated-vexa-compose-runtime. Full Foundation and Vexa CI passed on verified
-  head 42da4395d16cac9e85ecad209dc674de460ff0f3 (code head 4bb62c9635dd17f78e105bc661a920b8886c311c
-  also passed both workflows). Subsequent commits only reconcile documentation/status;
-  workflows are rerunning for the final docs head. Issue #27 remains open for founder-side
+  feat/authenticated-vexa-compose-runtime. Foundation validation (#49093924459) and
+  dedicated Vexa authenticated Compose/transparent-browser validation (#49093924438)
+  both passed on head 96cdcdb60a22760b52cacab49d60bc9831d048f8. The Vexa run passed the
+  prohibited-behavior scan, upstream tests, TypeScript builds and Compose storage contract.
+  This status update is documentation-only. Issue #27 remains open for founder-side
   configuration and real-meeting acceptance.
 
 ## Implemented and automated-test covered
