@@ -123,7 +123,7 @@ class AttendanceIntentTests(unittest.TestCase):
         db.commit()
         db.close()
         intent = self.store.list()[0]
-        self.assertEqual(intent["status"], "calendar_changed")
+        self.assertEqual(intent["status"], "event_changed")
         self.assertIn("no longer current", intent["blocker"])
 
 
