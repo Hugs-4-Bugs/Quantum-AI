@@ -1,12 +1,15 @@
 import importlib.util
+import hashlib
+import hmac
 import json
 import os
 import tempfile
 import unittest
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
 
-from quantum_ai.vexa_identity import verify_identity_receipt_file
+from quantum_ai.vexa_identity import VexaIdentityError, verify_identity_receipt, verify_identity_receipt_file
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "attest-vexa-google-profile.py"
 SPEC = importlib.util.spec_from_file_location("attest_vexa_google_profile", SCRIPT)
@@ -51,6 +54,46 @@ class AttestVexaGoogleProfileTests(unittest.TestCase):
             profile.mkdir()
             with self.assertRaisesRegex(RuntimeError, "does not match"):
                 ATTEST._write_receipt(profile, "mailtoprabhat72@gmail.com", "different-sub")
+
+    @patch.object(ATTEST.GoogleTokenProvider, "from_vault", return_value=FakeProvider())
+    @patch.object(ATTEST, "_signing_key", return_value=b"test-hmac-key")
+    def test_tampered_profile_generation_is_rejected_by_receipt_signature(self, _key, _provider):
+        with tempfile.TemporaryDirectory() as tmp:
+            profile = Path(tmp) / "profile"
+            profile.mkdir()
+            receipt = ATTEST._write_receipt(profile, "mailtoprabhat72@gmail.com", "google-subject-123")
+            receipt["profile_generation"] = "replacement-profile-generation"
+            with patch("quantum_ai.vexa_identity.keyring.get_password", return_value="test-hmac-key"):
+                with self.assertRaisesRegex(VexaIdentityError, "signature is invalid"):
+                    verify_identity_receipt(receipt, provider=FakeProvider())
+
+    @patch.object(ATTEST.GoogleTokenProvider, "from_vault", return_value=FakeProvider())
+    @patch.object(ATTEST, "_signing_key", return_value=b"test-hmac-key")
+    def test_stale_receipt_is_rejected_even_when_signature_is_valid(self, _key, _provider):
+        with tempfile.TemporaryDirectory() as tmp:
+            profile = Path(tmp) / "profile"
+            profile.mkdir()
+            receipt = ATTEST._write_receipt(profile, "mailtoprabhat72@gmail.com", "google-subject-123")
+            receipt["issued_at"] = (datetime.now(timezone.utc) - timedelta(days=91)).isoformat(timespec="seconds")
+            receipt["signature"] = hmac.new(b"test-hmac-key", ATTEST._canonical(receipt), hashlib.sha256).hexdigest()
+            with patch("quantum_ai.vexa_identity.keyring.get_password", return_value="test-hmac-key"):
+                with self.assertRaisesRegex(VexaIdentityError, "stale"):
+                    verify_identity_receipt(receipt, provider=FakeProvider())
+
+    @patch.object(ATTEST.GoogleTokenProvider, "from_vault", return_value=FakeProvider())
+    @patch.object(ATTEST, "_signing_key", return_value=b"test-hmac-key")
+    def test_revoked_or_expired_google_oauth_identity_blocks_receipt(self, _key, _provider):
+        with tempfile.TemporaryDirectory() as tmp:
+            profile = Path(tmp) / "profile"
+            profile.mkdir()
+            receipt = ATTEST._write_receipt(profile, "mailtoprabhat72@gmail.com", "google-subject-123")
+            revoked_provider = FakeProvider()
+            def revoked():
+                raise RuntimeError("refresh token revoked")
+            revoked_provider.verify_identity = revoked
+            with patch("quantum_ai.vexa_identity.keyring.get_password", return_value="test-hmac-key"):
+                with self.assertRaisesRegex(VexaIdentityError, "could not be revalidated"):
+                    verify_identity_receipt(receipt, provider=revoked_provider)
 
     def test_compose_env_expected_identity_is_updated_without_printing_values(self):
         with tempfile.TemporaryDirectory() as tmp:
