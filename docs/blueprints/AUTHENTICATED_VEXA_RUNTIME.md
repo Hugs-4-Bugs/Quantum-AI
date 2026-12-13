@@ -98,7 +98,8 @@ Required binding flow:
 7. Before each join, refresh/revalidate identity and profile binding. Missing, expired, revoked, stale, changed or mismatched proof blocks the join.
 8. After a consented internal join, independently verify the actual participant identity using a supported Google platform identity signal. If no supported stable signal can correlate the joined participant to the OAuth subject, keep authenticated joining disabled.
 
-The browser/OAuth same-context bridge and per-join proof are tracked by issue #60. Do not claim identity verification until its implementation and live evidence exist.
+Issue #60 now has a same-context Google OIDC provisioning bridge in code: the Vexa provisioning browser completes PKCE authorization, verifies email_verified + exact email + stable sub, writes a Keychain-HMAC-signed receipt into the same browser profile, and syncs that receipt under the dedicated userdata prefix. The bot receives the expected email/sub from meeting-api and verifies the restored receipt plus visible Google account email before joining. Quantum-AI independently downloads the S3 receipt and verifies its signature and current Keychain OAuth identity before any bot request. This is code-level implementation only; source CI and live Mac/browser acceptance must still pass before it is enabled.
+
 
 ## 7. Runtime preflight and join gates
 
