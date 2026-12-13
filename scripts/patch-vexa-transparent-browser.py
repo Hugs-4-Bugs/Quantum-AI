@@ -125,7 +125,6 @@ export function getJoinBrowserArgs(): string[] {
 '''
 
     join = read(root, "join")
-    join = replace_once(join, 'import { BotConfig } from "../_host";\n', "", "BotConfig import")
     join = replace_once(join, 'import { HumanizedInteractor, MOCAP_LIBRARY } from "./humanized";\n', "", "humanized import")
     resolver = ('// Google Meet now blocks browser-synthetic input (Playwright/CDP clicks have\n'
         '// isTrusted=false and no real pointer movement). "humanized" mode routes join\n'
