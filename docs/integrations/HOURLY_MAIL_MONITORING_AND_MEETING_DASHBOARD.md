@@ -122,7 +122,7 @@ Implemented on the PR #57 feature branch:
 - Per-event `WITH_FOUNDER` / `ON_BEHALF` delegation and revoke controls for Calendar events and complete mail-only invitations. Mail attendee emails are extracted from ICS; mail-only intents require the Google identity to be listed as organizer/attendee or remain `queued_blocked_access`. Source changes invalidate the intent. These controls only write local records; **they do not start a Vexa bot**.
 - macOS LaunchAgent installer for the hourly monitor and local dashboard.
 
-CI evidence: Foundation validation run #376 passed the complete deterministic suite (**271 tests**) and mandatory context-file checks. Subsequent on-demand message-viewer and UIDVALIDITY-bound fetch changes are being validated by a fresh run.
+CI evidence: Foundation validation run #394 passed the complete deterministic suite (**275 tests**), JSON contracts and mandatory context-file checks. It includes the on-demand message viewer and UIDVALIDITY-bound read-only fetch.
 
 Not live-verified: Hostinger credentials/folder names, complete mailbox backfill, Google reauthorization and live Calendar sync, dashboard on the founder's Mac, LaunchAgent installation, or any live Meet session.
 
