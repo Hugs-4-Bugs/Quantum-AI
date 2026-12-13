@@ -12,6 +12,7 @@ from urllib.parse import urlparse
 
 from .policy import Delegation, RuntimeReadiness, GateDecision, evaluate_join
 from .siwc import SIWCError
+from .vexa_identity import VexaGoogleIdentity
 
 VEXA_SERVICE = "quantum-ai-vexa"
 VEXA_ACCOUNT = "local-self-host"
@@ -57,7 +58,10 @@ def parse_google_meet_url(url: str) -> MeetingRef:
 
 
 class VexaClient:
-    def __init__(self, base_url: str, api_key: str, timeout: int = 20):
+    def __init__(
+        self, base_url: str, api_key: str, timeout: int = 20,
+        authenticated_identity: VexaGoogleIdentity | None = None,
+    ):
         if not isinstance(base_url, str):
             raise VexaError("Vexa base URL must be a string.")
         try:
@@ -85,6 +89,7 @@ class VexaClient:
         self.max_response_bytes = 4 * 1024 * 1024
         self.api_key = api_key
         self.timeout = timeout
+        self.authenticated_identity = authenticated_identity
 
     def _request(self, method: str, path: str, payload: dict | None = None):
         data = json.dumps(payload).encode("utf-8") if payload is not None else None
@@ -140,18 +145,21 @@ class VexaClient:
         if gate.decision is GateDecision.BLOCK:
             raise VexaError("Join blocked by Quantum-AI policy: " + gate.reason)
 
-        # The current Vexa adapter contract does not prove that the bot's browser
-        # profile was restored from local userdata storage or that it belongs to
-        # the founder-approved Google identity. /auth/me authenticates the Vexa
-        # API key, not the Google browser session. Sending POST /bots here would
-        # therefore risk an anonymous/guest join. Keep bot creation disabled until
-        # the authenticated profile restore and stable Google identity checks are
-        # implemented and verified on the founder's Mac.
-        raise VexaError(
-            "Authenticated Google Meet joining is disabled: the Vexa browser "
-            "profile and Google account identity have not been verified. "
-            "Anonymous/guest fallback is prohibited."
-        )
+        identity = self.authenticated_identity
+        if (identity is None or identity.email.casefold() != "mailtoprabhat72@gmail.com"
+                or not identity.subject.strip()):
+            raise VexaError(
+                "Authenticated Google Meet joining is disabled: a Keychain-verified "
+                "Vexa userdata identity receipt is required. Anonymous/guest fallback is prohibited."
+            )
+        return self._request("POST", "/bots", {
+            "platform": "google_meet",
+            "native_meeting_id": ref.native_meeting_id,
+            "meeting_url": meeting_url,
+            "bot_name": "Quantum-AI",
+            "transcribe_enabled": True,
+            "recording_enabled": False,
+        })
 
     def get_transcript(self, meeting_id: str) -> dict:
         if not meeting_id or "/" in meeting_id:
