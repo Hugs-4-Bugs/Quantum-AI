@@ -50,6 +50,8 @@ Quantum-AI (local Mac, Python)
         -> write rotated profile back on clean stop
 
 Local self-hosted STT (existing Whisper container) receives Vexa bot audio only.
+The existing local Whisper container can be attached to the Compose bot network through a reversible, explicit-approval script. The read-only quantum-ai vexa compose-stt-preflight command verifies that the container remains on its original Lite network, is also on the Compose bot network, and returns HTTP 200 from the runtime container. Network attach/detach commands are not executed by CI or preflight.
+
 No external storage, hosted STT or hosted Vexa endpoint is allowed.
 
 ## 4. Credentials and profile boundaries
