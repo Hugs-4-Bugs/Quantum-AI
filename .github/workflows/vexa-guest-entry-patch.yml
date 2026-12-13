@@ -5,11 +5,13 @@ on:
     branches: [main, "fix/**", "feature/**"]
     paths:
       - "scripts/patch-vexa-google-guest-entry.py"
+      - "scripts/build-vexa-lite-guest-entry.sh"
       - "patches/**"
       - ".github/workflows/vexa-guest-entry-patch.yml"
   pull_request:
     paths:
       - "scripts/patch-vexa-google-guest-entry.py"
+      - "scripts/build-vexa-lite-guest-entry.sh"
       - "patches/**"
       - ".github/workflows/vexa-guest-entry-patch.yml"
   workflow_dispatch:
@@ -24,6 +26,11 @@ jobs:
     steps:
       - name: Checkout Quantum-AI
         uses: actions/checkout@v4
+
+      - name: Validate patch and build scripts
+        run: |
+          python3 -m py_compile scripts/patch-vexa-google-guest-entry.py
+          bash -n scripts/build-vexa-lite-guest-entry.sh
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -40,11 +47,17 @@ jobs:
           git clone --depth 1 --branch v0.12.28 --single-branch \
             https://github.com/Vexa-ai/vexa.git "$RUNNER_TEMP/vexa"
 
-      - name: Apply the guarded Quantum-AI overlay
+      - name: Apply the guarded Quantum-AI overlay twice
         run: |
           python3 scripts/patch-vexa-google-guest-entry.py \
             --vexa-dir "$RUNNER_TEMP/vexa"
+          python3 scripts/patch-vexa-google-guest-entry.py \
+            --vexa-dir "$RUNNER_TEMP/vexa"
           git -C "$RUNNER_TEMP/vexa" diff --check
+          ! grep -q 'RUN cd /build && node core/meetings/services/bot/warm-hf-cache.mjs' \
+            "$RUNNER_TEMP/vexa/deploy/lite/Dockerfile.lite"
+          grep -q 'Skipping optional non-Google-Meet HF model cache warm' \
+            "$RUNNER_TEMP/vexa/deploy/lite/Dockerfile.lite"
 
       - name: Install join-module dependencies
         run: |
@@ -60,3 +73,11 @@ jobs:
         run: |
           cd "$RUNNER_TEMP/vexa"
           pnpm --filter @vexa/join build
+
+      - name: Validate thin overlay Dockerfile
+        run: |
+          test -s "$RUNNER_TEMP/vexa/deploy/lite/Dockerfile.quantum-ai-guest-entry"
+          grep -q 'vexaai/vexa-lite@sha256:9eebb534fdab4079baf11af678968ac8d9679e20ce48db206bcf5a62b85eb538' \
+            "$RUNNER_TEMP/vexa/deploy/lite/Dockerfile.quantum-ai-guest-entry"
+          grep -q 'core/meetings/modules/join/dist/' \
+            "$RUNNER_TEMP/vexa/deploy/lite/Dockerfile.quantum-ai-guest-entry"
