@@ -121,9 +121,14 @@ class AttendanceIntentStore:
         try:
             db = sqlite3.connect(self.calendar_db_path, timeout=5)
             try:
+                columns = {row[1] for row in db.execute("PRAGMA table_info(calendar_events)").fetchall()}
+                if "calendar_uid" not in columns:
+                    raise AttendanceIntentError(
+                        "Google Calendar index is using a legacy schema. Run Calendar sync before selecting mail-only invitations."
+                    )
                 rows = db.execute(
-                    """SELECT event_id,starts_at,ends_at FROM calendar_events
-                       WHERE calendar_uid=? AND status!='cancelled'""",
+                    """SELECT event_id,starts_at,ends_at,status FROM calendar_events
+                       WHERE calendar_uid=?""",
                     (calendar_uid,),
                 ).fetchall()
             finally:
@@ -132,8 +137,13 @@ class AttendanceIntentStore:
             raise AttendanceIntentError("Google Calendar could not be checked for a matching invitation.") from None
         if not rows:
             return
+        active_rows = [row for row in rows if str(row[3]).casefold() != "cancelled"]
+        if not active_rows:
+            raise AttendanceIntentError(
+                "Google Calendar marks this iCalendar UID as cancelled; review/reconfirm it in Calendar before delegation."
+            )
         exact = []
-        for row in rows:
+        for row in active_rows:
             try:
                 row_start = self._aware(row[1], "Calendar occurrence start")
                 row_end = self._aware(row[2], "Calendar occurrence end")
