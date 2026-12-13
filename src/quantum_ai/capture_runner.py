@@ -62,7 +62,7 @@ def run_capture_command(
     from .policy import Delegation, MeetingMode, RuntimeReadiness
     from .vexa import VexaClient, parse_google_meet_url, load_local_vexa_key
     from .audit_ledger import AppendOnlyAuditLedger
-    from .vexa_preflight import VexaSTTPreflightError, verify_compose_stt
+    from .vexa_compose_stt_preflight import VexaComposeSTTPreflightError, verify_compose_stt_route
     from .vexa_compose_preflight import VexaComposePreflightError, verify_authenticated_vexa_runtime
 
     if not meeting_title.strip() or len(meeting_title) > 500:
@@ -101,8 +101,8 @@ def run_capture_command(
             "Authenticated Vexa Compose identity preflight failed: " + str(exc)
         ) from None
     try:
-        stt_status = verify_compose_stt(vexa_dir)
-    except VexaSTTPreflightError as exc:
+        stt_status = verify_compose_stt_route(vexa_dir)
+    except VexaComposeSTTPreflightError as exc:
         raise CaptureCommandError(f"Local STT preflight failed: {exc}") from None
 
     base_url = os.environ.get(
@@ -122,7 +122,7 @@ def run_capture_command(
 
     write(
         "Local Vexa -> STT route verified: {} ({})".format(
-            stt_status.endpoint, stt_status.docker_network
+            stt_status['endpoint'], stt_status['network']
         )
     )
     write("Local Vexa API authentication: verified.")
