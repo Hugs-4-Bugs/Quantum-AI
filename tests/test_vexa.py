@@ -49,6 +49,27 @@ class VexaAdapterTests(unittest.TestCase):
                 "https://meet.google.com/abc-defg-hij",
             )
 
+    def test_join_fails_closed_until_authenticated_google_profile_is_verified(self):
+        from datetime import datetime, timedelta, timezone
+        from unittest.mock import patch
+        from quantum_ai.policy import Delegation, MeetingMode, RuntimeReadiness
+
+        client = VexaClient("http://127.0.0.1:18056", "test-key")
+        now = datetime.now(timezone.utc)
+        delegation = Delegation(
+            "delegation-auth-required", "abc-defg-hij", "google_meet",
+            MeetingMode.CAPTURE_ONLY, now - timedelta(minutes=1),
+            now + timedelta(minutes=10), "founder", "capture-only",
+        )
+        readiness = RuntimeReadiness(True, True, True, True, False, False, True)
+        with patch.object(client, "_request") as request:
+            with self.assertRaisesRegex(VexaError, "Authenticated Google Meet joining is disabled"):
+                client.join_google_meet(
+                    delegation, readiness,
+                    "https://meet.google.com/abc-defg-hij",
+                )
+        request.assert_not_called()
+
     def test_reject_http_meeting_link(self):
         with self.assertRaises(VexaError):
             parse_google_meet_url("http://meet.google.com/abc-defg-hij")

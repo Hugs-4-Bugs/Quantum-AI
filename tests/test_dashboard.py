@@ -1,0 +1,240 @@
+import json
+import sqlite3
+import tempfile
+import unittest
+from pathlib import Path
+
+from quantum_ai.dashboard import _PAGE, LocalDashboardServer, build_dashboard_snapshot
+from quantum_ai.attendance_intents import AttendanceIntentStore
+
+
+class FakeMonitor:
+    def dashboard_snapshot(self, *, mailbox, limit):
+        return {
+            "state": {"status": "healthy", "last_scan_at": "2026-12-13T10:00:00+00:00",
+                      "backlog": 0, "skipped_oversize": 0},
+            "folders": [{"folder": "INBOX", "last_uid": 10},
+                        {"folder": "INBOX.Sent", "last_uid": 20}],
+            "messages": [
+                {"folder": "INBOX", "uid": "10", "role": "inbox",
+                 "sender": "client@example.com", "recipients": ["contact@prabhat.online"],
+                 "subject": "Meeting invitation", "message_date": "2026-12-13T09:00:00+00:00",
+                 "attachments": [], "meeting_candidate": True, "scanned_at": "2026-12-13T10:00:00+00:00"},
+                {"folder": "INBOX.Sent", "uid": "20", "role": "sent",
+                 "sender": "contact@prabhat.online", "recipients": ["client@example.com"],
+                 "subject": "Proposed meeting", "message_date": "2026-12-13T09:30:00+00:00",
+                 "attachments": [], "meeting_candidate": False, "scanned_at": "2026-12-13T10:00:00+00:00"},
+            ],
+        }
+
+
+class FakeRegistry:
+    def __init__(self, items=()):
+        self.items = tuple(items)
+    def list(self): return self.items
+
+
+class DashboardSnapshotTests(unittest.TestCase):
+    def test_snapshot_separates_inbox_sent_and_uses_calendar_as_schedule(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "calendar.sqlite3"
+            db = sqlite3.connect(path)
+            db.execute("""CREATE TABLE calendar_events (
+                event_key TEXT, calendar_id TEXT, event_id TEXT, calendar_uid TEXT, recurring_event_id TEXT,
+                original_start_time TEXT, status TEXT, summary TEXT, starts_at TEXT,
+                ends_at TEXT, timezone TEXT, organizer_email TEXT, attendees_json TEXT,
+                meet_url TEXT, updated TEXT)""")
+            db.execute("""CREATE TABLE calendar_sync (
+                calendar_id TEXT, sync_token TEXT, updated_at TEXT)""")
+            db.execute("""INSERT INTO calendar_sync VALUES ('primary','opaque-token','2026-12-13T10:00:00+00:00')""")
+            db.execute("""INSERT INTO calendar_events VALUES
+                ('primary:event-1','primary','event-1','invite-uid@example.com',NULL,NULL,'confirmed','Calendar meeting',
+                 '2026-12-14T10:00:00+05:30','2026-12-14T10:30:00+05:30','Asia/Kolkata',
+                 'mailtoprabhat72@gmail.com','[]','https://meet.google.com/abc-defg-hij',
+                 '2026-12-13T09:00:00+00:00')""")
+            db.commit()
+            db.close()
+            attendance = AttendanceIntentStore(
+                calendar_db_path=path, database_path=Path(tmp) / "attendance.sqlite3",
+            )
+            snapshot = build_dashboard_snapshot(
+                mail_monitor=FakeMonitor(), meeting_registry=FakeRegistry(),
+                attendance_store=attendance, calendar_db_path=path,
+            )
+        self.assertEqual(snapshot["counts"]["inbox"], 1)
+        self.assertEqual(snapshot["counts"]["sent"], 1)
+        self.assertEqual(snapshot["counts"]["upcoming_meetings"], 1)
+        self.assertEqual(snapshot["upcoming"][0]["summary"], "Calendar meeting")
+        self.assertEqual(snapshot["google_account"], "mailtoprabhat72@gmail.com")
+        self.assertNotIn("body_text", snapshot["mail"]["messages"][0])
+
+
+    def test_dashboard_filters_calendar_history_before_future_event_limit(self):
+        from datetime import datetime, timedelta, timezone
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "calendar.sqlite3"
+            db = sqlite3.connect(path)
+            db.execute("""CREATE TABLE calendar_events (
+                event_key TEXT, calendar_id TEXT, event_id TEXT, calendar_uid TEXT, recurring_event_id TEXT,
+                original_start_time TEXT, status TEXT, summary TEXT, starts_at TEXT,
+                ends_at TEXT, timezone TEXT, organizer_email TEXT, attendees_json TEXT,
+                meet_url TEXT, updated TEXT)""")
+            db.execute("""CREATE TABLE calendar_sync (
+                calendar_id TEXT, sync_token TEXT, updated_at TEXT)""")
+            db.execute("INSERT INTO calendar_sync VALUES ('primary','sync-token','2026-12-13T10:00:00+00:00')")
+            past = datetime.now(timezone.utc) - timedelta(days=10)
+            rows = []
+            for index in range(501):
+                start = past + timedelta(minutes=index)
+                end = start + timedelta(minutes=30)
+                rows.append((
+                    f"primary:past-{index}", "primary", f"past-{index}", f"past-uid-{index}@example.com", None, None,
+                    "confirmed", "Past meeting", start.isoformat(), end.isoformat(), "UTC",
+                    "client@example.com", "[]", "https://meet.google.com/abc-defg-hij", start.isoformat(),
+                ))
+            future = datetime.now(timezone.utc) + timedelta(days=2)
+            for index in range(2):
+                start = future + timedelta(hours=index)
+                end = start + timedelta(minutes=30)
+                rows.append((
+                    f"primary:future-{index}", "primary", f"future-{index}", f"future-uid-{index}@example.com", None, None,
+                    "confirmed", "Future meeting", start.isoformat(), end.isoformat(), "UTC",
+                    "client@example.com", "[]", "https://meet.google.com/xyz-abcd-efg", start.isoformat(),
+                ))
+            db.executemany("INSERT INTO calendar_events VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", rows)
+            db.commit()
+            db.close()
+            attendance = AttendanceIntentStore(
+                calendar_db_path=path, database_path=Path(tmp) / "attendance.sqlite3",
+            )
+            snapshot = build_dashboard_snapshot(
+                mail_monitor=FakeMonitor(), meeting_registry=FakeRegistry(),
+                attendance_store=attendance, calendar_db_path=path,
+            )
+        self.assertEqual(snapshot["counts"]["calendar_events"], 503)
+        self.assertEqual(snapshot["counts"]["upcoming_meetings"], 2)
+        self.assertTrue(all(item["event_id"].startswith("future-") for item in snapshot["upcoming"]))
+
+
+
+    def test_email_ics_invitation_matches_exact_calendar_uid_and_time(self):
+        from datetime import datetime, timedelta, timezone
+        from types import SimpleNamespace
+        now = datetime.now(timezone.utc).replace(microsecond=0)
+        start = now + timedelta(days=3)
+        end = start + timedelta(minutes=45)
+        proposal = SimpleNamespace(
+            event_key="hostinger:inbox:uid-12",
+            meeting_id="abc-defg-hij",
+            meeting_url="https://meet.google.com/abc-defg-hij",
+            starts_at=start.isoformat(),
+            ends_at=end.isoformat(),
+            title="Client discovery",
+            organizer="client@example.com",
+            sender="client@example.com",
+            status="pending_approval",
+            approval_state="pending",
+            source_uid="12",
+            source_folder="INBOX",
+            attendees=("mailtoprabhat72@gmail.com", "client@example.com"),
+            calendar_uid="invite-uid@example.com",
+            sequence=0,
+            mailbox="contact@prabhat.online",
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "calendar.sqlite3"
+            db = sqlite3.connect(path)
+            db.execute("""CREATE TABLE calendar_events (
+                event_key TEXT, calendar_id TEXT, event_id TEXT, calendar_uid TEXT,
+                recurring_event_id TEXT, original_start_time TEXT, status TEXT,
+                summary TEXT, starts_at TEXT, ends_at TEXT, timezone TEXT,
+                organizer_email TEXT, attendees_json TEXT, meet_url TEXT, updated TEXT)""")
+            db.execute("""CREATE TABLE calendar_sync (
+                calendar_id TEXT, sync_token TEXT, updated_at TEXT)""")
+            db.execute("INSERT INTO calendar_sync VALUES ('primary','token','2026-12-13T10:00:00+00:00')")
+            db.execute("""INSERT INTO calendar_events VALUES
+                ('primary:event-9','primary','event-9','invite-uid@example.com',NULL,NULL,
+                 'confirmed','Client discovery',?,?, 'UTC','client@example.com','[]',
+                 'https://meet.google.com/abc-defg-hij',?)""",
+                (start.isoformat(), end.isoformat(), now.isoformat()))
+            db.commit()
+            db.close()
+            attendance = AttendanceIntentStore(
+                calendar_db_path=path, database_path=Path(tmp) / "attendance.sqlite3",
+            )
+            snapshot = build_dashboard_snapshot(
+                mail_monitor=FakeMonitor(), meeting_registry=FakeRegistry((proposal,)),
+                attendance_store=attendance, calendar_db_path=path,
+            )
+        self.assertEqual(snapshot["mail_proposals"][0]["calendar_match_status"], "matched_calendar")
+        self.assertEqual(snapshot["mail_proposals"][0]["calendar_event_id"], "event-9")
+        self.assertIn("mailtoprabhat72@gmail.com", snapshot["mail_proposals"][0]["attendees"])
+        self.assertEqual(snapshot["upcoming"][0]["mail_sources"][0]["uid"], "12")
+        self.assertEqual(snapshot["upcoming"][0]["mail_sources"][0]["folder"], "INBOX")
+
+    def test_same_calendar_uid_with_different_time_is_not_matched(self):
+        from datetime import datetime, timedelta, timezone
+        from types import SimpleNamespace
+        now = datetime.now(timezone.utc).replace(microsecond=0)
+        start = now + timedelta(days=3)
+        end = start + timedelta(minutes=45)
+        proposal = SimpleNamespace(
+            event_key="hostinger:inbox:uid-13", meeting_id="abc-defg-hij",
+            meeting_url="https://meet.google.com/abc-defg-hij", starts_at=start.isoformat(),
+            ends_at=end.isoformat(), title="Client discovery", organizer="client@example.com",
+            sender="client@example.com", status="pending_approval", approval_state="pending",
+            source_uid="13", source_folder="INBOX.Sent",
+            attendees=("client@example.com",),
+            calendar_uid="invite-uid@example.com", sequence=0,
+            mailbox="contact@prabhat.online",
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "calendar.sqlite3"
+            db = sqlite3.connect(path)
+            db.execute("""CREATE TABLE calendar_events (
+                event_key TEXT, calendar_id TEXT, event_id TEXT, calendar_uid TEXT,
+                recurring_event_id TEXT, original_start_time TEXT, status TEXT,
+                summary TEXT, starts_at TEXT, ends_at TEXT, timezone TEXT,
+                organizer_email TEXT, attendees_json TEXT, meet_url TEXT, updated TEXT)""")
+            db.execute("""CREATE TABLE calendar_sync (
+                calendar_id TEXT, sync_token TEXT, updated_at TEXT)""")
+            different = start + timedelta(hours=1)
+            db.execute("""INSERT INTO calendar_events VALUES
+                ('primary:event-9','primary','event-9','invite-uid@example.com',NULL,NULL,
+                 'confirmed','Client discovery',?,?, 'UTC','client@example.com','[]',
+                 'https://meet.google.com/abc-defg-hij',?)""",
+                (different.isoformat(), (different+timedelta(minutes=45)).isoformat(), now.isoformat()))
+            db.commit()
+            db.close()
+            attendance = AttendanceIntentStore(
+                calendar_db_path=path, database_path=Path(tmp) / "attendance.sqlite3",
+            )
+            snapshot = build_dashboard_snapshot(
+                mail_monitor=FakeMonitor(), meeting_registry=FakeRegistry((proposal,)),
+                attendance_store=attendance, calendar_db_path=path,
+            )
+        self.assertEqual(snapshot["mail_proposals"][0]["calendar_match_status"], "calendar_time_mismatch")
+        self.assertIsNone(snapshot["mail_proposals"][0]["calendar_event_id"])
+        self.assertIn("client@example.com", snapshot["mail_proposals"][0]["attendees"])
+
+
+
+    def test_dashboard_wires_mail_view_and_mail_only_attendance_controls(self):
+        self.assertIn('fetch("/api/message?"', _PAGE)
+        self.assertIn('data-view-mail="1"', _PAGE)
+        self.assertIn('data-delegate-email-mode="WITH_FOUNDER"', _PAGE)
+        self.assertIn('"/api/attendance/delegate-email"', _PAGE)
+        self.assertIn('delegateEmail=event.target.closest("[data-delegate-email-mode]")', _PAGE)
+        import inspect
+        server_source = inspect.getsource(LocalDashboardServer)
+        self.assertEqual(server_source.count('path == "/api/message"'), 1)
+        self.assertIn('fetch_message(', server_source)
+        self.assertIn('delegate_mail(', server_source)
+        self.assertLess(_PAGE.index("const attendeeSummary="), _PAGE.index("const mailMeet="))
+        self.assertIn('data-delegate-email-mode="ON_BEHALF"', _PAGE)
+        self.assertIn('mailDelegatable=d.mail_proposals.filter(x=>x.calendar_match_status==="email_only_proposal")', _PAGE)
+
+
+
+if __name__ == "__main__":
+    unittest.main()

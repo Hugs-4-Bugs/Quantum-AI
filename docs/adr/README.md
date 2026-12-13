@@ -7,3 +7,6 @@ Accepted ADRs are immutable historical decisions. Supersede with a new numbered 
 - [ADR-0004 Durable context and memory](0004-context-and-memory.md)
 - [ADR-0005 Zero-cost local-first testing](0005-zero-cost-local-first.md)
 - [ADR-0022 Vexa transcript contract and capture confirmation](ADR-0022-vexa-transcript-contract-and-capture-confirmation.md)
+- [ADR-0023 Dual-mailbox monitoring, canonical Calendar and authenticated identity](ADR-0023-dual-mailbox-calendar-authenticated-identity.md)
+- [ADR-0024 Hourly Inbox/Sent monitoring, meeting dashboard and attendance modes](ADR-0024-hourly-mail-monitoring-dashboard-and-attendance-modes.md)
+- [ADR-0025 Authenticated Vexa profile and transparent join compliance gate](ADR-0025-authenticated-vexa-join-compliance-gate.md)

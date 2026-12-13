@@ -70,6 +70,18 @@ The bot/API stack and speech-to-text (STT) are separate components. Vexa's curre
 
 The MacBook Air previously reported for this project has 8 GB RAM and limited free disk. Do not assume it can run the full Vexa stack plus real-time STT reliably. Start with the upstream prebuilt images (`make all`); do not use the contributor build target (`make dev`) on this machine. Check Docker Desktop memory/disk usage before enabling a local STT model. A CPU transcription service may be slow; performance must be measured, not assumed.
 
+> **NOT APPROVED FOR RUNTIME — DO NOT BUILD OR ACTIVATE THIS GUEST-ENTRY OVERLAY.**
+>
+> This overlay is an anonymous/guest compatibility experiment. It is retained only
+> for historical CI/source review and does not satisfy ADR-0025. Quantum-AI requires
+> the authenticated Google account `mailtoprabhat72@gmail.com`; guest fallback is
+> prohibited. The passing overlay workflow proves only that the guest patch applies
+> and builds against the pinned Vexa source. It does not prove authenticated profile
+> restoration, account identity, or compliant joining. Do not run the build or
+> activation commands below. Use the unmodified Vexa image until a compliant,
+> authenticated path is implemented and accepted.
+
+
 ## Google Meet guest-entry compatibility patch (Vexa v0.12.28)
 
 The pinned Lite image reaches the Google Meet pre-join page but the anonymous

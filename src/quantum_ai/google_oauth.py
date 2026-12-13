@@ -24,7 +24,9 @@ SERVICE = "quantum-ai-google-meet"
 ACCOUNT = "founder"
 AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN_URL = "https://oauth2.googleapis.com/token"
-SCOPE = "https://www.googleapis.com/auth/meetings.space.readonly openid email"
+SCOPE = "https://www.googleapis.com/auth/meetings.space.readonly https://www.googleapis.com/auth/calendar.events.readonly openid email"
+USERINFO_URL = "https://openidconnect.googleapis.com/v1/userinfo"
+EXPECTED_GOOGLE_EMAIL = "mailtoprabhat72@gmail.com"
 MAX_RESPONSE = 1_000_000
 
 
@@ -63,7 +65,7 @@ def _post_form(data: dict[str, str]) -> dict[str, Any]:
 
 
 class GoogleTokenProvider:
-    def __init__(self, client_id: str, client_secret: str, *, opener=None):
+    def __init__(self, client_id: str, client_secret: str, *, opener=None, identity_opener=urllib.request.urlopen):
         if not client_id or not client_id.endswith(".apps.googleusercontent.com"):
             raise ValueError("A valid Google OAuth Desktop client ID is required.")
         if not client_secret:
@@ -71,6 +73,22 @@ class GoogleTokenProvider:
         _secure_vault()
         self.client_id, self.client_secret = client_id, client_secret
         self._opener = opener
+        self._identity_opener = identity_opener
+
+    @classmethod
+    def from_vault(cls) -> "GoogleTokenProvider":
+        _secure_vault()
+        raw = keyring.get_password(SERVICE, ACCOUNT)
+        if not raw:
+            raise GoogleOAuthError("Google account is not connected; run quantum-ai google auth-login.")
+        try:
+            saved = json.loads(raw)
+        except Exception:
+            raise GoogleOAuthError("Stored Google authorization is invalid.") from None
+        client_id, client_secret = saved.get("client_id"), saved.get("client_secret")
+        if not isinstance(client_id, str) or not isinstance(client_secret, str) or not client_secret:
+            raise GoogleOAuthError("Google OAuth client configuration is not stored; reconnect the approved account.")
+        return cls(client_id, client_secret)
 
     def _load(self) -> dict[str, Any]:
         raw = keyring.get_password(SERVICE, ACCOUNT)
@@ -82,10 +100,36 @@ class GoogleTokenProvider:
             raise GoogleOAuthError("Stored Google OAuth credentials are invalid.") from None
         if value.get("client_id") != self.client_id:
             raise GoogleOAuthError("Stored Google OAuth account belongs to a different client ID.")
+        if value.get("email") != EXPECTED_GOOGLE_EMAIL or not isinstance(value.get("sub"), str):
+            raise GoogleOAuthError("Stored Google identity is missing or mismatched; reconnect the approved account.")
         return value
 
     def _save(self, value: dict[str, Any]) -> None:
         keyring.set_password(SERVICE, ACCOUNT, json.dumps(value, separators=(",", ":")))
+
+    def verify_identity(self, access_token: str | None = None) -> dict[str, str]:
+        token = access_token or self.access_token()
+        request = urllib.request.Request(USERINFO_URL, headers={
+            "Authorization": "Bearer " + token, "Accept": "application/json",
+        }, method="GET")
+        try:
+            with self._identity_opener(request, timeout=15) as response:
+                raw = response.read(64_001)
+            if len(raw) > 64_000:
+                raise GoogleOAuthError("Google identity response exceeded the size limit.")
+            value = json.loads(raw.decode("utf-8"))
+        except GoogleOAuthError:
+            raise
+        except Exception as exc:
+            raise GoogleOAuthError(f"Could not verify Google account identity ({type(exc).__name__}).") from None
+        if not isinstance(value, dict):
+            raise GoogleOAuthError("Google identity response is invalid.")
+        subject, email_address, verified = value.get("sub"), value.get("email"), value.get("email_verified")
+        if not isinstance(subject, str) or not subject or not isinstance(email_address, str):
+            raise GoogleOAuthError("Google identity response omitted the stable subject or email.")
+        if email_address.casefold() != EXPECTED_GOOGLE_EMAIL or verified is not True:
+            raise GoogleOAuthError("Connected Google account does not match the approved, verified account.")
+        return {"sub": subject, "email": email_address.casefold()}
 
     def access_token(self) -> str:
         saved = self._load()
@@ -102,6 +146,9 @@ class GoogleTokenProvider:
         expires = result.get("expires_in")
         if not isinstance(token, str) or not isinstance(expires, int):
             raise GoogleOAuthError("Google refresh response is incomplete.")
+        identity = self.verify_identity(token)
+        if identity["sub"] != saved["sub"] or identity["email"] != saved["email"]:
+            raise GoogleOAuthError("Refreshed Google token identity does not match the connected account.")
         saved.update(access_token=token, expires_at=int(time.time()) + expires)
         self._save(saved)
         return token
@@ -160,14 +207,18 @@ class GoogleTokenProvider:
         if not isinstance(access, str) or not isinstance(refresh, str) or not isinstance(expires, int):
             raise GoogleOAuthError("Google did not grant offline access; no credentials saved.")
         granted = set(str(result.get("scope", "")).split())
-        if "https://www.googleapis.com/auth/meetings.space.readonly" not in granted:
-            raise GoogleOAuthError("Google Meet read-only permission was not granted.")
+        required = {"https://www.googleapis.com/auth/meetings.space.readonly",
+                    "https://www.googleapis.com/auth/calendar.events.readonly"}
+        if not required.issubset(granted):
+            raise GoogleOAuthError("Google Meet and Calendar read-only permissions were not both granted.")
+        identity = self.verify_identity(access)
         self._save({
-            "client_id": self.client_id, "access_token": access,
-            "refresh_token": refresh, "expires_at": int(time.time()) + expires,
-            "scope": sorted(granted),
+            "client_id": self.client_id, "client_secret": self.client_secret,
+            "access_token": access, "refresh_token": refresh,
+            "expires_at": int(time.time()) + expires, "scope": sorted(granted),
+            "sub": identity["sub"], "email": identity["email"],
         })
-        return "Google Meet read-only authorization saved in the OS credential vault."
+        return f"Google identity verified: {identity['email']}. Read-only Google Meet and Calendar authorization saved in the OS credential vault."
 
     def logout(self) -> None:
         keyring.delete_password(SERVICE, ACCOUNT)

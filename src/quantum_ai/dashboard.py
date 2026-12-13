@@ -1,0 +1,570 @@
+"""Loopback-only local Quantum-AI operations dashboard."""
+from __future__ import annotations
+
+import json
+import sqlite3
+from datetime import datetime, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from .mailbox_monitor import HostingerMailboxMonitor
+from .meeting_invitations import MeetingRegistry
+from .attendance_intents import AttendanceIntentStore, AttendanceIntentError
+
+
+def _default_calendar_db() -> Path:
+    return Path.home() / ".local/share/quantum-ai/calendar.sqlite3"
+
+
+def _calendar_snapshot(path: Path) -> dict:
+    if not path.exists():
+        return {"connected": False, "events": [], "last_sync": None, "event_count": 0}
+    try:
+        db = sqlite3.connect(path, timeout=3)
+        db.row_factory = sqlite3.Row
+        try:
+            event_count = db.execute("SELECT COUNT(*) FROM calendar_events").fetchone()[0]
+            events = db.execute("""SELECT event_id,calendar_uid,recurring_event_id,original_start_time,
+                status,summary,starts_at,ends_at,timezone,organizer_email,attendees_json,
+                meet_url,updated FROM calendar_events
+                WHERE status != 'cancelled' AND starts_at IS NOT NULL
+                  AND julianday(starts_at) >= julianday(?)
+                ORDER BY julianday(starts_at), event_id LIMIT 500""",
+                (datetime.now(timezone.utc).isoformat(),)).fetchall()
+            state = db.execute(
+                "SELECT updated_at FROM calendar_sync WHERE calendar_id='primary'"
+            ).fetchone()
+            return {
+                "connected": bool(state),
+                "last_sync": state["updated_at"] if state else None,
+                "event_count": event_count,
+                "events": [{
+                    "event_id": row["event_id"],
+                    "calendar_uid": row["calendar_uid"],
+                    "recurring_event_id": row["recurring_event_id"],
+                    "original_start_time": row["original_start_time"],
+                    "status": row["status"],
+                    "summary": row["summary"],
+                    "starts_at": row["starts_at"],
+                    "ends_at": row["ends_at"],
+                    "timezone": row["timezone"],
+                    "organizer": row["organizer_email"],
+                    "attendees": json.loads(row["attendees_json"]),
+                    "meet_url": row["meet_url"],
+                    "updated": row["updated"],
+                } for row in events],
+            }
+        finally:
+            db.close()
+    except (sqlite3.Error, OSError, ValueError):
+        return {"connected": False, "events": [], "last_sync": None, "error": "calendar_store_unavailable"}
+
+
+def build_dashboard_snapshot(*, mailbox="contact@prabhat.online",
+                             mail_monitor=None, meeting_registry=None, attendance_store=None,
+                             calendar_db_path=None) -> dict:
+    monitor = mail_monitor or HostingerMailboxMonitor()
+    registry = meeting_registry or MeetingRegistry()
+    intents = attendance_store or AttendanceIntentStore(calendar_db_path=calendar_db_path)
+    try:
+        mail = monitor.dashboard_snapshot(mailbox=mailbox, limit=500)
+    except Exception:
+        mail = {"state": None, "folders": [], "messages": []}
+    calendar = _calendar_snapshot(Path(calendar_db_path or _default_calendar_db()))
+    meetings = [{
+        "event_key": item.event_key,
+        "calendar_uid": item.calendar_uid,
+        "sequence": item.sequence,
+        "mailbox": item.mailbox,
+        "source_uid": item.source_uid,
+        "source_folder": item.source_folder,
+        "attendees": list(item.attendees),
+        "meeting_id": item.meeting_id,
+        "meeting_url": item.meeting_url,
+        "starts_at": item.starts_at,
+        "ends_at": item.ends_at,
+        "title": item.title,
+        "organizer": item.organizer,
+        "sender": item.sender,
+        "status": item.status,
+        "approval_state": item.approval_state,
+    } for item in registry.list()]
+    now = datetime.now(timezone.utc)
+    upcoming = []
+    for item in calendar["events"]:
+        if item["status"] == "cancelled" or not item["starts_at"]:
+            continue
+        try:
+            starts = datetime.fromisoformat(item["starts_at"].replace("Z", "+00:00"))
+            if starts.tzinfo is not None and starts.astimezone(timezone.utc) >= now:
+                upcoming.append(item)
+        except (TypeError, ValueError):
+            continue
+    upcoming.sort(key=lambda item: item["starts_at"])
+    def instant(value):
+        if not isinstance(value, str) or not value:
+            return None
+        try:
+            parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        except ValueError:
+            return None
+        if parsed.tzinfo is None or parsed.utcoffset() is None:
+            return None
+        return parsed.astimezone(timezone.utc)
+
+    mail_proposals = []
+    event_mail_sources: dict[str, list[dict]] = {}
+    for item in meetings:
+        if item["status"] in {"completed", "failed", "cancelled"}:
+            continue
+        candidates = []
+        if item["calendar_uid"]:
+            candidates = [
+                event for event in calendar["events"]
+                if event.get("calendar_uid") == item["calendar_uid"]
+            ]
+        exact_matches = [
+            event for event in candidates
+            if instant(event.get("starts_at")) == instant(item["starts_at"])
+            and instant(event.get("ends_at")) == instant(item["ends_at"])
+        ] if candidates and instant(item["starts_at"]) and instant(item["ends_at"]) else []
+        if len(exact_matches) == 1:
+            match_status = "matched_calendar"
+            matched = exact_matches[0]
+        elif len(exact_matches) > 1:
+            match_status = "ambiguous_calendar_match"
+            matched = None
+        elif candidates:
+            match_status = "calendar_time_mismatch"
+            matched = None
+        else:
+            match_status = "email_only_proposal"
+            matched = None
+        proposal = {
+            "event_key": item["event_key"],
+            "calendar_uid": item["calendar_uid"],
+            "title": item["title"],
+            "meeting_id": item["meeting_id"],
+            "meeting_url": item["meeting_url"],
+            "starts_at": item["starts_at"],
+            "ends_at": item["ends_at"],
+            "sender": item["sender"],
+            "organizer": item["organizer"],
+            "attendees": item["attendees"],
+            "mailbox": item["mailbox"],
+            "source_uid": item["source_uid"],
+            "status": item["status"],
+            "calendar_match_status": match_status,
+            "calendar_event_id": matched["event_id"] if matched else None,
+        }
+        mail_proposals.append(proposal)
+        if matched:
+            event_mail_sources.setdefault(matched["event_id"], []).append({
+                "mailbox": item["mailbox"],
+                "folder": item["source_folder"],
+                "uid": item["source_uid"],
+                "sender": item["sender"],
+                "subject": item["title"],
+            })
+    for event in upcoming:
+        event["mail_sources"] = event_mail_sources.get(event["event_id"], [])
+    inbox = [item for item in mail["messages"] if item["role"] == "inbox"]
+    sent = [item for item in mail["messages"] if item["role"] == "sent"]
+    return {
+        "generated_at": now.isoformat(),
+        "mailbox": mailbox,
+        "google_account": "mailtoprabhat72@gmail.com",
+        "mail": mail,
+        "calendar": calendar,
+        "meetings": meetings,
+        "upcoming": upcoming,
+        "mail_proposals": mail_proposals,
+        "attendance_intents": intents.list(),
+        "counts": {
+            "inbox": mail.get("total_counts", {}).get("inbox", len(inbox)),
+            "sent": mail.get("total_counts", {}).get("sent", len(sent)),
+            "messages_indexed": mail.get("total_counts", {}).get("messages", len(mail["messages"])),
+            "meeting_candidates": mail.get("total_counts", {}).get(
+                "meeting_candidates", sum(1 for item in mail["messages"] if item["meeting_candidate"])
+            ),
+            "calendar_events": calendar.get("event_count", len(calendar["events"])),
+            "upcoming_meetings": len(upcoming),
+            "mail_proposals": len(mail_proposals),
+        },
+        "attendance_policy": {
+            "modes": ["WITH_FOUNDER", "ON_BEHALF"],
+            "current_runtime": "CAPTURE_ONLY",
+            "participant_facing_speech": False,
+            "join_requires_explicit_event_delegation": True,
+            "authenticated_google_identity": "mailtoprabhat72@gmail.com",
+        },
+    }
+
+
+_PAGE = r"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Quantum-AI Operations</title>
+<style>
+:root{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#16202b;background:#f4f6f8}
+*{box-sizing:border-box}body{margin:0}.shell{display:grid;grid-template-columns:230px 1fr;min-height:100vh}
+aside{background:#101b2a;color:#e8eef6;padding:24px 16px}aside h1{font-size:19px;margin:0 0 6px}aside p{font-size:12px;color:#aebed0;margin:0 0 28px}
+nav button{display:block;width:100%;text-align:left;color:#ccd7e4;background:transparent;border:0;padding:12px 14px;border-radius:8px;margin:3px 0;cursor:pointer;font-size:14px}
+nav button.active,nav button:hover{background:#26384d;color:white}
+main{padding:28px;min-width:0}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:22px}
+h2{font-size:24px;margin:0 0 5px}.sub{color:#667587;font-size:13px}
+.pill{font-size:12px;background:#e7edf3;padding:6px 10px;border-radius:20px;color:#34475a}
+.cards{display:grid;grid-template-columns:repeat(4,minmax(130px,1fr));gap:12px;margin:16px 0 22px}
+.card,.panel{background:white;border:1px solid #e1e7ed;border-radius:12px;padding:17px;box-shadow:0 1px 2px #13253a08}
+.metric{font-size:25px;font-weight:700;margin-top:8px}.muted{color:#718094;font-size:12px}
+.grid{display:grid;grid-template-columns:1.2fr 1fr;gap:14px}.panel h3{font-size:15px;margin:0 0 14px}
+.section{display:none}.section.active{display:block}
+input{padding:8px 10px;border:1px solid #ccd5df;border-radius:7px;min-width:180px;max-width:320px}
+button{cursor:pointer;padding:7px 10px;border:1px solid #cbd5df;background:#f7f9fb;border-radius:7px;color:#27394a}
+button:disabled{opacity:.45;cursor:not-allowed}
+table{width:100%;border-collapse:collapse;font-size:13px}th{text-align:left;color:#64748b;font-weight:600;background:#f7f9fb}
+th,td{padding:10px 9px;border-bottom:1px solid #edf1f4;vertical-align:top}td{overflow-wrap:anywhere}
+.tag{display:inline-block;background:#edf2f6;color:#35485a;border-radius:6px;padding:3px 7px;font-size:11px}
+.notice{padding:14px 15px;border-radius:9px;background:#fff8e8;border:1px solid #f0dfb7;color:#755321;margin:12px 0;font-size:13px}
+.ok{background:#eaf7ef;border-color:#cbe8d4;color:#225a37}.empty{padding:22px;color:#738196;text-align:center}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid #edf1f4;padding:10px 0;font-size:13px}
+a{color:#175da8;text-decoration:none}a:hover{text-decoration:underline}
+@media(max-width:900px){.shell{grid-template-columns:1fr}aside{padding:16px}nav{display:flex;overflow:auto}nav button{white-space:nowrap;width:auto}main{padding:18px}.cards{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:1fr}}
+</style></head>
+<body><div class="shell">
+<aside><h1>Quantum-AI</h1><p>Paragonel Technologies · Local Operations</p><nav id="nav">
+<button class="active" data-tab="overview">Overview</button><button data-tab="inbox">Inbox</button>
+<button data-tab="sent">Sent</button><button data-tab="pipeline">Meeting Pipeline</button>
+<button data-tab="upcoming">Upcoming Schedule</button><button data-tab="attendance">Attendance Queue</button>
+<button data-tab="reports">Reports</button><button data-tab="health">System Health</button></nav></aside>
+<main><div class="top"><div><h2 id="heading">Overview</h2><div class="sub">Automatically indexed from Hostinger Inbox/Sent and Google Calendar</div></div>
+<span class="pill" id="updated">Loading status…</span></div>
+<div id="overview" class="section active"><div class="cards" id="metrics"></div><div class="grid">
+<div class="panel"><h3>Upcoming from Google Calendar</h3><div id="overview-upcoming"></div></div>
+<div class="panel"><h3>Monitoring summary</h3><div id="monitor-summary"></div></div></div></div>
+<div id="inbox" class="section panel"><h3>Inbox — received client correspondence</h3><div class="row"><input id="inbox-search" type="search" placeholder="Search sender, recipient or subject"><button id="inbox-search-button">Search</button><button id="inbox-prev">Previous</button><button id="inbox-next">Next</button><span id="inbox-page" class="muted"></span></div><div id="inbox-table"></div></div>
+<div id="sent" class="section panel"><h3>Sent — founder's outgoing correspondence</h3><div class="row"><input id="sent-search" type="search" placeholder="Search recipient, sender or subject"><button id="sent-search-button">Search</button><button id="sent-prev">Previous</button><button id="sent-next">Next</button><span id="sent-page" class="muted"></span></div><div id="sent-table"></div></div>
+<div id="message-detail" class="panel" hidden style="margin-top:16px"><div class="row"><h3>Message details</h3><button id="message-close">Close</button></div><div id="message-detail-content"></div></div>
+<div id="pipeline" class="section panel"><h3>Meeting candidates and invitation provenance</h3><div id="pipeline-table"></div></div>
+<div id="upcoming" class="section panel"><h3>Upcoming meetings</h3><div id="upcoming-table"></div></div>
+<div id="attendance" class="section">
+<div class="notice">Choose one exact upcoming Google Calendar event and an attendance mode. Delegation is recorded locally, but joining remains blocked until authenticated Vexa identity, normal Google access, disclosure and consent gates are verified. Current mode: CAPTURE_ONLY — no speaking, answers, negotiation or commitments.</div>
+<div class="panel"><h3>Delegate an upcoming Calendar event</h3><div id="attendance-events"></div></div>
+<div class="panel" style="margin-top:14px"><h3>Delegate an Inbox/Sent meeting invitation</h3><div class="muted">Selecting a mail candidate explicitly confirms that exact invitation for attendance. The verified Google account must still be an organizer/attendee or have a separately authorized meeting-space membership. No invitations are sent automatically.</div><div id="attendance-mail-events"></div></div>
+<div class="panel" style="margin-top:14px"><h3>Your attendance instructions</h3><div id="attendance-intents"></div></div></div>
+<div id="reports" class="section panel"><h3>Private meeting reports</h3><div class="notice">Reports are stored locally. Automatic email delivery or external sharing is disabled.</div><div class="empty">Report indexing will appear after a verified consented capture.</div></div>
+<div id="health" class="section"><div class="cards" id="health-cards"></div><div class="panel"><h3>System details</h3><div id="health-details"></div></div></div>
+</main></div>
+<script>
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const date=v=>{if(!v)return "Time unavailable";const d=new Date(v);return Number.isNaN(d.getTime())?esc(v):d.toLocaleString()};
+function table(rows,cols){if(!rows.length)return '<div class="empty">No indexed records yet.</div>';return '<table><thead><tr>'+cols.map(c=>'<th>'+esc(c[1])+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+cols.map(c=>'<td>'+((c[2]||((x)=>esc(x)))(row[c[0]],row))+'</td>').join('')+'</tr>').join('')+'</tbody></table>'}
+const mailPages={inbox:1,sent:1};
+async function loadMailPage(folder){
+ const query=$(folder+"-search").value.trim();
+ const params=new URLSearchParams({folder,page:String(mailPages[folder]),q:query});
+ const response=await fetch("/api/messages?"+params.toString(),{cache:"no-store"});
+ if(!response.ok)throw Error("Mailbox page unavailable");
+ const result=await response.json();
+ const cols=[["date","Date",date],["sender","From"],["recipients","To",v=>esc((v||[]).join(", "))],["subject","Subject"],["folder","Folder"],["attachments","Attachments",v=>esc((v||[]).map(a=>a.filename).join(", ")||"—")],["meeting_candidate","Meeting",v=>v?'<span class="tag">Candidate</span>':'—'],["uid","",(_,row)=>'<button data-view-mail="1" data-folder="'+esc(row.folder)+'" data-uid="'+esc(row.uid)+'">View</button>']];
+ $(folder+"-table").innerHTML=table(result.messages,cols);
+ const first=result.total?((result.page-1)*result.per_page+1):0;
+ const last=Math.min(result.page*result.per_page,result.total);
+ $(folder+"-page").textContent=first+"–"+last+" of "+result.total;
+ $(folder+"-prev").disabled=!result.has_previous;
+ $(folder+"-next").disabled=!result.has_next;
+}
+function render(d){
+const attendeeSummary=event=>(event.attendees||[]).slice(0,12).map(x=>Array.isArray(x)?esc(x[0])+" ("+esc(x[1]||"response unknown")+")":(typeof x==="string"?esc(x):esc(x.email||"unknown attendee"))).join(", ")||"No attendee metadata";
+$("updated").textContent="Updated "+date(d.generated_at);
+const metrics=[["Inbox messages",d.counts.inbox],["Sent messages",d.counts.sent],["Indexed messages",d.counts.messages_indexed],["Calendar events",d.counts.calendar_events]];
+$("metrics").innerHTML=metrics.map(x=>'<div class="card"><div class="muted">'+esc(x[0])+'</div><div class="metric">'+x[1]+'</div></div>').join('');
+const state=d.mail.state;
+$("monitor-summary").innerHTML=[
+["Mailbox",d.mailbox],["Last mailbox scan",state?date(state.last_scan_at):"Not scanned"],
+["Scan status",state?.status||"Not configured"],["Last scan error",state?.error_code||"None"],
+["Initial backlog",state?(state.backlog?"Remaining":"Clear"):"Not scanned"],
+["Meeting candidates",d.counts.meeting_candidates],["Google identity",d.google_account],
+].map(x=>'<div class="row"><span class="muted">'+esc(x[0])+'</span><b>'+esc(x[1])+'</b></div>').join('');
+$("overview-upcoming").innerHTML=d.upcoming.slice(0,8).map(x=>'<div class="row"><div><b>'+esc(x.summary||"Meeting")+'</b><div class="muted">'+date(x.starts_at)+' · '+esc(x.timezone||"Calendar timezone")+'</div></div><span class="tag">Calendar</span></div>').join('')||'<div class="empty">No upcoming Calendar events were synced.</div>';
+const msgCols=[["date","Date",date],["sender","From"],["recipients","To",v=>esc((v||[]).join(", "))],["subject","Subject"],["folder","Folder"],["attachments","Attachments",v=>esc((v||[]).map(a=>a.filename).join(", ")||"—")],["meeting_candidate","Meeting",v=>v?'<span class="tag">Candidate</span>':'—']];
+loadMailPage("inbox").catch(()=>{$("inbox-table").innerHTML='<div class="empty">Inbox page could not be loaded.</div>';});
+loadMailPage("sent").catch(()=>{$("sent-table").innerHTML='<div class="empty">Sent page could not be loaded.</div>';});
+const mailMeet=d.mail_proposals.map(x=>({
+ source:"Email · "+x.source_folder+" · UID "+x.source_uid,subject:x.title||x.meeting_id,
+ date:x.starts_at,meeting_url:x.meeting_url,attendees:attendeeSummary(x),status:x.status,
+ calendar_match:x.calendar_match_status==="matched_calendar"?"Calendar confirmed":(
+  x.calendar_match_status==="calendar_time_mismatch"?"UID matched; time differs":
+  x.calendar_match_status==="ambiguous_calendar_match"?"Ambiguous Calendar occurrence":"Email only"
+ )
+}));
+const candidateMail=d.mail.messages.filter(x=>x.meeting_candidate).map(x=>({
+ source:x.folder+" · UID "+x.uid,subject:x.subject,date:x.date,meeting_url:"",
+ status:"Email candidate",calendar_match:"Not yet reconciled"
+}));
+$("pipeline-table").innerHTML=table(mailMeet.concat(candidateMail),[
+ ["source","Source"],["subject","Meeting / message"],["date","Date",date],
+ ["meeting_url","Meet link",v=>v?'<a href="'+esc(v)+'" target="_blank" rel="noopener noreferrer">'+esc(v)+'</a>':"Unresolved"],
+ ["attendees","Invitees"],["calendar_match","Calendar match"],["status","Mail status"]
+]);
+$("upcoming-table").innerHTML=table(d.upcoming,[["starts_at","Start",date],["summary","Meeting"],["organizer","Organizer"],["meet_url","Meet link",v=>v?'<a href="'+esc(v)+'" target="_blank" rel="noopener noreferrer">'+esc(v)+'</a>':"Unavailable"],["mail_sources","Mail source",v=>esc((v||[]).map(x=>x.mailbox+" · UID "+x.uid).join(", ")||"No exact email match")],["status","Status"]]);
+
+$("attendance-events").innerHTML=d.upcoming.length?d.upcoming.map(event=>
+'<div class="row" style="align-items:flex-start"><div style="flex:1;min-width:0"><b>'+esc(event.summary||"Meeting")+'</b><div class="muted">'+date(event.starts_at)+' · '+esc(event.timezone||"Calendar timezone")+'</div><div class="muted">Organizer: '+esc(event.organizer||"Unknown")+'</div><div class="muted">Attendees: '+attendeeSummary(event)+'</div><div class="muted">'+(event.meet_url?'<a href="'+esc(event.meet_url)+'" target="_blank" rel="noopener noreferrer">'+esc(event.meet_url)+'</a>':'Meet link unavailable')+'</div></div><div style="display:flex;flex-direction:column;gap:6px"><button data-delegate-mode="WITH_FOUNDER" data-event-id="'+esc(event.event_id)+'">Join alongside me</button><button data-delegate-mode="ON_BEHALF" data-event-id="'+esc(event.event_id)+'">Attend on my behalf</button></div></div>'
+).join(''):'<div class="empty">No upcoming timed Google Calendar events are available to delegate.</div>';
+const mailDelegatable=d.mail_proposals.filter(x=>x.calendar_match_status==="email_only_proposal");
+$("attendance-mail-events").innerHTML=mailDelegatable.length?mailDelegatable.map(event=>{
+ const ready=!!(event.starts_at&&event.ends_at&&event.meeting_url);
+ return '<div class="row" style="align-items:flex-start"><div style="flex:1;min-width:0"><b>'+esc(event.title||event.meeting_id)+'</b><div class="muted">'+date(event.starts_at)+' · '+esc(event.source_folder)+' · UID '+esc(event.source_uid)+'</div><div class="muted">Organizer: '+esc(event.organizer||event.sender||"Unknown")+'</div><div class="muted">Attendees: '+attendeeSummary(event)+'</div><div class="muted">'+(event.meeting_url?'<a href="'+esc(event.meeting_url)+'" target="_blank" rel="noopener noreferrer">'+esc(event.meeting_url)+'</a>':'Meet link unavailable')+'</div><div class="muted">Calendar match: '+esc(event.calendar_match_status)+'</div></div>'+(ready?'<div style="display:flex;flex-direction:column;gap:6px"><button data-delegate-email-mode="WITH_FOUNDER" data-event-key="'+esc(event.event_key)+'">Join alongside me</button><button data-delegate-email-mode="ON_BEHALF" data-event-key="'+esc(event.event_key)+'">Attend on my behalf</button></div>':'<span class="tag">Needs time/link review</span>')+'</div>';
+}).join(''):'<div class="empty">No unlinked, complete Inbox/Sent invitations are available for explicit attendance delegation.</div>';
+$("attendance-intents").innerHTML=d.attendance_intents.length?d.attendance_intents.map(item=>
+'<div class="row" style="align-items:flex-start"><div><b>'+esc(item.title)+'</b><div class="muted">'+date(item.starts_at)+' · '+esc(item.mode)+'</div><div class="muted">Status: '+esc(item.status)+'</div><div class="muted">'+esc(item.blocker||"")+'</div></div>'+(item.status==="revoked"||item.status==="expired"?"":'<button data-revoke-event-id="'+esc(item.event_id)+'">Revoke</button>')+'</div>'
+).join(''):'<div class="empty">No attendance instructions have been recorded.</div>';
+
+const health=[
+["Hostinger mailbox",state?.status||"Not configured"],
+["Inbox/Sent folders",(d.mail.folders||[]).map(x=>x.folder).join(", ")||"Not discovered"],
+["Backfill",state?(state.backlog?"In progress":"No outstanding backlog"):"Not scanned"],
+["Oversized messages skipped",state?.skipped_oversize??0],
+["Messages skipped (size unavailable)",state?.skipped_size_unavailable??0],
+["Google Calendar",d.calendar.connected?"Local sync database found":"Not synced"],
+["Calendar last sync",d.calendar.last_sync||"Unknown"],
+["Google account",d.google_account],
+["Attendance", "Explicit event delegation required"],
+["Speech", "Disabled — CAPTURE_ONLY"],
+].map(x=>'<div class="row"><span class="muted">'+esc(x[0])+'</span><b>'+esc(x[1])+'</b></div>').join('');
+$("health-details").innerHTML=health;
+$("attendance").querySelector(".panel").insertAdjacentHTML("beforeend",
+d.mail_proposals.length ? '<div class="notice">There are '+d.mail_proposals.length+' email-derived candidate(s). Confirmed Calendar events are shown in Upcoming Schedule. These instructions are recorded locally only. The join worker remains blocked until authenticated Vexa, normal Google access, disclosure and consent gates are verified.</div>' : '<div class="empty">No email-derived event proposals are awaiting review.</div>');
+$("health-cards").innerHTML='<div class="card"><div class="muted">Indexed mailbox items</div><div class="metric">'+d.counts.messages_indexed+'</div></div><div class="card"><div class="muted">Meeting candidates</div><div class="metric">'+d.counts.meeting_candidates+'</div></div><div class="card"><div class="muted">Calendar events</div><div class="metric">'+d.counts.calendar_events+'</div></div><div class="card"><div class="muted">Upcoming meetings</div><div class="metric">'+d.counts.upcoming_meetings+'</div></div>';
+}
+document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll("nav button").forEach(x=>x.classList.remove("active"));document.querySelectorAll(".section").forEach(x=>x.classList.remove("active"));b.classList.add("active");$(b.dataset.tab).classList.add("active");$("heading").textContent=b.textContent;}));
+for(const folder of ["inbox","sent"]){
+ $(folder+"-search-button").addEventListener("click",()=>{mailPages[folder]=1;loadMailPage(folder).catch(()=>{});});
+ $(folder+"-search").addEventListener("keydown",event=>{if(event.key==="Enter"){mailPages[folder]=1;loadMailPage(folder).catch(()=>{});}});
+ $(folder+"-prev").addEventListener("click",()=>{mailPages[folder]=Math.max(1,mailPages[folder]-1);loadMailPage(folder).catch(()=>{});});
+ $(folder+"-next").addEventListener("click",()=>{mailPages[folder]++;loadMailPage(folder).catch(()=>{});});
+}
+
+async function refresh(){try{const response=await fetch("/api/snapshot",{cache:"no-store"});if(!response.ok)throw Error("snapshot unavailable");render(await response.json());}catch(_error){$("updated").textContent="Dashboard data unavailable";}}
+refresh();setInterval(refresh,60000);
+$("message-close").addEventListener("click",()=>{$("message-detail").hidden=true;});
+document.addEventListener("click",async event=>{
+ const view=event.target.closest("[data-view-mail]");
+ const delegate=event.target.closest("[data-delegate-mode]");
+ const delegateEmail=event.target.closest("[data-delegate-email-mode]");
+ const revoke=event.target.closest("[data-revoke-event-id]");
+ if(view){
+  view.disabled=true;
+  $("message-detail").hidden=false;
+  $("message-detail-content").innerHTML='<div class="muted">Loading selected message from the mailbox using read-only access…</div>';
+  $("message-detail").scrollIntoView({behavior:"smooth",block:"start"});
+  try{
+   const params=new URLSearchParams({folder:view.dataset.folder,uid:view.dataset.uid});
+   const response=await fetch("/api/message?"+params.toString(),{cache:"no-store"});
+   const message=await response.json();
+   if(!response.ok)throw Error(message.error||"Message is unavailable");
+   const attachments=(message.attachments||[]).map(item=>
+    '<div class="panel" style="margin:8px 0"><b>'+esc(item.filename||"Attachment")+'</b><div class="muted">'+esc(item.content_type)+' · '+esc(item.size_bytes)+' bytes · '+esc(item.extraction_status)+'</div>'+
+    (item.extracted_text?'<pre style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(item.extracted_text)+'</pre>':'<div class="muted">No safe text extraction available.</div>')+'</div>'
+   ).join('')||'<div class="muted">No attachments.</div>';
+   $("message-detail-content").innerHTML=
+    '<div class="row"><span>Folder</span><b>'+esc(message.folder)+'</b></div>'+
+    '<div class="row"><span>From</span><b>'+esc(message.sender)+'</b></div>'+
+    '<div class="row"><span>To / Cc</span><b>'+esc((message.recipients||[]).join(", "))+'</b></div>'+
+    '<div class="row"><span>Date</span><b>'+esc(message.date)+'</b></div>'+
+    '<h3>'+esc(message.subject)+'</h3><pre style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(message.body_text||"No text body.")+'</pre>'+
+    '<h3>Attachments</h3>'+attachments+
+    '<div class="muted">'+esc(message.retention)+'</div>';
+  }catch(error){$("message-detail-content").innerHTML='<div class="notice">'+esc(error.message)+'</div>';}
+  finally{view.disabled=false;}
+  return;
+ }
+ if(!delegate&&!delegateEmail&&!revoke)return;
+ const button=delegate||delegateEmail||revoke;
+ button.disabled=true;
+ const endpoint=delegate?"/api/attendance/delegate":(
+  delegateEmail?"/api/attendance/delegate-email":"/api/attendance/revoke"
+ );
+ const payload=delegate?{event_id:delegate.dataset.eventId,mode:delegate.dataset.delegateMode}:(
+  delegateEmail?{event_key:delegateEmail.dataset.eventKey,mode:delegateEmail.dataset.delegateEmailMode}:{
+   event_id:revoke.dataset.revokeEventId
+  }
+ );
+ try{
+  const response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+  const result=await response.json();
+  if(!response.ok)throw Error(result.error||"Action rejected");
+  await refresh();
+ }catch(error){alert("Attendance instruction was not changed: "+error.message);button.disabled=false;}
+});
+</script></body></html>"""
+
+
+class LocalDashboardServer:
+    def __init__(self, *, mail_monitor=None, meeting_registry=None, attendance_store=None,
+                 calendar_db_path=None, mailbox="contact@prabhat.online", port=8765):
+        if isinstance(port, bool) or not 1024 <= port <= 65535:
+            raise ValueError("Dashboard port must be between 1024 and 65535.")
+        self.mail_monitor = mail_monitor or HostingerMailboxMonitor()
+        self.meeting_registry = meeting_registry or MeetingRegistry()
+        self.calendar_db_path = Path(calendar_db_path or _default_calendar_db())
+        self.attendance_store = attendance_store or AttendanceIntentStore(calendar_db_path=self.calendar_db_path)
+        self.mailbox = mailbox
+        self.port = port
+
+    def serve_forever(self):
+        outer = self
+        class Handler(BaseHTTPRequestHandler):
+            def _headers(self, content_type):
+                self.send_response(200)
+                self.send_header("Content-Type", content_type)
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.send_header("X-Frame-Options", "DENY")
+                self.send_header("Referrer-Policy", "no-referrer")
+                self.send_header("Content-Security-Policy",
+                                 "default-src 'self'; style-src 'self' 'unsafe-inline'; "
+                                 "script-src 'unsafe-inline'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'")
+                self.end_headers()
+
+            def do_GET(self):
+                host = self.headers.get("Host", "")
+                if host not in {f"127.0.0.1:{outer.port}", f"localhost:{outer.port}"}:
+                    self.send_error(403)
+                    return
+                if urlsplit(self.path).path == "/":
+                    self._headers("text/html; charset=utf-8")
+                    self.wfile.write(_PAGE.encode("utf-8"))
+                    return
+                if urlsplit(self.path).path == "/api/message":
+                    from urllib.parse import parse_qs
+                    from .mail_intelligence import MailIntelligenceError
+                    params = parse_qs(urlsplit(self.path).query, keep_blank_values=False)
+                    try:
+                        folder = params.get("folder", [""])[0]
+                        uid = params.get("uid", [""])[0]
+                        if not folder or not uid:
+                            raise ValueError("folder and uid are required.")
+                        # fetch_message obtains UIDVALIDITY from the persisted mailbox
+                        # index and compares it to the live folder before BODY.PEEK.
+                        result = outer.mail_monitor.fetch_message(
+                            mailbox=outer.mailbox, folder=folder, uid=uid,
+                        )
+                    except (ValueError, TypeError) as exc:
+                        self.send_error(400, str(exc))
+                        return
+                    except MailIntelligenceError as exc:
+                        response = json.dumps({"error": str(exc)}).encode("utf-8")
+                        self.send_response(422)
+                        self.send_header("Content-Type", "application/json; charset=utf-8")
+                        self.send_header("Cache-Control", "no-store")
+                        self.send_header("X-Content-Type-Options", "nosniff")
+                        self.end_headers()
+                        self.wfile.write(response)
+                        return
+                    except Exception:
+                        response = json.dumps({"error": "The selected message could not be fetched safely."}).encode("utf-8")
+                        self.send_response(422)
+                        self.send_header("Content-Type", "application/json; charset=utf-8")
+                        self.send_header("Cache-Control", "no-store")
+                        self.send_header("X-Content-Type-Options", "nosniff")
+                        self.end_headers()
+                        self.wfile.write(response)
+                        return
+                    response = json.dumps(result, ensure_ascii=False).encode("utf-8")
+                    self._headers("application/json; charset=utf-8")
+                    self.wfile.write(response)
+                    return
+                if urlsplit(self.path).path == "/api/messages":
+                    from urllib.parse import parse_qs
+                    params = parse_qs(urlsplit(self.path).query, keep_blank_values=False)
+                    try:
+                        folder_role = params.get("folder", ["inbox"])[0]
+                        page = int(params.get("page", ["1"])[0])
+                        query = params.get("q", [""])[0]
+                        result = outer.mail_monitor.list_messages(
+                            mailbox=outer.mailbox, folder_role=folder_role,
+                            query=query, page=page, per_page=50,
+                        )
+                    except (ValueError, TypeError) as exc:
+                        self.send_error(400, str(exc))
+                        return
+                    response = json.dumps(result, ensure_ascii=False).encode("utf-8")
+                    self._headers("application/json; charset=utf-8")
+                    self.wfile.write(response)
+                    return
+                if urlsplit(self.path).path == "/api/snapshot":
+                    snapshot = build_dashboard_snapshot(
+                        mailbox=outer.mailbox, mail_monitor=outer.mail_monitor,
+                        meeting_registry=outer.meeting_registry,
+                        attendance_store=outer.attendance_store,
+                        calendar_db_path=outer.calendar_db_path,
+                    )
+                    raw = json.dumps(snapshot, ensure_ascii=False).encode("utf-8")
+                    self._headers("application/json; charset=utf-8")
+                    self.wfile.write(raw)
+                    return
+                self.send_error(404)
+
+            def do_POST(self):
+                host = self.headers.get("Host", "")
+                allowed_hosts = {f"127.0.0.1:{outer.port}", f"localhost:{outer.port}"}
+                allowed_origins = {f"http://127.0.0.1:{outer.port}", f"http://localhost:{outer.port}"}
+                if host not in allowed_hosts or self.headers.get("Origin") not in allowed_origins:
+                    self.send_error(403)
+                    return
+                if self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower() != "application/json":
+                    self.send_error(415)
+                    return
+                raw_length = self.headers.get("Content-Length", "")
+                if not raw_length.isdigit() or int(raw_length) > 4096:
+                    self.send_error(413)
+                    return
+                try:
+                    payload = json.loads(self.rfile.read(int(raw_length)).decode("utf-8"))
+                    if not isinstance(payload, dict):
+                        raise ValueError()
+                    path = urlsplit(self.path).path
+                    if path == "/api/attendance/delegate" and set(payload) == {"event_id", "mode"}:
+                        result = outer.attendance_store.delegate(payload["event_id"], payload["mode"])
+                    elif path == "/api/attendance/delegate-email" and set(payload) == {"event_key", "mode"}:
+                        result = outer.attendance_store.delegate_mail(
+                            payload["event_key"], payload["mode"], mailbox=outer.mailbox,
+                        )
+                    elif path == "/api/attendance/revoke" and set(payload) == {"event_id"}:
+                        result = outer.attendance_store.revoke(payload["event_id"])
+                    else:
+                        self.send_error(404)
+                        return
+                    response = json.dumps({"ok": True, "result": result}, ensure_ascii=False).encode("utf-8")
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/json; charset=utf-8")
+                    self.send_header("Cache-Control", "no-store")
+                    self.send_header("X-Content-Type-Options", "nosniff")
+                    self.end_headers()
+                    self.wfile.write(response)
+                except AttendanceIntentError as exc:
+                    response = json.dumps({"ok": False, "error": str(exc)}).encode("utf-8")
+                    self.send_response(422)
+                    self.send_header("Content-Type", "application/json; charset=utf-8")
+                    self.send_header("Cache-Control", "no-store")
+                    self.end_headers()
+                    self.wfile.write(response)
+                except (ValueError, UnicodeDecodeError, TypeError):
+                    self.send_error(400)
+
+            def log_message(self, *_args):
+                return
+
+        server = ThreadingHTTPServer(("127.0.0.1", self.port), Handler)
+        print(f"Quantum-AI local dashboard: http://127.0.0.1:{self.port}")
+        print("Loopback only; attendance controls only record/revoke intents and never start a bot. Stop with Ctrl-C.")
+        try:
+            server.serve_forever(poll_interval=0.5)
+        finally:
+            server.server_close()

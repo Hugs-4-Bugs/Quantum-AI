@@ -18,7 +18,8 @@ def main() -> int:
     google = sub.add_parser("google", help="Connect and inspect Google Meet using founder authorization")
     google_sub = google.add_subparsers(dest="google_command", required=True)
     google_sub.add_parser("auth-login", help="Authorize read-only Google Meet access")
-    google_sub.add_parser("auth-logout", help="Remove local Google Meet credentials")
+    google_sub.add_parser("auth-logout", help="Remove local Google credentials")
+    google_sub.add_parser("calendar-sync", help="Read-only sync of the connected Google Calendar")
     resolve = google_sub.add_parser("resolve", help="Resolve a meeting URL to its active conference record")
     resolve.add_argument("--meeting-url", required=True)
     meeting = sub.add_parser("meeting", help="Run an explicitly delegated capture-only meeting")
@@ -56,6 +57,8 @@ def main() -> int:
     mail = sub.add_parser("mail", help="Read-only Hostinger mailbox intelligence")
     mail_sub = mail.add_subparsers(dest="mail_command", required=True)
     mail_sub.add_parser("status", help="Check local mailbox configuration without connecting")
+    mail_sub.add_parser("auth-save", help="Store Hostinger IMAP password in the macOS Keychain")
+    mail_sub.add_parser("auth-remove", help="Remove saved Hostinger IMAP password from the macOS Keychain")
     mail_test = mail_sub.add_parser("test", help="Test read-only IMAPS access without printing message bodies")
     mail_test.add_argument("--since", default=None, help="IMAP date DD-Mon-YYYY; defaults to today")
     mail_test.add_argument("--limit", type=int, default=1)
@@ -65,6 +68,11 @@ def main() -> int:
     mail_brief.add_argument("--meeting-title", required=True)
     mail_brief.add_argument("--query", default="", help="Client/person/company terms to filter mail context")
     mail_brief.add_argument("--include-excerpts", action="store_true", help="Print selected local excerpts; review for sensitive data")
+    monitor = sub.add_parser("monitor", help="Run one hourly read-only Calendar and mailbox synchronization")
+    monitor_sub = monitor.add_subparsers(dest="monitor_command", required=True)
+    monitor_sub.add_parser("once", help="Scan Hostinger Inbox/Sent and sync Google Calendar once")
+    dashboard = sub.add_parser("dashboard", help="Open the local-only Quantum-AI operations dashboard")
+    dashboard.add_argument("--port", type=int, default=8765)
     meetings = sub.add_parser("meetings", help="Discover, approve and schedule client meetings from read-only email")
     meetings_sub = meetings.add_subparsers(dest="meetings_command", required=True)
     meetings_sync = meetings_sub.add_parser("sync", help="Read recent mail and upsert calendar invitations")
@@ -133,6 +141,23 @@ def main() -> int:
         except Exception as exc:
             print(f"Google local disconnect failed: {type(exc).__name__}", file=sys.stderr); return 2
         print("Local Google Meet credentials removed. Remote Google OAuth grant was not revoked.")
+        return 0
+    if args.command == "google" and args.google_command == "calendar-sync":
+        from .google_oauth import GoogleTokenProvider
+        from .google_calendar import GoogleCalendarSync, GoogleCalendarError
+        import os
+        client_id = os.environ.get("QUANTUM_GOOGLE_CLIENT_ID", "").strip()
+        client_secret = os.environ.get("QUANTUM_GOOGLE_CLIENT_SECRET", "")
+        if not client_id or not client_secret:
+            print("Set QUANTUM_GOOGLE_CLIENT_ID and QUANTUM_GOOGLE_CLIENT_SECRET first.", file=sys.stderr); return 2
+        try:
+            provider = GoogleTokenProvider(client_id, client_secret)
+            provider.verify_identity()
+            result = GoogleCalendarSync(provider.access_token).sync()
+        except Exception as exc:
+            print(f"Google Calendar sync failed: {type(exc).__name__}", file=sys.stderr); return 2
+        print(f"Google Calendar sync complete: {result.events_seen} event(s); {result.active_events} active; {result.cancelled_events} cancelled; {'full' if result.full_sync else 'incremental'} sync.")
+        print("Read-only metadata is stored locally. No meeting was delegated or joined.")
         return 0
     if args.command == "google" and args.google_command == "resolve":
         from .google_oauth import GoogleTokenProvider
@@ -208,15 +233,41 @@ def main() -> int:
         except MacOSAudioError as exc:
             print(f"Local speech failed: {exc}", file=sys.stderr); return 2
         return 0
+    if args.command == "mail" and args.mail_command == "auth-save":
+        import os
+        from .mail_intelligence import save_mailbox_password
+        mailbox = os.environ.get("QUANTUM_MAIL_ADDRESS", "contact@prabhat.online").strip()
+        password = getpass.getpass("Hostinger IMAP password (stored only in macOS Keychain): ")
+        try:
+            save_mailbox_password(mailbox, password)
+        except Exception as exc:
+            print(f"Could not store mailbox credential ({type(exc).__name__}).", file=sys.stderr); return 2
+        print(f"Hostinger credential stored securely for {mailbox}.")
+        return 0
+    if args.command == "mail" and args.mail_command == "auth-remove":
+        import os
+        from .mail_intelligence import remove_mailbox_password
+        mailbox = os.environ.get("QUANTUM_MAIL_ADDRESS", "contact@prabhat.online").strip()
+        try:
+            removed = remove_mailbox_password(mailbox)
+        except Exception as exc:
+            print(f"Could not remove mailbox credential ({type(exc).__name__}).", file=sys.stderr); return 2
+        print("Saved Hostinger credential removed." if removed else "No saved Hostinger credential was present.")
+        return 0
     if args.command == "mail" and args.mail_command == "status":
         import os
+        from .mail_intelligence import mailbox_from_environment, MailIntelligenceError
         mailbox = os.environ.get("QUANTUM_MAIL_ADDRESS", "contact@prabhat.online").strip()
         username = os.environ.get("QUANTUM_MAIL_IMAP_USERNAME", mailbox).strip()
-        configured = bool(os.environ.get("QUANTUM_MAIL_IMAP_PASSWORD"))
+        try:
+            mailbox_from_environment()
+            configured = True
+        except MailIntelligenceError:
+            configured = False
         print("Mailbox: {}".format(mailbox))
         print("IMAP endpoint: imap.hostinger.com:993 (TLS)")
         print("Username: {}".format(username))
-        print("Password configured in current shell: {}".format("yes" if configured else "no"))
+        print("Credential available from Keychain/process environment: {}".format("yes" if configured else "no"))
         print("Access mode: read-only EXAMINE + BODY.PEEK")
         return 0 if configured else 2
     if args.command == "mail" and args.mail_command in ("test", "brief"):
@@ -264,6 +315,46 @@ def main() -> int:
             print("Message bodies are not persisted, sent, or passed to a model by this command.")
         except (MailIntelligenceError, ValueError) as exc:
             print(f"Mail operation failed: {exc}", file=sys.stderr); return 2
+        return 0
+    if args.command == "monitor" and args.monitor_command == "once":
+        from .mailbox_monitor import HostingerMailboxMonitor
+        monitor = HostingerMailboxMonitor()
+        mail_ok = calendar_ok = True
+        try:
+            mail_result = monitor.scan_once()
+            print("Hostinger scan: {} folder(s), {} new message(s), {} meeting candidate(s), backlog={}.".format(
+                mail_result.folders_scanned, mail_result.messages_scanned,
+                mail_result.meeting_candidates, "yes" if mail_result.backlog else "no"))
+        except Exception as exc:
+            mail_ok = False
+            print(f"Hostinger mailbox scan failed ({type(exc).__name__}).", file=sys.stderr)
+        # Mailbox and Calendar are independent sources. A mailbox outage must not
+        # prevent the canonical Google Calendar from refreshing.
+        try:
+            from .google_oauth import GoogleTokenProvider
+            from .google_calendar import GoogleCalendarSync
+            provider = GoogleTokenProvider.from_vault()
+            identity = provider.verify_identity()
+            calendar_result = GoogleCalendarSync(provider.access_token).sync()
+            print("Google account verified: {}".format(identity["email"]))
+            print("Calendar sync: {} event(s); {} active; {} cancelled; {}.".format(
+                calendar_result.events_seen, calendar_result.active_events,
+                calendar_result.cancelled_events,
+                "full sync" if calendar_result.full_sync else "incremental sync"))
+        except Exception as exc:
+            calendar_ok = False
+            print(f"Google Calendar sync failed ({type(exc).__name__}).", file=sys.stderr)
+        print("Discovery only. No invitations were sent and no meeting was joined.")
+        return 0 if mail_ok and calendar_ok else 2
+    if args.command == "dashboard":
+        from .dashboard import LocalDashboardServer
+        try:
+            LocalDashboardServer(port=args.port).serve_forever()
+        except KeyboardInterrupt:
+            print("\\nQuantum-AI dashboard stopped.")
+            return 0
+        except Exception as exc:
+            print(f"Dashboard failed ({type(exc).__name__}).", file=sys.stderr); return 2
         return 0
     if args.command == "meetings":
         from .meeting_invitations import MeetingRegistry, MeetingInvitationError

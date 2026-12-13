@@ -1,8 +1,8 @@
 # Project Status & Capability Ledger
 
-Last updated: 2026-12-13 (Vexa v0.12.28 guest-entry overlay CI)
+Last updated: 2026-12-13 (PR #57 Foundation validation #411; 279 tests)
 
-Overall status: deterministic foundation and consented capture/report path implemented; NOT client-ready.
+Overall status: read-only Calendar + Hostinger Inbox/Sent monitoring, on-demand mailbox viewer, local dashboard and per-event Calendar/mail attendance-intent queue are implemented on a draft PR; authenticated Vexa join remains BLOCKED; NOT client-ready.
 
 ## Capability ledger
 
@@ -13,10 +13,10 @@ Overall status: deterministic foundation and consented capture/report path imple
 | SIWC OAuth callback, issuer, ID-token and vault storage | IMPLEMENTED / LOCAL ACCOUNT VERIFIED | Local login completed; plan-use scope granted |
 | Go inference entitlement and actual Responses request | BLOCKED / UNVERIFIED | OAuth scope is not entitlement; exact client-triggered workflow requires written OpenAI authorization and eligibility confirmation |
 | Meeting lifecycle, disclosure, consent, withdrawal, handover, commitment gate | IMPLEMENTED / UNIT-TESTED | Deterministic state machine; no live meeting control |
-| Lobby admission policy | IMPLEMENTED / UNIT-TESTED | admission.py; live waiting-room UI and host permissions unavailable through documented Meet REST API |
+| Lobby admission policy | IMPLEMENTED / UNIT-TESTED | Requires explicit approval from a host with verified platform identity; invitee list/display name/attendee vouch alone cannot admit. Live host identity signal and supported Admit UI are unverified. |
 | Google Meet join/leave | IMPLEMENTED / SERVICE UNVERIFIED | Vexa adapter exists; local service and live Meet session not verified |
 | Vexa Google Meet guest-entry overlay | IMPLEMENTED / CI-PASSED; LOCAL BUILD & LIVE JOIN UNVERIFIED | Version-pinned v0.12.28 overlay adds an explicit Continue as guest transition and preserves direct-name layout; join suite and TypeScript build pass in CI. Local image build, activation and live capture remain outstanding |
-| Google OAuth and conference discovery | IMPLEMENTED / MOCK-TESTED | OAuth/PKCE and read-only discovery; live Google API access unverified |
+| Google OAuth identity and incremental Calendar sync | IMPLEMENTED / CI-TESTED; LIVE API UNVERIFIED | Exact verified Google identity `mailtoprabhat72@gmail.com`; read-only Calendar sync stores iCalUID, recurrence, attendee response, timezone, Meet URL and sync cursor; live token reauthorization and API access remain manual |
 | Google Meet participant API and founder identity monitor | IMPLEMENTED / MOCK-TESTED | Exact signed-in Google user resource matching; live account and identity semantics unverified |
 | Transcript evidence pipeline | IMPLEMENTED / CI-TESTED | Consent-gated, bounded, in-memory, deduplicated final segments; withdrawal purges buffer |
 | Vexa transcript bridge | IMPLEMENTED / CI-TESTED | Validates meeting identity and completed segments; prefers timezone-aware Vexa absolute timestamps, accepts current `start`/`end` and legacy `start_time`/`end_time`; live Vexa response still unverified |
@@ -28,7 +28,8 @@ Overall status: deterministic foundation and consented capture/report path imple
 | Natural conversational reasoning and participant-facing speech | BLOCKED / FAIL-CLOSED | SIWC terms prohibit another user's activity from triggering requests to the founder's account; participant-triggered inference cannot be enabled under this plan-use route. Keep speech disabled |
 | Evidence-backed founder report draft | IMPLEMENTED / UNIT-TESTED | Transcript preserved with evidence refs; no unsupported semantic extraction |
 | DOCX/PDF report export | IMPLEMENTED / UNIT-TESTED | Founder-only, private atomic export; automatic sending disabled |
-| Hostinger Mail intelligence | IMPLEMENTED / CI-TESTED; LIVE CONFIG REQUIRED | Read-only IMAPS EXAMINE + BODY.PEEK adapter; message/attachment bounds, MIME part cap, script/style filtering and founder-reviewed extractive brief; live mailbox login and account separation remain manual |
+| Hostinger Inbox/Sent monitor and mail intelligence | IMPLEMENTED / CI-TESTED; LIVE CONFIG REQUIRED | Read-only IMAPS Inbox + server-identified Sent, bounded first backfill and hourly UID/UIDVALIDITY cursor, retry-safe fetch, metadata-only index, paginated search, on-demand read-only message/PDF/DOCX/ICS extraction; live mailbox credentials, folder discovery and full backfill remain unverified |
+| Local hourly monitor and operations dashboard | IMPLEMENTED / CI-TESTED (RUN  #392); MAC INSTALL PENDING | Loopback dashboard, Inbox/Sent pagination/search, on-demand BODY.PEEK message/attachment viewer bound to indexed UIDVALIDITY, Calendar agenda, exact email/Calendar reconciliation, explicit Calendar/mail attendance-intent queue, failure/backlog health; LaunchAgent installer exists but has not been installed on the Mac |
 | Append-only audit persistence | IMPLEMENTED / CI-TESTED | Local hash-chained JSONL ledger; handles partial writes, lock-protected verification and strict record validation. It is not tamper-proof against an attacker rewriting the entire local ledger; not remote immutable storage |
 | Client deployment | BLOCKED | Live service, platform, audio, policy and end-to-end acceptance gates remain |
 
@@ -151,3 +152,159 @@ This is CI evidence only. The founder must still run `quantum-ai vexa doctor` on
   delivery, safe stop and private report export.
 - CAPTURE_ONLY remains mandatory. No inference, participant-facing speech,
   autonomous decisions or external actions are enabled by this patch.
+
+
+## 2026-12-13 architecture decision — implementation not yet verified
+
+ADR-0023 is accepted for implementation. The selected Google identity is
+`mailtoprabhat72@gmail.com`; Google Calendar is the canonical schedule.
+Hostinger `contact@prabhat.online` is the primary client-context mailbox;
+Google Gmail is optional read-only enrichment. Monitoring is permitted, but
+attendance remains explicitly delegated per event occurrence. The Vexa
+authenticated browser identity must match the verified OAuth identity. The
+first runtime remains Mac-only and zero incremental spend; phone/cloud are
+deferred. Unknown lobby entrants require a human host decision. Outbound
+email and Calendar mutations remain disabled pending a separate explicit
+authorization decision.
+
+**Status:** ADR-0023 and operating documentation are recorded. Read-only Google Calendar sync and exact Google OAuth identity-binding code have been added on PR #57; Foundation validation CI run #286 passed, including the new deterministic tests. Gmail sync, authenticated Vexa browser provisioning, continuous local service, local control surface and per-event delegation UI remain NOT IMPLEMENTED. Live Google API/account identity and live Meet behavior remain UNVERIFIED.
+
+
+## 2026-12-13 — hourly Inbox/Sent monitor and local dashboard foundation
+
+- Hostinger folder discovery and incremental Inbox/Sent reader: IMPLEMENTED / CI-VERIFIED (Foundation run #361 passed). Actual source folder and message UID are retained through meeting extraction and the local event registry.
+- UID/UIDVALIDITY cursor handling and bounded backfill: IMPLEMENTED / UNIT-TESTED; live Hostinger folder metadata and a large mailbox backfill remain unverified.
+- Metadata-only local mailbox index and meeting candidate extraction: IMPLEMENTED / UNIT-TESTED; live client-mail extraction quality remains unverified.
+- Loopback-only dashboard: IMPLEMENTED / CI-PENDING; local browser/live data acceptance remains unverified.
+- Keychain storage for Hostinger password and Google OAuth client configuration: IMPLEMENTED / CI-TESTED; founder-side Keychain configuration has not been run.
+- Hourly macOS LaunchAgent installer: IMPLEMENTED / CI-PENDING; it has not been installed on the founder's Mac.
+- Google Calendar incremental sync, verified Google identity and iCalUID persistence/migration: IMPLEMENTED / CI-TESTED in Foundation run #361; live OAuth/API sync remains unverified.
+- Per-event attendance mode controls, authenticated Vexa browser profile, automatic join execution, lobby controls and end-to-end Mac acceptance: NOT IMPLEMENTED / NOT VERIFIED.
+- Participant-facing speech: BLOCKED / DISABLED; current mode is CAPTURE_ONLY.
+- Outbound email, replies, forwarding and calendar invitations: DISABLED by decision; founder sends manually.
+
+The dashboard distinguishes Calendar-confirmed meetings from email-derived proposals. Inbox/Sent content never authorizes attendance. The founder must explicitly select an exact event occurrence and attendance mode before any future automatic join may proceed.
+
+
+## Authenticated Vexa join gate — ADR-0025
+
+Exact Vexa v0.12.28 source review confirms that authenticated mode restores a saved
+browser profile from S3 userdata and writes profile changes back on teardown.
+The current Vexa Lite self-hosted storage sidecar issue remains unresolved from
+founder-provided terminal evidence. The Vexa browser module also contains stealth
+plugin and fingerprint-spoofing behavior. These must be removed and retested
+before use as a transparent company representative. Google OAuth identity is
+verified, but it is not yet cryptographically tied to the Vexa browser profile.
+Authenticated joining therefore remains **BLOCKED / NOT ENABLED**. No guest
+fallback will be used.
+
+
+## Earlier branch verification (superseded) — 2026-12-13
+
+- PR #57 Foundation validation run #335: **PASSED** — project installation, deterministic core suite (**258 tests**, all passed), mandatory context-file validation.
+- The previous run #334 failure was isolated to a search-test fixture using the wrong word form (`proposed` vs subject `proposal`); corrected fixture is covered by the passing run #335.
+- The separate Vexa Google Meet guest-entry workflow run #72 is not evidence of authenticated Vexa joining and must not be treated as such.
+- This remains a draft, unmerged, undeployed PR. Hostinger mailbox access, Google OAuth reauthorization, live Calendar sync, browser profile provisioning/identity correlation, and an end-to-end Meet remain unverified.
+
+
+## 2026-12-13 — PR #57 mailbox, Calendar, dashboard and reconciliation continuation
+
+- Branch: `feat/google-calendar-mail-monitoring-authenticated-join`; PR #57 remains OPEN / DRAFT / UNMERGED.
+- Hostinger Inbox + actual Sent folder reader: IMPLEMENTED / CI-TESTED. Uses read-only IMAP, bounded first backfill and per-folder UIDVALIDITY cursors. A failed scan is visible as failed without persisting server error details.
+- Mail index + viewer: IMPLEMENTED / CI-TESTED. Sender, recipients, subject, date, attachment metadata and source UID/folder persist; body and extracted attachment text are fetched on demand in memory, not stored in the index.
+- Google Calendar: IMPLEMENTED / CI-TESTED. Stores Calendar iCalUID; old SQLite databases receive a non-destructive column migration.
+- E-mail to Calendar reconciliation: IMPLEMENTED / CI-TESTED. Match only on iCalUID and exact start/end occurrence instants; otherwise mark mail-only, ambiguous or time mismatch. Do not merge by subject/client name.
+- Dashboard: IMPLEMENTED / CI-TESTED in Foundation run #404. Loopback-only, Overview, searchable/paginated Inbox and Sent, on-demand read-only message/attachment viewer, Meeting Pipeline, future Calendar schedule, Calendar/mail attendance queue, reports placeholder and system health.
+- Attendance Queue: IMPLEMENTED / CI-TESTED AS LOCAL INTENT STORAGE ONLY. Supports WITH_FOUNDER / ON_BEHALF for Calendar events and complete mail-only invitations; extracts ICS attendee emails; blocks missing Google identity access; rejects missing Meet link/time, overlapping events, and flags changed/cancelled/rescheduled events. It does NOT launch Vexa.
+- macOS LaunchAgent installer: IMPLEMENTED / CI-TESTED AT SOURCE LEVEL; NOT INSTALLED / NOT LIVE-VERIFIED on the founder's Mac.
+- Earlier Foundation validation: run #394 **PASSED** — installation, 275 deterministic tests, JSON-contract checks and mandatory context-file validation. Later access-proof hardening and final documentation were revalidated in runs #407 and #408.
+- Authenticated Vexa session and automatic join: BLOCKED / NOT ENABLED. Existing local VersityGW sidecar issue is unresolved, Vexa browser stealth/fingerprint spoofing must be removed, and browser identity is not yet proven equal to the OAuth identity.
+- Live Hostinger scan, Google OAuth/Calendar access, full mailbox backfill, dashboard runtime, launchd service, local Vexa and consented Meet acceptance: NOT VERIFIED.
+- No Mac commands, local Docker operations, e-mail sends, calendar mutations, meeting invitations, Vexa bot starts, merges or deployment were performed in this continuation.
+
+Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the PR draft and unmerged.
+
+
+## 2026-12-13 — mail-only attendance queue and on-demand mailbox viewer
+
+- Attendance Queue now allows the founder to explicitly select a complete mail-only Inbox/Sent meeting invitation as well as a Calendar event. This is per-invitation founder confirmation; it does not alter Calendar or start a Vexa bot.
+- ICS parsing extracts attendee e-mail addresses for context only. **Regardless of what an ICS attendee/organizer field says, a mail-only attendance intent remains `queued_blocked_access`** until access is independently verified from Google Calendar or authorized meeting-space membership. E-mail never proves Meet admission. No invitation is sent automatically.
+- Mail-only intent requires a canonical Meet URL and explicit timezone-aware start/end. It has the same overlap, expiry, revoke and source revalidation rules as a Calendar intent.
+- Dashboard mail-only attendance buttons are wired to the local `delegate-email` endpoint. Mail viewer is wired to one on-demand read-only `BODY.PEEK` request using exact indexed folder/UID and live UIDVALIDITY verification; message body and attachment text remain transient.
+- Foundation run #376 passed 271 tests before the on-demand viewer/wiring additions; it is superseded by the later full passing runs #407 and #408.
+- Authenticated Vexa join remains BLOCKED / NOT ENABLED under ADR-0025. The Attendance Queue stores intent only and never starts a bot.
+
+
+## Current PR #57 verification — 2026-12-13
+
+- Latest branch HEAD at this update: `c15acf22b296eca9b3dfffa129e6e5251a9bdab2`.
+- Foundation workflow run #394: **PASSED** — package/dependency install, JSON contracts, **275 deterministic tests**, mandatory context-file checks.
+- The tested dashboard controls include explicit mail-only selection and revocation routes; the on-demand viewer reuses the indexed folder/UID and the monitor validates stored UIDVALIDITY before reading with BODY.PEEK.
+- PR #57 remains OPEN / DRAFT / UNMERGED. No local Mac credential entry, Hostinger scan, Calendar reauthorization, LaunchAgent install, Vexa rebuild, bot start, meeting creation, invitation send or deployment occurred.
+- Authenticated Vexa joining remains BLOCKED under ADR-0025; no guest fallback or participant-facing speech is enabled.
+
+
+## PR #57 latest access-control hardening — 2026-12-13
+
+- Latest branch HEAD: `bd36d8944c32b43080024635c9dd5afe7be2d218`.
+- Foundation validation run #404: **PASSED** — package/dependency install, JSON contracts, **278 deterministic tests**, mandatory context-file checks.
+- Google Calendar access check now treats organizer ownership as sufficient; an attendee is sufficient only when Google Calendar `responseStatus=accepted`. `needsAction`, `tentative`, `declined`, missing response status and bare attendee e-mail strings do not pass.
+- E-mail/ICS is untrusted meeting context and never proves Meet access. Selecting a mail-only invitation records an intent as `queued_blocked_access`; it cannot enable a join on its own.
+- A mail invitation with an iCalUID already present in Calendar must use the Calendar queue when the exact start/end match. A same-UID/different-time or ambiguous Calendar occurrence is blocked from mail-only selection.
+- Attendance Queue remains local intent storage only. It does not launch Vexa. Authenticated Vexa join, profile/storage repair, stable browser/OAuth identity binding, lobby host controls and actual Mac live acceptance remain BLOCKED / NOT VERIFIED.
+- Separate Vexa guest-entry overlay workflow is CI-passed but is not authenticated-join proof.
+- PR #57 remains OPEN / DRAFT / UNMERGED. No Mac credentials, local Docker containers, mailbox, calendar, invitations, meetings or deployments were changed.
+
+
+## PR #57 final CI verification — 2026-12-13
+
+- Latest PR head before this status update: `fdcdcd17c296754f5d725581034add1acf4e7d49`.
+- Foundation validation run #407: **PASSED** — dependency installation, JSON-contract validation, **279 deterministic tests**, and mandatory context-file validation.
+- Access-preflight rules: Google Calendar organizer is accepted; a Calendar attendee must have `responseStatus=accepted`. `needsAction`, `tentative`, `declined`, missing status and bare e-mail strings do not pass.
+- E-mail/ICS attendee or organizer fields do not prove that Google Meet will admit an account. Mail-only attendance choices remain `queued_blocked_access`; an exact iCalUID/start/end match must be selected through Calendar, while a same-UID/time mismatch or ambiguous event is blocked.
+- Attendance Queue writes/revokes local intent only and never starts Vexa. Authenticated Vexa join remains BLOCKED by ADR-0025.
+- PR #57 remains OPEN / DRAFT / UNMERGED. Live Mac Hostinger/Google tests, LaunchAgent installation, authenticated browser profile, sidecar repair, identity correlation and consented Meet acceptance remain unverified.
+
+
+## PR #57 Calendar source consistency guard — 2026-12-13
+
+- Foundation run #407: **PASSED**, 279 tests. Mail-only selections are always recorded as `queued_blocked_access`; ICS attendee or organizer fields are not Meet admission proof.
+- Mail-only selection is blocked if its iCalUID is already represented by a cancelled Calendar record, or if the UID is ambiguous or time-mismatched. Exact active iCalUID/start/end matches must be selected from the Calendar queue, where organizer ownership or `responseStatus=accepted` is the access proof.
+- Old Calendar DB schema without the `calendar_uid` migration fails closed with an explicit instruction to sync/migrate Calendar before checking mail-only UID collisions.
+- Authenticated Vexa bot join remains disabled; no bot is started by Attendance Queue. PR #57 remains draft/unmerged.
+
+
+## PR #57 latest verification — 2026-12-13
+
+- Latest documentation and code HEAD before this status entry: `7d59ce1110ef52d266a811e770628e5da6865457`.
+- Foundation validation run #411: **PASSED** — package/dependency installation, JSON-contract validation, **279 deterministic tests**, and mandatory context-file validation.
+- Vexa overlay workflow #148: **PASSED** — pinned v0.12.28 overlay patch is repeatable; join-module tests, TypeScript build and thin-overlay Dockerfile validation pass. This does not verify authenticated profile restoration or a live Google Meet.
+- Access boundary: Calendar organizer or attendee with `responseStatus=accepted` only. E-mail/ICS fields never prove Meet access; mail-only intents stay `queued_blocked_access`. Exact UID/time matches use Calendar; same-UID time conflicts and ambiguity are blocked.
+- PR #57 remains OPEN / DRAFT / UNMERGED. No local Mac credentials, containers, Hostinger scan, Google reauthorization, LaunchAgent installation, Vexa profile, bot, meeting or invitation were changed.
+
+
+## PR #57 final current-head verification — 2026-12-13
+
+- Current head at verification: `7d59ce1110ef52d266a811e770628e5da6865457`.
+- Foundation workflow run #411: **PASSED** — dependency installation, JSON contract validation, **279 deterministic tests**, mandatory context-file validation.
+- Vexa overlay workflow run #148: **PASSED** — guarded patch validation, exact Vexa v0.12.28 checkout, idempotent overlay application, join-module tests, TypeScript build and thin Dockerfile validation. This validates the overlay build only; it does not establish authenticated Google profile persistence or a live Meet join.
+- PR #57 remains OPEN / DRAFT / UNMERGED. The branch includes the Inbox/Sent monitor, Google Calendar incremental sync, dashboard, on-demand read-only message viewer, event reconciliation, explicit local attendance intents, and documented blockers.
+- No founder Mac credentials were entered; no Hostinger/Google live sync, LaunchAgent installation, Vexa Docker rebuild, authenticated browser provisioning, bot start, meeting creation, invitations, merge or deployment occurred.
+- Authenticated Vexa join is still blocked by the local S3/VersityGW compatibility issue, the Vexa stealth/fingerprint-spoofing code that must be removed, missing supported proof tying browser identity to the selected Google account, and unverified live host/lobby/consent operation.
+
+
+## PR #57 authenticated-join fail-closed correction — 2026-12-13
+
+- The previous `VexaClient.join_google_meet` implementation could POST `/bots` after ordinary delegation/readiness checks, without proving that the Vexa browser profile had been restored or that its Google identity matched `mailtoprabhat72@gmail.com`. That was inconsistent with ADR-0025.
+- The adapter now refuses bot creation with an explicit authenticated-identity blocker and does not send `POST /bots`. A regression test asserts that the request is never issued. This is a safety correction, not an authenticated-join implementation.
+- The Vexa guest-entry overlay is anonymous-only and does not meet the project requirement. Its documentation now explicitly says **DO NOT BUILD OR ACTIVATE**; its passing workflow is only a source/build compatibility check and is not approved for runtime use.
+- Latest Foundation validation run #414 and Vexa overlay workflow #151 were started for the code correction. The subsequent documentation commit will trigger fresh checks; record their final results before changing PR review state.
+- PR #57 remains OPEN / DRAFT / UNMERGED. Authenticated profile provisioning, local storage sidecar repair, stable Google browser identity verification, compliant non-evasive Vexa join behavior and consented live Mac acceptance remain release blockers.
+
+
+## PR #57 upstream Vexa compatibility finding — 2026-12-13
+
+- Upstream Vexa v0.12.28 authenticated-bots documentation explicitly says authenticated mode is **not available on Lite**. The current Quantum-AI runtime uses Vexa Lite; a healthy VersityGW recording sidecar does not enable browser userdata provisioning.
+- The upstream authenticated flow is documented for Compose: human `make login` provisioning, dedicated `BOT_USERDATA_S3_PATH`, `BOT_AUTHENTICATED=true`, and separate prefix-scoped `BOT_S3_*` credentials. The Lite Makefile only creates the recording bucket and does not run the Compose scoped-userdata initialization path.
+- This is an upstream deployment-surface incompatibility, not merely a bad local password or a single missing environment variable. A custom Lite fork would require its own implementation and live acceptance; do not claim it is supported.
+- The no-guest policy and non-evasive browser requirement remain absolute. PR #57 stays draft; no Vexa image or container was built, activated, restarted or deleted.

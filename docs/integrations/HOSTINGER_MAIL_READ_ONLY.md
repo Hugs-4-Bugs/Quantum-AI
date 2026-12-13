@@ -69,3 +69,19 @@ Excerpts are printed only when `--include-excerpts` is explicitly supplied.
 It does not send email, infer hiring decisions, rank candidates, or automatically
 disclose personal data in a client meeting. Founder review is mandatory before
 any email-derived information is included in a meeting brief.
+
+
+## Inbox and Sent monitoring
+
+The hourly monitor discovers both Inbox and the server-identified Sent
+special-use folder. It uses `LIST` metadata (IMAP RFC 6154 `\\Sent`) where
+available, with conservative name fallbacks. If no Sent folder can be identified
+safely, the monitor reports the folder as unavailable rather than pretending
+it is scanning Sent.
+
+The first scan backfills messages in bounded UID batches; later scans use a
+separate cursor for each folder and UIDVALIDITY. It reads in read-only mode,
+checks RFC822.SIZE before body fetch and uses BODY.PEEK. The persistent mailbox
+index contains only sender/recipient/subject/date, attachment metadata, folder
+and UID provenance, and whether a meeting candidate was detected. It does not
+persist full message bodies or extracted attachment text.

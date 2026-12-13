@@ -5,14 +5,14 @@ Founder-delegated AI meeting representative for Paragonel Technologies Pvt. Ltd.
 > **Status: deterministic capture/report foundation implemented; not ready for autonomous or client meetings.** Local macOS audio/TTS and a consented Vexa capture path have code and automated tests, but live platform, hardware, inference-policy and end-to-end acceptance gates remain.
 
 ## Non-negotiable principles
-- Explicit founder delegation for one existing meeting only; no calendar-wide auto-join.
+- Continuous local monitoring of the selected Google Calendar and explicitly connected mailboxes; every join still requires founder delegation for one exact event occurrence.
 - Transparent AI identity; never impersonate the founder or a human.
 - Obtain required AI/recording disclosure and consent before capture or participation.
 - Truthful business representation; no fabricated traction, capabilities, staffing, pricing, or commitments.
 - Deterministic approval gates for commercial, legal, financial, hiring, and other consequential actions.
 - ₹0 incremental spend. No paid APIs, subscriptions, VPS, paid bot minutes, paid speech/transcription, paid trials, or auto-charge risks.
 - ChatGPT Go is the only intended reasoning model, and only through an official, authorized plan-usage integration. No API billing, other models, local models, unofficial endpoints, or browser-cookie workarounds.
-- No meeting creation, scheduling, rescheduling, cancellation, invitations, or automatic follow-up emails.
+- No Calendar mutations or meeting invitations. Outbound email remains disabled pending a separate explicit authorization decision.
 
 ## Mandatory reading
 1. `AGENTS.md` — operating contract for every agent/developer.
@@ -146,3 +146,64 @@ quantum-ai meetings list
 quantum-ai meetings approve <full-event-key>
 quantum-ai meetings watch
 ```
+
+
+## Local Calendar and dual-mailbox monitoring
+
+The selected Google account is `mailtoprabhat72@gmail.com`; its Google Calendar is
+the canonical meeting schedule and its Google Meet identity must be verified
+before authenticated joining. Hostinger `contact@prabhat.online` remains the
+primary client correspondence mailbox. Gmail on the selected Google account is
+optional read-only context enrichment. Mail arrival never authorizes attendance. The founder may explicitly select one
+complete mail-only invitation from Inbox/Sent (full timezone-aware start/end and
+canonical Meet URL) or a Calendar occurrence in the Mac-local Attendance Queue.
+The selected Google identity must be an organizer/attendee or have separately
+verified meeting-space membership; otherwise the queue remains blocked. This is
+a local intent record only and does not start Vexa.
+Phone/cloud operation is deferred. See
+[`docs/integrations/GOOGLE_CALENDAR_AND_DUAL_MAILBOX_MONITORING.md`](docs/integrations/GOOGLE_CALENDAR_AND_DUAL_MAILBOX_MONITORING.md)
+and ADR-0023.
+
+
+## Hourly Inbox/Sent monitoring and local dashboard
+
+Quantum-AI can incrementally scan both Inbox and the server-identified Sent folder
+of `contact@prabhat.online` in read-only mode, while Google Calendar for
+`mailtoprabhat72@gmail.com` remains the canonical schedule. The first run
+backfills existing UIDs in bounded batches; later runs process newer messages
+using per-folder UIDVALIDITY cursors. Only message/attachment metadata is stored
+in the mailbox index. Raw bodies and extracted attachment text remain transient.
+
+Store the Hostinger IMAP credential in macOS Keychain:
+
+```bash
+quantum-ai mail auth-save
+quantum-ai mail status
+quantum-ai monitor once
+quantum-ai dashboard
+```
+
+Install the Mac LaunchAgent for login + hourly monitoring after Google OAuth is
+connected and the Hostinger password is stored:
+
+```bash
+sh scripts/install-quantum-ai-monitor-launch-agent.sh
+```
+
+The dashboard listens only on `127.0.0.1:8765`. Mail-only attendance choices create local intent records but always stay blocked: e-mail/ICS attendee or organizer fields cannot prove Google Meet admission. If the exact invitation is present in Calendar by iCalUID and occurrence time, use its Calendar queue entry where organizer ownership or `responseStatus=accepted` proves access; otherwise separately verified supported meeting-space membership is required. It displays Inbox/Sent
+metadata and source messages on demand, mail-derived meeting proposals, Google
+Calendar events, mailbox backlog and system readiness. It can record or revoke
+an explicit attendance intent for one Calendar occurrence or one complete
+mail-only invitation; it never starts a bot from this action. The current
+meeting runtime is CAPTURE_ONLY; no participant-facing speech or automatic
+email sending is enabled. See
+[`docs/integrations/HOURLY_MAIL_MONITORING_AND_MEETING_DASHBOARD.md`](docs/integrations/HOURLY_MAIL_MONITORING_AND_MEETING_DASHBOARD.md)
+and ADR-0024.
+
+
+Authenticated Vexa joining is still a release blocker. Vexa v0.12.28 requires
+a provisioned browser session and S3-backed userdata settings in its authenticated
+capture path. Its current browser source also contains anti-detection/fingerprint
+spoofing behavior, which must be removed before company use. See
+[`ADR-0025`](docs/adr/ADR-0025-authenticated-vexa-join-compliance-gate.md).
+Do not enable authenticated join or use the client pilot until this gate passes.

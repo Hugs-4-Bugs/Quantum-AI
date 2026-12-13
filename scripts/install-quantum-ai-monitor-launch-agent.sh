@@ -1,0 +1,62 @@
+#!/bin/sh
+set -eu
+
+QUANTUM_AI_BIN="$(command -v quantum-ai || true)"
+if [ -z "$QUANTUM_AI_BIN" ]; then
+  echo "quantum-ai is not on PATH. Activate the project virtualenv first." >&2
+  exit 2
+fi
+
+LAUNCH_AGENTS="$HOME/Library/LaunchAgents"
+LOG_DIR="$HOME/Library/Logs/Quantum-AI"
+MONITOR_PLIST="$LAUNCH_AGENTS/com.paragonel.quantum-ai.monitor.plist"
+DASHBOARD_PLIST="$LAUNCH_AGENTS/com.paragonel.quantum-ai.dashboard.plist"
+mkdir -p "$LAUNCH_AGENTS" "$LOG_DIR"
+
+if [ -e "$MONITOR_PLIST" ] || [ -e "$DASHBOARD_PLIST" ]; then
+  echo "A Quantum-AI LaunchAgent plist already exists. Refusing to overwrite it." >&2
+  echo "Review the existing files in $LAUNCH_AGENTS and back them up before changing them." >&2
+  exit 2
+fi
+
+python3 - "$QUANTUM_AI_BIN" "$MONITOR_PLIST" "$DASHBOARD_PLIST" "$LOG_DIR" <<'PY'
+import plistlib
+import sys
+from pathlib import Path
+
+binary, monitor_path, dashboard_path, log_dir = sys.argv[1:]
+monitor = {
+    "Label": "com.paragonel.quantum-ai.monitor",
+    "ProgramArguments": [binary, "monitor", "once"],
+    "RunAtLoad": True,
+    "StartInterval": 3600,
+    "ProcessType": "Background",
+    "StandardOutPath": str(Path(log_dir) / "monitor.out.log"),
+    "StandardErrorPath": str(Path(log_dir) / "monitor.err.log"),
+}
+dashboard = {
+    "Label": "com.paragonel.quantum-ai.dashboard",
+    "ProgramArguments": [binary, "dashboard", "--port", "8765"],
+    "RunAtLoad": True,
+    "ProcessType": "Background",
+    "StandardOutPath": str(Path(log_dir) / "dashboard.out.log"),
+    "StandardErrorPath": str(Path(log_dir) / "dashboard.err.log"),
+}
+for path, payload in ((monitor_path, monitor), (dashboard_path, dashboard)):
+    with open(path, "xb") as stream:
+        plistlib.dump(payload, stream, sort_keys=True)
+    Path(path).chmod(0o600)
+PY
+
+DOMAIN="gui/$(id -u)"
+launchctl bootstrap "$DOMAIN" "$MONITOR_PLIST"
+launchctl bootstrap "$DOMAIN" "$DASHBOARD_PLIST"
+launchctl kickstart -k "$DOMAIN/com.paragonel.quantum-ai.monitor"
+launchctl kickstart -k "$DOMAIN/com.paragonel.quantum-ai.dashboard"
+
+echo "Installed Quantum-AI local services."
+echo "Mailbox/Calendar monitor: once at login and every 60 minutes while the Mac is awake."
+echo "Dashboard: http://127.0.0.1:8765 (loopback only)."
+echo "LaunchAgents: $MONITOR_PLIST and $DASHBOARD_PLIST"
+echo "Logs: $LOG_DIR"
+echo "No email or invitation is sent and no meeting is joined by these services."

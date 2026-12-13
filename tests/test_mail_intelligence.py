@@ -185,5 +185,179 @@ END:VCALENDAR""",
         connector.assert_not_called()
 
 
+    def test_folder_discovery_uses_imap_special_use_sent_attribute(self):
+        from quantum_ai.mail_intelligence import MailboxFolder
+        inbox = HostingerReadOnlyMailbox._parse_folder_row(b'(\\HasNoChildren) "/" INBOX')
+        sent = HostingerReadOnlyMailbox._parse_folder_row(b'(\\HasNoChildren \\Sent) "/" "INBOX.Sent"')
+        archive = HostingerReadOnlyMailbox._parse_folder_row(b'(\\HasNoChildren) "/" Archive')
+        self.assertEqual(inbox, MailboxFolder("INBOX", "inbox", ("\\hasnochildren",)))
+        self.assertEqual(sent.role, "sent")
+        self.assertEqual(sent.name, "INBOX.Sent")
+        self.assertEqual(archive.role, "other")
+
+    def test_list_relevant_folders_requires_a_discovered_sent_folder(self):
+        fake = Mock()
+        fake.login.return_value = ("OK", [])
+        fake.list.return_value = ("OK", [
+            b'(\\HasNoChildren) "/" INBOX',
+            b'(\\HasNoChildren \\Sent) "/" "INBOX.Sent"',
+            b'(\\HasNoChildren) "/" Archive',
+        ])
+        fake.logout.return_value = ("BYE", [])
+        client = HostingerReadOnlyMailbox(connector=Mock(return_value=fake))
+        folders = client.list_relevant_folders("contact@prabhat.online", "u", "p")
+        self.assertEqual([(item.name, item.role) for item in folders],
+                         [("INBOX", "inbox"), ("INBOX.Sent", "sent")])
+
+    def test_incremental_folder_scan_is_read_only_and_tracks_uidvalidity(self):
+        from email.message import EmailMessage
+        import email.policy
+        message = EmailMessage()
+        message["From"] = "client@example.com"
+        message["To"] = "contact@prabhat.online"
+        message["Subject"] = "Meeting request"
+        message.set_content("Please meet https://meet.google.com/abc-defg-hij")
+        raw = message.as_bytes(policy=email.policy.default)
+        fake = Mock()
+        fake.login.return_value = ("OK", [])
+        fake.select.return_value = ("OK", [b"2"])
+        fake.response.return_value = ("UIDVALIDITY", [b"12345"])
+        fake.uid.side_effect = [
+            ("OK", [b"1 2"]),
+            ("OK", [(f"1 (RFC822.SIZE {len(raw)})".encode(), None)]),
+            ("OK", [(b"1 (BODY[])", raw)]),
+            ("OK", [(f"2 (RFC822.SIZE {len(raw)})".encode(), None)]),
+            ("OK", [(b"2 (BODY[])", raw)]),
+        ]
+        fake.logout.return_value = ("BYE", [])
+        client = HostingerReadOnlyMailbox(connector=Mock(return_value=fake))
+        folder = client._parse_folder_row(b'(\\HasNoChildren \\Sent) "/" "INBOX.Sent"')
+        batch = client.fetch_after_uid(
+            "contact@prabhat.online", "u", "p", folder=folder, after_uid=0, limit=2,
+        )
+        self.assertEqual(batch.uidvalidity, "12345")
+        self.assertEqual(batch.last_uid_scanned, 2)
+        self.assertFalse(batch.has_more)
+        self.assertEqual([item.uid for item in batch.messages], ["1", "2"])
+        self.assertEqual(batch.messages[0].folder, "INBOX.Sent")
+        self.assertEqual(batch.messages[0].recipients, ("contact@prabhat.online",))
+        fake.select.assert_called_once_with(b'"INBOX.Sent"', readonly=True)
+        methods = [call[0][0].upper() for call in fake.method_calls if call[0]]
+        self.assertNotIn("STORE", methods)
+        self.assertNotIn("MOVE", methods)
+        self.assertNotIn("DELETE", methods)
+        self.assertNotIn("APPEND", methods)
+
+
+
+    def test_incremental_scan_does_not_advance_cursor_past_failed_message(self):
+        from quantum_ai.mail_intelligence import MailboxFolder
+        fake = Mock()
+        fake.login.return_value = ("OK", [])
+        fake.select.return_value = ("OK", [b"2"])
+        fake.response.return_value = ("UIDVALIDITY", [b"12345"])
+        fake.uid.side_effect = [
+            ("OK", [b"10 11"]),
+            ("OK", [(b"10 (RFC822.SIZE 100)", None)]),
+            ("NO", []),
+        ]
+        fake.logout.return_value = ("BYE", [])
+        client = HostingerReadOnlyMailbox(connector=Mock(return_value=fake))
+        folder = MailboxFolder("INBOX", "inbox")
+        batch = client.fetch_after_uid(
+            "contact@prabhat.online", "u", "p", folder=folder, after_uid=9, limit=10,
+        )
+        self.assertEqual(batch.last_uid_scanned, 9)
+        self.assertEqual(batch.messages, ())
+        self.assertTrue(batch.has_more)
+
+
+
+    def test_uidvalidity_change_resets_old_cursor_before_searching(self):
+        from email.message import EmailMessage
+        import email.policy
+        from quantum_ai.mail_intelligence import MailboxFolder
+        message = EmailMessage()
+        message["From"] = "client@example.com"
+        message["Subject"] = "New after UID reset"
+        message.set_content("Calendar sync test")
+        raw = message.as_bytes(policy=email.policy.default)
+        fake = Mock()
+        fake.login.return_value = ("OK", [])
+        fake.select.return_value = ("OK", [b"1"])
+        fake.response.return_value = ("UIDVALIDITY", [b"new-validity"])
+        fake.uid.side_effect = [
+            ("OK", [b"1"]),
+            ("OK", [(f"1 (RFC822.SIZE {len(raw)})".encode(), None)]),
+            ("OK", [(b"1 (BODY[])", raw)]),
+        ]
+        fake.logout.return_value = ("BYE", [])
+        client = HostingerReadOnlyMailbox(connector=Mock(return_value=fake))
+        result = client.fetch_after_uid(
+            "contact@prabhat.online", "u", "p",
+            folder=MailboxFolder("INBOX", "inbox"),
+            after_uid=900, expected_uidvalidity="old-validity",
+        )
+        self.assertEqual(result.uidvalidity, "new-validity")
+        self.assertEqual(result.last_uid_scanned, 1)
+        self.assertEqual([item.uid for item in result.messages], ["1"])
+        search_call = fake.uid.call_args_list[0]
+        self.assertEqual(search_call.args, ("SEARCH", None, "UID", "1:*"))
+
+
+
+    def test_on_demand_uid_fetch_checks_uidvalidity_and_reads_with_body_peek(self):
+        from email.message import EmailMessage
+        import email.policy
+        from quantum_ai.mail_intelligence import MailboxFolder
+        message = EmailMessage()
+        message["From"] = "client@example.com"
+        message["To"] = "contact@prabhat.online"
+        message["Subject"] = "Original message"
+        message.set_content("Body loaded only when user opens it.")
+        raw = message.as_bytes(policy=email.policy.default)
+        fake = Mock()
+        fake.login.return_value = ("OK", [])
+        fake.select.return_value = ("OK", [b"1"])
+        fake.response.return_value = ("UIDVALIDITY", [b"12345"])
+        fake.uid.side_effect = [
+            ("OK", [(f"10 (RFC822.SIZE {len(raw)})".encode(), None)]),
+            ("OK", [(b"10 (BODY[])", raw)]),
+        ]
+        fake.logout.return_value = ("BYE", [])
+        client = HostingerReadOnlyMailbox(connector=Mock(return_value=fake))
+        result = client.fetch_uid(
+            "contact@prabhat.online", "u", "p",
+            folder=MailboxFolder("INBOX", "inbox"),
+            uid="10", expected_uidvalidity="12345",
+        )
+        self.assertEqual(result.body_text.strip(), "Body loaded only when user opens it.")
+        self.assertEqual(result.recipients, ("contact@prabhat.online",))
+        fake.select.assert_called_once_with("INBOX", readonly=True)
+        fake.uid.assert_any_call("FETCH", b"10", "(RFC822.SIZE)")
+        fake.uid.assert_any_call("FETCH", b"10", "(BODY.PEEK[])")
+        command_names = [call[0][0].upper() for call in fake.method_calls if call[0]]
+        self.assertNotIn("STORE", command_names)
+        self.assertNotIn("MOVE", command_names)
+        self.assertNotIn("DELETE", command_names)
+
+    def test_on_demand_uid_fetch_rejects_stale_uidvalidity_before_reading_body(self):
+        from quantum_ai.mail_intelligence import MailboxFolder
+        fake = Mock()
+        fake.login.return_value = ("OK", [])
+        fake.select.return_value = ("OK", [b"1"])
+        fake.response.return_value = ("UIDVALIDITY", [b"54321"])
+        fake.logout.return_value = ("BYE", [])
+        client = HostingerReadOnlyMailbox(connector=Mock(return_value=fake))
+        with self.assertRaisesRegex(MailIntelligenceError, "UIDVALIDITY changed"):
+            client.fetch_uid(
+                "contact@prabhat.online", "u", "p",
+                folder=MailboxFolder("INBOX", "inbox"),
+                uid="10", expected_uidvalidity="12345",
+            )
+        fake.uid.assert_not_called()
+
+
+
 if __name__ == "__main__":
     unittest.main()

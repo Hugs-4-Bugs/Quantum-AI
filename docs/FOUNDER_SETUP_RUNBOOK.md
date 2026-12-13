@@ -80,14 +80,18 @@ quantum-ai google auth-login
 ```
 
 The CLI reads these environment variables and prompts only for values that are
-missing. Complete the Google browser consent flow. Grant only the requested read-only
-   Meet scopes. Do not paste tokens or secrets into GitHub or chat.
+missing. Complete the Google browser consent flow while signed in as
+   `mailtoprabhat72@gmail.com`. Grant the read-only Meet and Calendar scopes.
+   The app verifies the OIDC subject and exact email before storing credentials.
+   Do not paste tokens or secrets into GitHub or chat.
 7. Verify a known meeting URL:
 
 ```bash
+quantum-ai google calendar-sync
 quantum-ai google resolve --meeting-url "https://meet.google.com/xxx-yyyy-zzz"
 ```
 
+7. Calendar sync is read-only and stores event metadata/sync cursor locally; it does not delegate or join meetings. Gmail read-only sync is not included in this implementation yet.
 8. After testing, remove shell variables with `unset QUANTUM_GOOGLE_CLIENT_ID QUANTUM_GOOGLE_CLIENT_SECRET`.
 
 Google Meet API documentation:
@@ -250,3 +254,54 @@ Record the exact commit, test command/output, macOS version, device names,
 Vexa release, Google account used, consent test outcomes, latency/echo results,
 resource use, report path/permissions and any failure. Redact email content,
 tokens, meeting IDs and participant personal data before sharing logs.
+
+
+## 7. Hostinger Inbox/Sent monitor and local dashboard
+
+The current monitor uses Hostinger IMAPS for `contact@prabhat.online`.
+It discovers the Sent folder using IMAP special-use metadata where provided,
+and otherwise uses conservative folder-name fallback. It never mutates mail.
+
+1. Complete the existing Hostinger IMAP configuration above.
+2. Activate the Quantum-AI virtual environment and save the mailbox password in macOS Keychain:
+
+```bash
+quantum-ai mail auth-save
+quantum-ai mail status
+```
+
+3. Ensure the selected Google account is connected using `quantum-ai google auth-login` while signed in as `mailtoprabhat72@gmail.com`. Reconnect if the prior Keychain record does not contain the verified identity/client configuration fields.
+4. Run one initial scan:
+
+```bash
+quantum-ai monitor once
+```
+
+5. Open the dashboard:
+
+```bash
+quantum-ai dashboard
+```
+
+Open `http://127.0.0.1:8765` on the Mac. The dashboard is loopback-only; the Attendance Queue only records/revokes local intent and does not start a bot. Stop it with Ctrl-C.
+6. After confirming both mailbox folders are discovered and Google Calendar sync succeeds, install the hourly LaunchAgent:
+
+```bash
+sh scripts/install-quantum-ai-monitor-launch-agent.sh
+```
+
+The LaunchAgent runs once at login and every 60 minutes while the Mac is awake.
+Logs are written to `~/Library/Logs/Quantum-AI/`. First-run backfill can take
+multiple batches; the dashboard shows whether a backlog remains. If the Mac
+sleeps or is shut down, monitoring pauses and catches up at the next run.
+7. The dashboard's Attendance Queue can record a local, per-event instruction using one of the two modes:
+`WITH_FOUNDER` and `ON_BEHALF`. The founder may select a confirmed Calendar
+meeting or explicitly select a complete mail-only invitation with a timezone-aware
+start/end and canonical Meet URL. Mail-only selection records intent but always
+remains `queued_blocked_access`: ICS/header attendee names cannot prove Meet access.
+If the exact iCalUID and occurrence match Calendar, select that Calendar entry,
+where organizer ownership or `responseStatus=accepted` proves access. Otherwise
+separately verified supported meeting-space membership is required. No invite is
+sent automatically. These controls do not start a Vexa bot. Actual automatic attendance is not enabled until the
+authenticated Vexa profile, account binding, host access, disclosure, consent and
+live capture gates are verified. Both modes remain CAPTURE_ONLY with speech off.

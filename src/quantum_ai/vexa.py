@@ -139,15 +139,19 @@ class VexaClient:
         gate = evaluate_join(delegation, ref.native_meeting_id, readiness)
         if gate.decision is GateDecision.BLOCK:
             raise VexaError("Join blocked by Quantum-AI policy: " + gate.reason)
-        return self._request("POST", "/bots", {
-            "platform": ref.platform,
-            "native_meeting_id": ref.native_meeting_id,
-            "bot_name": "Quantum-AI | Paragonel AI Representative",
-            "language": "en",
-            "task": "Join only this explicitly delegated meeting and provide live speaker-attributed transcription. Identify as an AI representative when permitted. Do not make commitments.",
-            "transcribe_enabled": True,
-            "recording_enabled": False,
-        })
+
+        # The current Vexa adapter contract does not prove that the bot's browser
+        # profile was restored from local userdata storage or that it belongs to
+        # the founder-approved Google identity. /auth/me authenticates the Vexa
+        # API key, not the Google browser session. Sending POST /bots here would
+        # therefore risk an anonymous/guest join. Keep bot creation disabled until
+        # the authenticated profile restore and stable Google identity checks are
+        # implemented and verified on the founder's Mac.
+        raise VexaError(
+            "Authenticated Google Meet joining is disabled: the Vexa browser "
+            "profile and Google account identity have not been verified. "
+            "Anonymous/guest fallback is prohibited."
+        )
 
     def get_transcript(self, meeting_id: str) -> dict:
         if not meeting_id or "/" in meeting_id:
