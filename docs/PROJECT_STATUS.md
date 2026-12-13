@@ -1,6 +1,6 @@
 # Project Status & Capability Ledger
 
-Last updated: 2026-12-13 (PR #57 Foundation validation #407; 279 tests; Calendar cancellation guard)
+Last updated: 2026-12-13 (PR #57 Foundation validation #411; 279 tests)
 
 Overall status: read-only Calendar + Hostinger Inbox/Sent monitoring, on-demand mailbox viewer, local dashboard and per-event Calendar/mail attendance-intent queue are implemented on a draft PR; authenticated Vexa join remains BLOCKED; NOT client-ready.
 
@@ -272,3 +272,12 @@ Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the P
 - Mail-only selection is blocked if its iCalUID is already represented by a cancelled Calendar record, or if the UID is ambiguous or time-mismatched. Exact active iCalUID/start/end matches must be selected from the Calendar queue, where organizer ownership or `responseStatus=accepted` is the access proof.
 - Old Calendar DB schema without the `calendar_uid` migration fails closed with an explicit instruction to sync/migrate Calendar before checking mail-only UID collisions.
 - Authenticated Vexa bot join remains disabled; no bot is started by Attendance Queue. PR #57 remains draft/unmerged.
+
+
+## PR #57 latest verification — 2026-12-13
+
+- Latest documentation and code HEAD before this status entry: `7d59ce1110ef52d266a811e770628e5da6865457`.
+- Foundation validation run #411: **PASSED** — package/dependency installation, JSON-contract validation, **279 deterministic tests**, and mandatory context-file validation.
+- Vexa overlay workflow #148: **PASSED** — pinned v0.12.28 overlay patch is repeatable; join-module tests, TypeScript build and thin-overlay Dockerfile validation pass. This does not verify authenticated profile restoration or a live Google Meet.
+- Access boundary: Calendar organizer or attendee with `responseStatus=accepted` only. E-mail/ICS fields never prove Meet access; mail-only intents stay `queued_blocked_access`. Exact UID/time matches use Calendar; same-UID time conflicts and ambiguity are blocked.
+- PR #57 remains OPEN / DRAFT / UNMERGED. No local Mac credentials, containers, Hostinger scan, Google reauthorization, LaunchAgent installation, Vexa profile, bot, meeting or invitation were changed.
