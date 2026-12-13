@@ -63,6 +63,7 @@ def run_capture_command(
     from .vexa import VexaClient, parse_google_meet_url, load_local_vexa_key
     from .audit_ledger import AppendOnlyAuditLedger
     from .vexa_preflight import VexaSTTPreflightError, verify_local_stt
+    from .vexa_compose_preflight import VexaComposePreflightError, verify_authenticated_vexa_runtime
 
     if not meeting_title.strip() or len(meeting_title) > 500:
         raise CaptureCommandError("Meeting title must contain 1-500 characters.")
@@ -94,15 +95,30 @@ def run_capture_command(
     except VexaSTTPreflightError as exc:
         raise CaptureCommandError(f"Local STT preflight failed: {exc}") from None
 
+    vexa_dir = os.environ.get(
+        "QUANTUM_VEXA_COMPOSE_DIR",
+        str(Path.home() / ".local/share/quantum-ai/vexa-compose-v0.12.28"),
+    )
+    try:
+        authenticated_runtime = verify_authenticated_vexa_runtime(vexa_dir)
+    except VexaComposePreflightError as exc:
+        raise CaptureCommandError(
+            "Authenticated Vexa Compose identity preflight failed: " + str(exc)
+        ) from None
+
     base_url = os.environ.get(
         "QUANTUM_VEXA_BASE_URL", "http://127.0.0.1:18056"
     ).strip()
     try:
-        client = VexaClient(base_url, load_local_vexa_key())
+        client = VexaClient(
+            base_url,
+            load_local_vexa_key(),
+            authenticated_identity=authenticated_runtime.identity,
+        )
         client.verify_authentication()
     except Exception as exc:
         raise CaptureCommandError(
-            f"Local Vexa authentication or endpoint check failed ({type(exc).__name__})."
+            f"Local authenticated Vexa API check failed ({type(exc).__name__})."
         ) from None
 
     write(
@@ -111,6 +127,8 @@ def run_capture_command(
         )
     )
     write("Local Vexa API authentication: verified.")
+    write("Authenticated Vexa Compose services: " + ", ".join(authenticated_runtime.compose.running_services) + ".")
+    write("Founder Google browser identity: Keychain-signed receipt and current OAuth identity verified.")
     write("Read this disclosure aloud to every participant before continuing:")
     write(DISCLOSURE)
     write(
