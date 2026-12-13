@@ -136,6 +136,7 @@ class DashboardSnapshotTests(unittest.TestCase):
             approval_state="pending",
             source_uid="12",
             source_folder="INBOX",
+            attendees=("mailtoprabhat72@gmail.com", "client@example.com"),
             calendar_uid="invite-uid@example.com",
             sequence=0,
             mailbox="contact@prabhat.online",
@@ -182,6 +183,7 @@ class DashboardSnapshotTests(unittest.TestCase):
             ends_at=end.isoformat(), title="Client discovery", organizer="client@example.com",
             sender="client@example.com", status="pending_approval", approval_state="pending",
             source_uid="13", source_folder="INBOX.Sent",
+            attendees=("client@example.com",),
             calendar_uid="invite-uid@example.com", sequence=0,
             mailbox="contact@prabhat.online",
         )
