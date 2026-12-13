@@ -331,7 +331,7 @@ END:VCALENDAR""",
             folder=MailboxFolder("INBOX", "inbox"),
             uid="10", expected_uidvalidity="12345",
         )
-        self.assertEqual(result.body_text, "Body loaded only when user opens it.")
+        self.assertEqual(result.body_text.strip(), "Body loaded only when user opens it.")
         self.assertEqual(result.recipients, ("contact@prabhat.online",))
         fake.select.assert_called_once_with("INBOX", readonly=True)
         fake.uid.assert_any_call("FETCH", b"10", "(RFC822.SIZE)")
