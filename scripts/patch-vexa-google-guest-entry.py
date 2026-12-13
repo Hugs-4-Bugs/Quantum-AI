@@ -305,14 +305,12 @@ export async function waitForGoogleGuestEntry(
     )
 
     overlay_content = (
-        "# syntax=docker/dockerfile:1\n"
-        "# Thin runtime overlay: preserve the exact existing Vexa Lite image and\n"
-        "# replace only the compiled @vexa/join package used by the bot.\n"
-        f"FROM {BASE_IMAGE} AS base\n"
-        "FROM vexa-bot-builder:quantum-ai-guest-entry AS patched\n"
-        "FROM base\n"
-        "COPY --from=patched /build/core/meetings/modules/join/dist/ "
-        "/app/core/meetings/modules/join/dist/\n"
+        "# syntax=docker/dockerfile:1\\n"
+        "# Thin runtime overlay: preserve the exact existing Vexa Lite image and\\n"
+        "# replace only the compiled @vexa/join package used by the bot.\\n"
+        f"FROM {BASE_IMAGE}\\n"
+        "COPY core/meetings/modules/join/dist/ "
+        "/app/core/meetings/modules/join/dist/\\n"
     )
     if overlay_dockerfile.exists():
         if overlay_dockerfile.read_text(encoding="utf-8") != overlay_content:
