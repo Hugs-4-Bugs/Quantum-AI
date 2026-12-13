@@ -75,7 +75,7 @@ class DashboardSnapshotTests(unittest.TestCase):
             path = Path(tmp) / "calendar.sqlite3"
             db = sqlite3.connect(path)
             db.execute("""CREATE TABLE calendar_events (
-                event_key TEXT, calendar_id TEXT, event_id TEXT, recurring_event_id TEXT,
+                event_key TEXT, calendar_id TEXT, event_id TEXT, calendar_uid TEXT, recurring_event_id TEXT,
                 original_start_time TEXT, status TEXT, summary TEXT, starts_at TEXT,
                 ends_at TEXT, timezone TEXT, organizer_email TEXT, attendees_json TEXT,
                 meet_url TEXT, updated TEXT)""")
