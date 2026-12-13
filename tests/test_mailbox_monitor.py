@@ -63,6 +63,13 @@ class MailboxMonitorTests(unittest.TestCase):
             self.assertEqual({item["role"] for item in snapshot["messages"]}, {"inbox", "sent"})
             self.assertEqual({item["last_uid"] for item in snapshot["folders"]}, {10, 20})
             self.assertEqual(len(registry.items), 2)
+            inbox_page = monitor.list_messages(folder_role="inbox", page=1, per_page=1)
+            sent_search = monitor.list_messages(folder_role="sent", query="proposed", page=1)
+            self.assertEqual(inbox_page["total"], 1)
+            self.assertEqual(inbox_page["messages"][0]["uid"], "10")
+            self.assertEqual(sent_search["total"], 1)
+            self.assertEqual(sent_search["messages"][0]["uid"], "20")
+            self.assertEqual(snapshot["total_counts"]["messages"], 2)
 
     def test_uidvalidity_change_restarts_folder_scan_without_deleting_history(self):
         mailbox = FakeMailbox()
