@@ -198,9 +198,10 @@ class GoogleTokenProvider:
             raise GoogleOAuthError("Google Meet and Calendar read-only permissions were not both granted.")
         identity = self.verify_identity(access)
         self._save({
-            "client_id": self.client_id, "access_token": access,
-            "refresh_token": refresh, "expires_at": int(time.time()) + expires,
-            "scope": sorted(granted), "sub": identity["sub"], "email": identity["email"],
+            "client_id": self.client_id, "client_secret": self.client_secret,
+            "access_token": access, "refresh_token": refresh,
+            "expires_at": int(time.time()) + expires, "scope": sorted(granted),
+            "sub": identity["sub"], "email": identity["email"],
         })
         return f"Google identity verified: {identity['email']}. Read-only Google Meet and Calendar authorization saved in the OS credential vault."
 
