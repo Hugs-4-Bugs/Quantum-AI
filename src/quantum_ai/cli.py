@@ -18,7 +18,8 @@ def main() -> int:
     google = sub.add_parser("google", help="Connect and inspect Google Meet using founder authorization")
     google_sub = google.add_subparsers(dest="google_command", required=True)
     google_sub.add_parser("auth-login", help="Authorize read-only Google Meet access")
-    google_sub.add_parser("auth-logout", help="Remove local Google Meet credentials")
+    google_sub.add_parser("auth-logout", help="Remove local Google credentials")
+    google_sub.add_parser("calendar-sync", help="Read-only sync of the connected Google Calendar")
     resolve = google_sub.add_parser("resolve", help="Resolve a meeting URL to its active conference record")
     resolve.add_argument("--meeting-url", required=True)
     meeting = sub.add_parser("meeting", help="Run an explicitly delegated capture-only meeting")
@@ -133,6 +134,23 @@ def main() -> int:
         except Exception as exc:
             print(f"Google local disconnect failed: {type(exc).__name__}", file=sys.stderr); return 2
         print("Local Google Meet credentials removed. Remote Google OAuth grant was not revoked.")
+        return 0
+    if args.command == "google" and args.google_command == "calendar-sync":
+        from .google_oauth import GoogleTokenProvider
+        from .google_calendar import GoogleCalendarSync, GoogleCalendarError
+        import os
+        client_id = os.environ.get("QUANTUM_GOOGLE_CLIENT_ID", "").strip()
+        client_secret = os.environ.get("QUANTUM_GOOGLE_CLIENT_SECRET", "")
+        if not client_id or not client_secret:
+            print("Set QUANTUM_GOOGLE_CLIENT_ID and QUANTUM_GOOGLE_CLIENT_SECRET first.", file=sys.stderr); return 2
+        try:
+            provider = GoogleTokenProvider(client_id, client_secret)
+            provider.verify_identity()
+            result = GoogleCalendarSync(provider.access_token).sync()
+        except Exception as exc:
+            print(f"Google Calendar sync failed: {type(exc).__name__}", file=sys.stderr); return 2
+        print(f"Google Calendar sync complete: {result.events_seen} event(s); {result.active_events} active; {result.cancelled_events} cancelled; {'full' if result.full_sync else 'incremental'} sync.")
+        print("Read-only metadata is stored locally. No meeting was delegated or joined.")
         return 0
     if args.command == "google" and args.google_command == "resolve":
         from .google_oauth import GoogleTokenProvider
