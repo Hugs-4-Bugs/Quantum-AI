@@ -3,7 +3,7 @@
 
 ## Authenticated Vexa runtime implementation milestone — 2026-12-13
 
-- Active branch: feat/authenticated-vexa-compose-runtime (not merged).
+- Merged implementation: PR #62 is merged into `main` as commit `8b47f76f3a8cb364c0f5b29126ac143b83e048e6`. The feature branch is historical; `main` is the source of truth.
 - Upstream compatibility: Vexa v0.12.28 authenticated bots are supported on Compose, not Lite. Compose storage-init provisions and tests a dedicated prefix-scoped userdata account. Existing Lite containers/volumes must be preserved; no migration is performed automatically.
 - Issue #58: Compose authenticated storage and human login provisioning.
 - Issue #59: remove stealth plugin, fingerprint spoofing, automation masking, fake media/permission bypass and humanized input; use ordinary Playwright only and fail if platform rejects it.
@@ -12,12 +12,12 @@
 - Blueprint: docs/blueprints/AUTHENTICATED_VEXA_RUNTIME.md.
 - PR #62 contains the code-level Compose storage gate, human profile provisioner, same-context Google OIDC PKCE flow, Keychain-HMAC receipt, 90-day receipt freshness check, pinned profile-generation binding, transparent-browser patch and authenticated-only capture integration.
 - The capture runner used by the founder-approved meeting scheduler checks Compose health, signed S3 receipt/current OAuth identity, profile generation, local Whisper route and Vexa API authentication before consent and POST /bots. Guest fallback remains prohibited.
-- Code validation passed on code head 4bb62c9635dd17f78e105bc661a920b8886c311c: Foundation validation and the dedicated Vexa authenticated Compose/transparent-browser workflow both passed, including upstream Vexa tests, TypeScript builds and Compose contract checks.
-- Most recent fully verified head before this status update: 96cdcdb60a22760b52cacab49d60bc9831d048f8. Both Foundation validation (#49093924459) and dedicated Vexa authenticated Compose/transparent-browser validation (#49093924438) passed on that exact head, including upstream tests, TypeScript builds and Compose contract checks. This commit is status/documentation-only.
+- PR #62 was merged into `main` as `8b47f76f3a8cb364c0f5b29126ac143b83e048e6`.
+- Post-merge push validation on that exact merged head passed: Foundation run #49105705625 (run #530) and Vexa authenticated Compose/transparent-browser run #49105705680 (run #160). Foundation passed JSON contracts, dependency installation, deterministic core tests and mandatory context-file validation. Vexa passed script validation, prohibited-behavior checks, pinned upstream tests, TypeScript builds, actual patched worker-image build/inspection and Compose storage-contract validation.
 - Host preflight verifies the HMAC using macOS Keychain. The bot container checks restored receipt fields, expected generation and visible Google account; it does not independently verify the host HMAC.
 - No Mac Docker containers, volumes, browser profiles, Google credentials, mailbox, calendar or meetings have been modified. No live Google identity or Meet acceptance is claimed.
 
-Last updated: 2026-12-13 (PR #62; Foundation + Vexa CI PASS on 96cdcdb; this update is documentation-only)
+Last updated: 2026-12-13 (PR #62 merged; Foundation + Vexa post-merge CI PASS on 8b47f76; local Mac acceptance remains pending)
 
 Overall status: mailbox/calendar/dashboard/attendance-intent code is implemented; authenticated Vexa joining has a conditional code path behind strict Compose, identity, profile-generation, local STT, consent and delegation gates. Live Mac provisioning and Meet acceptance remain BLOCKED; NOT client-ready.
 
@@ -96,7 +96,7 @@ The founder supplied terminal output from the configured Mac showing:
 
 This verifies the configured local STT endpoint and synthetic Whisper transcription only. It does **not** verify Vexa bot audio delivery, live Google Meet transcript retrieval, diarization quality or the Quantum-AI report pipeline. The read-only `quantum-ai vexa verify-local-stt` preflight was merged in PR #52 (commit `7978f24`); post-merge GitHub Actions run #265 passed all 216 deterministic tests. PR #53 (commit `abc39a0`) then merged authenticated Vexa API checks, current/legacy transcript timestamp compatibility, absolute timestamp preference, a first-final-transcript startup gate and request-vs-transcript audit events. Post-merge GitHub Actions run #267 passed all 225 deterministic tests and mandatory context-file validation. The live founder-controlled Google Meet capture and report pipeline are still unverified.
 
-## Live-capture readiness hardening (feature branch)
+## Live-capture readiness hardening (historical implementation notes)
 
 - Added an authenticated local Vexa API check before the capture command displays its consent/disclosure prompt.
 - Added `quantum-ai vexa doctor` to verify the authenticated local Vexa endpoint and the local STT Docker route together.
@@ -104,7 +104,7 @@ This verifies the configured local STT endpoint and synthetic Whisper transcript
 - The capture command now waits a bounded startup interval (default 120 seconds) for its first finalized transcript segment. If none arrives, it stops the remote bot and creates no empty report.
 - The transcript bridge prefers Vexa `absolute_start_time` / `absolute_end_time` when present, validates their timezone offsets, and uses relative offsets only as a documented fallback.
 - Audit records distinguish an accepted bot join request from the first finalized transcript received. A successful `POST /bots` is not treated as proof of admission.
-- CI and local live Meet verification for this branch remain pending. The feature is not live-tested yet.
+- The implementation was subsequently merged through PR #53. CI coverage is documented below; live Meet verification remains pending.
 
 ## Merged live-capture readiness hardening (PR #53)
 
@@ -131,7 +131,7 @@ This is CI evidence only. The founder must still run `quantum-ai vexa doctor` on
 - Conversational inference stays disabled. Current SIWC terms state that another user's activity must not trigger requests to the authenticated user's account. Do not treat a plan-usage scope or Go subscription as permission for participant-triggered responses.
 
 
-## Email-driven dynamic meeting scheduler (implementation branch)
+## Email-driven dynamic meeting scheduler (implementation status)
 
 - Added bounded calendar MIME extraction for `text/calendar` and `.ics` invitations.
 - Added per-calendar-UID meeting records in a local SQLite registry, with UTC-normalized event times, idempotent duplicate handling, sequence-aware rescheduling, cancellation revocation, and explicit founder approval.
