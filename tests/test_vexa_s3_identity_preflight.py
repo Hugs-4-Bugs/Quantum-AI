@@ -39,7 +39,10 @@ class VexaS3IdentityReceiptTests(unittest.TestCase):
         self.assertEqual(calls[0][0][-2:], ["--endpoint-url", "http://127.0.0.1:18900"])
         self.assertEqual(calls[0][1]["env"]["AWS_ACCESS_KEY_ID"], "scoped-access")
         self.assertEqual(calls[0][1]["env"]["AWS_SECRET_ACCESS_KEY"], "scoped-secret")
-        verify.assert_called_once()
+        verify.assert_called_once_with(
+            {"signed": "receipt"}, expected_email="mailtoprabhat72@gmail.com",
+            expected_subject="google-subject-123", expected_profile_generation="profile-generation-1",
+        )
 
     def test_missing_expected_subject_blocks_identity_preflight(self):
         with tempfile.TemporaryDirectory() as tmp:
