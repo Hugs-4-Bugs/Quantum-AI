@@ -48,7 +48,8 @@ class CaptureRunnerTests(unittest.TestCase):
         from quantum_ai.vexa_preflight import VexaSTTPreflightError
         now = datetime(2026, 12, 10, 10, 0, tzinfo=timezone.utc)
         messages = []
-        with patch("quantum_ai.vexa_preflight.verify_compose_stt",
+        with patch("quantum_ai.vexa_compose_preflight.verify_authenticated_vexa_runtime", return_value=authenticated_runtime()), \
+             patch("quantum_ai.vexa_preflight.verify_compose_stt",
                    side_effect=VexaSTTPreflightError("local STT unavailable")):
             with self.assertRaisesRegex(CaptureCommandError, "Local STT preflight failed"):
                 run_capture_command(
@@ -130,6 +131,7 @@ class CaptureRunnerTests(unittest.TestCase):
         supervisor.export_founder_report.return_value = "private-report.pdf"
         ticks = iter((0.0, 0.0, 0.0, 61.0))
         with patch("quantum_ai.vexa_preflight.verify_compose_stt", return_value=Mock(endpoint="http://vexa-lite-whisper:8000", docker_network="vexa-lite-net")), \
+             patch("quantum_ai.vexa_compose_preflight.verify_authenticated_vexa_runtime", return_value=authenticated_runtime()), \
              patch("quantum_ai.vexa.VexaClient"), \
              patch("quantum_ai.vexa.load_local_vexa_key", return_value="local-test-key"), \
              patch("quantum_ai.meeting_supervisor.MeetingCaptureSupervisor", return_value=supervisor):
