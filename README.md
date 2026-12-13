@@ -154,8 +154,12 @@ The selected Google account is `mailtoprabhat72@gmail.com`; its Google Calendar 
 the canonical meeting schedule and its Google Meet identity must be verified
 before authenticated joining. Hostinger `contact@prabhat.online` remains the
 primary client correspondence mailbox. Gmail on the selected Google account is
-optional read-only context enrichment. Mail never authorizes a join; the founder
-must delegate one exact event occurrence in the Mac-local control surface.
+optional read-only context enrichment. Mail arrival never authorizes attendance. The founder may explicitly select one
+complete mail-only invitation from Inbox/Sent (full timezone-aware start/end and
+canonical Meet URL) or a Calendar occurrence in the Mac-local Attendance Queue.
+The selected Google identity must be an organizer/attendee or have separately
+verified meeting-space membership; otherwise the queue remains blocked. This is
+a local intent record only and does not start Vexa.
 Phone/cloud operation is deferred. See
 [`docs/integrations/GOOGLE_CALENDAR_AND_DUAL_MAILBOX_MONITORING.md`](docs/integrations/GOOGLE_CALENDAR_AND_DUAL_MAILBOX_MONITORING.md)
 and ADR-0023.
@@ -187,8 +191,10 @@ sh scripts/install-quantum-ai-monitor-launch-agent.sh
 ```
 
 The dashboard listens only on `127.0.0.1:8765`. It displays Inbox/Sent
-metadata, mail-derived meeting proposals, Google Calendar events, mailbox
-backlog and system readiness. Mail does not authorize attendance. The current
+metadata and source messages on demand, mail-derived meeting proposals, Google
+Calendar events, mailbox backlog and system readiness. It can record or revoke
+an explicit attendance intent for one Calendar occurrence or one complete
+mail-only invitation; it never starts a bot from this action. The current
 meeting runtime is CAPTURE_ONLY; no participant-facing speech or automatic
 email sending is enabled. See
 [`docs/integrations/HOURLY_MAIL_MONITORING_AND_MEETING_DASHBOARD.md`](docs/integrations/HOURLY_MAIL_MONITORING_AND_MEETING_DASHBOARD.md)
