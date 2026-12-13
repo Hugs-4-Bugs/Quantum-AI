@@ -13,7 +13,7 @@ Overall status: deterministic foundation and consented capture/report path imple
 | SIWC OAuth callback, issuer, ID-token and vault storage | IMPLEMENTED / LOCAL ACCOUNT VERIFIED | Local login completed; plan-use scope granted |
 | Go inference entitlement and actual Responses request | BLOCKED / UNVERIFIED | OAuth scope is not entitlement; exact client-triggered workflow requires written OpenAI authorization and eligibility confirmation |
 | Meeting lifecycle, disclosure, consent, withdrawal, handover, commitment gate | IMPLEMENTED / UNIT-TESTED | Deterministic state machine; no live meeting control |
-| Lobby admission policy | IMPLEMENTED / UNIT-TESTED | admission.py; live waiting-room UI and host permissions unavailable through documented Meet REST API |
+| Lobby admission policy | IMPLEMENTED / UNIT-TESTED | Requires explicit approval from a host with verified platform identity; invitee list/display name/attendee vouch alone cannot admit. Live host identity signal and supported Admit UI are unverified. |
 | Google Meet join/leave | IMPLEMENTED / SERVICE UNVERIFIED | Vexa adapter exists; local service and live Meet session not verified |
 | Vexa Google Meet guest-entry overlay | IMPLEMENTED / CI-PASSED; LOCAL BUILD & LIVE JOIN UNVERIFIED | Version-pinned v0.12.28 overlay adds an explicit Continue as guest transition and preserves direct-name layout; join suite and TypeScript build pass in CI. Local image build, activation and live capture remain outstanding |
 | Google OAuth and conference discovery | IMPLEMENTED / MOCK-TESTED | OAuth/PKCE and read-only discovery; live Google API access unverified |
@@ -183,3 +183,16 @@ authorization decision.
 - Outbound email, replies, forwarding and calendar invitations: DISABLED by decision; founder sends manually.
 
 The dashboard distinguishes Calendar-confirmed meetings from email-derived proposals. Inbox/Sent content never authorizes attendance. The founder must explicitly select an exact event occurrence and attendance mode before any future automatic join may proceed.
+
+
+## Authenticated Vexa join gate — ADR-0025
+
+Exact Vexa v0.12.28 source review confirms that authenticated mode restores a saved
+browser profile from S3 userdata and writes profile changes back on teardown.
+The current Vexa Lite self-hosted storage sidecar issue remains unresolved from
+founder-provided terminal evidence. The Vexa browser module also contains stealth
+plugin and fingerprint-spoofing behavior. These must be removed and retested
+before use as a transparent company representative. Google OAuth identity is
+verified, but it is not yet cryptographically tied to the Vexa browser profile.
+Authenticated joining therefore remains **BLOCKED / NOT ENABLED**. No guest
+fallback will be used.
