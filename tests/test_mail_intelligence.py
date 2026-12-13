@@ -250,5 +250,28 @@ END:VCALENDAR""",
 
 
 
+    def test_incremental_scan_does_not_advance_cursor_past_failed_message(self):
+        from quantum_ai.mail_intelligence import MailboxFolder
+        fake = Mock()
+        fake.login.return_value = ("OK", [])
+        fake.select.return_value = ("OK", [b"2"])
+        fake.response.return_value = ("UIDVALIDITY", [b"12345"])
+        fake.uid.side_effect = [
+            ("OK", [b"10 11"]),
+            ("OK", [(b"10 (RFC822.SIZE 100)", None)]),
+            ("NO", []),
+        ]
+        fake.logout.return_value = ("BYE", [])
+        client = HostingerReadOnlyMailbox(connector=Mock(return_value=fake))
+        folder = MailboxFolder("INBOX", "inbox")
+        batch = client.fetch_after_uid(
+            "contact@prabhat.online", "u", "p", folder=folder, after_uid=9, limit=10,
+        )
+        self.assertEqual(batch.last_uid_scanned, 9)
+        self.assertEqual(batch.messages, ())
+        self.assertTrue(batch.has_more)
+
+
+
 if __name__ == "__main__":
     unittest.main()
