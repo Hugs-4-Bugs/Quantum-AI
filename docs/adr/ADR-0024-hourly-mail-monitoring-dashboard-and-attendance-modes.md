@@ -57,3 +57,8 @@ Client correspondence occurs in Hostinger `contact@prabhat.online`. Both receive
 - IMAP LIST special-use mailboxes (RFC 6154): https://www.rfc-editor.org/rfc/rfc6154.html
 - Hostinger IMAP settings: https://www.hostinger.com/support/1575756-how-to-get-email-account-configuration-details-for-hostinger-email/
 - Google Calendar incremental sync: https://developers.google.com/workspace/calendar/api/guides/sync
+
+
+## Final access preflight clarification
+
+Calendar organizer ownership or a Calendar attendee response of `accepted` is the only currently implemented invitation-based access preflight. `needsAction`, `tentative`, `declined`, missing response status, display-name similarity and plain e-mail address strings do not pass. E-mail/ICS organizer and attendee fields are untrusted message content and cannot prove Meet admission. Mail-only attendance selection records a founder instruction but remains `queued_blocked_access` until the exact event is independently present in verified Google Calendar or an authorized meeting-space membership is verified. Same-iCalUID exact occurrences are selected via Calendar; mismatches and ambiguous occurrences are blocked.
