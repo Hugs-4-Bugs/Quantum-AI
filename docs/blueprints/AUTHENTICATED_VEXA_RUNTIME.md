@@ -29,6 +29,8 @@ The upstream authenticated-bots guide documents the supported Compose flow:
 6. storage-init proves the account can read/write its own prefix and is denied access to recordings and other prefixes.
 7. Vexa restores the profile before browser launch and writes rotated state back on clean teardown.
 
+Important endpoint distinction: the deployment .env must keep BOT_S3_ENDPOINT=http://storage:9000 so meeting-api and spawned bots resolve the Compose service. The host-run make login provisioner needs the loopback-published storage endpoint instead (default http://127.0.0.1:18900, controlled by STORAGE_HOST_PORT). Override BOT_S3_ENDPOINT only in the make login process; never persist the host-loopback endpoint into Compose .env or the bot containers will point at their own localhost.
+
 The upstream guide explicitly says this flow is not available on Lite. The existing Lite stack must not be treated as authenticated-capable, and it must not be deleted or silently migrated.
 
 ## 3. Target deployment topology
