@@ -51,6 +51,9 @@ jobs:
           python3 scripts/patch-vexa-transparent-browser.py --vexa-dir vexa-upstream
           python3 scripts/clean-vexa-browser-dependencies.py --vexa-dir vexa-upstream
           python3 scripts/patch-vexa-transparent-browser.py --vexa-dir vexa-upstream --check-only
+          python3 scripts/patch-vexa-google-identity.py --vexa-dir vexa-upstream --module-file scripts/vexa-identity-provisioning-module.ts --test-file scripts/vexa-identity-smoke-test.ts
+          python3 scripts/patch-vexa-google-identity.py --vexa-dir vexa-upstream --module-file scripts/vexa-identity-provisioning-module.ts --test-file scripts/vexa-identity-smoke-test.ts
+          python3 scripts/patch-vexa-google-identity.py --vexa-dir vexa-upstream --module-file scripts/vexa-identity-provisioning-module.ts --test-file scripts/vexa-identity-smoke-test.ts --check-only
 
       - name: Assert prohibited behavior and dependencies are absent
         run: |
