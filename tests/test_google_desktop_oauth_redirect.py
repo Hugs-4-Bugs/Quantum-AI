@@ -54,7 +54,9 @@ class GoogleDesktopOAuthRedirectTests(unittest.TestCase):
         with patch("quantum_ai.google_oauth._secure_vault"), \
              patch("quantum_ai.google_oauth.webbrowser.open", side_effect=open_browser), \
              patch("quantum_ai.google_oauth._post_form", return_value=token_response) as post_form, \
-             patch("quantum_ai.google_oauth.GoogleTokenProvider.verify_identity", return_value={\n                 "sub": "stable-test-subject", "email": "mailtoprabhat72@gmail.com",\n             }), \
+             patch("quantum_ai.google_oauth.GoogleTokenProvider.verify_identity", return_value={
+                 "sub": "stable-test-subject", "email": "mailtoprabhat72@gmail.com",
+             }), \
              patch("quantum_ai.google_oauth.keyring.set_password") as save:
             provider = GoogleTokenProvider(client_id, client_secret)
             result = provider.login(timeout_seconds=10)
