@@ -100,9 +100,11 @@ The helper:
 - Applies the version-pinned patch, installs only the @vexa/join workspace
   dependency graph, runs its complete test suite and TypeScript build.
 - Skips the optional non-Google-Meet Hugging Face cache warm step.
-- Builds a thin image layer on top of the exact running Vexa digest, copying
-  only the compiled @vexa/join package. It does not rebuild the Vexa Lite
-  services, add a model, or activate/restart the running container.
+- Builds a thin image layer on top of the exact running Vexa digest. Its
+  temporary Docker build context contains only the Dockerfile and compiled
+  @vexa/join output; it does not send the copied .env, the source tree or .git
+  to the Docker build daemon. It does not rebuild the Vexa Lite services, add
+  a model, or activate/restart the running container.
 
 The resulting local image is **vexa-lite:quantum-ai-guest-entry**. Build
 completion does not mean the change is active. Review the copied .env and
