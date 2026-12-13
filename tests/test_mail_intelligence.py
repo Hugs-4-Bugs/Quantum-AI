@@ -273,5 +273,38 @@ END:VCALENDAR""",
 
 
 
+    def test_uidvalidity_change_resets_old_cursor_before_searching(self):
+        from email.message import EmailMessage
+        import email.policy
+        from quantum_ai.mail_intelligence import MailboxFolder
+        message = EmailMessage()
+        message["From"] = "client@example.com"
+        message["Subject"] = "New after UID reset"
+        message.set_content("Calendar sync test")
+        raw = message.as_bytes(policy=email.policy.default)
+        fake = Mock()
+        fake.login.return_value = ("OK", [])
+        fake.select.return_value = ("OK", [b"1"])
+        fake.response.return_value = ("UIDVALIDITY", [b"new-validity"])
+        fake.uid.side_effect = [
+            ("OK", [b"1"]),
+            ("OK", [(f"1 (RFC822.SIZE {len(raw)})".encode(), None)]),
+            ("OK", [(b"1 (BODY[])", raw)]),
+        ]
+        fake.logout.return_value = ("BYE", [])
+        client = HostingerReadOnlyMailbox(connector=Mock(return_value=fake))
+        result = client.fetch_after_uid(
+            "contact@prabhat.online", "u", "p",
+            folder=MailboxFolder("INBOX", "inbox"),
+            after_uid=900, expected_uidvalidity="old-validity",
+        )
+        self.assertEqual(result.uidvalidity, "new-validity")
+        self.assertEqual(result.last_uid_scanned, 1)
+        self.assertEqual([item.uid for item in result.messages], ["1"])
+        search_call = fake.uid.call_args_list[0]
+        self.assertEqual(search_call.args, ("SEARCH", None, "UID", "1:*"))
+
+
+
 if __name__ == "__main__":
     unittest.main()
