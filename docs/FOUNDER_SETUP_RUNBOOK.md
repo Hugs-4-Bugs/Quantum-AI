@@ -283,7 +283,7 @@ quantum-ai monitor once
 quantum-ai dashboard
 ```
 
-Open `http://127.0.0.1:8765` on the Mac. The dashboard is loopback-only and read-only. Stop it with Ctrl-C.
+Open `http://127.0.0.1:8765` on the Mac. The dashboard is loopback-only; the Attendance Queue only records/revokes local intent and does not start a bot. Stop it with Ctrl-C.
 6. After confirming both mailbox folders are discovered and Google Calendar sync succeeds, install the hourly LaunchAgent:
 
 ```bash
@@ -294,7 +294,8 @@ The LaunchAgent runs once at login and every 60 minutes while the Mac is awake.
 Logs are written to `~/Library/Logs/Quantum-AI/`. First-run backfill can take
 multiple batches; the dashboard shows whether a backlog remains. If the Mac
 sleeps or is shut down, monitoring pauses and catches up at the next run.
-7. The dashboard's Attendance Queue currently documents the two future modes:
-`WITH_FOUNDER` and `ON_BEHALF`. Actual automatic attendance is not enabled
-until authenticated Vexa session, host access, disclosure, consent and live
-capture gates are verified. Both modes remain CAPTURE_ONLY with speech off.
+7. The dashboard's Attendance Queue can record a local, per-event instruction using one of the two modes:
+`WITH_FOUNDER` and `ON_BEHALF`. These controls do not start a Vexa bot. Actual
+automatic attendance is not enabled until the authenticated Vexa profile,
+account binding, host access, disclosure, consent and live capture gates are
+verified. Both modes remain CAPTURE_ONLY with speech off.
