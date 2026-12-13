@@ -59,6 +59,8 @@ def main() -> int:
     compose_stt = vexa_sub.add_parser("compose-stt-preflight", help="Read-only verify Vexa Compose can reach the existing local Whisper container")
     compose_stt.add_argument("--vexa-dir", required=True, help="Path to the separate Vexa v0.12.28 source checkout")
     compose_stt.add_argument("--stt-container", default="vexa-lite-whisper", help="Existing local Whisper container name")
+    compose_storage = vexa_sub.add_parser("compose-storage-preflight", help="Read-only verify Compose storage and userdata prefix isolation before Google login")
+    compose_storage.add_argument("--vexa-dir", required=True, help="Path to the separate Vexa v0.12.28 source checkout")
     mail = sub.add_parser("mail", help="Read-only Hostinger mailbox intelligence")
     mail_sub = mail.add_subparsers(dest="mail_command", required=True)
     mail_sub.add_parser("status", help="Check local mailbox configuration without connecting")
@@ -432,6 +434,19 @@ def main() -> int:
             except Exception as exc:
                 print(f"Meeting watcher stopped safely: {type(exc).__name__}: {exc}", file=sys.stderr); return 2
             return 0
+    if args.command == "vexa" and args.vexa_command == "compose-storage-preflight":
+        from .vexa_compose_preflight import VexaComposePreflightError, verify_compose_storage_ready
+        try:
+            status = verify_compose_storage_ready(args.vexa_dir)
+        except VexaComposePreflightError as exc:
+            print(f"Vexa Compose storage preflight failed: {exc}", file=sys.stderr)
+            return 2
+        print("Vexa Compose storage preflight: PASS")
+        print(f"Vexa revision: {status['revision']}")
+        print(f"Userdata prefix: {status['userdata_prefix']}")
+        print("Storage-init prefix isolation: PASS")
+        print("Read-only check only; no containers, networks or volumes were changed.")
+        return 0
     if args.command == "vexa" and args.vexa_command == "compose-stt-preflight":
         from .vexa_compose_stt_preflight import VexaComposeSTTPreflightError, verify_compose_stt_route
         try:
