@@ -413,7 +413,7 @@ class MeetingRegistry:
                   ends_at, title, organizer, sender,
                   invitation.mailbox, invitation.source_uid,
                   invitation.source_folder,
-                  json.dumps(invitation.attendees or (old["attendees"] if old and "attendees" in old.keys() else ())),
+                  json.dumps(invitation.attendees or (json.loads(old["attendees_json"] or "[]") if old else ())),
                   status, approval, now))
         return status
 
