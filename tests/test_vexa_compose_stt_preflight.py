@@ -83,7 +83,7 @@ class VexaComposeSTTPreflightTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root, _ = fixture(tmp)
             inspect = [{"NetworkSettings": {"Networks": {"vexa-v012_vexa": {}}}}]
-            outputs = iter([json.dumps(inspect), json.dumps(rendered_config()), "503\n"])
+            outputs = iter(["v0.12.28\n", json.dumps(inspect), json.dumps(rendered_config()), "503\n"])
             def runner(command, **kwargs):
                 return SimpleNamespace(returncode=0, stdout=next(outputs), stderr="")
             with self.assertRaisesRegex(VexaComposeSTTPreflightError, "cannot reach"):
