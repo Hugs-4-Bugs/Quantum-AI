@@ -20,7 +20,8 @@ class VexaS3IdentityReceiptTests(unittest.TestCase):
                 "BOT_S3_SECRET_KEY=scoped-secret\n"
                 "STORAGE_HOST_PORT=18900\n"
                 "QUANTUM_GOOGLE_EXPECTED_EMAIL=mailtoprabhat72@gmail.com\n"
-                "QUANTUM_GOOGLE_EXPECTED_SUB=google-subject-123\n",
+                "QUANTUM_GOOGLE_EXPECTED_SUB=google-subject-123\n"
+                "QUANTUM_GOOGLE_EXPECTED_PROFILE_GENERATION=profile-generation-1\n",
                 encoding="utf-8",
             )
             calls = []
@@ -48,7 +49,7 @@ class VexaS3IdentityReceiptTests(unittest.TestCase):
                 "QUANTUM_GOOGLE_EXPECTED_EMAIL=mailtoprabhat72@gmail.com\n",
                 encoding="utf-8",
             )
-            with self.assertRaisesRegex(VexaComposePreflightError, "has not been provisioned"):
+            with self.assertRaisesRegex(VexaComposePreflightError, "have not been provisioned"):
                 verify_s3_identity_receipt(tmp, runner=lambda *a, **k: None)
 
     def test_wrong_expected_google_email_is_rejected_before_aws(self):
@@ -57,7 +58,8 @@ class VexaS3IdentityReceiptTests(unittest.TestCase):
             compose.mkdir(parents=True)
             (compose / ".env").write_text(
                 "QUANTUM_GOOGLE_EXPECTED_EMAIL=other@example.com\n"
-                "QUANTUM_GOOGLE_EXPECTED_SUB=google-subject-123\n",
+                "QUANTUM_GOOGLE_EXPECTED_SUB=google-subject-123\n"
+                "QUANTUM_GOOGLE_EXPECTED_PROFILE_GENERATION=profile-generation-1\n",
                 encoding="utf-8",
             )
             with self.assertRaisesRegex(VexaComposePreflightError, "does not match"):
