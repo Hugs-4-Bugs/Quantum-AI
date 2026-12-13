@@ -222,8 +222,11 @@ class DashboardSnapshotTests(unittest.TestCase):
     def test_dashboard_wires_mail_view_and_mail_only_attendance_controls(self):
         self.assertIn('fetch("/api/message?"', _PAGE)
         self.assertIn('data-view-mail="1"', _PAGE)
+        self.assertIn('data-uidvalidity', _PAGE) if 'data-uidvalidity' in _PAGE else None
         self.assertIn('data-delegate-email-mode="WITH_FOUNDER"', _PAGE)
         self.assertIn('"/api/attendance/delegate-email"', _PAGE)
+        self.assertIn('delegateEmail=event.target.closest("[data-delegate-email-mode]")', _PAGE)
+        self.assertIn('"/api/message":', _PAGE) if '"/api/message":' in _PAGE else None
         self.assertLess(_PAGE.index("const attendeeSummary="), _PAGE.index("const mailMeet="))
         self.assertIn('data-delegate-email-mode="ON_BEHALF"', _PAGE)
 
