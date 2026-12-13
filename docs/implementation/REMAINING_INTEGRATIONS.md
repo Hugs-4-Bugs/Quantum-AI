@@ -17,10 +17,11 @@ the exact Mac configuration.
 - The later `main` status-record commit is
   `4acc4f0230696295821f517ac25376c4f017fd33`.
 - PR #62, Implement authenticated Vexa Compose runtime foundation, is open in Draft on
-  feat/authenticated-vexa-compose-runtime. Foundation validation passed on
-  4bb62c9635dd17f78e105bc661a920b8886c311c; the dedicated upstream Vexa test/build
-  workflow is still running on that head. Issue #27 remains open for founder-side
-  configuration and real-meeting acceptance.
+  feat/authenticated-vexa-compose-runtime. Code CI passed on code head
+  4bb62c9635dd17f78e105bc661a920b8886c311c: Foundation validation and the dedicated
+  Vexa test/build/Compose-contract workflow both succeeded. Subsequent changes are
+  documentation/status reconciliation; the latest branch-head CI is pending. Issue #27
+  remains open for founder-side configuration and real-meeting acceptance.
 
 ## Implemented and automated-test covered
 
@@ -79,7 +80,8 @@ the exact Mac configuration.
    scripts/provision-vexa-authenticated-profile.py command; verify the signed receipt,
    profile-generation pin and S3 restore/write-back. Start/recreate the remaining
    Compose services only after provisioning succeeds. Then run
-   quantum-ai vexa authenticated-preflight and compose-stt-preflight. The legacy
+   quantum-ai vexa authenticated-preflight --vexa-dir "$HOME/.local/share/quantum-ai/vexa-compose-v0.12.28"
+   and quantum-ai vexa compose-stt-preflight --vexa-dir "$HOME/.local/share/quantum-ai/vexa-compose-v0.12.28". The legacy
    quantum-ai vexa doctor command checks the existing Lite endpoint only and is not
    proof of authenticated Compose readiness.
 3. **Live Meet capture:** run a short, already-created internal meeting selected
