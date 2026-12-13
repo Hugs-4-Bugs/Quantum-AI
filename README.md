@@ -190,7 +190,7 @@ connected and the Hostinger password is stored:
 sh scripts/install-quantum-ai-monitor-launch-agent.sh
 ```
 
-The dashboard listens only on `127.0.0.1:8765`. It displays Inbox/Sent
+The dashboard listens only on `127.0.0.1:8765`. Mail-only attendance choices create local intent records but stay blocked until verified Calendar access or authorized meeting-space membership is established; e-mail/ICS cannot prove Google Meet admission. It displays Inbox/Sent
 metadata and source messages on demand, mail-derived meeting proposals, Google
 Calendar events, mailbox backlog and system readiness. It can record or revoke
 an explicit attendance intent for one Calendar occurrence or one complete
