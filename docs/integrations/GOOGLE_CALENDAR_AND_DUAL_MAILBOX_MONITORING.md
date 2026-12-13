@@ -47,9 +47,7 @@ Keep the existing IMAPS reader for `contact@prabhat.online` as read-only. Preser
 
 ### Google Gmail
 
-Gmail is optional enrichment, not the schedule authority. Connect only after an explicit user-enabled setup step. Use read-only scope, incremental history synchronization, bounded message/attachment retrieval and local processing. Persist the Gmail history cursor; recover from expired history by a bounded full resync. Gmail push notifications are not required for the first local release; polling/reconciliation is acceptable.
-
-Gmail and Hostinger contexts must retain mailbox provenance. Never merge two client threads solely because names or subjects look similar. Use per-client/per-event context compartments. Do not upload raw emails or attachments to a model or external service. Do not include personal Gmail content unless it is explicitly selected as relevant to the client/event.
+The Gmail mailbox itself is not monitored in this phase. Only Google OAuth identity and read-only Calendar access are used for schedule authority and authenticated Meet identity. Client correspondence monitoring is restricted to Hostinger Inbox and Sent for `contact@prabhat.online`.
 
 ### Attachments
 
