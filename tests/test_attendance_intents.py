@@ -75,5 +75,30 @@ class AttendanceIntentTests(unittest.TestCase):
         self.assertEqual(self.store.list()[0]["status"], "revoked")
 
 
+    def test_calendar_reschedule_invalidates_existing_attendance_intent(self):
+        self.store.delegate("event-1", "WITH_FOUNDER", now=self.now)
+        changed_start = self.now + timedelta(hours=4)
+        changed_end = changed_start + timedelta(minutes=45)
+        db = sqlite3.connect(self.calendar)
+        db.execute("UPDATE calendar_events SET starts_at=?,ends_at=? WHERE event_id='event-1'",
+                   (changed_start.isoformat(), changed_end.isoformat()))
+        db.commit()
+        db.close()
+        intent = self.store.list()[0]
+        self.assertEqual(intent["status"], "calendar_changed")
+        self.assertIn("time or Meet link changed", intent["blocker"])
+
+    def test_calendar_cancellation_invalidates_existing_attendance_intent(self):
+        self.store.delegate("event-1", "ON_BEHALF", now=self.now)
+        db = sqlite3.connect(self.calendar)
+        db.execute("UPDATE calendar_events SET status='cancelled' WHERE event_id='event-1'")
+        db.commit()
+        db.close()
+        intent = self.store.list()[0]
+        self.assertEqual(intent["status"], "calendar_changed")
+        self.assertIn("no longer confirmed", intent["blocker"])
+
+
+
 if __name__ == "__main__":
     unittest.main()
