@@ -251,20 +251,20 @@ def apply(root: Path, module_source: Path, test_source: Path) -> None:
 
     # The upstream Compose file repeats BOT_S3_* in storage-init and meeting-api.
     # Only meeting-api needs the expected identity; storage-init must not receive it.
-    meeting_start = compose.find("\\n  meeting-api:\\n")
+    meeting_start = compose.find("\n  meeting-api:\n")
     if meeting_start < 0:
         raise PatchError("Could not locate the meeting-api Compose service.")
-    next_service = compose.find("\\n  ", meeting_start + len("\\n  meeting-api:\\n"))
+    next_service = compose.find("\n  ", meeting_start + len("\n  meeting-api:\n"))
     if next_service < 0:
         next_service = len(compose)
     meeting_section = compose[meeting_start:next_service]
-    secret_line = "      - BOT_S3_SECRET_KEY=" + chr(36) + "{BOT_S3_SECRET_KEY:-}\\n"
+    secret_line = "      - BOT_S3_SECRET_KEY=" + chr(36) + "{BOT_S3_SECRET_KEY:-}\n"
     meeting_section = replace_once(
         meeting_section,
         secret_line,
         secret_line
-        + "      - QUANTUM_GOOGLE_EXPECTED_EMAIL=" + chr(36) + "{QUANTUM_GOOGLE_EXPECTED_EMAIL:-}\\n"
-        + "      - QUANTUM_GOOGLE_EXPECTED_SUB=" + chr(36) + "{QUANTUM_GOOGLE_EXPECTED_SUB:-}\\n",
+        + "      - QUANTUM_GOOGLE_EXPECTED_EMAIL=" + chr(36) + "{QUANTUM_GOOGLE_EXPECTED_EMAIL:-}\n"
+        + "      - QUANTUM_GOOGLE_EXPECTED_SUB=" + chr(36) + "{QUANTUM_GOOGLE_EXPECTED_SUB:-}\n",
         "meeting-api expected Google identity environment",
     )
     compose = compose[:meeting_start] + meeting_section + compose[next_service:]
