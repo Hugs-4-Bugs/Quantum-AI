@@ -167,3 +167,19 @@ email and Calendar mutations remain disabled pending a separate explicit
 authorization decision.
 
 **Status:** ADR-0023 and operating documentation are recorded. Read-only Google Calendar sync and exact Google OAuth identity-binding code have been added on PR #57; Foundation validation CI run #286 passed, including the new deterministic tests. Gmail sync, authenticated Vexa browser provisioning, continuous local service, local control surface and per-event delegation UI remain NOT IMPLEMENTED. Live Google API/account identity and live Meet behavior remain UNVERIFIED.
+
+
+## 2026-12-13 — hourly Inbox/Sent monitor and local dashboard foundation
+
+- Hostinger folder discovery and incremental Inbox/Sent reader: IMPLEMENTED / CI-VERIFIED (Foundation run #307 passed before the later dashboard CLI additions; final branch CI is being rerun).
+- UID/UIDVALIDITY cursor handling and bounded backfill: IMPLEMENTED / UNIT-TESTED; live Hostinger folder metadata and a large mailbox backfill remain unverified.
+- Metadata-only local mailbox index and meeting candidate extraction: IMPLEMENTED / UNIT-TESTED; live client-mail extraction quality remains unverified.
+- Loopback-only dashboard: IMPLEMENTED / CI-PENDING; local browser/live data acceptance remains unverified.
+- Keychain storage for Hostinger password and Google OAuth client configuration: IMPLEMENTED / CI-PENDING; founder-side Keychain configuration has not been run.
+- Hourly macOS LaunchAgent installer: IMPLEMENTED / CI-PENDING; it has not been installed on the founder's Mac.
+- Google Calendar incremental sync and verified Google identity: IMPLEMENTED / CI-PASSED in Foundation run #286; subsequent changes are being tested separately.
+- Per-event attendance mode controls, authenticated Vexa browser profile, automatic join execution, lobby controls and end-to-end Mac acceptance: NOT IMPLEMENTED / NOT VERIFIED.
+- Participant-facing speech: BLOCKED / DISABLED; current mode is CAPTURE_ONLY.
+- Outbound email, replies, forwarding and calendar invitations: DISABLED by decision; founder sends manually.
+
+The dashboard distinguishes Calendar-confirmed meetings from email-derived proposals. Inbox/Sent content never authorizes attendance. The founder must explicitly select an exact event occurrence and attendance mode before any future automatic join may proceed.
