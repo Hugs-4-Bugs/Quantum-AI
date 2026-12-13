@@ -12,9 +12,9 @@ TAG = "v0.12.28"
 ROOT: Path
 
 
-def replace_once(path: Path, old: str, new: str) -> bool:
+def replace_once(path: Path, old: str, new: str, marker: str) -> bool:
     content = path.read_text(encoding="utf-8")
-    if new in content and old not in content:
+    if marker in content:
         print("already patched: " + str(path.relative_to(ROOT)))
         return False
     count = content.count(old)
@@ -173,14 +173,17 @@ export const googleContinueAsGuestSelectors: string[] = [
   '[role="button"]:has-text("Continue as guest")'
 ];
 '''
-    replace_once(selectors, selector_anchor, selector_replacement)
+    replace_once(
+        selectors, selector_anchor, selector_replacement,
+        "export const googleContinueAsGuestSelectors:"
+    )
 
     import_anchor = '''  googleNameInputSelectors,
   googleJoinButtonSelectors,'''
     import_replacement = '''  googleNameInputSelectors,
   googleContinueAsGuestSelectors,
   googleJoinButtonSelectors,'''
-    replace_once(join, import_anchor, import_replacement)
+    replace_once(join, import_anchor, import_replacement, "  googleContinueAsGuestSelectors,")
 
     helper_anchor = '''/**
  * Resolve the Meet lobby's primary admission CTA by the ordered selector list.'''
@@ -198,7 +201,7 @@ export interface GoogleGuestEntryResolution {
 
 export async function waitForGoogleGuestEntry(
   page: Page,
-  timeoutMs = 30000
+  timeoutMs = 120000
 ): Promise<GoogleGuestEntryResolution> {
   const selectors = [...googleNameInputSelectors, ...googleContinueAsGuestSelectors];
   const started = Date.now();
@@ -224,7 +227,10 @@ export async function waitForGoogleGuestEntry(
 }
 
 '''
-    replace_once(join, helper_anchor, helper + helper_anchor)
+    replace_once(
+        join, helper_anchor, helper + helper_anchor,
+        "export async function waitForGoogleGuestEntry("
+    )
 
     old_flow = '''    // Anonymous flow: enter bot name and ask to join
     log("Attempting to find name input field...");
@@ -268,7 +274,10 @@ export async function waitForGoogleGuestEntry(
 
     log("Name input field found.");
 '''
-    replace_once(join, old_flow, new_flow)
+    replace_once(
+        join, old_flow, new_flow,
+        "const guestEntry = await waitForGoogleGuestEntry(page);"
+    )
 
     package_content = package.read_text(encoding="utf-8")
     old_test_chain = (
@@ -280,7 +289,7 @@ export async function waitForGoogleGuestEntry(
         'tsx src/googlemeet/guest-entry.test.ts && '
         'tsx src/googlemeet/join-cta.test.ts'
     )
-    if new_test_chain in package_content and old_test_chain not in package_content:
+    if new_test_chain in package_content:
         print("already patched: " + str(package.relative_to(root)))
     else:
         if package_content.count(old_test_chain) != 1:
