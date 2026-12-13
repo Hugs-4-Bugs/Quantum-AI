@@ -384,29 +384,33 @@ class HostingerReadOnlyMailbox:
             has_more = len(uids) > limit
             for uid_value in uids[:limit]:
                 uid = str(uid_value).encode("ascii")
-                last_uid = uid_value
                 status, size_rows = client.uid("FETCH", uid, "(RFC822.SIZE)")
                 if status != "OK":
-                    skipped_size_unavailable += 1
-                    continue
+                    break
                 message_size = _imap_rfc822_size(size_rows)
                 if message_size is None:
                     skipped_size_unavailable += 1
-                    continue
+                    break
                 if message_size > MAX_MESSAGE_BYTES:
                     skipped_oversize += 1
+                    last_uid = uid_value
                     continue
                 status, rows = client.uid("FETCH", uid, "(BODY.PEEK[])")
                 if status != "OK":
-                    continue
+                    break
                 raw = next((
                     row[1] for row in rows
                     if isinstance(row, tuple) and isinstance(row[1], bytes)
                 ), None)
                 if raw is not None and len(raw) <= MAX_MESSAGE_BYTES:
-                    messages.append(_message_from_bytes(str(uid_value), raw, folder=folder.name))
+                    parsed_message = _message_from_bytes(str(uid_value), raw, folder=folder.name)
+                    messages.append(parsed_message)
+                    last_uid = uid_value
                 elif raw is not None:
                     skipped_oversize += 1
+                    last_uid = uid_value
+                else:
+                    break
             return FolderScanBatch(
                 folder.name, folder.role, uidvalidity, tuple(messages), last_uid,
                 has_more, skipped_oversize, skipped_size_unavailable,
