@@ -278,6 +278,7 @@ END:VCALENDAR"""
             stored = registry.list()[0]
             self.assertEqual(stored.event_key, "legacy")
             self.assertEqual(stored.source_folder, "INBOX")
+            self.assertEqual(stored.attendees, ())
 
 
 
