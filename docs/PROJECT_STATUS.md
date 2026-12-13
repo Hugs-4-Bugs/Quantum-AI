@@ -135,10 +135,11 @@ This is CI evidence only. The founder must still run `quantum-ai vexa doctor` on
   direct-name layout; otherwise it clicks only **Continue as guest** through
   Vexa's humanized interaction path, then waits for the name field. It never
   substitutes **Sign in with Google**.
-- CI runs #49062513349 and #49062607128 both passed the complete
-  `@vexa/join` test suite and TypeScript build against the exact Vexa v0.12.28
-  tag. A further hardened run is being validated for patch idempotence,
-  Dockerfile/model-cache safety and build-script syntax.
+- CI runs #49063179570 (PR) and #49063175125 (push) both passed on
+  the final source revision: patcher idempotence, complete `@vexa/join`
+  test suite, TypeScript build, thin overlay Dockerfile and script validation.
+  Quantum-AI deterministic CI run #49063179641 also passed. PR #56 is ready
+  for merge; these are CI results, not a live Meet acceptance test.
 - The build helper is designed to create a thin overlay on the exact running
   Vexa Lite image and copy only the compiled join module. It skips the
   optional non-Google-Meet Hugging Face cache warm step; it does not replace
