@@ -136,6 +136,8 @@ The human make login flow must provision the profile in the dedicated Vexa brows
 
 The pinned Vexa browser contains stealth/fingerprint spoofing, fake-media and humanized-input behavior. Issue #59 removes those behaviors and uses ordinary Playwright interactions only. If Google rejects ordinary automation, stop; do not restore evasion.
 
+The new read-only command is quantum-ai vexa compose-stt-preflight --vexa-dir "$HOME/.local/share/quantum-ai/vexa-compose-v0.12.28". It verifies the existing Whisper container is on the Compose bot network and that the Vexa runtime container can GET its /health endpoint. If the route is absent, the reversible scripts/manage-vexa-whisper-network.sh helper is prepared but requires explicit founder approval. It never restarts/recreates Whisper or touches its volumes.
+
 The current Whisper container is attached to the existing Lite network. Compose uses a different network. Issue #61 must prove safe local Whisper reachability without hosted STT, LAN exposure or destructive container recreation.
 
 After the authenticated preflight command is implemented and a separate Compose deployment has been explicitly configured, use:
