@@ -17,8 +17,8 @@ class AttendanceIntentTests(unittest.TestCase):
         self.meetings = Path(self.tmp.name) / "meetings.sqlite3"
         db = sqlite3.connect(self.calendar)
         db.execute("""CREATE TABLE calendar_events (
-            event_key TEXT, calendar_id TEXT, event_id TEXT, recurring_event_id TEXT,
-            original_start_time TEXT, status TEXT, summary TEXT, starts_at TEXT,
+            event_key TEXT, calendar_id TEXT, event_id TEXT, calendar_uid TEXT,
+            recurring_event_id TEXT, original_start_time TEXT, status TEXT, summary TEXT, starts_at TEXT,
             ends_at TEXT, timezone TEXT, organizer_email TEXT, attendees_json TEXT,
             meet_url TEXT, updated TEXT)""")
         self.now = datetime.now(timezone.utc).replace(microsecond=0)
@@ -26,16 +26,16 @@ class AttendanceIntentTests(unittest.TestCase):
         end = start + timedelta(minutes=45)
         self.start, self.end = start.isoformat(), end.isoformat()
         db.execute("""INSERT INTO calendar_events VALUES
-            ('primary:event-1','primary','event-1',NULL,NULL,'confirmed','Client discovery',
+            ('primary:event-1','primary','event-1',NULL,NULL,NULL,'confirmed','Client discovery',
              ?,?,'UTC','mailtoprabhat72@gmail.com','[]','https://meet.google.com/abc-defg-hij',?)""",
              (self.start, self.end, self.now.isoformat()))
         db.execute("""INSERT INTO calendar_events VALUES
-            ('primary:event-2','primary','event-2',NULL,NULL,'confirmed','Second call',
+            ('primary:event-2','primary','event-2',NULL,NULL,NULL,'confirmed','Second call',
              ?,?,'UTC','mailtoprabhat72@gmail.com','[]','https://meet.google.com/xyz-abcd-efg',?)""",
              ((self.now + timedelta(hours=2, minutes=15)).isoformat(),
               (self.now + timedelta(hours=3)).isoformat(), self.now.isoformat()))
         db.execute("""INSERT INTO calendar_events VALUES
-            ('primary:event-3','primary','event-3',NULL,NULL,'cancelled','Cancelled call',
+            ('primary:event-3','primary','event-3',NULL,NULL,NULL,'cancelled','Cancelled call',
              ?,?,'UTC','mailtoprabhat72@gmail.com','[]','https://meet.google.com/jkl-mnop-qrs',?)""",
              ((self.now + timedelta(hours=4)).isoformat(),
               (self.now + timedelta(hours=5)).isoformat(), self.now.isoformat()))
