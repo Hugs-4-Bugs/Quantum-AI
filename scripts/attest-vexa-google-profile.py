@@ -82,7 +82,7 @@ def _write_receipt(profile_dir: Path, email: str, subject: str) -> dict:
     return receipt
 
 
-def _update_compose_env(compose_dir: str | None, email: str, subject: str) -> None:
+def _update_compose_env(compose_dir: str | None, email: str, subject: str, profile_generation: str) -> None:
     if not compose_dir:
         return
     env_path = Path(compose_dir).expanduser().resolve() / "deploy" / "compose" / ".env"
@@ -92,6 +92,7 @@ def _update_compose_env(compose_dir: str | None, email: str, subject: str) -> No
     updates = {
         "QUANTUM_GOOGLE_EXPECTED_EMAIL": email,
         "QUANTUM_GOOGLE_EXPECTED_SUB": subject,
+        "QUANTUM_GOOGLE_EXPECTED_PROFILE_GENERATION": profile_generation,
     }
     found = set()
     result = []
@@ -131,7 +132,10 @@ def main() -> int:
         if not all(isinstance(x, str) and x for x in (profile_dir, email, subject)):
             raise RuntimeError("Provisioning identity payload is incomplete.")
         receipt = _write_receipt(Path(profile_dir), email, subject)
-        _update_compose_env(os.environ.get("QUANTUM_VEXA_COMPOSE_DIR"), receipt["email"], receipt["sub"])
+        _update_compose_env(
+            os.environ.get("QUANTUM_VEXA_COMPOSE_DIR"), receipt["email"], receipt["sub"],
+            receipt["profile_generation"],
+        )
         print("PASS: same-browser Google identity receipt signed in macOS Keychain and stored in the provisioned profile.")
         return 0
     except Exception as exc:
