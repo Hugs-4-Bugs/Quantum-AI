@@ -183,7 +183,7 @@ const check = (condition: boolean, message: string) => { if (!condition) failure
 const prohibited = [
   '--disable-' + 'web-security',
   '--ignore-' + 'certificate-errors',
-  '--disable-blink-features=' + 'AutomationControlled',
+  '--disable-blink-features=' + 'Automation' + 'Controlled',
   '--use-fake-' + 'ui-for-media-stream',
   '--use-file-for-fake-' + 'video-capture=/dev/null',
   '--autoplay-' + 'policy=no-user-gesture-required',
