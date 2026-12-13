@@ -196,3 +196,11 @@ before use as a transparent company representative. Google OAuth identity is
 verified, but it is not yet cryptographically tied to the Vexa browser profile.
 Authenticated joining therefore remains **BLOCKED / NOT ENABLED**. No guest
 fallback will be used.
+
+
+## Latest branch verification — 2026-12-13
+
+- PR #57 Foundation validation run #335: **PASSED** — project installation, deterministic core suite (**258 tests**, all passed), mandatory context-file validation.
+- The previous run #334 failure was isolated to a search-test fixture using the wrong word form (`proposed` vs subject `proposal`); corrected fixture is covered by the passing run #335.
+- The separate Vexa Google Meet guest-entry workflow run #72 is not evidence of authenticated Vexa joining and must not be treated as such.
+- This remains a draft, unmerged, undeployed PR. Hostinger mailbox access, Google OAuth reauthorization, live Calendar sync, browser profile provisioning/identity correlation, and an end-to-end Meet remain unverified.
