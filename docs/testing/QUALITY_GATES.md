@@ -33,3 +33,21 @@ Use NOT STARTED, IN PROGRESS, BLOCKED, PASS, FAIL. PASS must link exact commit/c
 
 ## Client pilot release gate
 All critical tests pass on exact deployment; no unresolved severity-1/2 security/privacy defect; disclosure/consent evidence exists; official Go inference path works within terms/limits; join/listen/reason/speak/interrupt/handover/report pass; logs and rollback are reproducible; founder signs off. If any external capability is blocked, pilot stays blocked.
+
+
+## Authenticated Vexa Compose quality gates (ADR-0025)
+
+1. Lite deployment or unpinned source → no authenticated bot request.
+2. BOT_AUTHENTICATED absent/false or scoped BOT_S3 values missing → block.
+3. BOT_S3 credentials equal storage root/admin credentials → block.
+4. Userdata prefix empty, unsafe or outside the dedicated userdata namespace → block.
+5. storage-init prefix proof fails or has not completed successfully → block.
+6. Profile provisioning timeout/abort → durable profile remains unchanged.
+7. Same-browser OIDC email/sub missing, unverified, expired, revoked or mismatched → no POST /bots.
+8. Profile generation replaced or session restore/write-back fails → no join.
+9. Stealth/fingerprint/automation masking/fake media/humanized input present in the built browser source → CI fails.
+10. Ordinary Playwright interaction rejected by Google Meet → report platform limitation; no evasion fallback.
+11. Same browser identity already in use by another bot → conflict; no concurrent spawn.
+12. Local Whisper not reachable from Compose-spawned bot → block transcription and never fall back to hosted STT.
+13. Consent absent/withdrawn, disclosure missing, delegation mismatch or cost gate failure → no join/capture.
+14. Live acceptance must independently verify exact Google account, manual host admission, finalized transcript, remote leave, private report and local-only egress on the founder's Mac.
