@@ -12,6 +12,7 @@ from quantum_ai.google_oauth import EXPECTED_GOOGLE_EMAIL, GoogleOAuthError, Goo
 from quantum_ai.vexa_compose_preflight import (
     VexaComposePreflightError,
     validate_authenticated_env,
+    verify_compose_storage_ready,
     verify_s3_identity_receipt,
 )
 
@@ -42,6 +43,7 @@ def main() -> int:
         from quantum_ai.vexa_compose_preflight import parse_env_file
         values = parse_env_file(env_file)
         validate_authenticated_env(values)
+        verify_compose_storage_ready(vexa_dir)
         host_port = int(values.get("STORAGE_HOST_PORT", "18900"))
         if not 1024 <= host_port <= 65535:
             raise RuntimeError("STORAGE_HOST_PORT is invalid.")
