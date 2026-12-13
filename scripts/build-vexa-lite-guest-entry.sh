@@ -100,7 +100,7 @@ echo "No optional non-Google-Meet model cache is downloaded by this overlay buil
 echo "Existing Postgres/storage containers and volumes were NOT modified."
 echo
 echo "Before activation, verify the copied .env and sidecar names/ports against:"
-echo "  docker inspect vexa-lite --format '{{json .Config.Env}}'"
+echo "  docker inspect vexa-lite --format '{{.Image}}'  # image ID only; no environment values"
 echo "  docker ps --format 'table {{.Names}}\\t{{.Image}}\\t{{.Ports}}'"
 echo
 echo "After verifying that the existing sidecars match vexa-lite-postgres and"
