@@ -92,6 +92,8 @@ def build_dashboard_snapshot(*, mailbox="contact@prabhat.online",
         item for item in meetings
         if item["status"] not in {"completed", "failed", "cancelled"}
     ]
+    inbox = [item for item in mail["messages"] if item["role"] == "inbox"]
+    sent = [item for item in mail["messages"] if item["role"] == "sent"]
     return {
         "generated_at": now.isoformat(),
         "mailbox": mailbox,
