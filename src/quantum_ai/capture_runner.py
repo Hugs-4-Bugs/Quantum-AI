@@ -118,7 +118,7 @@ def run_capture_command(
         client.verify_authentication()
     except Exception as exc:
         raise CaptureCommandError(
-            f"Local authenticated Vexa API check failed ({type(exc).__name__})."
+            f"Local Vexa API authentication failed ({type(exc).__name__})."
         ) from None
 
     write(
