@@ -214,7 +214,8 @@ $("metrics").innerHTML=metrics.map(x=>'<div class="card"><div class="muted">'+es
 const state=d.mail.state;
 $("monitor-summary").innerHTML=[
 ["Mailbox",d.mailbox],["Last mailbox scan",state?date(state.last_scan_at):"Not scanned"],
-["Scan status",state?.status||"Not configured"],["Initial backlog",state?.backlog?"Remaining":"Clear"],
+["Scan status",state?.status||"Not configured"],["Last scan error",state?.error_code||"None"],
+["Initial backlog",state?.backlog?"Remaining":"Clear"],
 ["Meeting candidates",d.counts.meeting_candidates],["Google identity",d.google_account],
 ].map(x=>'<div class="row"><span class="muted">'+esc(x[0])+'</span><b>'+esc(x[1])+'</b></div>').join('');
 $("overview-upcoming").innerHTML=d.upcoming.slice(0,8).map(x=>'<div class="row"><div><b>'+esc(x.summary||"Meeting")+'</b><div class="muted">'+date(x.starts_at)+' · '+esc(x.timezone||"Calendar timezone")+'</div></div><span class="tag">Calendar</span></div>').join('')||'<div class="empty">No upcoming Calendar events were synced.</div>';
@@ -238,6 +239,7 @@ const health=[
 ["Inbox/Sent folders",(d.mail.folders||[]).map(x=>x.folder).join(", ")||"Not discovered"],
 ["Backfill",state?.backlog?"In progress":"No outstanding backlog"],
 ["Oversized messages skipped",state?.skipped_oversize??0],
+["Messages skipped (size unavailable)",state?.skipped_size_unavailable??0],
 ["Google Calendar",d.calendar.connected?"Local sync database found":"Not synced"],
 ["Calendar last sync",d.calendar.last_sync||"Unknown"],
 ["Google account",d.google_account],
