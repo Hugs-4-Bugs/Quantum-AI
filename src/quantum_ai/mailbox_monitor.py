@@ -191,6 +191,45 @@ class HostingerMailboxMonitor:
         return MailMonitorResult(mailbox, len(folders), scanned, candidates,
                                  skipped_oversize, skipped_size_unavailable, backlog, completed_at)
 
+    def fetch_message(self, *, mailbox: str = "contact@prabhat.online",
+                      folder: str, uid: str) -> dict:
+        if not isinstance(folder, str) or not folder or len(folder) > 255:
+            raise ValueError("A valid indexed folder name is required.")
+        if not isinstance(uid, str) or not uid.isdigit() or len(uid) > 20:
+            raise ValueError("A valid message UID is required.")
+        with self._connect() as db:
+            row = db.execute("""SELECT uidvalidity,role FROM mailbox_messages
+                WHERE mailbox=? AND folder=? AND uid=? ORDER BY scanned_at DESC LIMIT 1""",
+                (mailbox.casefold(), folder, uid)).fetchone()
+        if not row:
+            raise MailIntelligenceError("This message is not present in the local mailbox index.")
+        _configured_mailbox, username, password = mailbox_from_environment()
+        if _configured_mailbox.casefold() != mailbox.casefold():
+            raise MailIntelligenceError("The requested mailbox does not match the configured Hostinger mailbox.")
+        folder_info = MailboxFolder(folder, row["role"])
+        message = self.mailbox_client.fetch_uid(
+            mailbox, username, password, folder=folder_info,
+            uid=uid, expected_uidvalidity=row["uidvalidity"],
+        )
+        return {
+            "mailbox": mailbox,
+            "folder": folder,
+            "uid": message.uid,
+            "sender": message.sender,
+            "recipients": list(message.recipients),
+            "subject": message.subject,
+            "date": message.date,
+            "body_text": message.body_text,
+            "attachments": [{
+                "filename": item.filename,
+                "content_type": item.content_type,
+                "size_bytes": item.size_bytes,
+                "extraction_status": item.extraction_status,
+                "extracted_text": item.extracted_text,
+            } for item in message.attachments],
+            "retention": "Fetched on demand from IMAP in read-only mode; body and attachment text are not stored in the mailbox index.",
+        }
+
     def list_messages(self, *, mailbox: str = "contact@prabhat.online",
                       folder_role: str = "inbox", query: str = "",
                       page: int = 1, per_page: int = 50) -> dict:
