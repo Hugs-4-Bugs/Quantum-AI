@@ -132,3 +132,16 @@ the exact Mac configuration.
   and live audio/handover/attribution gates are not proven.
 - **Client pilot:** BLOCKED until all critical acceptance gates above pass and
   the founder explicitly approves the pilot.
+
+
+## Authenticated Vexa runtime milestone (2026-12-13)
+
+The previous Lite/guest path is not an acceptable authenticated solution. Upstream Vexa v0.12.28 supports authenticated browser sessions on Compose, not Lite. Work is now tracked in:
+- #58 Compose storage and human provisioning.
+- #59 transparent browser patch and removal of stealth/fingerprint/fake-media/humanized behavior.
+- #60 same-browser Google OIDC identity binding and profile-generation proof.
+- #61 authenticated-only Quantum-AI join integration and local Whisper network reachability.
+- Founder live acceptance remains #27.
+
+Blueprint: docs/blueprints/AUTHENTICATED_VEXA_RUNTIME.md.
+Current adapter remains fail-closed. The new patcher, cleanup script, Compose preparation script, read-only preflight module and tests are implementation work in progress on feat/authenticated-vexa-compose-runtime. Do not start or migrate the Compose deployment until #58's configuration and storage gates are complete. Preserve existing Lite containers, volumes and Whisper service.
