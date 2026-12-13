@@ -193,3 +193,11 @@ meeting runtime is CAPTURE_ONLY; no participant-facing speech or automatic
 email sending is enabled. See
 [`docs/integrations/HOURLY_MAIL_MONITORING_AND_MEETING_DASHBOARD.md`](docs/integrations/HOURLY_MAIL_MONITORING_AND_MEETING_DASHBOARD.md)
 and ADR-0024.
+
+
+Authenticated Vexa joining is still a release blocker. Vexa v0.12.28 requires
+a provisioned browser session and S3-backed userdata settings in its authenticated
+capture path. Its current browser source also contains anti-detection/fingerprint
+spoofing behavior, which must be removed before company use. See
+[`ADR-0025`](docs/adr/ADR-0025-authenticated-vexa-join-compliance-gate.md).
+Do not enable authenticated join or use the client pilot until this gate passes.
