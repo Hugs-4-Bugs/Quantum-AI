@@ -54,6 +54,8 @@ def main() -> int:
     vexa_sub.add_parser("configure-key", help="Save the API key printed by your self-hosted Vexa Docker stack")
     vexa_sub.add_parser("verify-local-stt", help="Verify Vexa uses the local Docker STT container")
     vexa_sub.add_parser("doctor", help="Verify local Vexa API authentication and local STT connectivity")
+    auth_preflight = vexa_sub.add_parser("authenticated-preflight", help="Read-only validate the pinned authenticated Vexa Compose deployment")
+    auth_preflight.add_argument("--vexa-dir", required=True, help="Path to the separate Vexa v0.12.28 source checkout")
     mail = sub.add_parser("mail", help="Read-only Hostinger mailbox intelligence")
     mail_sub = mail.add_subparsers(dest="mail_command", required=True)
     mail_sub.add_parser("status", help="Check local mailbox configuration without connecting")
@@ -427,6 +429,20 @@ def main() -> int:
             except Exception as exc:
                 print(f"Meeting watcher stopped safely: {type(exc).__name__}: {exc}", file=sys.stderr); return 2
             return 0
+    if args.command == "vexa" and args.vexa_command == "authenticated-preflight":
+        from .vexa_compose_preflight import VexaComposePreflightError, verify_authenticated_compose
+        try:
+            status = verify_authenticated_compose(args.vexa_dir)
+        except VexaComposePreflightError as exc:
+            print(f"Authenticated Vexa Compose preflight failed: {exc}", file=sys.stderr)
+            return 2
+        print("Authenticated Vexa Compose configuration: PASS")
+        print(f"Vexa revision: {status.revision}")
+        print(f"Userdata prefix: {status.userdata_prefix}")
+        print("Storage prefix isolation: PASS (storage-init exited successfully)")
+        print("Running services: " + ", ".join(status.running_services))
+        print("This does not prove the Google browser identity, bot admission or live transcript. Identity proof remains a separate join gate.")
+        return 0
     if args.command == "vexa" and args.vexa_command == "doctor":
         import os
         from .vexa import VexaClient, load_local_vexa_key
