@@ -14,7 +14,7 @@ Never claim a capability works without evidence from the exact configured runtim
 4. Existing model files, caches, projects, databases, and local data are protected. Never delete, move, convert, overwrite, prune, or reset them.
 5. The Mac was previously reported as an Apple M1 Air with 8 GB RAM and limited free disk. Recheck before installation; Docker daemon availability and current disk must not be assumed.
 6. Do not create, schedule, reschedule, cancel Calendar events, or send meeting invitations. Meeting attendance requires explicit founder delegation for one exact existing Calendar event occurrence.
-7. Outbound email/reply/forward and external report sharing remain disabled unless a separate explicit decision authorizes a precisely bounded action. Draft-only is the default.
+7. Never automatically send outbound email, replies, forwards, meeting invitations or reminders, and never share reports externally. The founder sends mail and invitations manually.
 8. Never change, pause, reschedule, replace, or delete the separate automation named **Paragonel $1B Goal**.
 9. No client deployment until all mandatory release gates pass and the founder explicitly approves it.
 
