@@ -101,10 +101,15 @@ export async function verifyGoogleIdentityInProvisioningContext(
       // A browser navigation can report an aborted redirect after the loopback callback
       // has already arrived. The callback promise is the authoritative completion signal.
     }
-    code = await Promise.race([
-      codePromise,
-      new Promise<string>((_, reject) => setTimeout(() => reject(new Error('Google identity authorization timed out.')), 180_000)),
-    ]);
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    try {
+      code = await Promise.race([
+        codePromise,
+        new Promise<string>((_, reject) => { timeout = setTimeout(() => reject(new Error('Google identity authorization timed out.')), 180_000); }),
+      ]);
+    } finally {
+      if (timeout) clearTimeout(timeout);
+    }
   } finally {
     server.close();
   }
