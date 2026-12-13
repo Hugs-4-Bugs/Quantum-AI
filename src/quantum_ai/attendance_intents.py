@@ -175,9 +175,29 @@ class AttendanceIntentStore:
             item = dict(row)
             if item["status"] == "queued_blocked_preflight":
                 try:
-                    if datetime.fromisoformat(item["expires_at"]).astimezone(timezone.utc) < now:
+                    expiry = self._aware(item["expires_at"], "delegation expiry")
+                    if expiry < now:
                         item["status"] = "expired"
-                except ValueError:
-                    item["status"] = "invalid"
+                        item["blocker"] = "The event attendance window has expired."
+                    else:
+                        event = self._calendar_event(item["event_id"], item["calendar_id"])
+                        if event["status"] != "confirmed":
+                            item["status"] = "calendar_changed"
+                            item["blocker"] = "The Calendar event is no longer confirmed; delegate it again after review."
+                        else:
+                            starts = self._aware(event["starts_at"], "Calendar start time") if event["starts_at"] else None
+                            ends = self._aware(event["ends_at"], "Calendar end time") if event["ends_at"] else None
+                            link = event["meet_url"]
+                            try:
+                                canonical_link = "https://meet.google.com/" + parse_google_meet_url(link).native_meeting_id
+                            except (VexaError, TypeError):
+                                canonical_link = None
+                            if (starts is None or ends is None or starts.isoformat() != item["starts_at"]
+                                    or ends.isoformat() != item["ends_at"] or canonical_link != item["meet_url"]):
+                                item["status"] = "calendar_changed"
+                                item["blocker"] = "The event time or Meet link changed; revoke and issue a fresh delegation."
+                except AttendanceIntentError:
+                    item["status"] = "calendar_unavailable"
+                    item["blocker"] = "Calendar event could not be revalidated. Joining is blocked."
             result.append(item)
         return result
