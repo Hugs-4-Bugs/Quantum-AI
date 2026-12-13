@@ -1,0 +1,267 @@
+"""Loopback-only local Quantum-AI operations dashboard."""
+from __future__ import annotations
+
+import json
+import sqlite3
+from datetime import datetime, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from .mailbox_monitor import HostingerMailboxMonitor
+from .meeting_invitations import MeetingRegistry
+
+
+def _default_calendar_db() -> Path:
+    return Path.home() / ".local/share/quantum-ai/calendar.sqlite3"
+
+
+def _calendar_snapshot(path: Path) -> dict:
+    if not path.exists():
+        return {"connected": False, "events": [], "last_sync": None}
+    try:
+        db = sqlite3.connect(path, timeout=3)
+        db.row_factory = sqlite3.Row
+        try:
+            events = db.execute("""SELECT event_id,recurring_event_id,original_start_time,
+                status,summary,starts_at,ends_at,timezone,organizer_email,attendees_json,
+                meet_url,updated FROM calendar_events
+                ORDER BY starts_at IS NULL, starts_at LIMIT 500""").fetchall()
+            state = db.execute(
+                "SELECT updated_at FROM calendar_sync WHERE calendar_id='primary'"
+            ).fetchone()
+            return {
+                "connected": True,
+                "last_sync": state["updated_at"] if state else None,
+                "events": [{
+                    "event_id": row["event_id"],
+                    "recurring_event_id": row["recurring_event_id"],
+                    "original_start_time": row["original_start_time"],
+                    "status": row["status"],
+                    "summary": row["summary"],
+                    "starts_at": row["starts_at"],
+                    "ends_at": row["ends_at"],
+                    "timezone": row["timezone"],
+                    "organizer": row["organizer_email"],
+                    "attendees": json.loads(row["attendees_json"]),
+                    "meet_url": row["meet_url"],
+                    "updated": row["updated"],
+                } for row in events],
+            }
+        finally:
+            db.close()
+    except (sqlite3.Error, OSError, ValueError):
+        return {"connected": False, "events": [], "last_sync": None, "error": "calendar_store_unavailable"}
+
+
+def build_dashboard_snapshot(*, mailbox="contact@prabhat.online",
+                             mail_monitor=None, meeting_registry=None,
+                             calendar_db_path=None) -> dict:
+    monitor = mail_monitor or HostingerMailboxMonitor()
+    registry = meeting_registry or MeetingRegistry()
+    try:
+        mail = monitor.dashboard_snapshot(mailbox=mailbox, limit=500)
+    except Exception:
+        mail = {"state": None, "folders": [], "messages": []}
+    calendar = _calendar_snapshot(Path(calendar_db_path or _default_calendar_db()))
+    meetings = [{
+        "event_key": item.event_key,
+        "meeting_id": item.meeting_id,
+        "meeting_url": item.meeting_url,
+        "starts_at": item.starts_at,
+        "ends_at": item.ends_at,
+        "title": item.title,
+        "organizer": item.organizer,
+        "sender": item.sender,
+        "status": item.status,
+        "approval_state": item.approval_state,
+    } for item in registry.list()]
+    now = datetime.now(timezone.utc)
+    upcoming = []
+    for item in meetings:
+        if item["status"] in {"completed", "failed", "cancelled"} or not item["starts_at"]:
+            continue
+        try:
+            starts = datetime.fromisoformat(item["starts_at"].replace("Z", "+00:00"))
+            if starts.tzinfo is not None and starts.astimezone(timezone.utc) >= now:
+                upcoming.append(item)
+        except (TypeError, ValueError):
+            continue
+    upcoming.sort(key=lambda item: item["starts_at"])
+    inbox = [item for item in mail["messages"] if item["role"] == "inbox"]
+    sent = [item for item in mail["messages"] if item["role"] == "sent"]
+    return {
+        "generated_at": now.isoformat(),
+        "mailbox": mailbox,
+        "google_account": "mailtoprabhat72@gmail.com",
+        "mail": mail,
+        "calendar": calendar,
+        "meetings": meetings,
+        "upcoming": upcoming,
+        "counts": {
+            "inbox": len(inbox),
+            "sent": len(sent),
+            "messages_indexed": len(mail["messages"]),
+            "meeting_candidates": sum(1 for item in mail["messages"] if item["meeting_candidate"]),
+            "calendar_events": len(calendar["events"]),
+            "upcoming_mail_candidates": len(upcoming),
+        },
+        "attendance_policy": {
+            "modes": ["WITH_FOUNDER", "ON_BEHALF"],
+            "current_runtime": "CAPTURE_ONLY",
+            "participant_facing_speech": False,
+            "join_requires_explicit_event_delegation": True,
+            "authenticated_google_identity": "mailtoprabhat72@gmail.com",
+        },
+    }
+
+
+_PAGE = r"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Quantum-AI Operations</title>
+<style>
+:root{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#16202b;background:#f4f6f8}
+*{box-sizing:border-box}body{margin:0}.shell{display:grid;grid-template-columns:230px 1fr;min-height:100vh}
+aside{background:#101b2a;color:#e8eef6;padding:24px 16px}aside h1{font-size:19px;margin:0 0 6px}aside p{font-size:12px;color:#aebed0;margin:0 0 28px}
+nav button{display:block;width:100%;text-align:left;color:#ccd7e4;background:transparent;border:0;padding:12px 14px;border-radius:8px;margin:3px 0;cursor:pointer;font-size:14px}
+nav button.active,nav button:hover{background:#26384d;color:white}
+main{padding:28px;min-width:0}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:22px}
+h2{font-size:24px;margin:0 0 5px}.sub{color:#667587;font-size:13px}
+.pill{font-size:12px;background:#e7edf3;padding:6px 10px;border-radius:20px;color:#34475a}
+.cards{display:grid;grid-template-columns:repeat(4,minmax(130px,1fr));gap:12px;margin:16px 0 22px}
+.card,.panel{background:white;border:1px solid #e1e7ed;border-radius:12px;padding:17px;box-shadow:0 1px 2px #13253a08}
+.metric{font-size:25px;font-weight:700;margin-top:8px}.muted{color:#718094;font-size:12px}
+.grid{display:grid;grid-template-columns:1.2fr 1fr;gap:14px}.panel h3{font-size:15px;margin:0 0 14px}
+.section{display:none}.section.active{display:block}
+table{width:100%;border-collapse:collapse;font-size:13px}th{text-align:left;color:#64748b;font-weight:600;background:#f7f9fb}
+th,td{padding:10px 9px;border-bottom:1px solid #edf1f4;vertical-align:top}td{overflow-wrap:anywhere}
+.tag{display:inline-block;background:#edf2f6;color:#35485a;border-radius:6px;padding:3px 7px;font-size:11px}
+.notice{padding:14px 15px;border-radius:9px;background:#fff8e8;border:1px solid #f0dfb7;color:#755321;margin:12px 0;font-size:13px}
+.ok{background:#eaf7ef;border-color:#cbe8d4;color:#225a37}.empty{padding:22px;color:#738196;text-align:center}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid #edf1f4;padding:10px 0;font-size:13px}
+a{color:#175da8;text-decoration:none}a:hover{text-decoration:underline}
+@media(max-width:900px){.shell{grid-template-columns:1fr}aside{padding:16px}nav{display:flex;overflow:auto}nav button{white-space:nowrap;width:auto}main{padding:18px}.cards{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:1fr}}
+</style></head>
+<body><div class="shell">
+<aside><h1>Quantum-AI</h1><p>Paragonel Technologies · Local Operations</p><nav id="nav">
+<button class="active" data-tab="overview">Overview</button><button data-tab="inbox">Inbox</button>
+<button data-tab="sent">Sent</button><button data-tab="pipeline">Meeting Pipeline</button>
+<button data-tab="upcoming">Upcoming Schedule</button><button data-tab="attendance">Attendance Queue</button>
+<button data-tab="reports">Reports</button><button data-tab="health">System Health</button></nav></aside>
+<main><div class="top"><div><h2 id="heading">Overview</h2><div class="sub">Automatically indexed from Hostinger Inbox/Sent and Google Calendar</div></div>
+<span class="pill" id="updated">Loading status…</span></div>
+<div id="overview" class="section active"><div class="cards" id="metrics"></div><div class="grid">
+<div class="panel"><h3>Upcoming from confirmed mailbox registry</h3><div id="overview-upcoming"></div></div>
+<div class="panel"><h3>Monitoring summary</h3><div id="monitor-summary"></div></div></div></div>
+<div id="inbox" class="section panel"><h3>Inbox — received client correspondence</h3><div id="inbox-table"></div></div>
+<div id="sent" class="section panel"><h3>Sent — founder's outgoing correspondence</h3><div id="sent-table"></div></div>
+<div id="pipeline" class="section panel"><h3>Meeting candidates and invitation provenance</h3><div id="pipeline-table"></div></div>
+<div id="upcoming" class="section panel"><h3>Upcoming meetings</h3><div id="upcoming-table"></div></div>
+<div id="attendance" class="section"><div class="notice">Attendance requires your explicit selection of one exact meeting. The current runtime is CAPTURE_ONLY: no participant-facing speech, answers, negotiation or commitments.</div>
+<div class="panel"><h3>Available attendance modes</h3><div class="row"><b>Join alongside me</b><span class="tag">WITH_FOUNDER · Capture only</span></div>
+<div class="row"><b>Attend on my behalf</b><span class="tag">ON_BEHALF · Capture only</span></div>
+<p class="muted">The delegation controls remain unavailable until authenticated Vexa session, access, host admission and consent gates are verified on this Mac. Email/calendar discovery never grants attendance permission.</p></div></div>
+<div id="reports" class="section panel"><h3>Private meeting reports</h3><div class="notice">Reports are stored locally. Automatic email delivery or external sharing is disabled.</div><div class="empty">Report indexing will appear after a verified consented capture.</div></div>
+<div id="health" class="section"><div class="cards" id="health-cards"></div><div class="panel"><h3>System details</h3><div id="health-details"></div></div></div>
+</main></div>
+<script>
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const date=v=>{if(!v)return "Time unavailable";const d=new Date(v);return Number.isNaN(d.getTime())?esc(v):d.toLocaleString()};
+function table(rows,cols){if(!rows.length)return '<div class="empty">No indexed records yet.</div>';return '<table><thead><tr>'+cols.map(c=>'<th>'+esc(c[1])+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+cols.map(c=>'<td>'+((c[2]||((x)=>esc(x)))(row[c[0]]))+'</td>').join('')+'</tr>').join('')+'</tbody></table>'}
+function render(d){
+$("updated").textContent="Updated "+date(d.generated_at);
+const metrics=[["Inbox messages",d.counts.inbox],["Sent messages",d.counts.sent],["Indexed messages",d.counts.messages_indexed],["Calendar events",d.counts.calendar_events]];
+$("metrics").innerHTML=metrics.map(x=>'<div class="card"><div class="muted">'+esc(x[0])+'</div><div class="metric">'+x[1]+'</div></div>').join('');
+const state=d.mail.state;
+$("monitor-summary").innerHTML=[
+["Mailbox",d.mailbox],["Last mailbox scan",state?date(state.last_scan_at):"Not scanned"],
+["Scan status",state?.status||"Not configured"],["Initial backlog",state?.backlog?"Remaining":"Clear"],
+["Meeting candidates",d.counts.meeting_candidates],["Google identity",d.google_account],
+].map(x=>'<div class="row"><span class="muted">'+esc(x[0])+'</span><b>'+esc(x[1])+'</b></div>').join('');
+$("overview-upcoming").innerHTML=d.upcoming.slice(0,8).map(x=>'<div class="row"><div><b>'+esc(x.title||x.meeting_id)+'</b><div class="muted">'+date(x.starts_at)+'</div></div><span class="tag">'+esc(x.status)+'</span></div>').join('')||'<div class="empty">No upcoming confirmed mail-derived records.</div>';
+const msgCols=[["date","Date",date],["sender","From"],["recipients","To",v=>esc((v||[]).join(", "))],["subject","Subject"],["folder","Folder"],["attachments","Attachments",v=>esc((v||[]).map(a=>a.filename).join(", ")||"—")],["meeting_candidate","Meeting",v=>v?'<span class="tag">Candidate</span>':'—']];
+$("inbox-table").innerHTML=table(d.mail.messages.filter(x=>x.role==="inbox"),msgCols);
+$("sent-table").innerHTML=table(d.mail.messages.filter(x=>x.role==="sent"),msgCols);
+const mailMeet=d.mail.messages.filter(x=>x.meeting_candidate).map(x=>({source:x.folder+" · UID "+x.uid,subject:x.subject,date:x.date,sender:x.sender}));
+$("pipeline-table").innerHTML=table(mailMeet,[["source","Source"],["subject","Message"],["sender","From"],["date","Date",date]]);
+$("upcoming-table").innerHTML=table(d.upcoming,[["starts_at","Start",date],["title","Meeting"],["sender","Source sender"],["meeting_url","Meet link",v=>v?'<a href="'+esc(v)+'" target="_blank" rel="noopener noreferrer">'+esc(v)+'</a>':"Unavailable"],["status","Status"]]);
+const health=[
+["Hostinger mailbox",state?.status||"Not configured"],
+["Inbox/Sent folders",(d.mail.folders||[]).map(x=>x.folder).join(", ")||"Not discovered"],
+["Backfill",state?.backlog?"In progress":"No outstanding backlog"],
+["Oversized messages skipped",state?.skipped_oversize??0],
+["Google Calendar",d.calendar.connected?"Local sync database found":"Not synced"],
+["Calendar last sync",d.calendar.last_sync||"Unknown"],
+["Google account",d.google_account],
+["Attendance", "Explicit event delegation required"],
+["Speech", "Disabled — CAPTURE_ONLY"],
+].map(x=>'<div class="row"><span class="muted">'+esc(x[0])+'</span><b>'+esc(x[1])+'</b></div>').join('');
+$("health-details").innerHTML=health;
+$("health-cards").innerHTML='<div class="card"><div class="muted">Indexed mailbox items</div><div class="metric">'+d.counts.messages_indexed+'</div></div><div class="card"><div class="muted">Meeting candidates</div><div class="metric">'+d.counts.meeting_candidates+'</div></div><div class="card"><div class="muted">Calendar events</div><div class="metric">'+d.counts.calendar_events+'</div></div><div class="card"><div class="muted">Upcoming candidates</div><div class="metric">'+d.counts.upcoming_mail_candidates+'</div></div>';
+}
+document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll("nav button").forEach(x=>x.classList.remove("active"));document.querySelectorAll(".section").forEach(x=>x.classList.remove("active"));b.classList.add("active");$(b.dataset.tab).classList.add("active");$("heading").textContent=b.textContent;}));
+fetch("/api/snapshot",{cache:"no-store"}).then(r=>{if(!r.ok)throw Error("snapshot unavailable");return r.json()}).then(render).catch(()=>{$("updated").textContent="Dashboard data unavailable";});
+</script></body></html>"""
+
+
+class LocalDashboardServer:
+    def __init__(self, *, mail_monitor=None, meeting_registry=None,
+                 calendar_db_path=None, mailbox="contact@prabhat.online", port=8765):
+        if isinstance(port, bool) or not 1024 <= port <= 65535:
+            raise ValueError("Dashboard port must be between 1024 and 65535.")
+        self.mail_monitor = mail_monitor or HostingerMailboxMonitor()
+        self.meeting_registry = meeting_registry or MeetingRegistry()
+        self.calendar_db_path = Path(calendar_db_path or _default_calendar_db())
+        self.mailbox = mailbox
+        self.port = port
+
+    def serve_forever(self):
+        outer = self
+        class Handler(BaseHTTPRequestHandler):
+            def _headers(self, content_type):
+                self.send_response(200)
+                self.send_header("Content-Type", content_type)
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.send_header("X-Frame-Options", "DENY")
+                self.send_header("Referrer-Policy", "no-referrer")
+                self.send_header("Content-Security-Policy",
+                                 "default-src 'self'; style-src 'self' 'unsafe-inline'; "
+                                 "script-src 'unsafe-inline'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'")
+                self.end_headers()
+
+            def do_GET(self):
+                host = self.headers.get("Host", "")
+                if host not in {f"127.0.0.1:{outer.port}", f"localhost:{outer.port}"}:
+                    self.send_error(403)
+                    return
+                if urlsplit(self.path).path == "/":
+                    self._headers("text/html; charset=utf-8")
+                    self.wfile.write(_PAGE.encode("utf-8"))
+                    return
+                if urlsplit(self.path).path == "/api/snapshot":
+                    snapshot = build_dashboard_snapshot(
+                        mailbox=outer.mailbox, mail_monitor=outer.mail_monitor,
+                        meeting_registry=outer.meeting_registry,
+                        calendar_db_path=outer.calendar_db_path,
+                    )
+                    raw = json.dumps(snapshot, ensure_ascii=False).encode("utf-8")
+                    self._headers("application/json; charset=utf-8")
+                    self.wfile.write(raw)
+                    return
+                self.send_error(404)
+
+            def log_message(self, *_args):
+                return
+
+        server = ThreadingHTTPServer(("127.0.0.1", self.port), Handler)
+        print(f"Quantum-AI local dashboard: http://127.0.0.1:{self.port}")
+        print("Loopback only; dashboard is read-only. Stop with Ctrl-C.")
+        try:
+            server.serve_forever(poll_interval=0.5)
+        finally:
+            server.server_close()
