@@ -56,7 +56,7 @@ def apply(root: Path, verify: bool = True) -> None:
             and "HumanizedInteractor" not in join_current and "MOCAP_LIBRARY" not in join_current
             and "use-fake-ui-for-media-stream" not in args_current + join_args_current
             and "AutomationControlled" not in args_current + join_args_current
-            and "Ordinary Playwright interactions only." in join_current):
+            and "Use ordinary Playwright interactions only." in join_current):
         return  # already patched; safe and idempotent
     browser = replace_once(browser,
         "import { chromium } from 'playwright-extra';\nimport StealthPlugin from 'puppeteer-extra-plugin-stealth';",
