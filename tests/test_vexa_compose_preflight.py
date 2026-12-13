@@ -16,6 +16,8 @@ from quantum_ai.vexa_compose_preflight import (
 def valid_env():
     return {
         "BOT_AUTHENTICATED": "true",
+        "QUANTUM_GOOGLE_EXPECTED_EMAIL": "mailtoprabhat72@gmail.com",
+        "QUANTUM_GOOGLE_EXPECTED_SUB": "google-subject-123",
         "BOT_USERDATA_S3_PATH": "userdata/quantum-ai-google-account",
         "BOT_S3_ENDPOINT": "http://storage:9000",
         "BOT_S3_BUCKET": "vexa",
@@ -40,7 +42,7 @@ def compose_config():
         "services": {
             "storage": {},
             "storage-init": {"environment": env},
-            "meeting-api": {"environment": {"BOT_AUTHENTICATED": "true"}},
+            "meeting-api": {"environment": {"BOT_AUTHENTICATED": "true", "QUANTUM_GOOGLE_EXPECTED_EMAIL": "mailtoprabhat72@gmail.com", "QUANTUM_GOOGLE_EXPECTED_SUB": "google-subject-123"}},
             "runtime": {},
             "gateway": {},
         }
