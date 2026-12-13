@@ -9,12 +9,17 @@ import sys
 from pathlib import Path
 
 TAG = "v0.12.28"
+BASE_IMAGE = "vexaai/vexa-lite@sha256:9eebb534fdab4079baf11af678968ac8d9679e20ce48db206bcf5a62b85eb538"
 ROOT: Path
 
 
 def replace_once(path: Path, old: str, new: str, marker: str) -> bool:
     content = path.read_text(encoding="utf-8")
     if marker in content:
+        if new not in content:
+            raise RuntimeError(
+                "patch marker exists but expected replacement is incomplete in " + str(path)
+            )
         print("already patched: " + str(path.relative_to(ROOT)))
         return False
     count = content.count(old)
@@ -152,6 +157,8 @@ def main() -> int:
     join = join_dir / "src/googlemeet/join.ts"
     package = join_dir / "package.json"
     test = join_dir / "src/googlemeet/guest-entry.test.ts"
+    lite_dockerfile = root / "deploy/lite/Dockerfile.lite"
+    overlay_dockerfile = root / "deploy/lite/Dockerfile.quantum-ai-guest-entry"
 
     selector_anchor = '''export const googleNameInputSelectors: string[] = [
   // Locale-agnostic: the single text input in the pre-join lobby form.
@@ -278,6 +285,45 @@ export async function waitForGoogleGuestEntry(
         join, old_flow, new_flow,
         "const guestEntry = await waitForGoogleGuestEntry(page);"
     )
+
+    # The Lite Dockerfile's mixed-platform model cache is not used by Google Meet.
+    # Skip that optional fetch so this patch does not download another model.
+    warm_cache_anchor = (
+        'RUN cd /build && node core/meetings/services/bot/warm-hf-cache.mjs '
+        '|| echo "[bot-builder] HF cache warm skipped"'
+    )
+    warm_cache_replacement = (
+        "# Quantum-AI CAPTURE_ONLY Google Meet does not use the mixed-lane "
+        "diarization cache.\n"
+        'RUN echo "[Quantum-AI] Skipping optional non-Google-Meet HF model cache warm."'
+    )
+    replace_once(
+        lite_dockerfile,
+        warm_cache_anchor,
+        warm_cache_replacement,
+        "Skipping optional non-Google-Meet HF model cache warm."
+    )
+
+    overlay_content = (
+        "# syntax=docker/dockerfile:1\n"
+        "# Thin runtime overlay: preserve the exact existing Vexa Lite image and\n"
+        "# replace only the compiled @vexa/join package used by the bot.\n"
+        f"FROM {BASE_IMAGE} AS base\n"
+        "FROM vexa-bot-builder:quantum-ai-guest-entry AS patched\n"
+        "FROM base\n"
+        "COPY --from=patched /build/core/meetings/modules/join/dist/ "
+        "/app/core/meetings/modules/join/dist/\n"
+    )
+    if overlay_dockerfile.exists():
+        if overlay_dockerfile.read_text(encoding="utf-8") != overlay_content:
+            raise RuntimeError(
+                "overlay Dockerfile already exists with different content: "
+                + str(overlay_dockerfile)
+            )
+        print("already present: " + str(overlay_dockerfile.relative_to(root)))
+    else:
+        overlay_dockerfile.write_text(overlay_content, encoding="utf-8")
+        print("created: " + str(overlay_dockerfile.relative_to(root)))
 
     package_content = package.read_text(encoding="utf-8")
     old_test_chain = (
