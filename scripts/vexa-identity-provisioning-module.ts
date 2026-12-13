@@ -32,7 +32,7 @@ export function validateGoogleUserInfo(
   if (userInfo.email_verified !== true || email !== expectedEmail.trim().toLowerCase() || !userInfo.sub) {
     throw new Error('The Vexa provisioning browser is not authenticated as the approved, verified Google account.');
   }
-  return identity;
+  return { email, sub: userInfo.sub };
 }
 
 /**
@@ -149,7 +149,7 @@ export async function verifyGoogleIdentityInProvisioningContext(
   // to Google's account page in the SAME persistent context before login.ts performs
   // its cookie + visible-account validation; otherwise that check reads callback text.
   await returnToAndVerifyGoogleAccount(page, email);
-  return { email, sub: userInfo.sub };
+  return identity;
 }
 
 export async function returnToAndVerifyGoogleAccount(page: Page, expectedEmail: string): Promise<void> {
