@@ -49,10 +49,16 @@ def apply(root: Path, verify: bool = True) -> None:
         verify_tag(root)
 
     browser = read(root, "browser")
+    current = "\\n".join(read(root, key) for key in TARGETS)
+    if ("puppeteer-extra-plugin-stealth" not in current and "AutomationControlled" not in current
+            and "HumanizedInteractor" not in current and "use-fake-ui-for-media-stream" not in current
+            and 'import { chromium } from \'playwright\';' in browser
+            and "Ordinary Playwright interactions only." in read(root, "join")):
+        return  # already patched; safe and idempotent
     browser = replace_once(browser,
-        'import { chromium } from "playwright-extra";\nimport StealthPlugin from "puppeteer-extra-plugin-stealth";',
+        "import { chromium } from 'playwright-extra';\\nimport StealthPlugin from 'puppeteer-extra-plugin-stealth';",
         'import { chromium } from "playwright";', "stealth imports")
-    stealth = ("// Anti-detection: register the stealth evasions ONCE at module load — playwright-extra's chromium\n"
+    stealth = ("// Anti-detection: register the stealth evasions ONCE at module load — playwright-extra's " + chr(96) + "chromium" + chr(96) + "\\n"
         "// then applies them to every launchPersistentContext below. The two launch flags we already set\n"
         "// (--disable-blink-features=AutomationControlled + stripping --enable-automation) only mask\n"
         "// navigator.webdriver; the stealth plugin patches the rest of the fingerprint surface Google Meet's\n"
