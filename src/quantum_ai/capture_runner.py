@@ -62,7 +62,7 @@ def run_capture_command(
     from .policy import Delegation, MeetingMode, RuntimeReadiness
     from .vexa import VexaClient, parse_google_meet_url, load_local_vexa_key
     from .audit_ledger import AppendOnlyAuditLedger
-    from .vexa_preflight import VexaSTTPreflightError, verify_local_stt
+    from .vexa_preflight import VexaSTTPreflightError, verify_compose_stt
     from .vexa_compose_preflight import VexaComposePreflightError, verify_authenticated_vexa_runtime
 
     if not meeting_title.strip() or len(meeting_title) > 500:
@@ -88,13 +88,8 @@ def run_capture_command(
         )
     ref = parse_google_meet_url(meeting_url)
 
-    # Verify both local transcription routing and authenticated Vexa access
-    # before asking the operator to disclose/confirm consent.
-    try:
-        stt_status = verify_local_stt()
-    except VexaSTTPreflightError as exc:
-        raise CaptureCommandError(f"Local STT preflight failed: {exc}") from None
-
+    # Verify the pinned authenticated Compose runtime, its signed Google identity
+    # receipt and the local Whisper route before disclosure or any POST /bots request.
     vexa_dir = os.environ.get(
         "QUANTUM_VEXA_COMPOSE_DIR",
         str(Path.home() / ".local/share/quantum-ai/vexa-compose-v0.12.28"),
@@ -105,6 +100,10 @@ def run_capture_command(
         raise CaptureCommandError(
             "Authenticated Vexa Compose identity preflight failed: " + str(exc)
         ) from None
+    try:
+        stt_status = verify_compose_stt(vexa_dir)
+    except VexaSTTPreflightError as exc:
+        raise CaptureCommandError(f"Local STT preflight failed: {exc}") from None
 
     base_url = os.environ.get(
         "QUANTUM_VEXA_BASE_URL", "http://127.0.0.1:18056"
