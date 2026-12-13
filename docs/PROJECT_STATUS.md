@@ -300,3 +300,11 @@ Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the P
 - The Vexa guest-entry overlay is anonymous-only and does not meet the project requirement. Its documentation now explicitly says **DO NOT BUILD OR ACTIVATE**; its passing workflow is only a source/build compatibility check and is not approved for runtime use.
 - Latest Foundation validation run #414 and Vexa overlay workflow #151 were started for the code correction. The subsequent documentation commit will trigger fresh checks; record their final results before changing PR review state.
 - PR #57 remains OPEN / DRAFT / UNMERGED. Authenticated profile provisioning, local storage sidecar repair, stable Google browser identity verification, compliant non-evasive Vexa join behavior and consented live Mac acceptance remain release blockers.
+
+
+## PR #57 upstream Vexa compatibility finding — 2026-12-13
+
+- Upstream Vexa v0.12.28 authenticated-bots documentation explicitly says authenticated mode is **not available on Lite**. The current Quantum-AI runtime uses Vexa Lite; a healthy VersityGW recording sidecar does not enable browser userdata provisioning.
+- The upstream authenticated flow is documented for Compose: human `make login` provisioning, dedicated `BOT_USERDATA_S3_PATH`, `BOT_AUTHENTICATED=true`, and separate prefix-scoped `BOT_S3_*` credentials. The Lite Makefile only creates the recording bucket and does not run the Compose scoped-userdata initialization path.
+- This is an upstream deployment-surface incompatibility, not merely a bad local password or a single missing environment variable. A custom Lite fork would require its own implementation and live acceptance; do not claim it is supported.
+- The no-guest policy and non-evasive browser requirement remain absolute. PR #57 stays draft; no Vexa image or container was built, activated, restarted or deleted.
