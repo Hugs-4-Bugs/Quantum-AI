@@ -21,6 +21,7 @@ from typing import Iterable
 
 DEFAULT_HOST = "imap.hostinger.com"
 DEFAULT_PORT = 993
+MAIL_KEYRING_SERVICE = "quantum-ai-hostinger-mail"
 MAX_MESSAGE_BYTES = 8 * 1024 * 1024
 MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024
 MAX_TEXT_CHARS = 40_000
@@ -531,12 +532,41 @@ def build_meeting_brief(mailbox: str, messages: Iterable[MailMessage], *, query:
     return MailBrief(mailbox, rows, len(attachments), resumes, tuple(signals), tuple(highlights))
 
 
+def save_mailbox_password(mailbox: str, password: str) -> None:
+    if not mailbox or len(mailbox) > 254 or "@" not in mailbox or not password:
+        raise ValueError("A valid mailbox address and non-empty password are required.")
+    from .siwc import _assert_secure_keyring
+    import keyring
+    _assert_secure_keyring()
+    keyring.set_password(MAIL_KEYRING_SERVICE, mailbox.casefold(), password)
+
+
+def remove_mailbox_password(mailbox: str) -> bool:
+    from .siwc import _assert_secure_keyring
+    import keyring
+    _assert_secure_keyring()
+    try:
+        keyring.delete_password(MAIL_KEYRING_SERVICE, mailbox.casefold())
+        return True
+    except keyring.errors.PasswordDeleteError:
+        return False
+
+
 def mailbox_from_environment() -> tuple[str, str, str]:
     mailbox = os.environ.get("QUANTUM_MAIL_ADDRESS", "contact@prabhat.online").strip()
     username = os.environ.get("QUANTUM_MAIL_IMAP_USERNAME", mailbox).strip()
     password = os.environ.get("QUANTUM_MAIL_IMAP_PASSWORD", "")
     if not password:
+        try:
+            from .siwc import _assert_secure_keyring
+            import keyring
+            _assert_secure_keyring()
+            password = keyring.get_password(MAIL_KEYRING_SERVICE, mailbox.casefold()) or ""
+        except Exception:
+            password = ""
+    if not password:
         raise MailIntelligenceError(
-            "Set QUANTUM_MAIL_IMAP_PASSWORD in your shell session; do not put it in source control."
+            "Store the Hostinger mailbox password with quantum-ai mail auth-save, "
+            "or set QUANTUM_MAIL_IMAP_PASSWORD for this process."
         )
     return mailbox, username, password
