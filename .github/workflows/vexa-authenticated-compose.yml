@@ -51,7 +51,7 @@ jobs:
         run: |
           python3 -m py_compile \
             scripts/patch-vexa-transparent-browser.py \
-            scripts/clean-vexa-browser-dependencies.py
+            scripts/clean-vexa-browser-dependencies.py \
             scripts/patch-vexa-google-identity.py \
             scripts/attest-vexa-google-profile.py \
             scripts/provision-vexa-authenticated-profile.py
