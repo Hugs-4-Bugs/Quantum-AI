@@ -135,7 +135,7 @@ def verify_compose_stt(
         expected_network = str(runtime_env.get("DOCKER_NETWORK", "")).strip()
     except (json.JSONDecodeError, KeyError, TypeError, AttributeError):
         raise VexaSTTPreflightError("Could not resolve the Vexa bot network from Compose config.") from None
-    if not expected_network or not _HOST_RE.fullmatch(expected_network):
+    if not expected_network or not _CONTAINER_RE.fullmatch(expected_network):
         raise VexaSTTPreflightError("Vexa Compose bot network is not configured.")
 
     meeting_api_id = _run(command, ["docker", "compose", "-f", str(compose_dir / "docker-compose.yml"),
