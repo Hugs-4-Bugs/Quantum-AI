@@ -8,3 +8,4 @@ Accepted ADRs are immutable historical decisions. Supersede with a new numbered 
 - [ADR-0005 Zero-cost local-first testing](0005-zero-cost-local-first.md)
 - [ADR-0022 Vexa transcript contract and capture confirmation](ADR-0022-vexa-transcript-contract-and-capture-confirmation.md)
 - [ADR-0023 Dual-mailbox monitoring, canonical Calendar and authenticated identity](ADR-0023-dual-mailbox-calendar-authenticated-identity.md)
+- [ADR-0024 Hourly Inbox/Sent monitoring, meeting dashboard and attendance modes](ADR-0024-hourly-mail-monitoring-dashboard-and-attendance-modes.md)
