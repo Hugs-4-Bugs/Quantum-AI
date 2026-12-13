@@ -291,3 +291,12 @@ Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the P
 - PR #57 remains OPEN / DRAFT / UNMERGED. The branch includes the Inbox/Sent monitor, Google Calendar incremental sync, dashboard, on-demand read-only message viewer, event reconciliation, explicit local attendance intents, and documented blockers.
 - No founder Mac credentials were entered; no Hostinger/Google live sync, LaunchAgent installation, Vexa Docker rebuild, authenticated browser provisioning, bot start, meeting creation, invitations, merge or deployment occurred.
 - Authenticated Vexa join is still blocked by the local S3/VersityGW compatibility issue, the Vexa stealth/fingerprint-spoofing code that must be removed, missing supported proof tying browser identity to the selected Google account, and unverified live host/lobby/consent operation.
+
+
+## PR #57 authenticated-join fail-closed correction — 2026-12-13
+
+- The previous `VexaClient.join_google_meet` implementation could POST `/bots` after ordinary delegation/readiness checks, without proving that the Vexa browser profile had been restored or that its Google identity matched `mailtoprabhat72@gmail.com`. That was inconsistent with ADR-0025.
+- The adapter now refuses bot creation with an explicit authenticated-identity blocker and does not send `POST /bots`. A regression test asserts that the request is never issued. This is a safety correction, not an authenticated-join implementation.
+- The Vexa guest-entry overlay is anonymous-only and does not meet the project requirement. Its documentation now explicitly says **DO NOT BUILD OR ACTIVATE**; its passing workflow is only a source/build compatibility check and is not approved for runtime use.
+- Latest Foundation validation run #414 and Vexa overlay workflow #151 were started for the code correction. The subsequent documentation commit will trigger fresh checks; record their final results before changing PR review state.
+- PR #57 remains OPEN / DRAFT / UNMERGED. Authenticated profile provisioning, local storage sidecar repair, stable Google browser identity verification, compliant non-evasive Vexa join behavior and consented live Mac acceptance remain release blockers.
