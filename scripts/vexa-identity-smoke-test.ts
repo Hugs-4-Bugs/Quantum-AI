@@ -2,6 +2,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { AUTH_COOKIES, validateLoggedIn } from './validate';
+import { returnToAndVerifyGoogleAccount } from './quantum-ai-identity';
 
 const identity = { email: 'mailtoprabhat72@gmail.com', sub: 'google-subject-123' };
 const accountUrl = 'https://myaccount.google.com/';
@@ -41,7 +42,31 @@ async function withReceipt(value: Record<string, unknown>, body: string) {
   }
 }
 
+async function testReturnToGoogleAccountPage() {
+  let currentUrl = 'http://127.0.0.1:43210/';
+  const page = {
+    async goto(url: string) { currentUrl = url; },
+    url() { return currentUrl; },
+    locator(_selector: string) {
+      return { async innerText() { return identity.email; } };
+    },
+  } as any;
+  await returnToAndVerifyGoogleAccount(page, identity.email);
+  if (currentUrl !== accountUrl) throw new Error('OIDC verification must leave the callback page and return to Google account settings.');
+
+  const wrongPage = {
+    async goto(url: string) { currentUrl = url; },
+    locator(_selector: string) {
+      return { async innerText() { return 'another@example.com'; } };
+    },
+  } as any;
+  let rejected = false;
+  try { await returnToAndVerifyGoogleAccount(wrongPage, identity.email); } catch { rejected = true; }
+  if (!rejected) throw new Error('wrong visible Google account must be rejected after OIDC callback.');
+}
+
 async function main() {
+  await testReturnToGoogleAccountPage();
   const valid = await withReceipt(receipt, identity.email);
   if (!valid.loggedIn) throw new Error('matching same-browser identity receipt and visible account must pass');
 
