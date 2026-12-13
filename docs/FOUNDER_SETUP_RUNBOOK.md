@@ -132,7 +132,8 @@ It prepares a separate pinned v0.12.28 checkout at ~/.local/share/quantum-ai/vex
 
 Do not run upstream make all or make login until issue #58's non-secret preflight and storage policy checks are implemented and reviewed. The later setup will require BOT_AUTHENTICATED=true, a dedicated userdata prefix and separate BOT_S3 credentials. The Compose storage-init service must prove that the userdata account can access only its own prefix.
 
-The human make login flow must provision the profile in the dedicated Vexa browser. Issue #60 must complete same-context Google OIDC identity binding to the approved account and provide per-join revalidation. A separate OAuth login, display name or Vexa /auth/me is not enough.
+The human-controlled provisioner is implemented as scripts/provision-vexa-authenticated-profile.py. It runs only after the storage-only preflight passes. It performs Google OIDC in the exact Vexa provisioning browser context, verifies email + stable subject against the existing Keychain OAuth identity, signs an identity receipt with a Keychain-held HMAC key, and uploads the receipt alongside the browser profile. Vexa's patched bot startup then checks the restored receipt and the visible Google account email before joining. The S3 receipt is independently revalidated by the Quantum-AI authenticated preflight. This code still requires upstream patch/build CI and a live Mac identity test; a separate OAuth login, display name or Vexa /auth/me alone is not sufficient.
+
 
 The pinned Vexa browser contains stealth/fingerprint spoofing, fake-media and humanized-input behavior. Issue #59 removes those behaviors and uses ordinary Playwright interactions only. If Google rejects ordinary automation, stop; do not restore evasion.
 
