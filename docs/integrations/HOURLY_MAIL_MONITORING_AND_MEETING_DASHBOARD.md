@@ -67,12 +67,14 @@ Each indexed message shows source folder (Inbox/Sent), sender, recipients, subje
 - Missing Meet URL, wrong Google invite identity and access restrictions are highlighted before event time.
 
 ### 6. Attendance Queue
+- Founder may select either a confirmed Calendar event or an exact mail-only invitation from Inbox/Sent and choose one of two modes. A mail-only selection is an explicit founder confirmation of that particular invitation; it stays labelled as mail-only and does not create or modify a Calendar event.
+- A mail-only candidate is eligible for selection only when it has a full timezone-aware start and end and a canonical Google Meet URL. The verified Google account must appear as organizer or attendee in the invitation; otherwise the queue records `queued_blocked_access` and shows the access blocker. No automatic invitation is sent.
 - Founder selects a specific event and chooses one of two modes:
   - **Join alongside me** (`WITH_FOUNDER`): Quantum-AI joins as an additional disclosed participant while the founder also attends.
   - **Attend on my behalf** (`ON_BEHALF`): Quantum-AI joins as the disclosed AI representative when the founder is absent.
 - Both modes are CAPTURE_ONLY in the current release: no participant-facing speech, no answers, no negotiation, no commitments. They capture only after required disclosure and consent, then create a private evidence-linked report.
 - Delegation is per event occurrence, expiring and revocable. The selected mode is visible in the dashboard and audit history.
-- No meeting is joined simply because it appears in Inbox, Sent or Calendar.
+- No meeting is joined simply because it appears in Inbox, Sent or Calendar. An explicit selection writes a local, event-scoped intent only; it does not start Vexa. The eventual join remains blocked until authenticated Vexa identity, meeting access, disclosure, consent and local readiness are verified.
 
 ### 7. Attendance History and Reports
 - Previous delegated meetings, selected mode, join/leave outcomes, consent result, failures, report location and evidence references.
@@ -90,8 +92,8 @@ Each indexed message shows source folder (Inbox/Sent), sender, recipients, subje
 
 ### Join preflight
 Before the local service creates a Vexa bot:
-1. The founder's delegation is current and references the exact Calendar occurrence and Meet URL.
-2. The event remains active and has not been cancelled/rescheduled.
+1. The founder's delegation is current and references either the exact Calendar occurrence or exact mail invitation and Meet URL.
+2. The source event remains current and has not been cancelled/rescheduled; for mail-only source, the registry's UID/sequence/time/link must still match the selected invitation.
 3. The Vexa browser is authenticated as exactly `mailtoprabhat72@gmail.com`; no guest fallback.
 4. The Google account is the organizer/invitee or an explicitly authorised meeting-space member. If not invited, display that fact; do not auto-invite or bypass host admission.
 5. Vexa and local STT are healthy and zero-cost; recording/transcription egress is documented.
@@ -117,10 +119,10 @@ Implemented on the PR #57 feature branch:
 - Local mailbox password and Google OAuth client configuration stored in macOS Keychain for scheduled runs.
 - Loopback dashboard with Overview, paginated/searchable Inbox and Sent, on-demand message viewer, Meeting Pipeline, Upcoming Schedule, Attendance Queue, Reports and System Health.
 - Mail-to-Calendar matching by exact iCalUID and exact start/end occurrence; ambiguous/time-mismatched and mail-only candidates remain visibly unconfirmed.
-- Per-event `WITH_FOUNDER` / `ON_BEHALF` delegation and revoke controls. These only write local intent records and revalidate Calendar changes; **they do not start a Vexa bot**.
+- Per-event `WITH_FOUNDER` / `ON_BEHALF` delegation and revoke controls for Calendar events and complete mail-only invitations. Mail attendee emails are extracted from ICS; mail-only intents require the Google identity to be listed as organizer/attendee or remain `queued_blocked_access`. Source changes invalidate the intent. These controls only write local records; **they do not start a Vexa bot**.
 - macOS LaunchAgent installer for the hourly monitor and local dashboard.
 
-CI evidence: Foundation validation run #353 passed the complete deterministic suite (**263 tests**) and mandatory context-file checks. Subsequent provenance/schema edits require their own fresh CI result before this status can be promoted.
+CI evidence: Foundation validation run #376 passed the complete deterministic suite (**271 tests**) and mandatory context-file checks. Subsequent on-demand message-viewer and UIDVALIDITY-bound fetch changes are being validated by a fresh run.
 
 Not live-verified: Hostinger credentials/folder names, complete mailbox backfill, Google reauthorization and live Calendar sync, dashboard on the founder's Mac, LaunchAgent installation, or any live Meet session.
 
