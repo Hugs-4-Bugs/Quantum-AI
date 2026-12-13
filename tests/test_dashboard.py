@@ -5,6 +5,7 @@ import unittest
 from pathlib import Path
 
 from quantum_ai.dashboard import build_dashboard_snapshot
+from quantum_ai.attendance_intents import AttendanceIntentStore
 
 
 class FakeMonitor:
@@ -51,8 +52,12 @@ class DashboardSnapshotTests(unittest.TestCase):
                  '2026-12-13T09:00:00+00:00')""")
             db.commit()
             db.close()
+            attendance = AttendanceIntentStore(
+                calendar_db_path=path, database_path=Path(tmp) / "attendance.sqlite3",
+            )
             snapshot = build_dashboard_snapshot(
-                mail_monitor=FakeMonitor(), meeting_registry=FakeRegistry(), calendar_db_path=path,
+                mail_monitor=FakeMonitor(), meeting_registry=FakeRegistry(),
+                attendance_store=attendance, calendar_db_path=path,
             )
         self.assertEqual(snapshot["counts"]["inbox"], 1)
         self.assertEqual(snapshot["counts"]["sent"], 1)
