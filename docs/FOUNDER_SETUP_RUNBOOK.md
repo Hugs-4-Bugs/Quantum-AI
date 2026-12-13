@@ -114,62 +114,39 @@ https://support.google.com/meet/answer/16523457?hl=en
 Host access guide:
 https://support.google.com/a/users/answer/11989526?hl=en
 
-## 4. Local Vexa capture service — do not install before resource review
+## 4. Authenticated Vexa Compose — implementation gated
 
-Project:
-https://github.com/Vexa-ai/vexa
+**Do not use the old Lite/guest instructions for authenticated joining.** Vexa v0.12.28 documents authenticated browser profiles on the Compose surface, not Lite. The current Quantum-AI join adapter is fail-closed and does not start a bot until the Compose storage, same-browser Google identity and transparent-browser gates are complete.
 
-Documentation:
-https://docs.vexa.ai/
+Blueprint: docs/blueprints/AUTHENTICATED_VEXA_RUNTIME.md.
+GitHub work: #58 (Compose storage/provisioning), #59 (transparent browser), #60 (Google identity binding), #61 (Quantum-AI integration). Founder acceptance remains #27.
 
-Before installing:
-1. Check free disk and memory: `df -h`, `memory_pressure`, `docker system df`.
-2. Check Docker Desktop is already installed and running; do not install Docker
-   automatically as part of this app.
-3. Review the pinned stable Vexa release and its full container list, CPU/RAM,
-   storage, network egress, transcription provider, retention and licensing.
-4. Do not enable a hosted/paid transcription provider or remote bot service.
-5. Do not deploy if the only zero-cost speech path conflicts with the founder's
-   no-additional-model constraint or exceeds the Mac's resource budget.
-6. If resource and privacy review passes, pin the chosen release and configure
-   its local API key and endpoint:
+The only safe preparation command is:
 
 ```bash
-quantum-ai vexa configure-key
-export QUANTUM_VEXA_BASE_URL="http://127.0.0.1:18056"
+chmod +x scripts/prepare-vexa-authenticated-compose.sh
+./scripts/prepare-vexa-authenticated-compose.sh
 ```
 
-The upstream default is `http://127.0.0.1:18056`. Your current Docker
-mapping publishes the gateway on host port `8056`, so use this override in the
-same terminal that runs Quantum-AI:
+It prepares a separate pinned v0.12.28 checkout at ~/.local/share/quantum-ai/vexa-compose-v0.12.28. It does not start Docker, create .env, generate credentials, modify the existing Lite stack, touch the existing Whisper container or migrate volumes.
+
+Do not run upstream make all or make login until issue #58's non-secret preflight and storage policy checks are implemented and reviewed. The later setup will require BOT_AUTHENTICATED=true, a dedicated userdata prefix and separate BOT_S3 credentials. The Compose storage-init service must prove that the userdata account can access only its own prefix.
+
+The human make login flow must provision the profile in the dedicated Vexa browser. Issue #60 must complete same-context Google OIDC identity binding to the approved account and provide per-join revalidation. A separate OAuth login, display name or Vexa /auth/me is not enough.
+
+The pinned Vexa browser contains stealth/fingerprint spoofing, fake-media and humanized-input behavior. Issue #59 removes those behaviors and uses ordinary Playwright interactions only. If Google rejects ordinary automation, stop; do not restore evasion.
+
+The current Whisper container is attached to the existing Lite network. Compose uses a different network. Issue #61 must prove safe local Whisper reachability without hosted STT, LAN exposure or destructive container recreation.
+
+After the authenticated preflight command is implemented and a separate Compose deployment has been explicitly configured, use:
 
 ```bash
-export QUANTUM_VEXA_BASE_URL="http://127.0.0.1:8056"
-quantum-ai vexa doctor
+quantum-ai vexa authenticated-preflight --vexa-dir "$HOME/.local/share/quantum-ai/vexa-compose-v0.12.28"
 ```
 
-The doctor verifies the authenticated local Vexa API and the local STT Docker
-route without printing credentials. No key is printed; it is stored in the macOS
-credential vault. The Vexa adapter currently supports capture/transcription, not
-Meet speaking.
+This checks Compose configuration, successful storage-init prefix proof and required running services. It does not verify the browser's Google identity or a live Meet join.
 
-After OAuth, Vexa and local transcription have been independently validated,
-run only a short internal test meeting:
-
-```bash
-quantum-ai meeting capture \
-  --meeting-url "https://meet.google.com/xxx-yyyy-zzz" \
-  --meeting-title "Quantum-AI internal acceptance" \
-  --meeting-started-at "2026-12-10T18:00:00+05:30" \
-  --duration-minutes 15 \
-  --poll-interval-seconds 3 \
-  --transcript-startup-timeout-seconds 120 \
-  --output "./quantum-ai-acceptance.pdf" \
-  --format pdf
-```
-
-Replace the URL and start timestamp with your own already scheduled meeting.
-The output path must not already exist. Before displaying the disclosure prompt, the command verifies the local Vexa API authentication and local STT route. It then requires explicit operator confirmation after AI disclosure, participant consent and zero-cost local transcription are verified. After the join request, it waits up to the configured startup timeout for the first finalized transcript segment. If none arrives, it stops the bot and produces no empty report. It remains CAPTURE_ONLY: it does not speak or call a model. Do not run it for a client until internal acceptance passes.
+The old quantum-ai vexa doctor command verifies the current local Vexa API key and existing Lite-to-Whisper route only. It is not evidence of authenticated Google joining. No live meeting test is authorized until all code issues and CI pass; then run one short, pre-existing internal meeting with AI disclosure, explicit participant consent and manual host admission.
 
 ## 5. Virtual audio loopback — optional driver, manual installation
 
