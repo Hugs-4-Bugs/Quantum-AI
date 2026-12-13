@@ -9,6 +9,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from .vexa_identity import VexaGoogleIdentity
+
 
 class VexaComposePreflightError(RuntimeError):
     pass
@@ -280,7 +282,7 @@ def verify_authenticated_compose(vexa_dir: str | Path, runner=subprocess.run) ->
 @dataclass(frozen=True, slots=True)
 class AuthenticatedVexaRuntime:
     compose: VexaComposeStatus
-    identity: object
+    identity: VexaGoogleIdentity
 
 
 def verify_authenticated_vexa_runtime(vexa_dir: str | Path, runner=subprocess.run) -> AuthenticatedVexaRuntime:
