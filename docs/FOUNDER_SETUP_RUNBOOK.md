@@ -116,7 +116,7 @@ https://support.google.com/a/users/answer/11989526?hl=en
 
 ## 4. Authenticated Vexa Compose — code implemented; CI and Mac acceptance pending
 
-**Do not use the old Lite/guest instructions for authenticated joining.** Vexa v0.12.28 documents authenticated browser profiles on the Compose surface, not Lite. The feature branch now contains the Compose storage gate, same-browser Google identity provisioner, transparent-browser patch and authenticated-only Quantum-AI bot request path. PR #62 must have green CI before the founder performs the Mac setup. The live Google Meet flow remains unverified.
+**Do not use the old Lite/guest instructions for authenticated joining.** Vexa v0.12.28 documents authenticated browser profiles on the Compose surface, not Lite. PR #62 merged the Compose storage gate, same-browser Google identity provisioner, transparent-browser patch and authenticated-only Quantum-AI bot request path into `main` as `8b47f76f3a8cb364c0f5b29126ac143b83e048e6`. Post-merge Foundation and Vexa CI passed on that exact commit. The live Google Meet flow remains unverified.
 
 Blueprint: docs/blueprints/AUTHENTICATED_VEXA_RUNTIME.md.
 GitHub work: #58 (Compose storage/provisioning), #59 (transparent browser), #60 (Google identity binding), #61 (Quantum-AI integration). Founder acceptance remains #27.
@@ -149,7 +149,7 @@ quantum-ai vexa authenticated-preflight --vexa-dir "$HOME/.local/share/quantum-a
 
 This checks Compose configuration, successful storage-init prefix proof, required running services, and the signed S3 identity receipt against the current Keychain Google OAuth identity. It does not prove that Google admits the bot or that a live transcript arrives.
 
-The old quantum-ai vexa doctor command verifies the current local Vexa API key and existing Lite-to-Whisper route only. It is not evidence of authenticated Google joining. The capture runner now sends POST /bots only after the authenticated Compose, signed identity receipt, API-key, local Whisper, delegation, disclosure and consent gates pass. No live meeting test is authorized until PR #62 code CI is green; then run one short, pre-existing internal meeting with AI disclosure, explicit participant consent and manual host admission.
+The old quantum-ai vexa doctor command verifies the current local Vexa API key and existing Lite-to-Whisper route only. It is not evidence of authenticated Google joining. The capture runner now sends POST /bots only after the authenticated Compose, signed identity receipt, API-key, local Whisper, delegation, disclosure and consent gates pass. No live meeting test is authorized until the founder completes local Compose, storage, identity and Whisper acceptance; then run one short, pre-existing internal meeting with AI disclosure, explicit participant consent and manual host admission.
 
 ## 5. Virtual audio loopback — optional driver, manual installation
 
