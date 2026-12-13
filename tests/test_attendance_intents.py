@@ -142,7 +142,7 @@ class AttendanceIntentTests(unittest.TestCase):
         self.add_mail_invitation(attendees=("client@example.com",))
         result = self.store.delegate_mail("mail-event-1", "WITH_FOUNDER", now=self.now)
         self.assertEqual(result["status"], "queued_blocked_access")
-        self.assertIn("mailtoprabhat72@gmail.com is not listed", result["blocker"])
+        self.assertIn("cannot prove Google Meet access", result["blocker"])
         self.assertEqual(self.store.list()[0]["status"], "queued_blocked_access")
 
     def test_mail_only_invitation_requires_complete_timed_event_and_meet_link(self):
