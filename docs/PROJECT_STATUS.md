@@ -151,3 +151,22 @@ This is CI evidence only. The founder must still run `quantum-ai vexa doctor` on
   delivery, safe stop and private report export.
 - CAPTURE_ONLY remains mandatory. No inference, participant-facing speech,
   autonomous decisions or external actions are enabled by this patch.
+
+
+## 2026-12-13 architecture decision — implementation not yet verified
+
+ADR-0023 is accepted for implementation. The selected Google identity is
+`mailtoprabhat72@gmail.com`; Google Calendar is the canonical schedule.
+Hostinger `contact@prabhat.online` is the primary client-context mailbox;
+Google Gmail is optional read-only enrichment. Monitoring is permitted, but
+attendance remains explicitly delegated per event occurrence. The Vexa
+authenticated browser identity must match the verified OAuth identity. The
+first runtime remains Mac-only and zero incremental spend; phone/cloud are
+deferred. Unknown lobby entrants require a human host decision. Outbound
+email and Calendar mutations remain disabled pending a separate explicit
+authorization decision.
+
+**Status:** architecture/documentation decision recorded; Google Calendar sync,
+Gmail sync, OAuth identity binding, authenticated browser provisioning,
+continuous local service and local control surface are NOT implemented or
+verified by this documentation change.
