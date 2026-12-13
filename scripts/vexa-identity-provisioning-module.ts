@@ -161,4 +161,3 @@ export async function returnToAndVerifyGoogleAccount(page: Page, expectedEmail: 
     throw new Error('The restored Google browser page does not visibly identify exactly the approved account.');
   }
 }
-}
