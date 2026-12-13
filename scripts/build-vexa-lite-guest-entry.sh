@@ -86,6 +86,10 @@ echo
 echo "Running the complete @vexa/join test suite..."
 corepack pnpm --filter @vexa/join test
 corepack pnpm --filter @vexa/join build
+if [[ ! -s "core/meetings/modules/join/dist/index.js" ]]; then
+  echo "ERROR: @vexa/join build did not produce dist/index.js." >&2
+  exit 2
+fi
 git diff --check
 
 echo
