@@ -1,6 +1,6 @@
 # Project Status & Capability Ledger
 
-Last updated: 2026-12-13 (PR #57 Foundation validation #407; 279 tests)
+Last updated: 2026-12-13 (PR #57 Foundation validation #407; 279 tests; Calendar cancellation guard)
 
 Overall status: read-only Calendar + Hostinger Inbox/Sent monitoring, on-demand mailbox viewer, local dashboard and per-event Calendar/mail attendance-intent queue are implemented on a draft PR; authenticated Vexa join remains BLOCKED; NOT client-ready.
 
@@ -264,3 +264,11 @@ Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the P
 - E-mail/ICS attendee or organizer fields do not prove that Google Meet will admit an account. Mail-only attendance choices remain `queued_blocked_access`; an exact iCalUID/start/end match must be selected through Calendar, while a same-UID/time mismatch or ambiguous event is blocked.
 - Attendance Queue writes/revokes local intent only and never starts Vexa. Authenticated Vexa join remains BLOCKED by ADR-0025.
 - PR #57 remains OPEN / DRAFT / UNMERGED. Live Mac Hostinger/Google tests, LaunchAgent installation, authenticated browser profile, sidecar repair, identity correlation and consented Meet acceptance remain unverified.
+
+
+## PR #57 Calendar source consistency guard — 2026-12-13
+
+- Foundation run #407: **PASSED**, 279 tests. Mail-only selections are always recorded as `queued_blocked_access`; ICS attendee or organizer fields are not Meet admission proof.
+- Mail-only selection is blocked if its iCalUID is already represented by a cancelled Calendar record, or if the UID is ambiguous or time-mismatched. Exact active iCalUID/start/end matches must be selected from the Calendar queue, where organizer ownership or `responseStatus=accepted` is the access proof.
+- Old Calendar DB schema without the `calendar_uid` migration fails closed with an explicit instruction to sync/migrate Calendar before checking mail-only UID collisions.
+- Authenticated Vexa bot join remains disabled; no bot is started by Attendance Queue. PR #57 remains draft/unmerged.
