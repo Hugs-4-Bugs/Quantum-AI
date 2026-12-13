@@ -1,6 +1,6 @@
 # Project Status & Capability Ledger
 
-Last updated: 2026-12-13 (PR #57 Foundation validation #404; 278 tests)
+Last updated: 2026-12-13 (PR #57 Foundation validation #407; 279 tests)
 
 Overall status: read-only Calendar + Hostinger Inbox/Sent monitoring, on-demand mailbox viewer, local dashboard and per-event Calendar/mail attendance-intent queue are implemented on a draft PR; authenticated Vexa join remains BLOCKED; NOT client-ready.
 
@@ -254,3 +254,13 @@ Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the P
 - Attendance Queue remains local intent storage only. It does not launch Vexa. Authenticated Vexa join, profile/storage repair, stable browser/OAuth identity binding, lobby host controls and actual Mac live acceptance remain BLOCKED / NOT VERIFIED.
 - Separate Vexa guest-entry overlay workflow is CI-passed but is not authenticated-join proof.
 - PR #57 remains OPEN / DRAFT / UNMERGED. No Mac credentials, local Docker containers, mailbox, calendar, invitations, meetings or deployments were changed.
+
+
+## PR #57 final CI verification — 2026-12-13
+
+- Latest PR head before this status update: `fdcdcd17c296754f5d725581034add1acf4e7d49`.
+- Foundation validation run #407: **PASSED** — dependency installation, JSON-contract validation, **279 deterministic tests**, and mandatory context-file validation.
+- Access-preflight rules: Google Calendar organizer is accepted; a Calendar attendee must have `responseStatus=accepted`. `needsAction`, `tentative`, `declined`, missing status and bare e-mail strings do not pass.
+- E-mail/ICS attendee or organizer fields do not prove that Google Meet will admit an account. Mail-only attendance choices remain `queued_blocked_access`; an exact iCalUID/start/end match must be selected through Calendar, while a same-UID/time mismatch or ambiguous event is blocked.
+- Attendance Queue writes/revokes local intent only and never starts Vexa. Authenticated Vexa join remains BLOCKED by ADR-0025.
+- PR #57 remains OPEN / DRAFT / UNMERGED. Live Mac Hostinger/Google tests, LaunchAgent installation, authenticated browser profile, sidecar repair, identity correlation and consented Meet acceptance remain unverified.
