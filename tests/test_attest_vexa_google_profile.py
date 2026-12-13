@@ -102,10 +102,11 @@ class AttestVexaGoogleProfileTests(unittest.TestCase):
             compose.mkdir(parents=True)
             env_file = compose / ".env"
             env_file.write_text("BOT_AUTHENTICATED=true\nBOT_S3_SECRET_KEY=do-not-log\n", encoding="utf-8")
-            ATTEST._update_compose_env(tmp, "mailtoprabhat72@gmail.com", "google-subject-123")
+            ATTEST._update_compose_env(tmp, "mailtoprabhat72@gmail.com", "google-subject-123", "profile-generation-1")
             text = env_file.read_text(encoding="utf-8")
             self.assertIn("QUANTUM_GOOGLE_EXPECTED_EMAIL=mailtoprabhat72@gmail.com", text)
             self.assertIn("QUANTUM_GOOGLE_EXPECTED_SUB=google-subject-123", text)
+            self.assertIn("QUANTUM_GOOGLE_EXPECTED_PROFILE_GENERATION=profile-generation-1", text)
             self.assertIn("BOT_S3_SECRET_KEY=do-not-log", text)
             self.assertEqual(env_file.stat().st_mode & 0o777, 0o600)
 
