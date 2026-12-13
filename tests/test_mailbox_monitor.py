@@ -141,5 +141,45 @@ class MailboxMonitorTests(unittest.TestCase):
 
 
 
+    def test_on_demand_fetch_uses_indexed_uidvalidity_and_does_not_write_message_body(self):
+        from unittest.mock import Mock, patch
+        from quantum_ai.mail_intelligence import MailAttachment, MailMessage
+        fake_mailbox = Mock()
+        fake_mailbox.fetch_uid.return_value = MailMessage(
+            "10", "client@example.com", "Selected message", "2026-12-13T10:00:00+00:00",
+            "Private message body", (
+                MailAttachment("agenda.txt", "text/plain", 12, "Meeting agenda", "extracted_text"),
+            ),
+            "INBOX", ("contact@prabhat.online",),
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            monitor = HostingerMailboxMonitor(
+                mailbox_client=fake_mailbox, meeting_registry=FakeRegistry(),
+                database_path=Path(tmp) / "monitor.sqlite3",
+            )
+            with monitor._connect() as db:
+                db.execute("""INSERT INTO mailbox_messages
+                    (mailbox,folder,uidvalidity,uid,role,sender,recipients_json,subject,
+                     message_date,attachments_json,meeting_candidate,scanned_at)
+                    VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
+                    ("contact@prabhat.online","INBOX","12345","10","inbox",
+                     "client@example.com",'["contact@prabhat.online"]',"Selected message",
+                     "2026-12-13T10:00:00+00:00","[]",0,"2026-12-13T10:00:00+00:00"))
+            with patch("quantum_ai.mailbox_monitor.mailbox_from_environment",
+                       return_value=("contact@prabhat.online","contact@prabhat.online","runtime-secret")):
+                message = monitor.fetch_message(folder="INBOX", uid="10")
+            self.assertEqual(message["body_text"], "Private message body")
+            self.assertEqual(message["attachments"][0]["extracted_text"], "Meeting agenda")
+            fake_mailbox.fetch_uid.assert_called_once()
+            args = fake_mailbox.fetch_uid.call_args.kwargs
+            self.assertEqual(args["uid"], "10")
+            self.assertEqual(args["expected_uidvalidity"], "12345")
+            with monitor._connect() as db:
+                row = db.execute("SELECT * FROM mailbox_messages WHERE uid='10'").fetchone()
+            self.assertNotIn("Private message body", str(tuple(row)))
+            self.assertNotIn("Meeting agenda", str(tuple(row)))
+
+
+
 if __name__ == "__main__":
     unittest.main()
