@@ -154,7 +154,7 @@ export async function returnToAndVerifyGoogleAccount(page: Page, expectedEmail: 
   });
   const bodyText = await page.locator('body').innerText({ timeout: 10_000 });
   const visibleEmails = Array.from(new Set(
-    (bodyText.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi) || [])
+    (bodyText.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi) || [])
       .map((value) => value.toLowerCase()),
   ));
   if (visibleEmails.length !== 1 || visibleEmails[0] !== expected) {
