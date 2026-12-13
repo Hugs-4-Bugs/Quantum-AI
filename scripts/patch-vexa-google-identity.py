@@ -254,9 +254,9 @@ def apply(root: Path, module_source: Path, test_source: Path) -> None:
     meeting_start = compose.find("\n  meeting-api:\n")
     if meeting_start < 0:
         raise PatchError("Could not locate the meeting-api Compose service.")
-    next_service = compose.find("\n  ", meeting_start + len("\n  meeting-api:\n"))
-    if next_service < 0:
-        next_service = len(compose)
+    section_start = meeting_start + len("\n  meeting-api:\n")
+    next_match = re.search(r"\\n  [A-Za-z0-9_.-]+:\\n", compose[section_start:])
+    next_service = section_start + next_match.start() if next_match else len(compose)
     meeting_section = compose[meeting_start:next_service]
     secret_line = "      - BOT_S3_SECRET_KEY=" + chr(36) + "{BOT_S3_SECRET_KEY:-}\n"
     meeting_section = replace_once(
