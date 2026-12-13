@@ -116,3 +116,12 @@ All critical quality gates must pass on the exact deployment configuration. No s
 - FR-61 The local profile store must be zero-cost, host-protected, secret-safe, and restored before each bot run; session write-back must not weaken or overwrite unrelated user browser data.
 - FR-62 Do not start capture until AI identity disclosure, required participant consent, platform permission and local STT readiness pass. Current runtime remains CAPTURE_ONLY.
 - FR-63 Lobby admission requires explicit approval from the actual host identified by a supported authenticated platform signal. Invitation membership, display-name similarity, or another attendee's vouch is insufficient.
+
+
+## Mail-only meeting attendance selection (ADR-0024 extension)
+
+- FR-64 The Attendance Queue may present a complete mail-only Inbox/Sent invitation as a separate source from Calendar. The founder may explicitly select that exact invitation and choose `WITH_FOUNDER` or `ON_BEHALF`; this is an explicit founder confirmation for one attendance intent, not automatic authority from the email and not a Calendar mutation.
+- FR-65 A mail-only invitation can be delegated only when its parsed event has a timezone-aware start, timezone-aware end, valid canonical Google Meet URL and stable source mailbox/folder/message UID. The source invitation must be revalidated before any future join. Missing or changed fields block or invalidate the intent.
+- FR-66 The join identity `mailtoprabhat72@gmail.com` must be the organizer or listed attendee, or have separately verified authorized meeting-space membership. If not, the dashboard records `queued_blocked_access`; Quantum-AI must not auto-send an invitation or bypass the host's waiting room.
+- FR-67 The mail message viewer fetches only the exact indexed folder/UID using read-only `BODY.PEEK` after verifying the stored UIDVALIDITY still matches the live folder. Body and extracted attachment text are returned on demand and never written to the mailbox metadata index.
+- FR-68 Attendance Queue controls only create/revoke local attendance-intent records. They do not start a Vexa bot until authenticated browser identity, source-event revalidation, meeting access, disclosure, consent and local runtime gates have passed.
