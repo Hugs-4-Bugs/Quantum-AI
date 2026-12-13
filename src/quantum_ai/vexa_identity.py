@@ -58,7 +58,10 @@ def verify_identity_receipt(
     if not isinstance(signature, str) or len(signature) != 64:
         raise VexaIdentityError("Vexa browser identity receipt signature is missing.")
 
-    key = keyring.get_password(KEYRING_SERVICE, KEYRING_ACCOUNT)
+    try:
+        key = keyring.get_password(KEYRING_SERVICE, KEYRING_ACCOUNT)
+    except Exception:
+        raise VexaIdentityError("Vexa identity signing key could not be read from macOS Keychain.") from None
     if not key:
         raise VexaIdentityError("Vexa identity signing key is missing from macOS Keychain.")
     expected = hmac.new(key.encode("utf-8"), _canonical(receipt), hashlib.sha256).hexdigest()
@@ -68,8 +71,8 @@ def verify_identity_receipt(
     try:
         identity_provider = provider or GoogleTokenProvider.from_vault()
         verified = identity_provider.verify_identity()
-    except GoogleOAuthError as exc:
-        raise VexaIdentityError("Google OAuth identity could not be revalidated: " + str(exc)) from None
+    except Exception:
+        raise VexaIdentityError("Google OAuth identity could not be revalidated from macOS Keychain.") from None
     if verified["email"].casefold() != email.casefold() or verified["sub"] != subject:
         raise VexaIdentityError("Vexa browser identity does not match the current verified Google OAuth identity.")
     return VexaGoogleIdentity(email.casefold(), subject, generation, issued_at)
