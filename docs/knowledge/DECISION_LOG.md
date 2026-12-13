@@ -49,3 +49,6 @@
 
 
 | 2026-12-13 | PR #57 access-preflight policy | IMPLEMENTED / FOUNDATION CI-PASSED (#407, 279 tests) | Calendar organizer or attendee with `responseStatus=accepted` is required. E-mail/ICS attendee and organizer metadata cannot prove Meet access. Exact iCalUID + occurrence-time matches use the Calendar queue; same-UID/time mismatches and ambiguity are blocked. | Mail-only selections remain `queued_blocked_access`; no auto-invite, host bypass, Vexa start or speech. Authenticated join remains disabled under ADR-0025. |
+
+
+| 2026-12-13 | PR #57 Calendar source consistency guard | IMPLEMENTED / FOUNDATION CI-PASSED (#407, 279 tests) | Mail-only event cannot be delegated as join-ready from ICS/header attendee data. Same iCalUID exact occurrence must use Calendar queue; same-UID time mismatch, ambiguity, cancellation, or legacy Calendar schema blocks. | Mail-only intent stays `queued_blocked_access`; actual access requires verified Calendar organizer/accepted-attendee evidence or separately verified supported membership. No Vexa bot is started. |
