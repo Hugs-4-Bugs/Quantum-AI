@@ -1,0 +1,116 @@
+# Local meeting operations dashboard and hourly mailbox monitor
+
+## Operating model
+
+Quantum-AI continuously discovers and organises meetings. It does **not** infer permission to attend from an email or calendar entry. The founder explicitly delegates one event occurrence in the dashboard; once delegated, the local Mac service may join it automatically at the scheduled time if all access, identity, disclosure, consent and runtime checks pass.
+
+## Sources of truth
+
+| Data | Source | Rule |
+|---|---|---|
+| Confirmed schedule, timezone, recurrence, cancellations and Google Meet link | Google Calendar for `mailtoprabhat72@gmail.com` | Canonical schedule |
+| Client invitations received | Hostinger Inbox for `contact@prabhat.online` | Discover candidates and context |
+| Meeting invitations/proposals sent by the founder | Hostinger Sent special-use mailbox | Discover candidates and context |
+| Google Meet participant identity | Authenticated Google session for `mailtoprabhat72@gmail.com` | Required join identity |
+| Permission to join | Explicit founder delegation in local dashboard | Per exact event occurrence |
+
+Mail is read-only. Quantum-AI does not send invitations, replies, reminders, follow-ups or any other email. The founder sends those manually.
+
+## Inbox and Sent discovery
+
+The monitor connects to `imap.hostinger.com:993` using TLS and the existing Hostinger mailbox credentials supplied securely at runtime.
+
+1. On initial startup, list folders and identify Inbox and the server's Sent folder. Prefer the IMAP `\\Sent` special-use attribute (RFC 6154); conservative name fallbacks may be used only when special-use metadata is absent. If Sent cannot be identified safely, report it as unavailable.
+2. Backfill existing messages in bounded UID batches, oldest first. Keep a separate cursor for each folder, keyed by mailbox, folder and UIDVALIDITY. The dashboard shows initial-backfill progress and remaining backlog.
+3. Every hour, fetch messages whose UIDs are newer than the stored cursor. After sleep/offline time, catch up from the last committed cursor. Run a bounded recent-message reconciliation to detect reschedules or corrections that arrive by editing/replacing recent content.
+4. Use read-only folder selection, RFC822.SIZE metadata and BODY.PEEK. Never mark messages as read, set flags, move, delete, copy, append, send or mutate folders.
+5. Do not advance a cursor until a batch has been parsed and its bounded metadata stored. If UIDVALIDITY changes, start a new scan for that folder while preserving prior local history.
+6. Initial backfill is bounded (maximum 1,000 messages per folder per run by default). If backlog remains, keep scanning on subsequent scheduled runs and show backlog prominently.
+
+Each indexed message shows source folder (Inbox/Sent), sender, recipients, subject, date, attachment names/types/sizes/extraction status and whether it contains a meeting candidate. Raw message bodies and extracted attachment text are transient; the mailbox index stores metadata only. The dashboard does not expose full email contents by default.
+
+## Meeting candidate extraction and matching
+
+- Parse standard ICS/VCALENDAR invitations and updates, including event UID, sequence, start/end, timezone, cancellation and organizer.
+- Parse canonical Google Meet URLs and only explicit, timezone-aware plain-text start times or supported structured booking notifications.
+- Associate both incoming and outgoing copies of the same ICS event through the event UID and deduplicate.
+- Match mail candidates to Google Calendar using event identity/recurrence instance, time, organizer/attendees and Meet URL. Do not merge based only on similar names or subject lines.
+- A Calendar event is a **confirmed scheduled meeting**. A date/link found only in email is an **email proposal/candidate** until corroborated; missing timezones, ambiguous natural-language dates and conflicting details are **Needs review**.
+- A later cancellation/reschedule or changed Meet link updates the dashboard and invalidates a previous attendance delegation.
+
+## Dashboard information architecture
+
+### 1. Overview
+- Next meeting, today's agenda and next seven days.
+- Mailbox scan freshness, last successful scan, Inbox/Sent folder health and first-backfill progress.
+- New messages since last scan, meeting candidates found, Calendar matches, unconfirmed proposals and conflicts.
+- Vexa/local STT readiness, verified Google identity, authenticated browser session, consent state and global Stop control.
+
+### 2. Inbox
+- All indexed received messages with sender, subject, received time, attachments and meeting-candidate marker.
+- Search by sender, company, subject or date. Filter meeting-related, attachments, unread status where available.
+- Message provenance and related meeting link.
+
+### 3. Sent
+- All indexed sent messages with recipient(s), subject, sent time, attachments and meeting-candidate marker.
+- Outgoing meeting invitations/proposals and their matching replies or Calendar events.
+- No send button or automatic sending action.
+
+### 4. Meeting Pipeline
+- Every meeting candidate from Inbox, Sent and Google Calendar.
+- Source evidence (mail folder/message metadata or Calendar event), client/organisation, organizer, attendees, date/time/timezone, duration, Meet URL, recurrence, confidence and matching state.
+- Statuses: Proposed from email, Calendar confirmed, Needs review, Conflict, Cancelled, Delegated, Joining, Waiting for host, Consent pending, Capturing, Completed, Failed safely.
+
+### 5. Upcoming Schedule
+- Day/week agenda, chronological order, client labels, source, Calendar confirmation and timezone.
+- Overlapping meetings are highlighted; automatic parallel attendance is disabled.
+- Missing Meet URL, wrong Google invite identity and access restrictions are highlighted before event time.
+
+### 6. Attendance Queue
+- Founder selects a specific event and chooses one of two modes:
+  - **Join alongside me** (`WITH_FOUNDER`): Quantum-AI joins as an additional disclosed participant while the founder also attends.
+  - **Attend on my behalf** (`ON_BEHALF`): Quantum-AI joins as the disclosed AI representative when the founder is absent.
+- Both modes are CAPTURE_ONLY in the current release: no participant-facing speech, no answers, no negotiation, no commitments. They capture only after required disclosure and consent, then create a private evidence-linked report.
+- Delegation is per event occurrence, expiring and revocable. The selected mode is visible in the dashboard and audit history.
+- No meeting is joined simply because it appears in Inbox, Sent or Calendar.
+
+### 7. Attendance History and Reports
+- Previous delegated meetings, selected mode, join/leave outcomes, consent result, failures, report location and evidence references.
+- Private report summaries, extracted decisions/action items clearly marked as needing founder review.
+- Reports are never emailed or shared externally automatically.
+
+### 8. System Health
+- Google OAuth identity and scope status; expected account is `mailtoprabhat72@gmail.com`.
+- Browser session identity verification, Hostinger connection and discovered folder list.
+- Calendar sync status, Inbox/Sent cursor/UIDVALIDITY, scanned message counts, backlog and skipped oversized messages.
+- Local Vexa API, local Whisper/STT route, storage/disk, Mac sleep/uptime, scheduled-run timestamps and log redaction.
+- Clear blocker messages and a global local Stop/Pause control.
+
+## Meeting behaviour and authority
+
+### Join preflight
+Before the local service creates a Vexa bot:
+1. The founder's delegation is current and references the exact Calendar occurrence and Meet URL.
+2. The event remains active and has not been cancelled/rescheduled.
+3. The Vexa browser is authenticated as exactly `mailtoprabhat72@gmail.com`; no guest fallback.
+4. The Google account is the organizer/invitee or an explicitly authorised meeting-space member. If not invited, display that fact; do not auto-invite or bypass host admission.
+5. Vexa and local STT are healthy and zero-cost; recording/transcription egress is documented.
+6. AI identity and recording/transcription notice have been provided and required participant consent/platform permission are present.
+
+### Lobby and unexpected participants
+
+Quantum-AI does not grant meeting access to other people based on invitation names alone. Unexpected participants remain in the lobby. The actual host is shown their display identity and decides whether to admit them. The current Meet/Vexa integration does not provide a verified supported Admit action, so a human host must operate the lobby. No hidden bypass or display-name impersonation.
+
+### Speech and representation
+
+The current approved phase is capture-only. Quantum-AI identifies itself as an AI representative and does not claim to be Prabhat. It cannot converse, answer questions, make promises or represent that it has authority to negotiate. Participant-facing speech remains disabled until a separate provider authorization, privacy/policy review, audio-route acceptance and superseding ADR pass.
+
+### Local schedule
+
+A macOS LaunchAgent should run one monitor/sync command at login and every 60 minutes while the Mac is awake. A run after wake catches up from the last UID/sync cursor. Dashboard availability and monitoring stop during shutdown/sleep; there is no cloud relay or phone control in this phase.
+
+## Current implementation status
+
+- The PR #57 branch contains the first read-only Calendar sync and exact Google identity binding.
+- Read-only Hostinger folder discovery/Inbox-Sent incremental scanning and a metadata-only local mailbox monitor are being added on the same feature branch.
+- The dashboard server, LaunchAgent installer, calendar/mail correlation UI, attendance-mode controls, authenticated Vexa profile provisioning and live Mac acceptance remain separate implementation gates.
