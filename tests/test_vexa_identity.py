@@ -3,6 +3,7 @@ import hmac
 import json
 import tempfile
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -27,7 +28,7 @@ def signed_receipt(key="local-key", email="mailtoprabhat72@gmail.com", sub="goog
         "email_verified": True,
         "sub": sub,
         "profile_generation": "profile-generation-1",
-        "issued_at": "2026-12-13T10:00:00+00:00",
+        "issued_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
     }
     canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode()
     payload["signature"] = hmac.new(key.encode(), canonical, hashlib.sha256).hexdigest()
@@ -56,6 +57,13 @@ class VexaIdentityReceiptTests(unittest.TestCase):
     def test_tampered_or_untrusted_signature_is_rejected(self, _key):
         with self.assertRaisesRegex(VexaIdentityError, "signature is invalid"):
             verify_identity_receipt(signed_receipt(), provider=FakeProvider())
+
+    @patch("quantum_ai.vexa_identity.keyring.get_password", return_value="local-key")
+    def test_receipt_must_match_expected_profile_generation(self, _key):
+        with self.assertRaisesRegex(VexaIdentityError, "generation is stale or replaced"):
+            verify_identity_receipt(
+                signed_receipt(), expected_profile_generation="different-generation", provider=FakeProvider(),
+            )
 
     @patch("quantum_ai.vexa_identity.keyring.get_password", return_value="local-key")
     def test_receipt_must_match_current_google_oauth_identity(self, _key):
