@@ -1,7 +1,7 @@
 """Founder-selected, per-event attendance intents. No join side effects are performed here."""
 from __future__ import annotations
 
-import re
+import json
 import sqlite3
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
@@ -11,6 +11,8 @@ from typing import Literal
 from .vexa import parse_google_meet_url, VexaError
 
 AttendanceMode = Literal["WITH_FOUNDER", "ON_BEHALF"]
+GOOGLE_JOIN_EMAIL = "mailtoprabhat72@gmail.com"
+DEFAULT_MAILBOX = "contact@prabhat.online"
 _BLOCKED_REASON = (
     "Queued only. Automatic join remains blocked until authenticated Vexa identity, "
     "Google meeting access, disclosure, consent and local runtime preflight are verified."
@@ -24,9 +26,12 @@ class AttendanceIntentError(ValueError):
 class AttendanceIntentStore:
     """Record/revoke explicit founder attendance requests against exact Calendar events."""
 
-    def __init__(self, *, calendar_db_path=None, database_path=None):
+    def __init__(self, *, calendar_db_path=None, database_path=None, meeting_registry_path=None):
         self.calendar_db_path = Path(
             calendar_db_path or Path.home() / ".local/share/quantum-ai/calendar.sqlite3"
+        ).expanduser()
+        self.meeting_registry_path = Path(
+            meeting_registry_path or Path.home() / ".local/share/quantum-ai/meetings.sqlite3"
         ).expanduser()
         self.database_path = Path(
             database_path or Path.home() / ".local/share/quantum-ai/attendance.sqlite3"
@@ -72,6 +77,150 @@ class AttendanceIntentStore:
         if not row:
             raise AttendanceIntentError("The selected event is not in the local Google Calendar index.")
         return dict(row)
+
+    def _mail_event(self, event_key: str, mailbox: str) -> dict:
+        if not self.meeting_registry_path.exists():
+            raise AttendanceIntentError("The local mail meeting registry is unavailable.")
+        try:
+            db = sqlite3.connect(self.meeting_registry_path, timeout=5)
+            db.row_factory = sqlite3.Row
+            try:
+                row = db.execute(
+                    "SELECT * FROM meetings WHERE event_key=? AND mailbox=?",
+                    (event_key, mailbox.casefold()),
+                ).fetchone()
+            finally:
+                db.close()
+        except sqlite3.Error:
+            raise AttendanceIntentError("The local mail meeting registry is unavailable.") from None
+        if not row:
+            raise AttendanceIntentError("The selected mail invitation is no longer indexed.")
+        try:
+            attendees = json.loads(row["attendees_json"] or "[]")
+        except (TypeError, ValueError, IndexError):
+            attendees = []
+        return {
+            "status": "confirmed" if row["status"] in {"pending_approval", "approved"} else row["status"],
+            "summary": row["title"],
+            "starts_at": row["starts_at"],
+            "ends_at": row["ends_at"],
+            "meet_url": row["meeting_url"],
+            "organizer_email": row["organizer"],
+            "attendees_json": json.dumps(attendees),
+            "source_folder": row["source_folder"] if "source_folder" in row.keys() else "INBOX",
+            "source_uid": row["source_uid"],
+        }
+
+    def _intent_event(self, event_id: str, calendar_id: str) -> dict:
+        if calendar_id.startswith("mailbox:"):
+            mailbox = calendar_id[len("mailbox:"):]
+            if not event_id.startswith("mail:"):
+                raise AttendanceIntentError("The stored email attendance reference is invalid.")
+            return self._mail_event(event_id[len("mail:"):], mailbox)
+        return self._calendar_event(event_id, calendar_id)
+
+    @staticmethod
+    def _canonical_meet_url(value: str | None) -> str:
+        if not value:
+            raise AttendanceIntentError("The selected event has no validated Google Meet link.")
+        try:
+            return "https://meet.google.com/" + parse_google_meet_url(value).native_meeting_id
+        except (VexaError, TypeError):
+            raise AttendanceIntentError("The selected event has an invalid Google Meet link.") from None
+
+    @staticmethod
+    def _account_is_invited(event: dict) -> bool:
+        organizer = event.get("organizer_email") or event.get("organizer") or ""
+        if isinstance(organizer, str) and organizer.casefold() == GOOGLE_JOIN_EMAIL:
+            return True
+        raw = event.get("attendees_json", "[]")
+        try:
+            attendees = json.loads(raw) if isinstance(raw, str) else raw
+        except (TypeError, ValueError):
+            attendees = []
+        for item in attendees if isinstance(attendees, list) else ():
+            if isinstance(item, str) and item.casefold() == GOOGLE_JOIN_EMAIL:
+                return True
+            if isinstance(item, (list, tuple)) and item and isinstance(item[0], str):
+                if item[0].casefold() == GOOGLE_JOIN_EMAIL:
+                    return True
+            if isinstance(item, dict) and isinstance(item.get("email"), str):
+                if item["email"].casefold() == GOOGLE_JOIN_EMAIL:
+                    return True
+        return False
+
+    def _check_no_overlap(self, *, event_id: str, starts: datetime,
+                          ends: datetime, current: datetime) -> None:
+        with self._connect() as db:
+            conflicts = db.execute("""SELECT event_id,calendar_id,starts_at,ends_at,meet_url,expires_at
+                FROM attendance_intents
+                WHERE status IN ('queued_blocked_preflight','queued_blocked_access')
+                  AND event_id<>?""", (event_id,)).fetchall()
+        for conflict in conflicts:
+            try:
+                if self._aware(conflict["expires_at"], "existing delegation expiry") < current:
+                    continue
+                old_event = self._intent_event(conflict["event_id"], conflict["calendar_id"])
+                if old_event["status"] != "confirmed" or not old_event.get("starts_at") or not old_event.get("ends_at"):
+                    continue
+                conflict_start = self._aware(old_event["starts_at"], "existing event start")
+                conflict_end = self._aware(old_event["ends_at"], "existing event end")
+                old_link = self._canonical_meet_url(old_event.get("meet_url"))
+                if (conflict_start.isoformat() != conflict["starts_at"]
+                        or conflict_end.isoformat() != conflict["ends_at"]
+                        or old_link != conflict["meet_url"]):
+                    continue
+            except AttendanceIntentError:
+                continue
+            if starts < conflict_end and ends > conflict_start:
+                raise AttendanceIntentError(
+                    "This meeting overlaps an already delegated meeting; concurrent attendance is disabled."
+                )
+
+    def _prepare_event(self, event: dict, current: datetime) -> tuple[datetime, datetime, str]:
+        if event.get("status") != "confirmed":
+            raise AttendanceIntentError("Only confirmed or explicitly selected timed invitations can be delegated.")
+        canonical_url = self._canonical_meet_url(event.get("meet_url"))
+        starts = self._aware(event["starts_at"], "start time") if event.get("starts_at") else None
+        ends = self._aware(event["ends_at"], "end time") if event.get("ends_at") else None
+        if starts is None or ends is None or ends <= starts:
+            raise AttendanceIntentError("A timed event with a valid end time is required.")
+        if starts <= current or starts - current > timedelta(days=365):
+            raise AttendanceIntentError("Only a future event within the next year can be delegated.")
+        if current + timedelta(minutes=5) >= starts:
+            raise AttendanceIntentError("The meeting is too close to start for a safe new delegation.")
+        return starts, ends, canonical_url
+
+    def _save_intent(self, *, event_id: str, calendar_id: str, mode: str,
+                     event: dict, current: datetime, starts: datetime,
+                     ends: datetime, canonical_url: str) -> dict:
+        access_ok = self._account_is_invited(event)
+        status = "queued_blocked_preflight" if access_ok else "queued_blocked_access"
+        blocker = _BLOCKED_REASON if access_ok else (
+            f"{GOOGLE_JOIN_EMAIL} is not listed as organizer or attendee. "
+            "Add the authenticated AI account to the invitation or verify authorized "
+            "meeting-space membership before any join; Quantum-AI will not auto-invite."
+        )
+        record = {
+            "event_id": event_id, "calendar_id": calendar_id, "mode": mode,
+            "title": str(event.get("summary") or "Meeting")[:500],
+            "starts_at": starts.isoformat(), "ends_at": ends.isoformat(),
+            "meet_url": canonical_url, "delegated_at": current.isoformat(),
+            "expires_at": (ends + timedelta(minutes=15)).isoformat(),
+            "status": status, "blocker": blocker, "updated_at": current.isoformat(),
+        }
+        with self._connect() as db:
+            db.execute("""INSERT INTO attendance_intents VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
+                ON CONFLICT(event_id) DO UPDATE SET calendar_id=excluded.calendar_id,
+                mode=excluded.mode,title=excluded.title,starts_at=excluded.starts_at,
+                ends_at=excluded.ends_at,meet_url=excluded.meet_url,
+                delegated_at=excluded.delegated_at,expires_at=excluded.expires_at,
+                status=excluded.status,blocker=excluded.blocker,updated_at=excluded.updated_at""",
+                tuple(record[key] for key in (
+                    "event_id", "calendar_id", "mode", "title", "starts_at", "ends_at",
+                    "meet_url", "delegated_at", "expires_at", "status", "blocker", "updated_at",
+                )))
+        return record
 
     @staticmethod
     def _aware(value: str, field: str) -> datetime:
