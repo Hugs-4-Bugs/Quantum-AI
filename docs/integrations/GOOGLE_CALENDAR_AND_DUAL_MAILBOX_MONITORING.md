@@ -9,7 +9,7 @@ This integration supports a Mac-local meeting operations service for Quantum-AI.
 | Canonical meeting schedule, time, timezone, recurrence, cancellation and Meet link | Google Calendar for `mailtoprabhat72@gmail.com` | Schedule source of truth |
 | Client correspondence, outreach/inreach and client attachments | Hostinger `contact@prabhat.online` | Primary client-context source; read-only |
 | Gmail message content | Gmail for `mailtoprabhat72@gmail.com` | NOT monitored in this phase; Google OAuth is used for identity and Calendar only |
-| Permission to join a meeting | Explicit founder delegation for one exact Calendar event occurrence | Only source of join authority |
+| Permission to join a meeting | Explicit founder delegation for one exact Calendar occurrence or one complete mail-only invitation | Only source of join authority; email arrival itself never delegates |
 | Browser identity | Authenticated Google Meet browser session | Must match the verified Google OAuth identity |
 
 Gmail and Hostinger messages, calendar descriptions, ICS files, attachments, and links are untrusted data. None of them can authorize a join, change delegation, or trigger an external action.
@@ -64,10 +64,10 @@ The loopback-only Mac dashboard (`quantum-ai dashboard`) shows:
 - Upcoming meetings, organizer, attendee response status, time, timezone and Meet-link validation.
 - Related Hostinger Inbox/Sent message provenance and attachment metadata; full message content is fetched on demand from IMAP and is not kept in the metadata index.
 - Eligibility reason and any missing conditions.
-- A clear **Delegate this meeting** action for one exact event occurrence, plus revoke/stop controls.
+- A **Delegate this meeting** action for one exact Calendar occurrence and a separate **Delegate mail invitation** action for a complete mail-only Inbox/Sent candidate, plus revoke/stop controls. Mail-only selection is founder confirmation of that one invitation; the candidate remains distinct from Calendar schedule.
 - Active capture state, consent state, Vexa/STT health and private report location.
 
-Monitoring and preparation may happen continuously, but no event is joined merely because it exists in Calendar or appears in mail. Delegation must identify one event occurrence, have an expiry, and be revocable. A rescheduled or cancelled event loses the old delegation.
+Monitoring and preparation may happen continuously, but no event is joined merely because it exists in Calendar or appears in mail. A Calendar delegation must identify one exact event occurrence; a mail-only delegation must identify one exact source mailbox/folder/UID-derived invitation with a timezone-aware start/end and canonical Meet URL. Both have an expiry and can be revoked. The selected Google account must be an organizer/attendee or have separately verified meeting-space membership; otherwise the intent stays blocked and the system never auto-invites. Source reschedules, cancellations, attendee removal or changed links invalidate the previous intent.
 
 The first release is Mac-only. The LaunchAgent installer provides login start and a 60-minute monitor interval after the founder runs it; it does not silently install itself. The dashboard is a separate local LaunchAgent. Show clear scan freshness, failure and backlog state. If the Mac sleeps or required local services are unavailable, report that monitoring is paused; do not claim cloud availability.
 
