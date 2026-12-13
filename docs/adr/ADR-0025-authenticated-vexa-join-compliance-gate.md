@@ -1,6 +1,6 @@
 # ADR-0025: Authenticated Vexa browser profile and transparent join compliance gate
 
-- Status: ACCEPTED AS A RELEASE GATE; authenticated join IMPLEMENTATION BLOCKED
+- Status: ACCEPTED; implementation in progress on feat/authenticated-vexa-compose-runtime; authenticated join remains BLOCKED
 - Date: 2026-12-13
 - Builds on: ADR-0023 and ADR-0024
 - Dependency: self-hosted Vexa v0.12.28, current local storage sidecar and the exact Google account selected by the founder.
@@ -68,3 +68,28 @@ Mac acceptance.
 - All browser anti-detection/fingerprint spoofing behavior is removed and regression tested.
 - Host admission remains human-controlled and exact host identity is verified.
 - AI disclosure, consent, capture start/stop and private reporting pass a live internal meeting.
+
+
+## 2026-12-13 implementation amendment — Compose + transparent browser
+
+The implementation plan is now tracked by:
+- Issue #58: supported Compose authenticated-session storage and provisioning.
+- Issue #59: remove stealth, fingerprint spoofing, fake-media and humanized input.
+- Issue #60: same-browser Google OIDC identity binding and profile-generation proof.
+- Issue #61: Quantum-AI authenticated-only runtime integration.
+- Blueprint: docs/blueprints/AUTHENTICATED_VEXA_RUNTIME.md.
+
+The upstream v0.12.28 authenticated-bots guide confirms that authenticated provisioning is supported on Compose and not on Lite. The supported Compose storage-init flow creates a dedicated BOT_S3 account scoped to BOT_USERDATA_S3_PATH and proves allowed access inside the prefix plus denial outside it. This replaces the previous assumption that repairing the Lite storage sidecar alone could enable authenticated mode.
+
+The new feature branch adds a version-pinned transparent-browser patch and CI workflow. The patch removes stealth/fingerprint mutation, automation masking, fake-media and autoplay/permission bypass flags, and OS-level humanized input. It deliberately uses ordinary Playwright interactions; if Google rejects those interactions, the join must fail rather than evade platform controls.
+
+Identity proof is still a hard blocker. The OAuth identity must be authorized in the exact Vexa provisioning browser context and revalidated before every join. A separate OAuth login, visible display name, or Vexa /auth/me response is insufficient. The current join adapter remains fail-closed until issue #60 and issue #61 are complete and tested.
+
+### Implementation boundary clarification — 2026-12-13
+
+PR #62 now implements the same-context Google OIDC flow and host-side signed-receipt preflight. The signed profile_generation UUID is pinned in Compose .env, propagated to the bot, and compared during host preflight and restored-profile validation. Receipts older than 90 days or implausibly future-dated are rejected. The OIDC callback returns the Playwright page to Google Account in the same context before visible-account validation. Quantum-AI verifies the receipt HMAC with macOS Keychain and revalidates the current Google OAuth subject before POST /bots. The bot container itself does not hold the host Keychain key; it checks restored receipt identity fields and the visible Google account. Do not claim that the container independently verifies the HMAC.
+
+The current automated suite still needs explicit tampered-signature, expired/revoked OAuth, OAuth state/PKCE failure and stale/replaced-profile coverage. CI success proves the patch/build and deterministic checks only. No Mac Compose profile, live Google Meet admission, transcript, leave or report acceptance has been demonstrated. Authenticated joining remains BLOCKED for production/client use until those gates pass.
+
+
+The existing Vexa Lite deployment, containers and volumes must remain untouched while the Compose deployment is prepared and reviewed. No automatic migration, start, stop, rebuild or data deletion is authorized by this code branch.

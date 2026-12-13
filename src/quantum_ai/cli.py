@@ -54,6 +54,13 @@ def main() -> int:
     vexa_sub.add_parser("configure-key", help="Save the API key printed by your self-hosted Vexa Docker stack")
     vexa_sub.add_parser("verify-local-stt", help="Verify Vexa uses the local Docker STT container")
     vexa_sub.add_parser("doctor", help="Verify local Vexa API authentication and local STT connectivity")
+    auth_preflight = vexa_sub.add_parser("authenticated-preflight", help="Read-only validate the pinned authenticated Vexa Compose deployment")
+    auth_preflight.add_argument("--vexa-dir", required=True, help="Path to the separate Vexa v0.12.28 source checkout")
+    compose_stt = vexa_sub.add_parser("compose-stt-preflight", help="Read-only verify Vexa Compose can reach the existing local Whisper container")
+    compose_stt.add_argument("--vexa-dir", required=True, help="Path to the separate Vexa v0.12.28 source checkout")
+    compose_stt.add_argument("--stt-container", default="vexa-lite-whisper", help="Existing local Whisper container name")
+    compose_storage = vexa_sub.add_parser("compose-storage-preflight", help="Read-only verify Compose storage and userdata prefix isolation before Google login")
+    compose_storage.add_argument("--vexa-dir", required=True, help="Path to the separate Vexa v0.12.28 source checkout")
     mail = sub.add_parser("mail", help="Read-only Hostinger mailbox intelligence")
     mail_sub = mail.add_subparsers(dest="mail_command", required=True)
     mail_sub.add_parser("status", help="Check local mailbox configuration without connecting")
@@ -427,6 +434,52 @@ def main() -> int:
             except Exception as exc:
                 print(f"Meeting watcher stopped safely: {type(exc).__name__}: {exc}", file=sys.stderr); return 2
             return 0
+    if args.command == "vexa" and args.vexa_command == "compose-storage-preflight":
+        from .vexa_compose_preflight import VexaComposePreflightError, verify_compose_storage_ready
+        try:
+            status = verify_compose_storage_ready(args.vexa_dir)
+        except VexaComposePreflightError as exc:
+            print(f"Vexa Compose storage preflight failed: {exc}", file=sys.stderr)
+            return 2
+        print("Vexa Compose storage preflight: PASS")
+        print(f"Vexa revision: {status['revision']}")
+        print(f"Userdata prefix: {status['userdata_prefix']}")
+        print("Storage-init prefix isolation: PASS")
+        print("Read-only check only; no containers, networks or volumes were changed.")
+        return 0
+    if args.command == "vexa" and args.vexa_command == "compose-stt-preflight":
+        from .vexa_compose_stt_preflight import VexaComposeSTTPreflightError, verify_compose_stt_route
+        try:
+            status = verify_compose_stt_route(args.vexa_dir, stt_container=args.stt_container)
+        except VexaComposeSTTPreflightError as exc:
+            print(f"Vexa Compose local STT preflight failed: {exc}", file=sys.stderr)
+            return 2
+        print("Vexa Compose -> local Whisper route: PASS")
+        print(f"Whisper container: {status['container']}")
+        print(f"Private Docker network: {status['network']}")
+        print(f"Effective endpoint: {status['endpoint']}")
+        print(f"Health: HTTP {status['health_status']}")
+        print("Read-only check only; no Docker network or container changes were made.")
+        return 0
+    if args.command == "vexa" and args.vexa_command == "authenticated-preflight":
+        from .vexa_compose_preflight import VexaComposePreflightError, verify_authenticated_compose
+        try:
+            status = verify_authenticated_compose(args.vexa_dir)
+            from .vexa_compose_preflight import verify_s3_identity_receipt
+            identity = verify_s3_identity_receipt(args.vexa_dir)
+        except VexaComposePreflightError as exc:
+            print(f"Authenticated Vexa Compose preflight failed: {exc}", file=sys.stderr)
+            return 2
+        print("Authenticated Vexa Compose configuration: PASS")
+        print(f"Vexa revision: {status.revision}")
+        print(f"Userdata prefix: {status.userdata_prefix}")
+        print("Storage prefix isolation: PASS (storage-init exited successfully)")
+        print("Running services: " + ", ".join(status.running_services))
+        print("Google browser identity receipt: PASS")
+        print(f"Verified Google account: {identity.email}")
+        print(f"Profile generation: {identity.profile_generation}")
+        print("This does not prove Google Meet admission or a live transcript; those remain founder acceptance gates.")
+        return 0
     if args.command == "vexa" and args.vexa_command == "doctor":
         import os
         from .vexa import VexaClient, load_local_vexa_key

@@ -1,0 +1,160 @@
+name: Vexa authenticated Compose and transparent browser validation
+
+on:
+  push:
+    branches: [main, "feat/**", "fix/**"]
+    paths:
+      - "scripts/patch-vexa-transparent-browser.py"
+      - "scripts/clean-vexa-browser-dependencies.py"
+      - "scripts/patch-vexa-google-identity.py"
+      - "scripts/vexa-identity-provisioning-module.ts"
+      - "scripts/vexa-identity-smoke-test.ts"
+      - "scripts/attest-vexa-google-profile.py"
+      - "scripts/provision-vexa-authenticated-profile.py"
+      - "src/quantum_ai/vexa_compose_preflight.py"
+      - "src/quantum_ai/vexa_identity.py"
+      - "tests/test_attest_vexa_google_profile.py"
+      - "tests/test_vexa_compose_storage_preflight.py"
+      - ".github/workflows/vexa-authenticated-compose.yml"
+      - "docs/blueprints/**"
+      - "docs/adr/ADR-0025-authenticated-vexa-join-compliance-gate.md"
+  pull_request:
+    paths:
+      - "scripts/patch-vexa-transparent-browser.py"
+      - "scripts/clean-vexa-browser-dependencies.py"
+      - "scripts/patch-vexa-google-identity.py"
+      - "scripts/vexa-identity-provisioning-module.ts"
+      - "scripts/vexa-identity-smoke-test.ts"
+      - "scripts/attest-vexa-google-profile.py"
+      - "scripts/provision-vexa-authenticated-profile.py"
+      - "src/quantum_ai/vexa_compose_preflight.py"
+      - "src/quantum_ai/vexa_identity.py"
+      - "tests/test_attest_vexa_google_profile.py"
+      - "tests/test_vexa_compose_storage_preflight.py"
+      - ".github/workflows/vexa-authenticated-compose.yml"
+      - "docs/blueprints/**"
+      - "docs/adr/ADR-0025-authenticated-vexa-join-compliance-gate.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-authenticated-compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    steps:
+      - name: Checkout Quantum-AI
+        uses: actions/checkout@v4
+
+      - name: Validate Quantum-AI scripts
+        run: |
+          python3 -m py_compile \
+            scripts/patch-vexa-transparent-browser.py \
+            scripts/clean-vexa-browser-dependencies.py \
+            scripts/patch-vexa-google-identity.py \
+            scripts/attest-vexa-google-profile.py \
+            scripts/provision-vexa-authenticated-profile.py
+          bash -n scripts/prepare-vexa-authenticated-compose.sh
+          bash -n scripts/start-vexa-self-hosted.sh
+          bash -n scripts/manage-vexa-whisper-network.sh
+
+      - name: Checkout pinned upstream Vexa
+        uses: actions/checkout@v4
+        with:
+          repository: Vexa-ai/vexa
+          ref: v0.12.28
+          path: vexa-upstream
+
+      - name: Apply transparent-browser patch twice
+        run: |
+          python3 scripts/patch-vexa-transparent-browser.py --vexa-dir vexa-upstream
+          python3 scripts/patch-vexa-transparent-browser.py --vexa-dir vexa-upstream
+          python3 scripts/clean-vexa-browser-dependencies.py --vexa-dir vexa-upstream
+          python3 scripts/patch-vexa-transparent-browser.py --vexa-dir vexa-upstream --check-only
+          python3 scripts/patch-vexa-google-identity.py --vexa-dir vexa-upstream --module-file scripts/vexa-identity-provisioning-module.ts --test-file scripts/vexa-identity-smoke-test.ts
+          python3 scripts/patch-vexa-google-identity.py --vexa-dir vexa-upstream --module-file scripts/vexa-identity-provisioning-module.ts --test-file scripts/vexa-identity-smoke-test.ts
+          python3 scripts/patch-vexa-google-identity.py --vexa-dir vexa-upstream --module-file scripts/vexa-identity-provisioning-module.ts --test-file scripts/vexa-identity-smoke-test.ts --check-only
+
+      - name: Assert prohibited behavior and dependencies are absent
+        run: |
+          ! grep -R -n -E 'puppeteer-extra-plugin-stealth|StealthPlugin|AutomationControlled|use-fake-ui-for-media-stream|use-file-for-fake-video-capture|autoplay-policy=no-user-gesture-required|HumanizedInteractor|MOCAP_LIBRARY|deviceMemory|WebGLRenderingContext' \
+            vexa-upstream/core/meetings/modules/remote-browser/src \
+            vexa-upstream/core/meetings/modules/join/src
+          test ! -d vexa-upstream/core/meetings/modules/join/src/googlemeet/humanized
+           ! grep -q 'xdotool' vexa-upstream/core/meetings/modules/join/Dockerfile.env
+           ! grep -q 'humanized-X11' vexa-upstream/core/meetings/services/bot/Dockerfile
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          for path in (
+              Path("vexa-upstream/core/meetings/modules/remote-browser/package.json"),
+              Path("vexa-upstream/core/meetings/modules/join/package.json"),
+          ):
+              package = json.loads(path.read_text())
+              assert "puppeteer-extra-plugin-stealth" not in package.get("dependencies", {})
+          remote = json.loads(Path("vexa-upstream/core/meetings/modules/remote-browser/package.json").read_text())
+          assert "playwright" in remote.get("dependencies", {})
+          assert "playwright-extra" not in remote.get("dependencies", {})
+          PY
+
+      - name: Set up Node.js and pnpm
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.16.0"
+      - uses: pnpm/action-setup@v4
+        with:
+          version: "11.7.0"
+
+      - name: Install pinned Vexa module dependencies
+        working-directory: vexa-upstream
+        run: pnpm install --filter @vexa/join... --filter @vexa/remote-browser... --no-frozen-lockfile
+
+      - name: Run Vexa join and remote-browser tests
+        working-directory: vexa-upstream
+        run: |
+          pnpm --filter @vexa/join test
+          pnpm --filter @vexa/remote-browser test
+
+      - name: Build Vexa join and remote-browser modules
+        working-directory: vexa-upstream
+        run: |
+          pnpm --filter @vexa/join build
+          pnpm --filter @vexa/remote-browser build
+
+      - name: Build the actual patched Vexa bot worker image
+        run: |
+          set -euo pipefail
+          docker build \
+            -f vexa-upstream/core/meetings/modules/join/Dockerfile.env \
+            -t vexa/meet-join-env:dev \
+            vexa-upstream/core/meetings/modules/join
+          IMAGE="quantum-ai/vexa-bot:ci-${GITHUB_SHA}"
+          docker build \
+            --build-arg VEXA_IMAGE_VERSION="${GITHUB_SHA}" \
+            -t "${IMAGE}" \
+            -f vexa-upstream/core/meetings/services/bot/Dockerfile \
+            vexa-upstream
+          docker image inspect "${IMAGE}" >/dev/null
+          docker run --rm --entrypoint bash "${IMAGE}" -lc \
+            "grep -q 'onGooglePageReady' /app/core/meetings/services/bot/dist/join-driver.js && grep -q 'onGooglePageReady' /app/core/meetings/modules/join/dist/googlemeet/join.js"
+          echo "PASS: patched @vexa/join and bot code are present in the worker image runtime spawns."
+
+      - name: Validate upstream Compose authenticated-storage contract
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          compose = Path("vexa-upstream/deploy/compose/docker-compose.yml").read_text()
+          env_example = Path("vexa-upstream/deploy/compose/.env.example").read_text()
+          storage_init = Path("vexa-upstream/deploy/storage/storage_init.py").read_text()
+          docs = Path("vexa-upstream/docs/docs/authenticated-bots.mdx").read_text()
+          for token in ("storage-init:", "BOT_AUTHENTICATED", "BOT_USERDATA_S3_PATH",
+                        "BOT_S3_ACCESS_KEY", "BOT_S3_SECRET_KEY"):
+              assert token in compose or token in env_example, token
+          assert "prove_scope(" in storage_init
+          assert "everything else in the bucket is denied" in storage_init
+          assert "make login" in docs
+          assert "not available on Lite" in docs
+          assert "BROWSER_IMAGE" in compose
+          assert "BROWSER_IMAGE=" in env_example
+          PY

@@ -1,23 +1,6 @@
-name: Vexa Google Meet guest-entry patch
+name: Legacy Vexa guest-entry overlay (historical only; not approved for runtime)
 
 on:
-  push:
-    branches: [main, "fix/**", "feature/**"]
-    paths:
-      - "scripts/patch-vexa-google-guest-entry.py"
-      - "scripts/build-vexa-lite-guest-entry.sh"
-      - "patches/**"
-      - ".github/workflows/vexa-guest-entry-patch.yml"
-      - "docs/PROJECT_STATUS.md"
-      - "docs/knowledge/DECISION_LOG.md"
-  pull_request:
-    paths:
-      - "scripts/patch-vexa-google-guest-entry.py"
-      - "scripts/build-vexa-lite-guest-entry.sh"
-      - "patches/**"
-      - ".github/workflows/vexa-guest-entry-patch.yml"
-      - "docs/PROJECT_STATUS.md"
-      - "docs/knowledge/DECISION_LOG.md"
   workflow_dispatch:
 
 permissions:
