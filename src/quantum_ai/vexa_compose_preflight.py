@@ -242,6 +242,10 @@ def verify_authenticated_compose(vexa_dir: str | Path, runner=subprocess.run) ->
     meeting_env = _compose_env_map(services["meeting-api"])
     if meeting_env.get("BOT_AUTHENTICATED", "").lower() != "true":
         raise VexaComposePreflightError("Rendered meeting-api config does not enable authenticated mode.")
+    expected_email = meeting_env.get("QUANTUM_GOOGLE_EXPECTED_EMAIL", "").strip()
+    expected_subject = meeting_env.get("QUANTUM_GOOGLE_EXPECTED_SUB", "").strip()
+    if expected_email.casefold() != "mailtoprabhat72@gmail.com" or not expected_subject:
+        raise VexaComposePreflightError("Rendered meeting-api config is missing the approved Google identity binding.")
     storage_init_env = _compose_env_map(services["storage-init"])
     for key in ("BOT_S3_ENDPOINT", "BOT_S3_BUCKET", "BOT_S3_ACCESS_KEY", "BOT_S3_SECRET_KEY", "BOT_USERDATA_S3_PATH"):
         if not storage_init_env.get(key):
@@ -272,3 +276,17 @@ def verify_authenticated_compose(vexa_dir: str | Path, runner=subprocess.run) ->
             raise VexaComposePreflightError("Required Compose service is not running: " + name)
         running.append(name)
     return VexaComposeStatus("v0.12.28", prefix, endpoint, "PASS", tuple(running))
+
+@dataclass(frozen=True, slots=True)
+class AuthenticatedVexaRuntime:
+    compose: VexaComposeStatus
+    identity: object
+
+
+def verify_authenticated_vexa_runtime(vexa_dir: str | Path, runner=subprocess.run) -> AuthenticatedVexaRuntime:
+    """Require a healthy pinned Compose deployment and its Keychain-verified stored Google identity."""
+    compose = verify_authenticated_compose(vexa_dir, runner=runner)
+    identity = verify_s3_identity_receipt(vexa_dir, runner=runner)
+    if identity.email.casefold() != "mailtoprabhat72@gmail.com" or not identity.subject:
+        raise VexaComposePreflightError("Stored Vexa browser identity is not the approved Google account.")
+    return AuthenticatedVexaRuntime(compose=compose, identity=identity)
