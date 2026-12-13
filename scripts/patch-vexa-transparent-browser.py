@@ -12,6 +12,7 @@ TARGETS = {
     "args": "core/meetings/modules/remote-browser/src/args.ts",
     "join_args": "core/meetings/modules/join/src/browser-args.ts",
     "join": "core/meetings/modules/join/src/googlemeet/join.ts",
+    "auth_test": "core/meetings/modules/remote-browser/src/auth.smoke.test.ts",
 }
 FORBIDDEN = (
     "puppeteer-extra-plugin-stealth", "StealthPlugin()", "AutomationControlled",
@@ -56,7 +57,8 @@ def apply(root: Path, verify: bool = True) -> None:
             and "HumanizedInteractor" not in join_current and "MOCAP_LIBRARY" not in join_current
             and "use-fake-ui-for-media-stream" not in args_current + join_args_current
             and "AutomationControlled" not in args_current + join_args_current
-            and "Use ordinary Playwright interactions only." in join_current):
+            and "Use ordinary Playwright interactions only." in join_current
+            and "TRANSPARENT_BROWSER_POLICY_TEST" in read(root, "auth_test")):
         return  # already patched; safe and idempotent
     browser = replace_once(browser,
         "import { chromium } from 'playwright-extra';\nimport StealthPlugin from 'puppeteer-extra-plugin-stealth';",
@@ -170,7 +172,76 @@ export function getJoinBrowserArgs(): string[] {
 '''
     join = before + standard + next_marker + after
 
-    updated = {"browser": browser, "args": args, "join_args": join_args, "join": join}
+    auth_test = read(root, "auth_test")
+    auth_test_new = '''/* TRANSPARENT_BROWSER_POLICY_TEST: no stealth, fake media, permission bypass or exposed CDP. */
+import { getAuthenticatedBrowserArgs, getBrowserSessionArgs, CDP_DEBUG_ARGS } from './args';
+import { validateLoggedIn, AUTH_COOKIES, AUTH_LOGIN_URLS } from './validate';
+import type { AuthPlatform } from './types';
+
+const failures: string[] = [];
+const check = (condition: boolean, message: string) => { if (!condition) failures.push(message); };
+const prohibited = [
+  '--disable-' + 'web-security',
+  '--ignore-' + 'certificate-errors',
+  '--disable-blink-features=' + 'AutomationControlled',
+  '--use-fake-' + 'ui-for-media-stream',
+  '--use-file-for-fake-' + 'video-capture=/dev/null',
+  '--autoplay-' + 'policy=no-user-gesture-required',
+  '--disable-' + 'site-isolation-trials',
+  '--disable-features=' + 'IsolateOrigins,site-per-process',
+  '--remote-debugging-' + 'address=0.0.0.0',
+  '--remote-allow-' + 'origins=*',
+];
+const authArgs = getAuthenticatedBrowserArgs();
+const sessionArgs = getBrowserSessionArgs();
+for (const flag of prohibited) {
+  check(!authArgs.some((arg) => arg.includes(flag)), 'authenticated args contain prohibited flag: ' + flag);
+  check(!sessionArgs.some((arg) => arg.includes(flag)), 'session args contain prohibited flag: ' + flag);
+}
+check(!authArgs.includes('--incognito'), 'authenticated profile must not use incognito');
+check(authArgs.includes('--no-sandbox'), 'container browser must include --no-sandbox');
+check(CDP_DEBUG_ARGS.length === 0, 'remote debugging exposure must be disabled');
+check(!sessionArgs.some((arg) => arg.startsWith('--remote-debugging-')), 'session browser must not expose CDP on the network');
+
+type Cookie = { name: string; value: string };
+function makePage(finalUrl: string, cookies: Cookie[]) {
+  return {
+    async goto(_url: string, _opts?: unknown) {},
+    async waitForTimeout(_ms: number) {},
+    url() { return finalUrl; },
+    context() { return { async cookies() { return cookies; } }; },
+  } as any;
+}
+
+async function main() {
+  const google: AuthPlatform = 'google';
+  const goodCookie = AUTH_COOKIES[google][0];
+  const accountUrl = 'https://myaccount.google.com/';
+  const signinUrl = 'https://accounts.google.com/signin';
+  let result = await validateLoggedIn(makePage(accountUrl, [{ name: goodCookie, value: 'x' }]), google);
+  check(result.loggedIn === true, 'account URL plus auth cookie must be logged in');
+  result = await validateLoggedIn(makePage(signinUrl, [{ name: goodCookie, value: 'x' }]), google);
+  check(result.loggedIn === false, 'sign-in URL must fail even when cookie exists');
+  result = await validateLoggedIn(makePage(accountUrl, [{ name: 'irrelevant', value: 'x' }]), google);
+  check(result.loggedIn === false, 'missing auth cookie must fail');
+  result = await validateLoggedIn(makePage(accountUrl, [{ name: goodCookie, value: '' }]), google);
+  check(result.loggedIn === false, 'empty auth cookie must fail');
+  for (const platform of ['zoom', 'google', 'teams'] as AuthPlatform[]) {
+    check(!!AUTH_LOGIN_URLS[platform], 'missing login URL for ' + platform);
+    check((AUTH_COOKIES[platform] || []).length > 0, 'missing auth cookie list for ' + platform);
+  }
+  if (failures.length) {
+    console.error('FAIL: ' + failures.join('; '));
+    process.exit(1);
+  }
+  console.log('PASS: transparent browser flags and authenticated-cookie decision matrix.');
+}
+main().catch((error) => { console.error('FAIL: ' + String(error)); process.exit(1); });
+'''
+    if "TRANSPARENT_BROWSER_POLICY_TEST" not in auth_test:
+        auth_test = auth_test_new
+
+    updated = {"browser": browser, "args": args, "join_args": join_args, "join": join, "auth_test": auth_test}
     for key, content in updated.items():
         found = [term for term in FORBIDDEN if term in content]
         if found:
