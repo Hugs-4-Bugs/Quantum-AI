@@ -182,3 +182,9 @@ The current release remains CAPTURE_ONLY. Live authenticated Meet, transcript-to
 - PR #64 CI run #49301283990 failed one dashboard test because its fixed 2026-12-14 10:00 Asia/Kolkata event timestamp had elapsed by runner execution; 319/320 tests passed.
 - Updated only the test fixture to compute a future timestamp in Asia/Kolkata at runtime; production behavior unchanged. Test-fix commit: `3d16f17399cab548d1b2e075ba4bfa3a9cd5c8f0`.
 - Exact-head Foundation validation run #49306196711 (run 553) passed; PR #64 merged to `main` as `47407cbe1a950f0cf2c7352863fa9d75c2470ca3`. Live Mac, mailbox, Google Meet and hardware acceptance remain separate and pending.
+
+## Phase 0 traceability audit — 2026-12-14
+- New matrix: `docs/requirements/TRACEABILITY_MATRIX.md`, grouped mapping for PRD functional requirements FR-01–FR-27 and FR-31–FR-68 plus unnumbered NFRs.
+- It records the current CI/live evidence boundary and identifies duplicate FR-42–FR-48 identifiers, missing FR-28–FR-30 and missing test-name-level mapping.
+- PR #65 reconciliation CI run #49306574432 (run 555) passed; merge pending.
+- Phase 0 remains open. Current next work: issue #58–#61 status addenda, exact source/test mapping, then controlled PRD ID normalization.
