@@ -96,5 +96,6 @@ def test_unknown_upstream_source_is_not_blindly_rewritten(tmp_path):
     (root / PATCHER.BACKEND).write_text("class DockerBackend: pass\n", encoding="utf-8")
     subprocess.run(["git", "-C", str(root), "add", "."], check=True)
     subprocess.run(["git", "-C", str(root), "commit", "-qm", "altered"], check=True)
+    subprocess.run(["git", "-C", str(root), "tag", "-f", "v0.12.28"], check=True, capture_output=True)
     with pytest.raises(PATCHER.PatchError, match="Expected exactly one"):
         PATCHER.apply(root)
