@@ -6,6 +6,7 @@ on:
     paths:
       - "scripts/patch-vexa-transparent-browser.py"
       - "scripts/patch-vexa-docker-extra-network.py"
+      - "scripts/test-vexa-docker-backend-extra-network.py"
       - "src/quantum_ai/vexa_compose_stt_preflight.py"
       - "src/quantum_ai/cli.py"
       - "tests/test_vexa_docker_extra_network_patcher.py"
@@ -57,6 +58,7 @@ jobs:
           python3 -m py_compile \
             scripts/patch-vexa-transparent-browser.py \
             scripts/patch-vexa-docker-extra-network.py \
+            scripts/test-vexa-docker-backend-extra-network.py \
             src/quantum_ai/vexa_compose_stt_preflight.py \
             src/quantum_ai/cli.py \
             scripts/clean-vexa-browser-dependencies.py \
@@ -159,7 +161,10 @@ jobs:
           docker build -t "${IMAGE}" -f vexa-upstream/core/runtime/Dockerfile vexa-upstream/core/runtime
           docker image inspect "${IMAGE}" >/dev/null
           docker run --rm --entrypoint python "${IMAGE}" -c "import inspect; from runtime_kernel.docker_backend import DockerBackend; source=inspect.getsource(DockerBackend.start); assert 'QUANTUM_AI_EXTRA_NETWORK_V1' in source; assert 'DOCKER_EXTRA_NETWORK' in source; assert '/networks/' in source"
-          echo "PASS: selected runtime image contains the patched fail-closed extra-network DockerBackend."
+          docker run --rm \
+            -v "${PWD}/scripts/test-vexa-docker-backend-extra-network.py:/tmp/test-vexa-docker-backend.py:ro" \
+            --entrypoint python "${IMAGE}" /tmp/test-vexa-docker-backend.py
+          echo "PASS: selected runtime image contains and executes the patched fail-closed extra-network DockerBackend."
 
       - name: Validate upstream Compose authenticated-storage contract
         run: |
