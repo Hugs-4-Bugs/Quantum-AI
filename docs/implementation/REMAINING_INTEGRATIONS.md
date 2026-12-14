@@ -181,4 +181,4 @@ The current release remains CAPTURE_ONLY. Live authenticated Meet, transcript-to
 ## Phase 0 baseline follow-up — 2026-12-14
 - PR #64 CI run #49301283990 failed one dashboard test because its fixed 2026-12-14 10:00 Asia/Kolkata event timestamp had elapsed by runner execution; 319/320 tests passed.
 - Updated only the test fixture to compute a future timestamp in Asia/Kolkata at runtime; production behavior unchanged. Test-fix commit: `3d16f17399cab548d1b2e075ba4bfa3a9cd5c8f0`.
-- Exact-head CI rerun is pending. Live Mac, mailbox, Google Meet and hardware acceptance remain separate and pending.
+- Exact-head Foundation validation run #49306196711 (run 553) passed; PR #64 merged to `main` as `47407cbe1a950f0cf2c7352863fa9d75c2470ca3`. Live Mac, mailbox, Google Meet and hardware acceptance remain separate and pending.
