@@ -36,9 +36,17 @@ if ! docker info >/dev/null 2>&1; then
   exit 2
 fi
 
-network="$(docker compose -f "$COMPOSE_DIR/docker-compose.yml" --project-directory "$COMPOSE_DIR" config --format json | python3 -c 'import json,sys; c=json.load(sys.stdin); e=c["services"]["runtime"].get("environment",{}); e=dict(x.split("=",1) for x in e if isinstance(x,str) and "=" in x) if isinstance(e,list) else e; print(e.get("DOCKER_NETWORK",""))')"
-if [ -z "$network" ]; then
-  echo "Could not resolve the Vexa bot network from Compose config." >&2
+network="$(docker compose -f "$COMPOSE_DIR/docker-compose.yml" --project-directory "$COMPOSE_DIR" config --format json | python3 -c 'import json,sys; c=json.load(sys.stdin); e=c["services"]["runtime"].get("environment",{}); e=dict(x.split("=",1) for x in e if isinstance(x,str) and "=" in x) if isinstance(e,list) else e; print(e.get("DOCKER_EXTRA_NETWORK",""))')"
+primary="$(docker compose -f "$COMPOSE_DIR/docker-compose.yml" --project-directory "$COMPOSE_DIR" config --format json | python3 -c 'import json,sys; c=json.load(sys.stdin); e=c["services"]["runtime"].get("environment",{}); e=dict(x.split("=",1) for x in e if isinstance(x,str) and "=" in x) if isinstance(e,list) else e; print(e.get("DOCKER_NETWORK",""))')"
+case "$network" in
+  quantum-ai-stt|quantum-ai-stt-*) ;;
+  *)
+    echo "Refusing non-dedicated STT network; expected quantum-ai-stt or a quantum-ai-stt-* network." >&2
+    exit 2
+    ;;
+esac
+if [ -z "$primary" ] || [ "$network" = "$primary" ]; then
+  echo "DOCKER_EXTRA_NETWORK must be explicit and distinct from DOCKER_NETWORK." >&2
   exit 2
 fi
 docker network inspect "$network" >/dev/null
@@ -65,7 +73,7 @@ case "$MODE" in
   attach)
     if [ "$(printenv QUANTUM_APPROVE_STT_NETWORK_CONNECT 2>/dev/null || true)" != "YES" ]; then
       echo "No change made. To approve this reversible network attachment, set QUANTUM_APPROVE_STT_NETWORK_CONNECT=YES and rerun."
-      echo "Target network: $network"
+      echo "Target dedicated STT network: $network"
       exit 3
     fi
     case " $networks " in
@@ -88,9 +96,9 @@ esac
 after="$(docker inspect "$STT_CONTAINER" | python3 -c 'import json,sys; print(" ".join(json.load(sys.stdin)[0]["NetworkSettings"]["Networks"].keys()))')"
 case "$MODE" in
   attach)
-    case " $after " in *" $network "*) echo "PASS: Whisper attached to $network; original vexa-lite-net preserved" ;; *) echo "FAIL: network attachment could not be verified" >&2; exit 2 ;; esac
+    case " $after " in *" $network "*) echo "PASS: Whisper attached to dedicated STT network $network; original vexa-lite-net preserved" ;; *) echo "FAIL: network attachment could not be verified" >&2; exit 2 ;; esac
     ;;
   rollback)
-    case " $after " in *" $network "*) echo "FAIL: rollback did not detach $network" >&2; exit 2 ;; *) echo "PASS: detached $network; original vexa-lite-net preserved" ;; esac
+    case " $after " in *" $network "*) echo "FAIL: rollback did not detach $network" >&2; exit 2 ;; *) echo "PASS: detached dedicated STT network $network; original vexa-lite-net preserved" ;; esac
     ;;
 esac
