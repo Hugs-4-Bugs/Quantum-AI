@@ -188,3 +188,9 @@ The current release remains CAPTURE_ONLY. Live authenticated Meet, transcript-to
 - It records the current CI/live evidence boundary and identifies duplicate FR-42–FR-48 identifiers, missing FR-28–FR-30 and missing test-name-level mapping.
 - PR #65 reconciliation CI run #49306574432 (run 555) passed; merge pending.
 - Phase 0 remains open. Current next work: issue #58–#61 status addenda, exact source/test mapping, then controlled PRD ID normalization.
+
+## Requirement traceability source-path update — 2026-12-14
+- The matrix now names verified modules: `src/quantum_ai/mailbox_monitor.py`, `src/quantum_ai/dashboard.py`, `src/quantum_ai/cli.py`, `src/quantum_ai/capture_runner.py`, plus audio/transcript integration contracts and the authenticated Vexa blueprint.
+- Confirmed exact dashboard test: `tests/test_dashboard.py::test_snapshot_separates_inbox_sent_and_uses_calendar_as_schedule`; it passed PR #64 run #49306196711.
+- Remaining test mapping must be test-function-level; folder references are not sufficient. PRD ID collisions/missing IDs remain unresolved pending controlled normalization.
+- Issues #58–#61 current status addenda now record PR #62 merge and both post-merge workflow passes; live acceptance remains pending.
