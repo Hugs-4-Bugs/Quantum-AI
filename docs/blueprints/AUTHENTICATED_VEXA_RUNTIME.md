@@ -189,8 +189,16 @@ The supported topology is dual-homed bot containers:
 - `DOCKER_NETWORK` remains the primary network passed as Docker `HostConfig.NetworkMode`.
   This preserves access to meeting-api callbacks and Redis.
 - `DOCKER_EXTRA_NETWORK` is an explicit, separately configured local Docker network.
-  The runtime attaches a newly created bot container to it while the container is stopped,
-  using Docker Engine API `POST /networks/{id}/connect`, then starts the container.
+  The production target is a dedicated STT-only bridge (for example `quantum-ai-stt`) shared
+  only by the local Whisper service and ephemeral Vexa bots. Do not use the existing
+  `vexa-lite-net` for production: it may expose unrelated Lite control-plane services to bots.
+  The existing Lite network can be a temporary development exception only, with that wider
+  lateral-access risk understood.
+- The runtime attaches a newly created bot container to the STT-only network while the container
+  is stopped, using Docker Engine API `POST /networks/{id}/connect`, then starts the container.
+  The existing Whisper container must be attached to the dedicated network as a separate,
+  reversible operator action; provisioning and preflight never mutate persistent containers or
+  create networks implicitly.
 - The bot never replaces its primary network with the STT network. The runtime itself is not
   attached to the STT network. The host Docker socket remains a privileged control-plane boundary.
 - An invalid, equal-to-primary, missing or unreachable extra network fails closed. A failed
