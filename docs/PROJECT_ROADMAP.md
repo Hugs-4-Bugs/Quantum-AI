@@ -1,0 +1,217 @@
+# Quantum-AI Master Delivery Roadmap
+
+Status: ACTIVE — mandatory execution control
+Owner: Project engineering
+Last updated: 2026-12-14
+Source of truth: this roadmap plus the normative product requirements, blueprint, ADRs and quality gates listed below.
+
+## 1. Mandatory project execution rule
+
+This roadmap is the required entry point for every implementation, bug-fix, integration, documentation, testing, release or operational task in Quantum-AI.
+
+Before starting any task:
+1. Read this roadmap from the beginning and identify the first incomplete dependency.
+2. Read the exact applicable requirement(s) in `docs/PRODUCT_REQUIREMENTS.md`, architecture document, blueprint, ADR, integration guide and quality gate.
+3. Record the phase, requirement IDs, dependencies, expected evidence and scope of the change.
+4. Preserve all non-negotiable constraints and existing local data.
+5. Implement the smallest complete change that satisfies the source requirement.
+6. Run focused tests, relevant full validation and `git diff --check` where applicable.
+7. Update this roadmap and every affected existing status, integration, architecture, runbook or quality-gate document in the same change set.
+8. Record exact test commands/results, commit SHA, PR/CI references and remaining live-acceptance evidence. Never claim a check passed unless its output exists.
+9. Mark a requirement accepted only when its defined acceptance evidence exists. Code, mocks, synthetic tests and green CI do not prove live platform/hardware acceptance.
+10. End each task by stating the next incomplete dependency. The next session resumes here; do not restart discovery or skip phases.
+
+No task is considered complete until the corresponding documentation updates are included in the same PR/change set. Documentation-only changes must not change implementation status or imply runtime acceptance.
+
+## 2. Product objective and release boundary
+
+Quantum-AI is the founder-controlled business meeting and operations assistant described by `docs/PRODUCT_REQUIREMENTS.md`. It integrates approved mail and Calendar context, meeting discovery/delegation, authenticated meeting capture, transcript evidence, founder-review reports, operational dashboard and controlled handover.
+
+Current release boundary is CAPTURE_ONLY. The system may join only an exact founder-delegated meeting after identity, access, disclosure, consent, deployment, storage, local STT and cost gates pass. It may capture/transcribe and produce a private founder-review report. It must not trigger participant-facing model inference or speech, make commitments, send email, mutate Calendar, invite participants or autonomously perform external actions.
+
+The approved operating constraints remain authoritative in the PRD, ADRs and PROJECT_STATUS: ₹0 incremental spend; no paid APIs/services, VPS, hosted transcription, extra/local model or auto-charge; no guest fallback; no stealth/fingerprint spoofing or permission bypass; manual host admission; explicit participant consent; preserve existing databases, Docker volumes, model assets and local data; preserve the Paragonel $1B Goal automation.
+
+## 3. Normative source documents
+
+- `docs/PRODUCT_REQUIREMENTS.md` — functional and non-functional requirements; normative requirement IDs.
+- `docs/blueprints/AUTHENTICATED_VEXA_RUNTIME.md` — authenticated Vexa architecture and deployment contract.
+- `docs/PROJECT_STATUS.md` — implementation and evidence ledger.
+- `docs/implementation/REMAINING_INTEGRATIONS.md` — outstanding live integrations and release gates.
+- `docs/testing/QUALITY_GATES.md` — mandatory tests and release criteria.
+- `docs/FOUNDER_SETUP_RUNBOOK.md` — founder-operated setup and live acceptance steps.
+- `docs/architecture/MEETING_RUNTIME.md` — meeting runtime lifecycle.
+- `docs/adr/ADR-0023-dual-mailbox-calendar-authenticated-identity.md` — identity and mailbox/Calendar boundaries.
+- `docs/adr/ADR-0024-hourly-mail-monitoring-dashboard-and-attendance-modes.md` — monitoring and attendance intent.
+- `docs/adr/ADR-0025-authenticated-vexa-join-compliance-gate.md` — authenticated join constraints.
+- `docs/knowledge/DECISION_LOG.md` — durable decisions.
+
+If this roadmap conflicts with a normative requirement or accepted ADR, stop and resolve the conflict in the source documents before implementation. Do not silently weaken a requirement.
+
+## 4. Phase-by-phase delivery plan
+
+Statuses use the vocabulary in QUALITY_GATES. Initial status reflects the repository evidence recorded on 2026-12-14; live gates remain pending unless the repository contains explicit founder-side evidence.
+
+### Phase 0 — Release baseline and traceability
+Status: IN PROGRESS
+Scope:
+- Verify current `main`, merged PR #62 commit `8b47f76f3a8cb364c0f5b29126ac143b83e048e6`, and current PR/CI state.
+- Reconcile stale/conflicting historical status entries; retain history but label superseded states clearly.
+- Verify PR #53 transcript hardening and all later merged work against exact commits and required checks.
+- Verify issue references #58–#61 and founder live acceptance #27.
+- Map every PRD requirement to implementation path, test(s), phase, dependency and acceptance evidence.
+- Separate CODE, CI, integration, live Mac, security/operations and founder-approval status.
+Exit evidence:
+- One exact release baseline and current CI evidence.
+- Requirement traceability matrix with no unowned/unmapped requirement.
+- Status documents agree and historical records are clearly marked.
+Next dependency: establish baseline and complete the FR-by-FR matrix before changing runtime behavior.
+
+### Phase 1 — Authenticated Vexa Compose deployment
+Status: LIVE ACCEPTANCE PENDING
+Scope:
+- Use pinned, reviewed Vexa v0.12.28 Compose; Lite is not authenticated-capable.
+- Preserve existing Lite containers, volumes, databases and Whisper service; do not migrate or delete.
+- Configure dedicated userdata storage credentials scoped to the approved userdata prefix.
+- Prove own-prefix read/write and denial to recordings and all other prefixes; never give bot root/admin credentials.
+- Provision browser profile through the human-operated login flow in a dedicated profile.
+- Bind same-context Google OIDC subject and verified email to signed receipt; verify Keychain HMAC, freshness, current OAuth identity and pinned profile generation.
+- Verify profile restore and clean-teardown write-back; surface failures as terminal.
+- Verify ordinary transparent browser automation and actual built worker image; no stealth, spoofing, fake media, permission bypass or guest fallback.
+- Verify Compose health, Vexa API auth and local Whisper reachability from spawned bot.
+Exit evidence:
+- Founder-run authenticated preflight passes on exact Mac configuration.
+- Storage isolation, identity receipt, generation, restore/write-back and worker image evidence recorded.
+- Any failed gate blocks bot creation.
+Dependencies: Phase 0 baseline; founder-operated local credentials and Google login.
+Next dependency: finish storage/profile provisioning and authenticated preflight before attempting a meeting.
+
+### Phase 2 — Mail, Calendar, monitoring and meeting discovery
+Status: CODE IMPLEMENTED / LIVE CONFIGURATION PENDING
+Scope:
+- Validate Hostinger Inbox and server-identified Sent read-only IMAPS monitoring, folder discovery, UID/UIDVALIDITY, backfill, hourly cursor and retry behavior.
+- Validate approved Google identity, read-only Calendar sync, OAuth refresh/revocation, recurrence, timezones and exact Meet event resolution.
+- Validate attachment/PDF/DOCX/ICS extraction and on-demand BODY.PEEK retrieval without storing message bodies in metadata index.
+- Validate local hourly monitor/LaunchAgent and dashboard pagination, search, agenda, health/backlog and exact mail/Calendar reconciliation.
+- Validate attendance-intent queue and statuses; mail-only invitations never prove Meet access.
+- Preserve no outbound mail, no meeting creation/invites, and no Calendar mutation.
+Exit evidence:
+- Live mailbox and Calendar tests on founder-approved accounts.
+- Correct deduplication, cursor recovery, event identity and dashboard evidence.
+- Mail-only/ambiguous/unaccepted access remains blocked.
+Dependencies: Phase 0; founder-side account configuration.
+Next dependency: complete real mailbox and Calendar integration checks.
+
+### Phase 3 — Delegation, access, disclosure and consent
+Status: CODE IMPLEMENTED / LIVE ACCEPTANCE PENDING
+Scope:
+- Validate exact founder delegation bound to one meeting/event, URL, platform, occurrence and time window.
+- Revalidate source event/invitation before join; reject ambiguous, changed, revoked, expired or wrong-platform events.
+- Require exact approved Google identity to be organizer, accepted attendee or independently verified authorized member as specified by PRD.
+- Keep host admission manual; do not automate or bypass waiting-room admission.
+- Deliver AI disclosure before capture and obtain explicit consent from every participant.
+- Test refusal, withdrawal, stop, remote leave and in-memory evidence purge.
+- Ensure no bot request occurs before all gates pass.
+Exit evidence:
+- Real consenting internal meeting demonstrates delegation, manual admission, disclosure and consent.
+- Refusal/withdrawal test reliably prevents or terminates capture and purges evidence.
+Dependencies: Phases 1 and 2.
+Next dependency: run live delegation/consent tests only after authenticated Compose preflight passes.
+
+### Phase 4 — Live transcript, speaker attribution and reports
+Status: CODE/CI IMPLEMENTED / LIVE E2E PENDING
+Scope:
+- Verify real Vexa bot audio delivery to local Whisper and finalized transcript retrieval.
+- Verify absolute/relative timestamp handling, timezone correctness, deduplication, completion and audit events.
+- Verify no empty report if finalized transcript is absent or remote leave is unconfirmed.
+- Treat diarization IDs as unverified clusters; map human identity only with authenticated platform evidence or explicit founder confirmation in a consenting test.
+- Verify evidence-linked report claims, uncertainty labels, owners/dates, consent metadata and privacy classification.
+- Verify private atomic DOCX/PDF export, file permissions, retention and deletion.
+Exit evidence:
+- One real internal meeting yields finalized transcript, confirmed remote leave and a non-empty evidence-backed private report.
+- Unknown speakers remain explicitly unverified.
+Dependencies: Phases 1 and 3.
+Next dependency: prove the complete real capture-to-report path.
+
+### Phase 5 — Mac audio, interruption and founder handover
+Status: CODE/UNIT TESTED / HARDWARE ACCEPTANCE PENDING
+Scope:
+- Verify macOS microphone/speaker permissions and selected input/output devices.
+- Verify virtual loopback and actual Meet audibility with a second consenting participant.
+- Measure echo, latency, clock alignment and acoustic quality.
+- Verify interruption/barge-in cancellation and immediate stop behavior.
+- Verify founder arrival using authenticated participant/session evidence and transfer of control; no identity inference from display name.
+- Keep AI speech disabled in the current CAPTURE_ONLY release. Hardware validation does not authorize participant-triggered inference or speech.
+Exit evidence:
+- Physical Mac + Meet test records audibility, echo, latency, interruption, stop and handover outcomes.
+Dependencies: Phase 3; audio route configuration.
+Next dependency: perform real hardware validation after capture-only live acceptance is stable.
+
+### Phase 6 — Security, resilience, privacy and cost
+Status: PARTIALLY IMPLEMENTED / OPERATIONAL ACCEPTANCE PENDING
+Scope:
+- Test credential isolation, secret redaction, OAuth expiry/revocation and identity/profile mismatch.
+- Test prompt injection and untrusted instructions in email, PDFs, calendar content and transcripts.
+- Test cross-client data isolation, unauthorized tool/action escalation and sensitive-data requests.
+- Verify append-only audit integrity and document its local tamper limitations.
+- Test network/storage/service failures, crash/restart, duplicate events, concurrency conflict and safe shutdown.
+- Verify retention/deletion across primary records, indexes, caches and backup expiry.
+- Record CPU, memory, disk, network egress, provider destinations and incremental spend.
+- Confirm no paid services, hosted transcription, VPS, extra model, auto-charge or external side effects.
+Exit evidence:
+- All critical adversarial and operational tests pass.
+- No unresolved severity-1/2 privacy/security defect.
+- Reproducible backup, rollback, cleanup and resource/cost evidence.
+Dependencies: Phases 1–5.
+Next dependency: complete failure-path and operational evidence before pilot approval.
+
+### Phase 7 — Internal pilot, release decision and controlled client pilot
+Status: BLOCKED / NOT APPROVED
+Scope:
+- Run an internal, pre-existing meeting with consenting participants; do not use a client meeting as the first test.
+- Verify Google OAuth/conference discovery, manual host admission, disclosure, consent, exact delegated join, finalized transcript, safe leave, private report and deletion.
+- Record exact commit, commands/output, macOS version, device names, Vexa release, approved account, consent outcomes, latency/echo, resource use, report path/permissions and failures. Redact secrets and personal data.
+- Resolve all critical defects and re-run affected gates.
+- Obtain explicit founder approval for a limited CAPTURE_ONLY client pilot.
+Exit evidence:
+- All critical acceptance gates pass on exact deployment and founder signs off.
+- If any external capability remains blocked, client pilot remains blocked.
+Dependencies: Phases 0–6.
+Next dependency: only start internal pilot after all prior critical gates pass.
+
+## 5. Deferred capability — autonomous conversational employee
+
+Participant-triggered ChatGPT Go inference and participant-facing autonomous speech are NOT part of the current permitted release. The repository's SIWC terms analysis prohibits another participant's activity from triggering requests to the founder's plan. Do not proxy, batch, relabel, use another model or API billing as a workaround. A future conversational employee requires a separately reviewed and compliant provider/authorization architecture, updated requirements, threat model, ADR, tests and explicit founder approval. Until then the product remains CAPTURE_ONLY and founder-reviewed.
+
+## 6. Requirement tracking template
+
+For every PRD requirement, maintain:
+| Field | Required value |
+|---|---|
+| Requirement ID | Exact FR/NFR/ADR reference |
+| Requirement text | Faithful summary; do not weaken source |
+| Phase | 0–7 or deferred |
+| Implementation | Exact file/module/PR/commit |
+| Automated tests | Exact test names/commands |
+| CI evidence | Workflow/run and exact commit |
+| Live evidence | Exact environment and founder-supplied result, or PENDING |
+| Status | NOT STARTED / IN PROGRESS / BLOCKED / CODE COMPLETE / CI PASS / LIVE ACCEPTANCE PENDING / ACCEPTED |
+| Blocker/dependency | Explicit and actionable |
+| Last updated | Date and change reference |
+
+## 7. Change control and session handoff
+
+- Every task starts by reading this file and relevant source requirements.
+- Every completed slice updates this file and affected existing docs in the same change.
+- Do not mark a whole phase complete when only one requirement passed.
+- Do not overwrite local user changes, secrets, .env files, browser profiles, databases, Docker volumes or unrelated branches.
+- Do not execute destructive Docker/Git/database operations without explicit authorization.
+- Preserve the existing Paragonel $1B Goal automation.
+- When evidence is unavailable, mark PENDING/BLOCKED; never infer success.
+- At the end of each task, append a dated progress entry with scope, changed files, tests and outcomes, commit/PR/CI references, outstanding items and the next exact step.
+
+## 8. Progress log
+
+### 2026-12-14 — Roadmap governance established
+- Created the mandatory phase-based delivery control document.
+- Based initial phase states on the repository's existing PROJECT_STATUS and REMAINING_INTEGRATIONS evidence; no runtime acceptance is newly claimed.
+- Pending: PRD FR-by-FR traceability audit and repository-wide reconciliation against exact current main.
