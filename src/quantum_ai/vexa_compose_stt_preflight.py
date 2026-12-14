@@ -1,4 +1,4 @@
-"""Read-only proof that Vexa Compose runtime can reach the existing local Whisper service."""
+"""Read-only verification of spawned-bot STT network configuration; live bot reachability is not inferred."""
 from __future__ import annotations
 
 import json
@@ -84,6 +84,9 @@ def verify_compose_stt_route(
         if isinstance(runtime_env, list):
             runtime_env = dict(item.split("=", 1) for item in runtime_env if isinstance(item, str) and "=" in item)
         network_name = str(runtime_env.get("DOCKER_NETWORK", "")).strip()
+        extra_network = str(runtime_env.get("DOCKER_EXTRA_NETWORK", "")).strip()
+        runtime_image = str(runtime_service.get("image", "")).strip()
+        expected_runtime_image = values.get("RUNTIME_IMAGE", "").strip()
         runtime_networks = runtime_service.get("networks", {})
         if isinstance(runtime_networks, list):
             runtime_network_names = set(runtime_networks)
@@ -96,34 +99,25 @@ def verify_compose_stt_route(
     if not network_name:
         raise VexaComposeSTTPreflightError("Vexa runtime DOCKER_NETWORK is not configured.")
     if "vexa" not in runtime_network_names or declared_name != network_name:
-        raise VexaComposeSTTPreflightError("Vexa runtime is not attached to the declared bot network.")
-    if network_name not in networks:
+        raise VexaComposeSTTPreflightError("Vexa runtime is not attached to the declared primary bot network.")
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}", extra_network):
+        raise VexaComposeSTTPreflightError("DOCKER_EXTRA_NETWORK must name an explicit valid Docker network.")
+    if extra_network == network_name:
+        raise VexaComposeSTTPreflightError("DOCKER_EXTRA_NETWORK must differ from the Vexa primary network.")
+    if not expected_runtime_image or runtime_image != expected_runtime_image or not runtime_image.startswith("quantum-ai/vexa-runtime:"):
+        raise VexaComposeSTTPreflightError("Compose runtime does not select the provisioned Quantum-AI patched runtime image.")
+    if extra_network not in networks:
         raise VexaComposeSTTPreflightError(
-            "Whisper container is not attached to the Vexa Compose bot network. "
-            "No network change was made; review the reversible attachment plan first."
+            "Whisper container is not attached to DOCKER_EXTRA_NETWORK. "
+            "No network change was made; inspect the network and apply an explicit reversible attachment."
         )
-
-    probe = (
-        "import sys,urllib.request; "
-        "u=sys.argv[1].rstrip('/')+'/health'; "
-        "r=urllib.request.urlopen(u,timeout=5); "
-        "print(r.status); "
-        "sys.exit(0 if r.status==200 else 1)"
-    )
-    try:
-        health = runner(
-            ["docker", "compose", "exec", "-T", "runtime", "python", "-c", probe, endpoint],
-            cwd=str(compose_dir), text=True, capture_output=True, check=False, timeout=15,
-        )
-    except FileNotFoundError:
-        raise VexaComposeSTTPreflightError("Docker Compose is not installed.") from None
-    except subprocess.TimeoutExpired:
-        raise VexaComposeSTTPreflightError("Runtime-to-Whisper health probe timed out.") from None
-    if health.returncode != 0 or health.stdout.strip().splitlines()[-1:] != ["200"]:
-        raise VexaComposeSTTPreflightError("Vexa runtime cannot reach the local Whisper health endpoint.")
     return {
         "endpoint": endpoint,
         "container": stt_container,
-        "network": network_name,
-        "health_status": "200",
+        "primary_network": network_name,
+        "extra_network": extra_network,
+        "runtime_image": runtime_image,
+        "runtime_to_whisper_health_status": "not_checked",
+        "spawned_bot_network_configured": "true",
+        "spawned_bot_live_connectivity": "not_proven",
     }
