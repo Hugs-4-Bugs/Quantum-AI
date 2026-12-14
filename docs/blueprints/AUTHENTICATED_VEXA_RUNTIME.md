@@ -174,3 +174,72 @@ Code completion requires all four issues' code and automated tests merged with C
 - Founder approves or rejects the internal pilot explicitly.
 
 No client meeting or production readiness claim before every critical acceptance gate passes.
+
+
+## 11. Spawned-bot local STT network — production contract
+
+The runtime is the control plane and is not itself the transcription client. The runtime's
+DockerBackend creates a short-lived bot container through the Docker Engine socket. Therefore,
+a health probe executed inside the runtime container cannot prove that a spawned bot can reach
+Whisper. Do not report that probe as bot-to-STT acceptance.
+
+The supported topology is dual-homed bot containers:
+
+- The runtime service remains attached only to the Vexa Compose control-plane network.
+- `DOCKER_NETWORK` remains the primary network passed as Docker `HostConfig.NetworkMode`.
+  This preserves access to meeting-api callbacks and Redis.
+- `DOCKER_EXTRA_NETWORK` is an explicit, separately configured local Docker network.
+  The runtime attaches a newly created bot container to it while the container is stopped,
+  using Docker Engine API `POST /networks/{id}/connect`, then starts the container.
+- The bot never replaces its primary network with the STT network. The runtime itself is not
+  attached to the STT network. The host Docker socket remains a privileged control-plane boundary.
+- An invalid, equal-to-primary, missing or unreachable extra network fails closed. A failed
+  attachment prevents container start and triggers best-effort removal of the unstarted container.
+  Cleanup errors are logged without hiding the original attach failure.
+- No network is guessed, created, or attached to the existing Lite services by the patcher or
+  preflight. The operator explicitly configures the network and verifies Whisper membership.
+
+The runtime image and authenticated bot image are separate immutable local build outputs.
+The provisioning command applies exact-version, sentinel-checked patches; builds the runtime and
+bot images; renders `docker compose config --format json`; checks the resolved runtime image and
+extra-network value; and only then atomically updates `RUNTIME_IMAGE` and `BROWSER_IMAGE` in
+the owner-only Compose `.env`. It does not start, recreate or restart Compose services.
+
+### Evidence levels (never collapse these)
+
+| Evidence | What it establishes | What it does not establish |
+|---|---|---|
+| Compose config validation | Runtime image and extra-network setting resolve as intended | Network exists or bot can connect |
+| Whisper container inspection | Whisper is attached to the configured extra network | A newly spawned bot attaches successfully |
+| Runtime image build + patch sentinel | Patched DockerBackend is present in the selected runtime image | Docker Engine accepts the attach operation |
+| Backend API tests | Create → attach → start ordering, failure cleanup and no-start-on-failure | Live daemon/network behavior |
+| Actual spawned-bot smoke | The Vexa-created bot has both networks and reaches Whisper | Google admission, participant consent or transcript quality |
+| Consented live Meet acceptance | Real join, disclosure/consent, audio capture and local transcript delivery | Autonomous conversation (which remains disabled) |
+
+The read-only STT preflight verifies only the first two configuration/evidence layers and reports
+`spawned_bot_live_connectivity=not_proven`. It does not execute a runtime health probe and must
+never return a PASS claim for actual bot-to-Whisper traffic. A separate explicit acceptance run
+must create a real Vexa bot and verify the Whisper health/stream endpoint from inside that bot,
+then verify finalized transcript delivery through the existing Vexa callback path.
+
+### Operational hardening requirements
+
+- Keep runtime and bot images versioned and reproducible; do not mutate a running image tag in place.
+- Keep Docker Engine socket access limited to the runtime service. Treat this as host-level privilege,
+  not ordinary application access.
+- Keep the bot's network set allowlisted and explicit. Do not expose Postgres, admin-api, runtime API
+  or unrelated host services on the STT network.
+- Preserve the existing Lite network and containers. Any network attach/detach of a persistent
+  service requires a separate, explicit operator action and rollback plan.
+- Record structured lifecycle events (workload ID, image reference, primary/extra network names,
+  create/attach/start outcomes and terminal reason); never log OAuth tokens, S3 secrets, cookies,
+  meeting URLs or transcript content.
+- Bound startup and cleanup timeouts; retain the original failure cause if cleanup also fails.
+- Add an alertable distinction between create failure, network attach failure, start failure,
+  bot-to-STT connectivity failure and transcript-delivery failure.
+
+A production Google identity is a dedicated, administrator-managed Workspace bot account with
+least-privilege access, MFA and a documented recovery/rotation owner. The currently configured
+personal Gmail identity is not silently promoted to that role. Production provisioning remains
+blocked until the founder explicitly selects and provisions the intended managed bot identity,
+or explicitly accepts a documented non-production exception.
