@@ -7,6 +7,7 @@ on:
       - "scripts/patch-vexa-transparent-browser.py"
       - "scripts/patch-vexa-docker-extra-network.py"
       - "scripts/test-vexa-docker-backend-extra-network.py"
+      - "scripts/test-vexa-docker-backend-live-network.py"
       - "src/quantum_ai/vexa_compose_stt_preflight.py"
       - "src/quantum_ai/cli.py"
       - "tests/test_vexa_docker_extra_network_patcher.py"
@@ -59,6 +60,7 @@ jobs:
             scripts/patch-vexa-transparent-browser.py \
             scripts/patch-vexa-docker-extra-network.py \
             scripts/test-vexa-docker-backend-extra-network.py \
+            scripts/test-vexa-docker-backend-live-network.py \
             src/quantum_ai/vexa_compose_stt_preflight.py \
             src/quantum_ai/cli.py \
             scripts/clean-vexa-browser-dependencies.py \
@@ -165,6 +167,31 @@ jobs:
             -v "${PWD}/scripts/test-vexa-docker-backend-extra-network.py:/tmp/test-vexa-docker-backend.py:ro" \
             --entrypoint python "${IMAGE}" /tmp/test-vexa-docker-backend.py
           echo "PASS: selected runtime image contains and executes the patched fail-closed extra-network DockerBackend."
+
+      - name: Prove spawned workload reaches local STT over real Docker networks
+        run: |
+          set -euo pipefail
+          IMAGE="quantum-ai/vexa-runtime:ci-\${GITHUB_SHA}"
+          PRIMARY="quantum-ai-vexa-primary-ci-\${GITHUB_RUN_ID}"
+          EXTRA="quantum-ai-stt-ci-\${GITHUB_RUN_ID}"
+          SERVER="quantum-ai-stt-probe-\${GITHUB_RUN_ID}"
+          WORKER="vexa-quantum-stt-connectivity-ci"
+          cleanup() {
+            docker rm -f "$SERVER" "$WORKER" >/dev/null 2>&1 || true
+            docker network rm "$EXTRA" "$PRIMARY" >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+          docker network create "$PRIMARY"
+          docker network create "$EXTRA"
+          docker pull python:3.12-alpine
+          docker run -d --name "$SERVER" --network "$EXTRA" --network-alias vexa-lite-whisper python:3.12-alpine python -c "from http.server import BaseHTTPRequestHandler,HTTPServer; H=type('H',(BaseHTTPRequestHandler,),{'do_GET':lambda s:(s.send_response(200),s.end_headers())[0]}); HTTPServer(('0.0.0.0',8000),H).serve_forever()"
+          for attempt in $(seq 1 30); do
+            if docker exec "$SERVER" python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health',timeout=1)" >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          docker exec "$SERVER" python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health',timeout=3)"
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "\${PWD}/scripts/test-vexa-docker-backend-live-network.py:/tmp/test-live-network.py:ro" -e DOCKER_NETWORK="$PRIMARY" -e DOCKER_EXTRA_NETWORK="$EXTRA" --entrypoint python "$IMAGE" /tmp/test-live-network.py
+          echo "PASS: a real DockerBackend-spawned workload retained the primary network and reached the local STT HTTP endpoint over the extra network."
 
       - name: Validate upstream Compose authenticated-storage contract
         run: |
