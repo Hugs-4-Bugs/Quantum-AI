@@ -352,3 +352,9 @@ Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the P
 - Issues #58–#61 now explicitly supersede stale Draft/not-merged notes: PR #62 merged at `8b47f76f3a8cb364c0f5b29126ac143b83e048e6`; post-merge Foundation #49105705625 and Vexa #49105705680 passed. Founder-side live acceptance remains pending.
 - PRD ID integrity defect recorded: duplicate FR-42–FR-48, absent FR-28–FR-30, and unnumbered NFRs. No renumbering performed.
 - PR #65 run #49306574432 passed on earlier head; fresh run #49307501815 was in progress before latest matrix updates. Verify final head.
+
+## Phase 0 test-function mapping — 2026-12-14
+- Traceability matrix now enumerates exact test function names from current-main Calendar, mail, transcript, capture, consent, identity, audio, report, policy, audit and dashboard suites.
+- Full exhaustive requirement-to-test/line mapping remains outstanding. Live acceptance remains separate and pending.
+- Issues #58–#61 status history reconciled by explicit addenda: PR #62 merge SHA and post-merge Foundation/Vexa workflow passes recorded.
+- Next Phase 0 action: controlled FR identifier normalization and cross-reference updates; do not advance Phase 1 as if Phase 0 has exited.
