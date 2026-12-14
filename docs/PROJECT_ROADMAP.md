@@ -237,3 +237,9 @@ For every PRD requirement, maintain:
 - PRD identifier integrity note now records duplicate FR-42–FR-48, missing FR-28–FR-30 and unnumbered NFRs; no silent renumbering.
 - PR #65 run #49306574432 (run 555) passed on its earlier docs head. A fresh Foundation run #49307501815 (run 557) was in progress before the latest matrix updates; exact final-head CI must be checked before merge.
 - Phase 0 remains IN PROGRESS. Next: enumerate exact test function names/negative cases from current main, then prepare controlled FR identifier normalization and update all cross-references.
+
+### 2026-12-14 — Phase 0 test-function inventory
+- Expanded `docs/requirements/TRACEABILITY_MATRIX.md` with exact test function names from current-main suites: Calendar, mail/IMAP, transcript, capture, consent/supervisor, authenticated Vexa identity, audio/DSP, report, policy, audit and dashboard.
+- Core positive/negative test names are now mapped by requirement group; exhaustive per-requirement coverage and source line ranges remain open. This is not yet Phase 0 exit.
+- Issues #58–#61 have current-status addenda with PR #62 merge SHA and both successful post-merge workflows; historical stale Draft notes remain preserved and superseded.
+- Next: normalize duplicate PRD identifiers and address missing FR-28–FR-30 via a controlled source change, then update all cross-references and re-run CI.
