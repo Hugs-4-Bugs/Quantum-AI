@@ -139,7 +139,23 @@ The pinned Vexa browser contains stealth/fingerprint spoofing, fake-media and hu
 
 The read-only command is quantum-ai vexa compose-stt-preflight --vexa-dir "$HOME/.local/share/quantum-ai/vexa-compose-v0.12.28". It verifies the pinned source, local Whisper endpoint, patched runtime image selection, explicit DOCKER_EXTRA_NETWORK setting and Whisper membership in that network. It does not prove that a newly spawned bot can reach Whisper. The patched runtime preserves DOCKER_NETWORK as the primary Vexa control-plane network and attaches each new bot to DOCKER_EXTRA_NETWORK before start. The actual bot-to-Whisper route remains unproven until a spawned-bot acceptance test. No existing Lite container, network, volume or service is modified by preflight or provisioning.
 
-The current Whisper container is attached to the existing Lite network. Compose uses a different network. The code-level route check and reversible helper are implemented; the actual attachment and health proof still require the founder's Mac and explicit approval.
+The current Whisper container remains attached to its original `vexa-lite-net` network. Do not attach it to the Vexa control-plane network and do not use `vexa-lite-net` as the production bot STT network. Configure `DOCKER_EXTRA_NETWORK=quantum-ai-stt` in the Vexa Compose `.env`; create that dedicated bridge explicitly with `docker network create quantum-ai-stt`; then attach only the existing Whisper container to it using the reversible helper below. The helper verifies that the original `vexa-lite-net` attachment remains and refuses non-dedicated network names. It never creates networks, restarts/recreates Whisper or touches volumes.
+
+After `DOCKER_EXTRA_NETWORK` is set in the Compose `.env` and the authenticated Compose runtime is provisioned, run:
+
+```bash
+docker network create quantum-ai-stt
+QUANTUM_APPROVE_STT_NETWORK_CONNECT=YES bash scripts/manage-vexa-whisper-network.sh
+quantum-ai vexa compose-stt-preflight --vexa-dir "$HOME/.local/share/quantum-ai/vexa-compose-v0.12.28"
+```
+
+Rollback is explicit and reversible:
+
+```bash
+QUANTUM_APPROVE_STT_NETWORK_DISCONNECT=YES bash scripts/manage-vexa-whisper-network.sh --rollback
+```
+
+The actual attachment and spawned-bot health proof still require the founder's Mac. Do not run the helper until the dedicated network exists and the Compose `.env` points to it.
 
 After the profile is provisioned, meeting-api has been recreated with the expected identity environment, and the full Compose stack is healthy, use:
 
