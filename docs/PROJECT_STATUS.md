@@ -346,3 +346,9 @@ Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the P
 - The audit identified duplicated FR-42–FR-48 identifiers with conflicting meanings, missing FR-28–FR-30, unnumbered NFRs and insufficient test-function-level traceability. These are real PRD governance defects; no identifiers were silently changed.
 - PR #65 CI run #49306574432 (run 555) passed all validation steps. Merge pending.
 - Phase 0 remains IN PROGRESS; live Mac/Google/Meet and hardware gates remain pending.
+
+## Phase 0 source-path and issue reconciliation — 2026-12-14
+- Requirement matrix expanded with verified current-main source paths and one exact test function; full test-function-level coverage remains outstanding.
+- Issues #58–#61 now explicitly supersede stale Draft/not-merged notes: PR #62 merged at `8b47f76f3a8cb364c0f5b29126ac143b83e048e6`; post-merge Foundation #49105705625 and Vexa #49105705680 passed. Founder-side live acceptance remains pending.
+- PRD ID integrity defect recorded: duplicate FR-42–FR-48, absent FR-28–FR-30, and unnumbered NFRs. No renumbering performed.
+- PR #65 run #49306574432 passed on earlier head; fresh run #49307501815 was in progress before latest matrix updates. Verify final head.
