@@ -8,6 +8,7 @@ on:
       - "scripts/patch-vexa-docker-extra-network.py"
       - "scripts/test-vexa-docker-backend-extra-network.py"
       - "scripts/test-vexa-docker-backend-live-network.py"
+      - "scripts/manage-vexa-whisper-network.sh"
       - "src/quantum_ai/vexa_compose_stt_preflight.py"
       - "src/quantum_ai/cli.py"
       - "tests/test_vexa_docker_extra_network_patcher.py"
