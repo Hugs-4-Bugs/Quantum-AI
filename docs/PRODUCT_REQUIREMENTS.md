@@ -136,3 +136,9 @@ All critical quality gates must pass on the exact deployment configuration. No s
 - FR-46 Browser automation must remain transparent: no stealth plugins, fingerprint spoofing, automation masking, fake media, permission bypass, autoplay bypass or OS-level humanized input intended to defeat platform checks. Use ordinary browser interactions only; platform rejection is a hard failure.
 - FR-47 Quantum-AI may issue an authenticated bot request only after deployment, storage, identity, browser-compliance, exact delegation, disclosure, consent, local STT and zero-cost gates all pass. No anonymous fallback.
 - FR-48 A browser identity/session may be used by at most one concurrent bot. Session restore and write-back failures must be surfaced as typed terminal failures.
+
+## Requirement identifier integrity note (2026-12-14)
+
+The initial PRD uses FR-42 through FR-48 more than once with different meanings: once in the ADR-0023 local monitoring section and again in the later authenticated Google Meet browser requirements section. FR-28 through FR-30 are absent from the current functional requirement sequence. The non-functional requirements are intentionally listed without stable NFR identifiers in this version.
+
+This is a traceability defect. Until a controlled PRD revision is approved, references to FR-42–FR-48 must include their section heading/context, not just the identifier. Do not silently renumber, delete or reinterpret any requirement. The grouped audit is in `docs/requirements/TRACEABILITY_MATRIX.md`.
