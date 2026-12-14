@@ -5,6 +5,15 @@ on:
     branches: [main, "feat/**", "fix/**"]
     paths:
       - "scripts/patch-vexa-transparent-browser.py"
+      - "scripts/patch-vexa-docker-extra-network.py"
+      - "scripts/test-vexa-docker-backend-extra-network.py"
+      - "scripts/test-vexa-docker-backend-live-network.py"
+      - "scripts/manage-vexa-whisper-network.sh"
+      - "docs/FOUNDER_SETUP_RUNBOOK.md"
+      - "src/quantum_ai/vexa_compose_stt_preflight.py"
+      - "src/quantum_ai/cli.py"
+      - "tests/test_vexa_docker_extra_network_patcher.py"
+      - "tests/test_vexa_compose_stt_preflight.py"
       - "scripts/clean-vexa-browser-dependencies.py"
       - "scripts/patch-vexa-google-identity.py"
       - "scripts/vexa-identity-provisioning-module.ts"
@@ -20,6 +29,15 @@ on:
       - "docs/adr/ADR-0025-authenticated-vexa-join-compliance-gate.md"
   pull_request:
     paths:
+      - "scripts/manage-vexa-whisper-network.sh"
+      - "docs/FOUNDER_SETUP_RUNBOOK.md"
+      - "scripts/patch-vexa-docker-extra-network.py"
+      - "scripts/test-vexa-docker-backend-extra-network.py"
+      - "scripts/test-vexa-docker-backend-live-network.py"
+      - "src/quantum_ai/vexa_compose_stt_preflight.py"
+      - "src/quantum_ai/cli.py"
+      - "tests/test_vexa_docker_extra_network_patcher.py"
+      - "tests/test_vexa_compose_stt_preflight.py"
       - "scripts/patch-vexa-transparent-browser.py"
       - "scripts/clean-vexa-browser-dependencies.py"
       - "scripts/patch-vexa-google-identity.py"
@@ -51,6 +69,11 @@ jobs:
         run: |
           python3 -m py_compile \
             scripts/patch-vexa-transparent-browser.py \
+            scripts/patch-vexa-docker-extra-network.py \
+            scripts/test-vexa-docker-backend-extra-network.py \
+            scripts/test-vexa-docker-backend-live-network.py \
+            src/quantum_ai/vexa_compose_stt_preflight.py \
+            src/quantum_ai/cli.py \
             scripts/clean-vexa-browser-dependencies.py \
             scripts/patch-vexa-google-identity.py \
             scripts/attest-vexa-google-profile.py \
@@ -75,6 +98,9 @@ jobs:
           python3 scripts/patch-vexa-google-identity.py --vexa-dir vexa-upstream --module-file scripts/vexa-identity-provisioning-module.ts --test-file scripts/vexa-identity-smoke-test.ts
           python3 scripts/patch-vexa-google-identity.py --vexa-dir vexa-upstream --module-file scripts/vexa-identity-provisioning-module.ts --test-file scripts/vexa-identity-smoke-test.ts
           python3 scripts/patch-vexa-google-identity.py --vexa-dir vexa-upstream --module-file scripts/vexa-identity-provisioning-module.ts --test-file scripts/vexa-identity-smoke-test.ts --check-only
+          python3 scripts/patch-vexa-docker-extra-network.py --vexa-dir vexa-upstream
+          python3 scripts/patch-vexa-docker-extra-network.py --vexa-dir vexa-upstream
+          python3 scripts/patch-vexa-docker-extra-network.py --vexa-dir vexa-upstream --check-only
 
       - name: Assert prohibited behavior and dependencies are absent
         run: |
@@ -139,6 +165,44 @@ jobs:
           docker run --rm --entrypoint bash "${IMAGE}" -lc \
             "grep -q 'onGooglePageReady' /app/core/meetings/services/bot/dist/join-driver.js && grep -q 'onGooglePageReady' /app/core/meetings/modules/join/dist/googlemeet/join.js"
           echo "PASS: patched @vexa/join and bot code are present in the worker image runtime spawns."
+
+
+      - name: Build and inspect the actual patched Vexa runtime image
+        run: |
+          set -euo pipefail
+          IMAGE="quantum-ai/vexa-runtime:ci-${GITHUB_SHA}"
+          docker build -t "${IMAGE}" -f vexa-upstream/core/runtime/Dockerfile vexa-upstream/core/runtime
+          docker image inspect "${IMAGE}" >/dev/null
+          docker run --rm --entrypoint python "${IMAGE}" -c "import inspect; from runtime_kernel.docker_backend import DockerBackend; source=inspect.getsource(DockerBackend.start); assert 'QUANTUM_AI_EXTRA_NETWORK_V1' in source; assert 'DOCKER_EXTRA_NETWORK' in source; assert '/networks/' in source"
+          docker run --rm \
+            -v "${PWD}/scripts/test-vexa-docker-backend-extra-network.py:/tmp/test-vexa-docker-backend.py:ro" \
+            --entrypoint python "${IMAGE}" /tmp/test-vexa-docker-backend.py
+          echo "PASS: selected runtime image contains and executes the patched fail-closed extra-network DockerBackend."
+
+      - name: Prove spawned workload reaches local STT over real Docker networks
+        run: |
+          set -euo pipefail
+          IMAGE="quantum-ai/vexa-runtime:ci-${GITHUB_SHA}"
+          PRIMARY="quantum-ai-vexa-primary-ci-${GITHUB_RUN_ID}"
+          EXTRA="quantum-ai-stt-ci-${GITHUB_RUN_ID}"
+          SERVER="quantum-ai-stt-probe-${GITHUB_RUN_ID}"
+          WORKER="vexa-quantum-stt-connectivity-ci"
+          cleanup() {
+            docker rm -f "$SERVER" "$WORKER" >/dev/null 2>&1 || true
+            docker network rm "$EXTRA" "$PRIMARY" >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+          docker network create "$PRIMARY"
+          docker network create "$EXTRA"
+          docker pull python:3.12-alpine
+          docker run -d --name "$SERVER" --network "$EXTRA" --network-alias vexa-lite-whisper python:3.12-alpine python -c "from http.server import BaseHTTPRequestHandler,HTTPServer; H=type('H',(BaseHTTPRequestHandler,),{'do_GET':lambda s:(s.send_response(200),s.end_headers())[0]}); HTTPServer(('0.0.0.0',8000),H).serve_forever()"
+          for attempt in $(seq 1 30); do
+            if docker exec "$SERVER" python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health',timeout=1)" >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          docker exec "$SERVER" python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health',timeout=3)"
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "${PWD}/scripts/test-vexa-docker-backend-live-network.py:/tmp/test-live-network.py:ro" -e DOCKER_NETWORK="$PRIMARY" -e DOCKER_EXTRA_NETWORK="$EXTRA" --entrypoint python "$IMAGE" /tmp/test-live-network.py
+          echo "PASS: a real DockerBackend-spawned workload retained the primary network and reached the local STT HTTP endpoint over the extra network."
 
       - name: Validate upstream Compose authenticated-storage contract
         run: |
