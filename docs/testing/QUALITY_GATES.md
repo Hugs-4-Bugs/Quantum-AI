@@ -71,3 +71,8 @@ The roadmap is the mandatory execution sequence; this file remains the normative
 - A requirement is not auditable until it has a unique stable ID (or exact unnumbered source-section reference), exact implementation module, exact test function/command, exact CI commit/run, and explicit live evidence or PENDING status.
 - Current PRD has duplicated FR-42–FR-48 identifiers across sections and missing FR-28–FR-30; do not resolve by silently renumbering. Require a controlled PRD change and update every cross-reference.
 - Grouped mapping is an initial audit only and does not satisfy Phase 0 exit. Phase 0 stays IN PROGRESS until test-name-level traceability and identifier remediation are complete.
+
+## Traceability matrix source-path standard
+- `docs/requirements/TRACEABILITY_MATRIX.md` now lists verified implementation and contract/document paths per requirement group.
+- Directory-level `tests/` references are not sufficient for final traceability. Enumerate exact test function names and failure-path cases for every requirement before Phase 0 exit.
+- Duplicate/missing FR identifiers are a PRD defect and require a controlled cross-reference update; do not silently renumber.
