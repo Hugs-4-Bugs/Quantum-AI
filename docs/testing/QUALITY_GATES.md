@@ -76,3 +76,6 @@ The roadmap is the mandatory execution sequence; this file remains the normative
 - `docs/requirements/TRACEABILITY_MATRIX.md` now lists verified implementation and contract/document paths per requirement group.
 - Directory-level `tests/` references are not sufficient for final traceability. Enumerate exact test function names and failure-path cases for every requirement before Phase 0 exit.
 - Duplicate/missing FR identifiers are a PRD defect and require a controlled cross-reference update; do not silently renumber.
+
+## Exact test mapping requirement
+The traceability matrix now includes function-name-level test inventory for core Calendar, mailbox, transcript, capture, identity, audio, report, policy, audit and dashboard suites. This is still a grouped inventory; verify positive and negative coverage per individual requirement and add exact source line references before Phase 0 exit. Live integration and hardware evidence remain independent gates.
