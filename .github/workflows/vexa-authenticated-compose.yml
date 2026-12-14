@@ -27,6 +27,13 @@ on:
       - "docs/adr/ADR-0025-authenticated-vexa-join-compliance-gate.md"
   pull_request:
     paths:
+      - "scripts/patch-vexa-docker-extra-network.py"
+      - "scripts/test-vexa-docker-backend-extra-network.py"
+      - "scripts/test-vexa-docker-backend-live-network.py"
+      - "src/quantum_ai/vexa_compose_stt_preflight.py"
+      - "src/quantum_ai/cli.py"
+      - "tests/test_vexa_docker_extra_network_patcher.py"
+      - "tests/test_vexa_compose_stt_preflight.py"
       - "scripts/patch-vexa-transparent-browser.py"
       - "scripts/clean-vexa-browser-dependencies.py"
       - "scripts/patch-vexa-google-identity.py"
