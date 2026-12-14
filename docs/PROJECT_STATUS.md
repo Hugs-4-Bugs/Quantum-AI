@@ -340,3 +340,9 @@ Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the P
 - PR #64 CI run #49301283990 exposed one wall-clock-sensitive dashboard test fixture (319/320 passed). The fixture used a fixed 2026-12-14 10:00 Asia/Kolkata meeting time, which was no longer upcoming at CI execution time.
 - The test fixture is now generated relative to the test clock in Asia/Kolkata. Production code is unchanged. Updated test commit: `3d16f17399cab548d1b2e075ba4bfa3a9cd5c8f0`.
 - Superseding result: Foundation validation run #49306196711 (run 553) passed on final PR head `97d753708ffd956825d1505f05ecb2da1a4201c5`, including all 320 deterministic tests and mandatory context-file validation. PR #64 merged to `main` as `47407cbe1a950f0cf2c7352863fa9d75c2470ca3`. No runtime/live acceptance is implied.
+
+## Phase 0 requirement traceability audit — 2026-12-14
+- Added `docs/requirements/TRACEABILITY_MATRIX.md` as the first grouped mapping of functional requirements FR-01–FR-27 and FR-31–FR-68 plus unnumbered NFRs to implementation evidence, CI and live acceptance.
+- The audit identified duplicated FR-42–FR-48 identifiers with conflicting meanings, missing FR-28–FR-30, unnumbered NFRs and insufficient test-function-level traceability. These are real PRD governance defects; no identifiers were silently changed.
+- PR #65 CI run #49306574432 (run 555) passed all validation steps. Merge pending.
+- Phase 0 remains IN PROGRESS; live Mac/Google/Meet and hardware gates remain pending.
