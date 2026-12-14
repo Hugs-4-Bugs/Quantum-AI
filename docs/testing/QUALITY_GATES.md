@@ -52,3 +52,16 @@ All critical tests pass on exact deployment; no unresolved severity-1/2 security
 13. Local Whisper not reachable from Compose-spawned bot → block transcription and never fall back to hosted STT.
 14. Consent absent/withdrawn, disclosure missing, delegation mismatch or cost gate failure → no join/capture.
 15. Live acceptance must independently verify exact Google account, manual host admission, finalized transcript, remote leave, private report and local-only egress on the founder's Mac.
+
+
+## Mandatory roadmap governance
+
+Before any implementation or testing task, read [`docs/PROJECT_ROADMAP.md`](../PROJECT_ROADMAP.md) and the applicable PRD requirement, blueprint and ADR. Identify the phase, requirement IDs, dependencies and required evidence before changing code.
+
+After each completed slice, update the roadmap and every affected existing project document in the same change set. Record exact test commands/results, commit SHA, PR/CI references and any founder-side live evidence. A missing result stays PENDING/BLOCKED; do not infer PASS from code, mocks, synthetic tests or CI alone. Resume future work from the first incomplete dependency.
+
+The roadmap is the mandatory execution sequence; this file remains the normative verification criteria. In any conflict, the PRD and accepted ADRs govern and the conflict must be resolved explicitly rather than silently weakening a requirement.
+
+## Deterministic time fixtures
+- Tests that assert an event is upcoming/past must derive timestamps relative to the test's current clock (with an explicit timezone); fixed dates eventually become past/future and make CI nondeterministic.
+- Dashboard regression: `test_snapshot_separates_inbox_sent_and_uses_calendar_as_schedule` now uses a future Asia/Kolkata timestamp generated at runtime. Verify on the exact PR head before merging.
