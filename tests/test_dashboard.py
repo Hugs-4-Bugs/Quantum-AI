@@ -36,12 +36,6 @@ class FakeRegistry:
 
 class DashboardSnapshotTests(unittest.TestCase):
     def test_snapshot_separates_inbox_sent_and_uses_calendar_as_schedule(self):
-        from datetime import datetime, timedelta
-        from zoneinfo import ZoneInfo
-
-        start = datetime.now(ZoneInfo("Asia/Kolkata")) + timedelta(days=1)
-        start = start.replace(microsecond=0)
-        end = start + timedelta(minutes=30)
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "calendar.sqlite3"
             db = sqlite3.connect(path)
@@ -53,11 +47,16 @@ class DashboardSnapshotTests(unittest.TestCase):
             db.execute("""CREATE TABLE calendar_sync (
                 calendar_id TEXT, sync_token TEXT, updated_at TEXT)""")
             db.execute("""INSERT INTO calendar_sync VALUES ('primary','opaque-token','2026-12-13T10:00:00+00:00')""")
-            db.execute("""INSERT INTO calendar_events VALUES
-                ('primary:event-1','primary','event-1','invite-uid@example.com',NULL,NULL,'confirmed','Calendar meeting',
-                 ?,?,'Asia/Kolkata','mailtoprabhat72@gmail.com','[]',
-                 'https://meet.google.com/abc-defg-hij','2026-12-13T09:00:00+00:00')""",
-                (start.isoformat(), end.isoformat()))
+            from datetime import datetime, timedelta, timezone
+            start = datetime.now(timezone.utc) + timedelta(days=1)
+            end = start + timedelta(minutes=30)
+            db.execute(
+                "INSERT INTO calendar_events VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                ("primary:event-1", "primary", "event-1", "invite-uid@example.com", None, None,
+                 "confirmed", "Calendar meeting", start.isoformat(), end.isoformat(), "Asia/Kolkata",
+                 "mailtoprabhat72@gmail.com", "[]", "https://meet.google.com/abc-defg-hij",
+                 datetime.now(timezone.utc).isoformat()),
+            )
             db.commit()
             db.close()
             attendance = AttendanceIntentStore(
