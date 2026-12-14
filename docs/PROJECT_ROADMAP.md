@@ -218,6 +218,7 @@ For every PRD requirement, maintain:
 
 ### 2026-12-14 — Phase 0 CI baseline: remove wall-clock-dependent dashboard fixture
 - PR #64 Foundation validation run #49301283990 failed in the existing deterministic suite: 319/320 passed; `test_snapshot_separates_inbox_sent_and_uses_calendar_as_schedule` expected one upcoming meeting but its fixed 2026-12-14 10:00 Asia/Kolkata fixture was already in the past when CI ran.
-- Updated the fixture to derive a future timestamp at test runtime in Asia/Kolkata. This is a test determinism fix; production dashboard behavior is unchanged.
-- Changed: `tests/test_dashboard.py`; focused/full CI rerun is pending on the updated PR head. No runtime or live-acceptance status is promoted.
-- Next: inspect updated CI; if green, continue the Phase 0 PRD requirement-to-code/test/evidence matrix and reconcile current-main PR/issue history.
+- Updated the fixture to derive a future timestamp at test runtime in Asia/Kolkata. Production dashboard behavior is unchanged.
+- Foundation validation run #49306196711 (run 553) passed on the final PR head; all six steps passed, including deterministic core tests and mandatory context-file validation.
+- PR #64 merged to `main` as `47407cbe1a950f0cf2c7352863fa9d75c2470ca3`.
+- Next: continue the Phase 0 PRD requirement-to-code/test/evidence matrix and reconcile current-main PR/issue history.
