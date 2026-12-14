@@ -87,6 +87,7 @@ def verify_compose_stt_route(
         extra_network = str(runtime_env.get("DOCKER_EXTRA_NETWORK", "")).strip()
         runtime_image = str(runtime_service.get("image", "")).strip()
         expected_runtime_image = values.get("RUNTIME_IMAGE", "").strip()
+        expected_extra_network = values.get("DOCKER_EXTRA_NETWORK", "").strip()
         runtime_networks = runtime_service.get("networks", {})
         if isinstance(runtime_networks, list):
             runtime_network_names = set(runtime_networks)
@@ -102,6 +103,8 @@ def verify_compose_stt_route(
         raise VexaComposeSTTPreflightError("Vexa runtime is not attached to the declared primary bot network.")
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}", extra_network):
         raise VexaComposeSTTPreflightError("DOCKER_EXTRA_NETWORK must name an explicit valid Docker network.")
+    if not expected_extra_network or extra_network != expected_extra_network:
+        raise VexaComposeSTTPreflightError("Rendered DOCKER_EXTRA_NETWORK differs from the explicit Compose .env value.")
     if extra_network == network_name:
         raise VexaComposeSTTPreflightError("DOCKER_EXTRA_NETWORK must differ from the Vexa primary network.")
     if not expected_runtime_image or runtime_image != expected_runtime_image or not runtime_image.startswith("quantum-ai/vexa-runtime:"):
