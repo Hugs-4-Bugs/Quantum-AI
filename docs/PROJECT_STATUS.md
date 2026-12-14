@@ -335,3 +335,8 @@ Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the P
 - Resume from the first incomplete dependency. Never mark a phase complete from partial evidence; preserve all existing data, credentials, Docker volumes and the Paragonel $1B Goal automation.
 - Current roadmap baseline: Phase 0 IN PROGRESS; Phases 1–6 have implementation in place to varying degrees but required live/operational acceptance remains pending; Phase 7 BLOCKED. See the roadmap for per-phase scope and exit evidence.
 - This governance update creates no new runtime acceptance claim and does not change the CAPTURE_ONLY boundary.
+
+## Phase 0 CI follow-up — 2026-12-14
+- PR #64 CI run #49301283990 exposed one wall-clock-sensitive dashboard test fixture (319/320 passed). The fixture used a fixed 2026-12-14 10:00 Asia/Kolkata meeting time, which was no longer upcoming at CI execution time.
+- The test fixture is now generated relative to the test clock in Asia/Kolkata. Production code is unchanged. Updated test commit: `3d16f17399cab548d1b2e075ba4bfa3a9cd5c8f0`.
+- Validation rerun pending. Do not treat PR #64 as green or merged until exact-head CI is successful.
