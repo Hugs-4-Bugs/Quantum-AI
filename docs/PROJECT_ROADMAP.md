@@ -67,7 +67,7 @@ Exit evidence:
 Next dependency: establish baseline and complete the FR-by-FR matrix before changing runtime behavior.
 
 ### Phase 1 — Authenticated Vexa Compose deployment
-Status: LIVE ACCEPTANCE PENDING
+Status: CODE + CI IMPLEMENTED / LIVE ACCEPTANCE PENDING
 Scope:
 - Use pinned, reviewed Vexa v0.12.28 Compose; Lite is not authenticated-capable.
 - Preserve existing Lite containers, volumes, databases and Whisper service; do not migrate or delete.
@@ -83,7 +83,14 @@ Exit evidence:
 - Storage isolation, identity receipt, generation, restore/write-back and worker image evidence recorded.
 - Any failed gate blocks bot creation.
 Dependencies: Phase 0 baseline; founder-operated local credentials and Google login.
-Next dependency: finish storage/profile provisioning and authenticated preflight before attempting a meeting.
+Code/CI update — 2026-12-14:
+- PR #63 merged to main as `5b741511ff98054ade8bbf460add884cb9c660f9`.
+- Reconciled against main after PR #64/#65; current PR head had zero commits behind main.
+- Foundation run #49333002349 and Vexa authenticated Compose run #49333002222 both passed on exact PR head `29b4a7876a137390d3be6e71dc1859f8b7490141`.
+- CI built the patched Vexa bot worker and runtime images and exercised a real spawned workload reaching an HTTP STT endpoint over two isolated Docker networks.
+- Added a dedicated `quantum-ai-stt` network contract and hardened the reversible Whisper helper to attach only to that dedicated network while preserving `vexa-lite-net`.
+- These results establish code/CI evidence only. They do not prove the founder's Mac configuration, real Whisper container attachment, authenticated Google identity restore/write-back, Google admission, consent, transcript delivery or report generation.
+Next dependency: founder-run provisioning and authenticated preflight on the Mac, followed by the short consented internal Meet acceptance. Phase 0 governance exit remains separately open.
 
 ### Phase 2 — Mail, Calendar, monitoring and meeting discovery
 Status: CODE IMPLEMENTED / LIVE CONFIGURATION PENDING
