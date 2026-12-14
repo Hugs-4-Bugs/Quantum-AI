@@ -9,6 +9,7 @@ on:
       - "scripts/test-vexa-docker-backend-extra-network.py"
       - "scripts/test-vexa-docker-backend-live-network.py"
       - "scripts/manage-vexa-whisper-network.sh"
+      - "docs/FOUNDER_SETUP_RUNBOOK.md"
       - "src/quantum_ai/vexa_compose_stt_preflight.py"
       - "src/quantum_ai/cli.py"
       - "tests/test_vexa_docker_extra_network_patcher.py"
@@ -28,6 +29,8 @@ on:
       - "docs/adr/ADR-0025-authenticated-vexa-join-compliance-gate.md"
   pull_request:
     paths:
+      - "scripts/manage-vexa-whisper-network.sh"
+      - "docs/FOUNDER_SETUP_RUNBOOK.md"
       - "scripts/patch-vexa-docker-extra-network.py"
       - "scripts/test-vexa-docker-backend-extra-network.py"
       - "scripts/test-vexa-docker-backend-live-network.py"
