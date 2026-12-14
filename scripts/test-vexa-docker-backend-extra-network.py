@@ -48,7 +48,7 @@ def main() -> None:
     os.environ["DOCKER_NETWORK"] = "vexa-stack_bots"
     os.environ["DOCKER_EXTRA_NETWORK"] = "quantum-ai-stt"
     backend, session = make_backend()
-    backend.start("meeting-1", Runnable(image="alpine"), {})
+    backend.start("meeting-1", Runnable(image="alpine", command=["true"]), {})
     paths = [call[1] for call in session.calls]
     assert paths[0].startswith("/containers/create?")
     assert paths[1] == "/networks/quantum-ai-stt/connect"
@@ -58,7 +58,7 @@ def main() -> None:
 
     os.environ.pop("DOCKER_EXTRA_NETWORK")
     backend, session = make_backend()
-    backend.start("meeting-2", Runnable(image="alpine"), {})
+    backend.start("meeting-2", Runnable(image="alpine", command=["true"]), {})
     paths = [call[1] for call in session.calls]
     assert paths[0].startswith("/containers/create?")
     assert paths[1] == "/containers/container-123/start"
@@ -66,7 +66,7 @@ def main() -> None:
     os.environ["DOCKER_EXTRA_NETWORK"] = "quantum-ai-stt"
     backend, session = make_backend(connect_status=500)
     try:
-        backend.start("meeting-3", Runnable(image="alpine"), {})
+        backend.start("meeting-3", Runnable(image="alpine", command=["true"]), {})
     except RuntimeError as exc:
         assert "network connect" in str(exc)
     else:
@@ -78,7 +78,7 @@ def main() -> None:
     os.environ["DOCKER_EXTRA_NETWORK"] = "bad/network"
     backend, session = make_backend()
     try:
-        backend.start("meeting-4", Runnable(image="alpine"), {})
+        backend.start("meeting-4", Runnable(image="alpine", command=["true"]), {})
     except ValueError as exc:
         assert "invalid Docker network name" in str(exc)
     else:
