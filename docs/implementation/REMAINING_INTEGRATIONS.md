@@ -194,3 +194,8 @@ The current release remains CAPTURE_ONLY. Live authenticated Meet, transcript-to
 - Confirmed exact dashboard test: `tests/test_dashboard.py::test_snapshot_separates_inbox_sent_and_uses_calendar_as_schedule`; it passed PR #64 run #49306196711.
 - Remaining test mapping must be test-function-level; folder references are not sufficient. PRD ID collisions/missing IDs remain unresolved pending controlled normalization.
 - Issues #58–#61 current status addenda now record PR #62 merge and both post-merge workflow passes; live acceptance remains pending.
+
+## Phase 0 exact test inventory — 2026-12-14
+- Matrix now lists named tests from `test_google_calendar.py`, `test_mail_intelligence.py`, `test_vexa_transcript.py`, `test_meeting_supervisor.py`, `test_capture_runner.py`, `test_attest_vexa_google_profile.py`, `test_vexa.py`, `test_audio_duplex.py`, `test_macos_audio.py`, `test_evidence_report.py`, `test_evidence_pipeline.py`, `test_policy.py`, `test_audit_ledger.py` and `test_dashboard.py`.
+- Requirement-to-test mapping remains grouped and needs individual positive/negative coverage plus source line references. This does not claim all FRs are fully covered.
+- Issues #58–#61 now reflect PR #62 merged and its two successful post-merge workflows; actual Mac/Meet acceptance remains pending.
