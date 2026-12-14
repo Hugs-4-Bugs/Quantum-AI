@@ -199,3 +199,10 @@ The current release remains CAPTURE_ONLY. Live authenticated Meet, transcript-to
 - Matrix now lists named tests from `test_google_calendar.py`, `test_mail_intelligence.py`, `test_vexa_transcript.py`, `test_meeting_supervisor.py`, `test_capture_runner.py`, `test_attest_vexa_google_profile.py`, `test_vexa.py`, `test_audio_duplex.py`, `test_macos_audio.py`, `test_evidence_report.py`, `test_evidence_pipeline.py`, `test_policy.py`, `test_audit_ledger.py` and `test_dashboard.py`.
 - Requirement-to-test mapping remains grouped and needs individual positive/negative coverage plus source line references. This does not claim all FRs are fully covered.
 - Issues #58–#61 now reflect PR #62 merged and its two successful post-merge workflows; actual Mac/Meet acceptance remains pending.
+
+## Vexa spawned-bot STT runtime merge — 2026-12-14
+- PR #63 merged as `5b741511ff98054ade8bbf460add884cb9c660f9` after reconciliation with current `main`.
+- Exact PR-head Foundation run #49333002349 and Vexa authenticated Compose run #49333002222 passed. The Vexa workflow built the patched worker/runtime images and proved a spawned workload could reach a local HTTP STT endpoint through a separate Docker network in CI.
+- Production network contract: set `DOCKER_EXTRA_NETWORK=quantum-ai-stt`; attach only Whisper and ephemeral Vexa bots to that dedicated network. Preserve the existing `vexa-lite-net`; do not expose Lite control-plane services to spawned bots. The reversible helper and founder runbook now enforce/document this contract.
+- Still pending on the founder Mac: configure the dedicated network and attach Whisper, run authenticated Compose storage/profile preflight, verify Google identity receipt and restore/write-back, then perform a short disclosed/consented internal Meet and verify finalized transcript, remote leave and private report.
+- CI Docker connectivity uses a disposable test HTTP endpoint. It is not evidence of connectivity to the founder's existing Whisper container or Google Meet acceptance.
