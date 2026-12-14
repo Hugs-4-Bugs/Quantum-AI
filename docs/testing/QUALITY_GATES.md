@@ -64,4 +64,4 @@ The roadmap is the mandatory execution sequence; this file remains the normative
 
 ## Deterministic time fixtures
 - Tests that assert an event is upcoming/past must derive timestamps relative to the test's current clock (with an explicit timezone); fixed dates eventually become past/future and make CI nondeterministic.
-- Dashboard regression: `test_snapshot_separates_inbox_sent_and_uses_calendar_as_schedule` now uses a future Asia/Kolkata timestamp generated at runtime. Verify on the exact PR head before merging.
+- Dashboard regression: `test_snapshot_separates_inbox_sent_and_uses_calendar_as_schedule` uses a future Asia/Kolkata timestamp generated at runtime. Exact PR #64 head passed Foundation validation run #49306196711 (run 553), including deterministic core tests and mandatory context-file validation; PR #64 merged as `47407cbe1a950f0cf2c7352863fa9d75c2470ca3`. 
