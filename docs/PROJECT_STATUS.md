@@ -325,3 +325,13 @@ Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the P
 - The upstream authenticated flow is documented for Compose: human `make login` provisioning, dedicated `BOT_USERDATA_S3_PATH`, `BOT_AUTHENTICATED=true`, and separate prefix-scoped `BOT_S3_*` credentials. The Lite Makefile only creates the recording bucket and does not run the Compose scoped-userdata initialization path.
 - This is an upstream deployment-surface incompatibility, not merely a bad local password or a single missing environment variable. A custom Lite fork would require its own implementation and live acceptance; do not claim it is supported.
 - The no-guest policy and non-evasive browser requirement remain absolute. PR #57 stays draft; no Vexa image or container was built, activated, restarted or deleted.
+
+
+## Mandatory roadmap governance (2026-12-14)
+
+- **Required entry point for every task:** [`docs/PROJECT_ROADMAP.md`](PROJECT_ROADMAP.md). Every implementation, bug fix, integration, documentation, test, release or operations task must first read the roadmap and the applicable normative requirements/blueprint/ADR.
+- Every task must identify its phase and requirement IDs, implement against the source contract, run relevant tests, and update the roadmap plus all affected existing documents in the same change set.
+- Record exact commands/results, commit, PR and CI evidence. Code or CI does not establish live Mac/Google Meet/hardware acceptance.
+- Resume from the first incomplete dependency. Never mark a phase complete from partial evidence; preserve all existing data, credentials, Docker volumes and the Paragonel $1B Goal automation.
+- Current roadmap baseline: Phase 0 IN PROGRESS; Phases 1–6 have implementation in place to varying degrees but required live/operational acceptance remains pending; Phase 7 BLOCKED. See the roadmap for per-phase scope and exit evidence.
+- This governance update creates no new runtime acceptance claim and does not change the CAPTURE_ONLY boundary.
