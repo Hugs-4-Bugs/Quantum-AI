@@ -222,3 +222,11 @@ For every PRD requirement, maintain:
 - Foundation validation run #49306196711 (run 553) passed on the final PR head; all six steps passed, including deterministic core tests and mandatory context-file validation.
 - PR #64 merged to `main` as `47407cbe1a950f0cf2c7352863fa9d75c2470ca3`.
 - Next: continue the Phase 0 PRD requirement-to-code/test/evidence matrix and reconcile current-main PR/issue history.
+
+### 2026-12-14 — Phase 0 initial PRD traceability audit
+- Read the full current PRD, roadmap, authenticated Vexa blueprint, ADR-0023/0024/0025, meeting runtime, founder runbook, quality gates and integration ledger before the audit.
+- Added `docs/requirements/TRACEABILITY_MATRIX.md` mapping FR-01–FR-27, FR-31–FR-68 and unnumbered NFRs to capability groups, repository evidence, CI evidence and remaining live acceptance.
+- Audit found PRD identifier collisions: FR-42–FR-48 are reused with different meanings in the authenticated Vexa section; FR-28–FR-30 are absent. NFRs have no stable IDs. Do not silently renumber; a controlled PRD revision/decision is required.
+- PR #65 reconciliation CI run #49306574432 (run 555) passed all six steps, including deterministic core tests and mandatory context-file validation. PR #65 merge is still pending.
+- Phase 0 remains IN PROGRESS: matrix is grouped, not yet test-function/source-line granular; issue #58–#61 stale history needs current-status addenda; ID remediation needs explicit decision.
+- Next: reconcile issues #58–#61; then expand exact module/test mapping and prepare a controlled PRD ID normalization change.
