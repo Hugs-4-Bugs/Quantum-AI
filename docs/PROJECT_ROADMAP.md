@@ -230,3 +230,10 @@ For every PRD requirement, maintain:
 - PR #65 reconciliation CI run #49306574432 (run 555) passed all six steps, including deterministic core tests and mandatory context-file validation. PR #65 merge is still pending.
 - Phase 0 remains IN PROGRESS: matrix is grouped, not yet test-function/source-line granular; issue #58–#61 stale history needs current-status addenda; ID remediation needs explicit decision.
 - Next: reconcile issues #58–#61; then expand exact module/test mapping and prepare a controlled PRD ID normalization change.
+
+### 2026-12-14 — Phase 0 source-path mapping and issue reconciliation
+- Expanded `docs/requirements/TRACEABILITY_MATRIX.md` with verified current-main implementation/documentation paths and the exact confirmed dashboard regression test name. This is still not a complete test-function/line-level map.
+- Appended current-status corrections to issues #58–#61: PR #62 merged as `8b47f76f3a8cb364c0f5b29126ac143b83e048e6`; post-merge Foundation #49105705625 and dedicated Vexa workflow #49105705680 passed. Live Mac/Meet acceptance remains pending.
+- PRD identifier integrity note now records duplicate FR-42–FR-48, missing FR-28–FR-30 and unnumbered NFRs; no silent renumbering.
+- PR #65 run #49306574432 (run 555) passed on its earlier docs head. A fresh Foundation run #49307501815 (run 557) was in progress before the latest matrix updates; exact final-head CI must be checked before merge.
+- Phase 0 remains IN PROGRESS. Next: enumerate exact test function names/negative cases from current main, then prepare controlled FR identifier normalization and update all cross-references.
