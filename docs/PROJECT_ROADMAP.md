@@ -215,3 +215,9 @@ For every PRD requirement, maintain:
 - Created the mandatory phase-based delivery control document.
 - Based initial phase states on the repository's existing PROJECT_STATUS and REMAINING_INTEGRATIONS evidence; no runtime acceptance is newly claimed.
 - Pending: PRD FR-by-FR traceability audit and repository-wide reconciliation against exact current main.
+
+### 2026-12-14 — Phase 0 CI baseline: remove wall-clock-dependent dashboard fixture
+- PR #64 Foundation validation run #49301283990 failed in the existing deterministic suite: 319/320 passed; `test_snapshot_separates_inbox_sent_and_uses_calendar_as_schedule` expected one upcoming meeting but its fixed 2026-12-14 10:00 Asia/Kolkata fixture was already in the past when CI ran.
+- Updated the fixture to derive a future timestamp at test runtime in Asia/Kolkata. This is a test determinism fix; production dashboard behavior is unchanged.
+- Changed: `tests/test_dashboard.py`; focused/full CI rerun is pending on the updated PR head. No runtime or live-acceptance status is promoted.
+- Next: inspect updated CI; if green, continue the Phase 0 PRD requirement-to-code/test/evidence matrix and reconcile current-main PR/issue history.
