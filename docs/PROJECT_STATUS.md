@@ -358,3 +358,10 @@ Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the P
 - Full exhaustive requirement-to-test/line mapping remains outstanding. Live acceptance remains separate and pending.
 - Issues #58–#61 status history reconciled by explicit addenda: PR #62 merge SHA and post-merge Foundation/Vexa workflow passes recorded.
 - Next Phase 0 action: controlled FR identifier normalization and cross-reference updates; do not advance Phase 1 as if Phase 0 has exited.
+
+## Authenticated Vexa spawned-bot STT runtime — 2026-12-14
+- PR #63 merged to `main` as `5b741511ff98054ade8bbf460add884cb9c660f9`; branch reconciled with current main before merge.
+- Foundation run #49333002349 and Vexa authenticated Compose run #49333002222 passed on exact PR head `29b4a7876a137390d3be6e71dc1859f8b7490141`. CI compiled scripts, ran upstream join/browser tests, built patched bot/runtime images and passed real Docker spawned-workload connectivity across isolated primary and STT networks.
+- Whisper helper now targets a dedicated `quantum-ai-stt` network and preserves its original `vexa-lite-net` attachment. No founder Mac containers, networks or volumes were changed by this work.
+- Code/CI complete for this slice. Live Mac provisioning, authenticated profile restore/write-back, actual local Whisper route, Google Meet admission/consent, finalized transcript and private report remain unaccepted.
+- Phase 0 remains IN PROGRESS; this Phase 1 code merge does not waive the Phase 0 governance exit criteria.
