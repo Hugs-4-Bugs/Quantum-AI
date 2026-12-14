@@ -177,3 +177,8 @@ The phase-by-phase execution order, dependencies, exit evidence, status vocabula
 For every assigned task, read the roadmap and applicable PRD/blueprint/ADR first. Record the affected phase and requirement IDs, execute the relevant checks, and update this document, the roadmap and other affected project documents in the same change set. Record exact test output, environment, commit, PR and CI evidence. Do not promote code/CI status to live acceptance without founder-supplied evidence from the exact Mac configuration.
 
 The current release remains CAPTURE_ONLY. Live authenticated Meet, transcript-to-report, speaker, audio/handover, security/operations and founder sign-off gates remain governed by the existing checklist below and the roadmap. This documentation change does not claim those gates passed.
+
+## Phase 0 baseline follow-up — 2026-12-14
+- PR #64 CI run #49301283990 failed one dashboard test because its fixed 2026-12-14 10:00 Asia/Kolkata event timestamp had elapsed by runner execution; 319/320 tests passed.
+- Updated only the test fixture to compute a future timestamp in Asia/Kolkata at runtime; production behavior unchanged. Test-fix commit: `3d16f17399cab548d1b2e075ba4bfa3a9cd5c8f0`.
+- Exact-head CI rerun is pending. Live Mac, mailbox, Google Meet and hardware acceptance remain separate and pending.
