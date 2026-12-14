@@ -339,4 +339,4 @@ Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the P
 ## Phase 0 CI follow-up — 2026-12-14
 - PR #64 CI run #49301283990 exposed one wall-clock-sensitive dashboard test fixture (319/320 passed). The fixture used a fixed 2026-12-14 10:00 Asia/Kolkata meeting time, which was no longer upcoming at CI execution time.
 - The test fixture is now generated relative to the test clock in Asia/Kolkata. Production code is unchanged. Updated test commit: `3d16f17399cab548d1b2e075ba4bfa3a9cd5c8f0`.
-- Validation rerun pending. Do not treat PR #64 as green or merged until exact-head CI is successful.
+- Superseding result: Foundation validation run #49306196711 (run 553) passed on final PR head `97d753708ffd956825d1505f05ecb2da1a4201c5`, including all 320 deterministic tests and mandatory context-file validation. PR #64 merged to `main` as `47407cbe1a950f0cf2c7352863fa9d75c2470ca3`. No runtime/live acceptance is implied.
