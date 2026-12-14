@@ -73,8 +73,16 @@ def prepare_vexa_patches(repo_root: Path, vexa_dir: Path, env: dict[str, str]) -
     identity_check = subprocess.run(identity_args + ["--check-only"], cwd=str(repo_root), env=env, check=False)
     transparent_check = subprocess.run(transparent_args + ["--check-only"], cwd=str(repo_root), env=env, check=False)
     extra_network_check = subprocess.run(extra_network_args + ["--check-only"], cwd=str(repo_root), env=env, check=False)
-    if identity_check.returncode == 0 and transparent_check.returncode == 0 and extra_network_check.returncode == 0:
-        print("Pinned Vexa source already has the identity, transparent-browser and extra-network patches.")
+    if identity_check.returncode == 0 and transparent_check.returncode == 0:
+        if extra_network_check.returncode != 0:
+            print("Applying the isolated DockerBackend extra-network patch to the already-patched pinned checkout...")
+            result = subprocess.run(extra_network_args, cwd=str(repo_root), env=env, check=False)
+            if result.returncode:
+                raise RuntimeError("Pinned Vexa DockerBackend network patch failed; make login was not started.")
+            verify = subprocess.run(extra_network_args + ["--check-only"], cwd=str(repo_root), env=env, check=False)
+            if verify.returncode:
+                raise RuntimeError("Pinned Vexa DockerBackend network patch failed verification.")
+        print("Pinned Vexa source has the identity, transparent-browser and extra-network patches.")
         return
 
     status = subprocess.run(
