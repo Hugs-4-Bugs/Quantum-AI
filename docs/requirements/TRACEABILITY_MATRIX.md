@@ -69,3 +69,26 @@ The PRD expresses these as unnumbered normative requirements; do not invent NFR 
 2. Expand this matrix to exact implementation modules and test function names from the current main tree.
 3. Resolve PRD ID collisions/missing FR-28–30 through an explicit PRD change/decision; preserve requirement meaning and update all cross-references.
 4. Update roadmap and status documents after each completed slice; Phase 0 stays IN PROGRESS until all four actions have evidence.
+
+## Exact source-path index (verified against current `main`)
+
+The following implementation and verification paths were confirmed through repository search. This is a path-level index, not yet a complete test-function/line-level matrix.
+
+| Requirement group | Implementation source paths | Verification/test paths or contracts | Evidence limit |
+|---|---|---|---|
+| FR-01/02/41/44/66 — Calendar, event identity and access | `src/quantum_ai/cli.py`; `src/quantum_ai/dashboard.py`; Calendar and Google integration modules referenced by `docs/integrations/GOOGLE_CALENDAR_AND_DUAL_MAILBOX_MONITORING.md` | `tests/test_dashboard.py`; `docs/integrations/GOOGLE_CALENDAR_AND_DUAL_MAILBOX_MONITORING.md`; ADR-0023 | Need enumerate Calendar adapter tests and live OAuth/sync proof. |
+| FR-03/17/18/19/47/67 — Mail context and attachments | `src/quantum_ai/mailbox_monitor.py`; mail integration modules documented by `docs/integrations/HOSTINGER_MAIL_READ_ONLY.md` | Mailbox tests under `tests/`; `docs/integrations/GOOGLE_CALENDAR_AND_DUAL_MAILBOX_MONITORING.md`; ADR-0023/0024 | Need exact parser/UID/BODY.PEEK test names and live mailbox evidence. |
+| FR-04/14/21/22/24/31–36/62 — Capture, consent and transcript | `src/quantum_ai/capture_runner.py`; transcript bridge documented in `docs/integrations/VEXA_TRANSCRIPT_BRIDGE.md`; foreground workflow in `docs/integrations/CAPTURE_ONLY_CLI.md` | PR #53 tests; `tests/` transcript/capture/consent suites; ADR-0022 | CI validates contracts/mocks; no live admission/transcript accepted. |
+| FR-05/43/58–61/63/68 — Authenticated Vexa | `docs/blueprints/AUTHENTICATED_VEXA_RUNTIME.md`; Vexa preparation/provisioning/preflight scripts listed by that blueprint; PR #62 merged commit | Dedicated Vexa workflow #49105705680 and Foundation #49105705625 on `8b47f76f3a8cb364c0f5b29126ac143b83e048e6`; issues #58–#61 | Code/CI pass only; Mac storage/profile/identity/Meet gates pending. |
+| FR-06/10/25/27/37/38 — Audio and barge-in | Audio host and DSP primitives documented in `docs/architecture/ACOUSTIC_MEDIA_PRIMITIVES.md`; `docs/integrations/AUDIO_DUPLEX_CONTROLLER.md`; `docs/integrations/MACOS_AUDIO_AND_LOCAL_TTS.md` | Audio unit tests under `tests/`; corresponding architecture acceptance notes | No target Mac/Meet loopback, acoustic AEC or audibility proof. |
+| FR-07/23/39 — Reports and attribution | `src/quantum_ai/capture_runner.py`; report modules documented by `docs/implementation/REMAINING_INTEGRATIONS.md`; transcript contract in `docs/integrations/VEXA_TRANSCRIPT_BRIDGE.md` | Report/transcript tests under `tests/`; PR #53 post-merge run #267 | No live report acceptance; diarization remains unverified. |
+| FR-16/40 — Audit | Audit ledger modules documented in `docs/implementation/REMAINING_INTEGRATIONS.md` and `docs/PROJECT_STATUS.md` | Audit/security tests under `tests/`; `docs/testing/QUALITY_GATES.md` | Need exact function/line references and Mac tamper/retention tests. |
+| FR-42 (ADR-0023 meaning)/49–57 — Inbox/Sent, hourly monitor and dashboard | `src/quantum_ai/mailbox_monitor.py`; `src/quantum_ai/dashboard.py`; `src/quantum_ai/cli.py`; `docs/integrations/HOURLY_MAIL_MONITORING_AND_MEETING_DASHBOARD.md` | `tests/test_dashboard.py`; mailbox/monitor tests under `tests/`; PR #64 run #49306196711 | Dashboard deterministic suite passed; live IMAP and LaunchAgent acceptance pending. |
+
+### Confirmed test name from CI remediation
+- `tests/test_dashboard.py::test_snapshot_separates_inbox_sent_and_uses_calendar_as_schedule` — time-relative Asia/Kolkata fixture; passed in PR #64 Foundation validation run #49306196711 (run 553).
+
+### Traceability work still open
+- Search results verify implementation path names but do not expose a complete test inventory. The next audit must fetch the relevant test files and enumerate exact test function names per requirement, including negative/failure-path tests. Do not treat directory-level references as test-level completion.
+- PR #62 workflow evidence is recorded on exact merged commit `8b47f76f3a8cb364c0f5b29126ac143b83e048e6`: Foundation #49105705625 and Vexa authenticated Compose/transparent-browser #49105705680 both passed.
+- Issue #58–#61 current-status corrections have been appended; their old historical Draft statements remain for audit history but are explicitly superseded.
