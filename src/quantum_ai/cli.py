@@ -56,7 +56,7 @@ def main() -> int:
     vexa_sub.add_parser("doctor", help="Verify local Vexa API authentication and local STT connectivity")
     auth_preflight = vexa_sub.add_parser("authenticated-preflight", help="Read-only validate the pinned authenticated Vexa Compose deployment")
     auth_preflight.add_argument("--vexa-dir", required=True, help="Path to the separate Vexa v0.12.28 source checkout")
-    compose_stt = vexa_sub.add_parser("compose-stt-preflight", help="Read-only verify Vexa Compose can reach the existing local Whisper container")
+    compose_stt = vexa_sub.add_parser("compose-stt-preflight", help="Read-only verify spawned-bot local STT network configuration; does not prove live bot connectivity")
     compose_stt.add_argument("--vexa-dir", required=True, help="Path to the separate Vexa v0.12.28 source checkout")
     compose_stt.add_argument("--stt-container", default="vexa-lite-whisper", help="Existing local Whisper container name")
     compose_storage = vexa_sub.add_parser("compose-storage-preflight", help="Read-only verify Compose storage and userdata prefix isolation before Google login")
@@ -454,12 +454,16 @@ def main() -> int:
         except VexaComposeSTTPreflightError as exc:
             print(f"Vexa Compose local STT preflight failed: {exc}", file=sys.stderr)
             return 2
-        print("Vexa Compose -> local Whisper route: PASS")
+        print("Vexa spawned-bot STT network configuration: PASS")
         print(f"Whisper container: {status['container']}")
-        print(f"Private Docker network: {status['network']}")
-        print(f"Effective endpoint: {status['endpoint']}")
-        print(f"Health: HTTP {status['health_status']}")
-        print("Read-only check only; no Docker network or container changes were made.")
+        print(f"Primary Vexa network: {status['primary_network']}")
+        print(f"Additional STT network: {status['extra_network']}")
+        print(f"Patched runtime image: {status['runtime_image']}")
+        print(f"Whisper endpoint configured: {status['endpoint']}")
+        print(f"Runtime-to-Whisper health: {status['runtime_to_whisper_health_status']}")
+        print(f"Spawned-bot network configured: {status['spawned_bot_network_configured']}")
+        print(f"Actual spawned-bot connectivity: {status['spawned_bot_live_connectivity']}")
+        print("Read-only configuration check; no Docker network or container changes were made.")
         return 0
     if args.command == "vexa" and args.vexa_command == "authenticated-preflight":
         from .vexa_compose_preflight import VexaComposePreflightError, verify_authenticated_compose
