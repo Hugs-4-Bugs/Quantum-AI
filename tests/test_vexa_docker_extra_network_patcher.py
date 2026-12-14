@@ -25,7 +25,7 @@ class DockerBackend:
         host_config = {}
         if network:
             host_config["NetworkMode"] = network
-        r = self._req("POST", f"/containers/create?name={name}", json={})
+        r = self._req("POST", f"/containers/create?name={name}", json=payload)
         if r.status_code == 409:
             self._req("DELETE", f"/containers/{name}?force=true")
             r = self._req("POST", f"/containers/create?name={name}", json={})
@@ -35,7 +35,7 @@ class DockerBackend:
 
         s = self._req("POST", f"/containers/{cid}/start")
         if s.status_code not in (204, 304):
-            raise RuntimeError("start failed")
+            raise RuntimeError(f"docker start {name} failed ({s.status_code}): {s.text.strip()}")
 '''
 
 
@@ -70,7 +70,7 @@ def test_patch_adds_stopped_container_network_attach_before_start_and_preserves_
     compose = (root / PATCHER.COMPOSE).read_text(encoding="utf-8")
     assert 'host_config["NetworkMode"] = network' in backend
     assert 'f"/networks/{quote(extra_network, safe=\'\')}/connect"' in backend
-    assert backend.index('"/connect"') < backend.index('f"/containers/{quote(cid, safe=\'\')}/start"')
+    assert backend.index('}/connect') < backend.index('f"/containers/{quote(cid, safe=\'\')}/start"')
     assert "DOCKER_EXTRA_NETWORK=${DOCKER_EXTRA_NETWORK:-}" in compose
     assert "${RUNTIME_IMAGE:-vexaai/v012-runtime:" in compose
 
