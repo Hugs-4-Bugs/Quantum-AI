@@ -86,11 +86,11 @@ def apply(root: Path, check_only: bool = False) -> None:
         # the container is still stopped; Docker refuses network attachment after start.
         extra_network = os.getenv("DOCKER_EXTRA_NETWORK", "").strip()
         if extra_network:
-            if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}", extra_network):
-                raise ValueError("DOCKER_EXTRA_NETWORK contains an invalid Docker network name")
-            if network and extra_network == network:
-                raise ValueError("DOCKER_EXTRA_NETWORK must differ from DOCKER_NETWORK")
             try:
+                if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}", extra_network):
+                    raise ValueError("DOCKER_EXTRA_NETWORK contains an invalid Docker network name")
+                if network and extra_network == network:
+                    raise ValueError("DOCKER_EXTRA_NETWORK must differ from DOCKER_NETWORK")
                 attached = self._req(
                     "POST",
                     f"/networks/{quote(extra_network, safe='')}/connect",
