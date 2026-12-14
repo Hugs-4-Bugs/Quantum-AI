@@ -181,4 +181,21 @@ The current release remains CAPTURE_ONLY. Live authenticated Meet, transcript-to
 ## Phase 0 baseline follow-up — 2026-12-14
 - PR #64 CI run #49301283990 failed one dashboard test because its fixed 2026-12-14 10:00 Asia/Kolkata event timestamp had elapsed by runner execution; 319/320 tests passed.
 - Updated only the test fixture to compute a future timestamp in Asia/Kolkata at runtime; production behavior unchanged. Test-fix commit: `3d16f17399cab548d1b2e075ba4bfa3a9cd5c8f0`.
-- Exact-head CI rerun is pending. Live Mac, mailbox, Google Meet and hardware acceptance remain separate and pending.
+- Exact-head Foundation validation run #49306196711 (run 553) passed; PR #64 merged to `main` as `47407cbe1a950f0cf2c7352863fa9d75c2470ca3`. Live Mac, mailbox, Google Meet and hardware acceptance remain separate and pending.
+
+## Phase 0 traceability audit — 2026-12-14
+- New matrix: `docs/requirements/TRACEABILITY_MATRIX.md`, grouped mapping for PRD functional requirements FR-01–FR-27 and FR-31–FR-68 plus unnumbered NFRs.
+- It records the current CI/live evidence boundary and identifies duplicate FR-42–FR-48 identifiers, missing FR-28–FR-30 and missing test-name-level mapping.
+- PR #65 reconciliation CI run #49306574432 (run 555) passed; merge pending.
+- Phase 0 remains open. Current next work: issue #58–#61 status addenda, exact source/test mapping, then controlled PRD ID normalization.
+
+## Requirement traceability source-path update — 2026-12-14
+- The matrix now names verified modules: `src/quantum_ai/mailbox_monitor.py`, `src/quantum_ai/dashboard.py`, `src/quantum_ai/cli.py`, `src/quantum_ai/capture_runner.py`, plus audio/transcript integration contracts and the authenticated Vexa blueprint.
+- Confirmed exact dashboard test: `tests/test_dashboard.py::test_snapshot_separates_inbox_sent_and_uses_calendar_as_schedule`; it passed PR #64 run #49306196711.
+- Remaining test mapping must be test-function-level; folder references are not sufficient. PRD ID collisions/missing IDs remain unresolved pending controlled normalization.
+- Issues #58–#61 current status addenda now record PR #62 merge and both post-merge workflow passes; live acceptance remains pending.
+
+## Phase 0 exact test inventory — 2026-12-14
+- Matrix now lists named tests from `test_google_calendar.py`, `test_mail_intelligence.py`, `test_vexa_transcript.py`, `test_meeting_supervisor.py`, `test_capture_runner.py`, `test_attest_vexa_google_profile.py`, `test_vexa.py`, `test_audio_duplex.py`, `test_macos_audio.py`, `test_evidence_report.py`, `test_evidence_pipeline.py`, `test_policy.py`, `test_audit_ledger.py` and `test_dashboard.py`.
+- Requirement-to-test mapping remains grouped and needs individual positive/negative coverage plus source line references. This does not claim all FRs are fully covered.
+- Issues #58–#61 now reflect PR #62 merged and its two successful post-merge workflows; actual Mac/Meet acceptance remains pending.

@@ -64,4 +64,18 @@ The roadmap is the mandatory execution sequence; this file remains the normative
 
 ## Deterministic time fixtures
 - Tests that assert an event is upcoming/past must derive timestamps relative to the test's current clock (with an explicit timezone); fixed dates eventually become past/future and make CI nondeterministic.
-- Dashboard regression: `test_snapshot_separates_inbox_sent_and_uses_calendar_as_schedule` now uses a future Asia/Kolkata timestamp generated at runtime. Verify on the exact PR head before merging.
+- Dashboard regression: `test_snapshot_separates_inbox_sent_and_uses_calendar_as_schedule` uses a future Asia/Kolkata timestamp generated at runtime. Exact PR #64 head passed Foundation validation run #49306196711 (run 553), including deterministic core tests and mandatory context-file validation; PR #64 merged as `47407cbe1a950f0cf2c7352863fa9d75c2470ca3`.
+
+## Requirement traceability gate
+- Maintain `docs/requirements/TRACEABILITY_MATRIX.md` for all PRD functional and non-functional requirements.
+- A requirement is not auditable until it has a unique stable ID (or exact unnumbered source-section reference), exact implementation module, exact test function/command, exact CI commit/run, and explicit live evidence or PENDING status.
+- Current PRD has duplicated FR-42–FR-48 identifiers across sections and missing FR-28–FR-30; do not resolve by silently renumbering. Require a controlled PRD change and update every cross-reference.
+- Grouped mapping is an initial audit only and does not satisfy Phase 0 exit. Phase 0 stays IN PROGRESS until test-name-level traceability and identifier remediation are complete.
+
+## Traceability matrix source-path standard
+- `docs/requirements/TRACEABILITY_MATRIX.md` now lists verified implementation and contract/document paths per requirement group.
+- Directory-level `tests/` references are not sufficient for final traceability. Enumerate exact test function names and failure-path cases for every requirement before Phase 0 exit.
+- Duplicate/missing FR identifiers are a PRD defect and require a controlled cross-reference update; do not silently renumber.
+
+## Exact test mapping requirement
+The traceability matrix now includes function-name-level test inventory for core Calendar, mailbox, transcript, capture, identity, audio, report, policy, audit and dashboard suites. This is still a grouped inventory; verify positive and negative coverage per individual requirement and add exact source line references before Phase 0 exit. Live integration and hardware evidence remain independent gates.

@@ -218,6 +218,28 @@ For every PRD requirement, maintain:
 
 ### 2026-12-14 — Phase 0 CI baseline: remove wall-clock-dependent dashboard fixture
 - PR #64 Foundation validation run #49301283990 failed in the existing deterministic suite: 319/320 passed; `test_snapshot_separates_inbox_sent_and_uses_calendar_as_schedule` expected one upcoming meeting but its fixed 2026-12-14 10:00 Asia/Kolkata fixture was already in the past when CI ran.
-- Updated the fixture to derive a future timestamp at test runtime in Asia/Kolkata. This is a test determinism fix; production dashboard behavior is unchanged.
-- Changed: `tests/test_dashboard.py`; focused/full CI rerun is pending on the updated PR head. No runtime or live-acceptance status is promoted.
-- Next: inspect updated CI; if green, continue the Phase 0 PRD requirement-to-code/test/evidence matrix and reconcile current-main PR/issue history.
+- Updated the fixture to derive a future timestamp at test runtime in Asia/Kolkata. Production dashboard behavior is unchanged.
+- Foundation validation run #49306196711 (run 553) passed on the final PR head; all six steps passed, including deterministic core tests and mandatory context-file validation.
+- PR #64 merged to `main` as `47407cbe1a950f0cf2c7352863fa9d75c2470ca3`.
+- Next: continue the Phase 0 PRD requirement-to-code/test/evidence matrix and reconcile current-main PR/issue history.
+
+### 2026-12-14 — Phase 0 initial PRD traceability audit
+- Read the full current PRD, roadmap, authenticated Vexa blueprint, ADR-0023/0024/0025, meeting runtime, founder runbook, quality gates and integration ledger before the audit.
+- Added `docs/requirements/TRACEABILITY_MATRIX.md` mapping FR-01–FR-27, FR-31–FR-68 and unnumbered NFRs to capability groups, repository evidence, CI evidence and remaining live acceptance.
+- Audit found PRD identifier collisions: FR-42–FR-48 are reused with different meanings in the authenticated Vexa section; FR-28–FR-30 are absent. NFRs have no stable IDs. Do not silently renumber; a controlled PRD revision/decision is required.
+- PR #65 reconciliation CI run #49306574432 (run 555) passed all six steps, including deterministic core tests and mandatory context-file validation. PR #65 merge is still pending.
+- Phase 0 remains IN PROGRESS: matrix is grouped, not yet test-function/source-line granular; issue #58–#61 stale history needs current-status addenda; ID remediation needs explicit decision.
+- Next: reconcile issues #58–#61; then expand exact module/test mapping and prepare a controlled PRD ID normalization change.
+
+### 2026-12-14 — Phase 0 source-path mapping and issue reconciliation
+- Expanded `docs/requirements/TRACEABILITY_MATRIX.md` with verified current-main implementation/documentation paths and the exact confirmed dashboard regression test name. This is still not a complete test-function/line-level map.
+- Appended current-status corrections to issues #58–#61: PR #62 merged as `8b47f76f3a8cb364c0f5b29126ac143b83e048e6`; post-merge Foundation #49105705625 and dedicated Vexa workflow #49105705680 passed. Live Mac/Meet acceptance remains pending.
+- PRD identifier integrity note now records duplicate FR-42–FR-48, missing FR-28–FR-30 and unnumbered NFRs; no silent renumbering.
+- PR #65 run #49306574432 (run 555) passed on its earlier docs head. A fresh Foundation run #49307501815 (run 557) was in progress before the latest matrix updates; exact final-head CI must be checked before merge.
+- Phase 0 remains IN PROGRESS. Next: enumerate exact test function names/negative cases from current main, then prepare controlled FR identifier normalization and update all cross-references.
+
+### 2026-12-14 — Phase 0 test-function inventory
+- Expanded `docs/requirements/TRACEABILITY_MATRIX.md` with exact test function names from current-main suites: Calendar, mail/IMAP, transcript, capture, consent/supervisor, authenticated Vexa identity, audio/DSP, report, policy, audit and dashboard.
+- Core positive/negative test names are now mapped by requirement group; exhaustive per-requirement coverage and source line ranges remain open. This is not yet Phase 0 exit.
+- Issues #58–#61 have current-status addenda with PR #62 merge SHA and both successful post-merge workflows; historical stale Draft notes remain preserved and superseded.
+- Next: normalize duplicate PRD identifiers and address missing FR-28–FR-30 via a controlled source change, then update all cross-references and re-run CI.

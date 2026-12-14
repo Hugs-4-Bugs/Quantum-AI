@@ -339,4 +339,22 @@ Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the P
 ## Phase 0 CI follow-up — 2026-12-14
 - PR #64 CI run #49301283990 exposed one wall-clock-sensitive dashboard test fixture (319/320 passed). The fixture used a fixed 2026-12-14 10:00 Asia/Kolkata meeting time, which was no longer upcoming at CI execution time.
 - The test fixture is now generated relative to the test clock in Asia/Kolkata. Production code is unchanged. Updated test commit: `3d16f17399cab548d1b2e075ba4bfa3a9cd5c8f0`.
-- Validation rerun pending. Do not treat PR #64 as green or merged until exact-head CI is successful.
+- Superseding result: Foundation validation run #49306196711 (run 553) passed on final PR head `97d753708ffd956825d1505f05ecb2da1a4201c5`, including all 320 deterministic tests and mandatory context-file validation. PR #64 merged to `main` as `47407cbe1a950f0cf2c7352863fa9d75c2470ca3`. No runtime/live acceptance is implied.
+
+## Phase 0 requirement traceability audit — 2026-12-14
+- Added `docs/requirements/TRACEABILITY_MATRIX.md` as the first grouped mapping of functional requirements FR-01–FR-27 and FR-31–FR-68 plus unnumbered NFRs to implementation evidence, CI and live acceptance.
+- The audit identified duplicated FR-42–FR-48 identifiers with conflicting meanings, missing FR-28–FR-30, unnumbered NFRs and insufficient test-function-level traceability. These are real PRD governance defects; no identifiers were silently changed.
+- PR #65 CI run #49306574432 (run 555) passed all validation steps. Merge pending.
+- Phase 0 remains IN PROGRESS; live Mac/Google/Meet and hardware gates remain pending.
+
+## Phase 0 source-path and issue reconciliation — 2026-12-14
+- Requirement matrix expanded with verified current-main source paths and one exact test function; full test-function-level coverage remains outstanding.
+- Issues #58–#61 now explicitly supersede stale Draft/not-merged notes: PR #62 merged at `8b47f76f3a8cb364c0f5b29126ac143b83e048e6`; post-merge Foundation #49105705625 and Vexa #49105705680 passed. Founder-side live acceptance remains pending.
+- PRD ID integrity defect recorded: duplicate FR-42–FR-48, absent FR-28–FR-30, and unnumbered NFRs. No renumbering performed.
+- PR #65 run #49306574432 passed on earlier head; fresh run #49307501815 was in progress before latest matrix updates. Verify final head.
+
+## Phase 0 test-function mapping — 2026-12-14
+- Traceability matrix now enumerates exact test function names from current-main Calendar, mail, transcript, capture, consent, identity, audio, report, policy, audit and dashboard suites.
+- Full exhaustive requirement-to-test/line mapping remains outstanding. Live acceptance remains separate and pending.
+- Issues #58–#61 status history reconciled by explicit addenda: PR #62 merge SHA and post-merge Foundation/Vexa workflow passes recorded.
+- Next Phase 0 action: controlled FR identifier normalization and cross-reference updates; do not advance Phase 1 as if Phase 0 has exited.
