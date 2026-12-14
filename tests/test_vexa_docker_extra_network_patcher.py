@@ -2,9 +2,9 @@ from __future__ import annotations
 
 import importlib.util
 import subprocess
+import unittest
 from pathlib import Path
 
-import pytest
 
 
 SCRIPT = Path(__file__).parents[1] / "scripts" / "patch-vexa-docker-extra-network.py"
@@ -87,7 +87,7 @@ def test_patch_is_idempotent_and_check_only_passes_after_apply(tmp_path):
 
 def test_wrong_upstream_tag_fails_closed(tmp_path):
     root = make_checkout(tmp_path, tag="v0.12.27")
-    with pytest.raises(PATCHER.PatchError, match="exactly v0.12.28"):
+    with unittest.TestCase().assertRaisesRegex(PATCHER.PatchError, "exactly v0.12.28"):
         PATCHER.apply(root)
 
 
@@ -97,5 +97,5 @@ def test_unknown_upstream_source_is_not_blindly_rewritten(tmp_path):
     subprocess.run(["git", "-C", str(root), "add", "."], check=True)
     subprocess.run(["git", "-C", str(root), "commit", "-qm", "altered"], check=True)
     subprocess.run(["git", "-C", str(root), "tag", "-f", "v0.12.28"], check=True, capture_output=True)
-    with pytest.raises(PATCHER.PatchError, match="Expected exactly one"):
+    with unittest.TestCase().assertRaisesRegex(PATCHER.PatchError, "Expected exactly one"):
         PATCHER.apply(root)
