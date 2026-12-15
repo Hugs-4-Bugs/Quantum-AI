@@ -227,3 +227,10 @@ Founder Mac blockers confirmed 2026-12-15:
 - Whisper memberships on `vexa-lite-net` and `vexa-v012_vexa` do not satisfy the dedicated STT-only network contract. Preserve them until dedicated network config and rollback are validated.
 - CI is not proof of founder-side spawned-bot connectivity, Google identity, Meet admission, transcript, private report, physical audio or handover.
 - Inspect Docker image/cache disk usage before additional local Docker builds when available disk is low.
+
+
+## Scheduled report privacy quality gate
+- Direct and scheduled capture must use the same owner-private report destination helper.
+- Owner-only report directory mode is 0700; exported report files are 0600.
+- Shared or symlinked directories fail closed before the capture callback is invoked.
+- The configured `QUANTUM_REPORTS_DIR` and explicit scheduler directory are both supported.
