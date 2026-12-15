@@ -197,3 +197,8 @@ The traceability matrix now includes function-name-level test inventory for core
 ## Report download same-origin quality gate
 - Reject cross-site `Sec-Fetch-Site`, mismatched `Origin`/`Referer`, and browser requests with no same-origin request-context evidence.
 - Same-origin dashboard download links remain functional; report bytes remain attachment-only with no-store/nosniff headers.
+
+
+## Report download same-origin quality gate
+- The loopback report download route rejects cross-site `Sec-Fetch-Site`, mismatched `Origin`/`Referer`, and browser requests with no same-origin request-context evidence.
+- Same-origin dashboard download links remain functional; report bytes remain attachment-only with no-store/nosniff headers.
