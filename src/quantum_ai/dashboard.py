@@ -6,6 +6,7 @@ import sqlite3
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+import os
 from urllib.parse import urlsplit
 
 from .mailbox_monitor import HostingerMailboxMonitor
@@ -15,6 +16,45 @@ from .attendance_intents import AttendanceIntentStore, AttendanceIntentError
 
 def _default_calendar_db() -> Path:
     return Path.home() / ".local/share/quantum-ai/calendar.sqlite3"
+
+
+def _default_reports_dir() -> Path:
+    configured = os.environ.get("QUANTUM_REPORTS_DIR", "").strip()
+    return Path(configured).expanduser() if configured else Path.home() / ".local/share/quantum-ai/reports"
+
+
+def list_report_metadata(directory: str | Path) -> list[dict]:
+    """List private report metadata only; never read or serve report contents."""
+    root = Path(directory).expanduser()
+    try:
+        root.mkdir(mode=0o700, parents=True, exist_ok=True)
+        root = root.resolve(strict=True)
+        if not root.is_dir():
+            return []
+        records = []
+        for item in root.iterdir():
+            try:
+                if item.is_symlink() or not item.is_file() or item.suffix.lower() not in {".docx", ".pdf"}:
+                    continue
+                resolved = item.resolve(strict=True)
+                if resolved.parent != root:
+                    continue
+                info = item.stat()
+                if info.st_mode & 0o077:
+                    continue
+                records.append({
+                    "name": item.name,
+                    "format": item.suffix[1:].lower(),
+                    "size_bytes": info.st_size,
+                    "modified_at": datetime.fromtimestamp(info.st_mtime, timezone.utc).isoformat(),
+                    "path": str(resolved),
+                    "private": True,
+                })
+            except (OSError, RuntimeError):
+                continue
+        return sorted(records, key=lambda record: record["modified_at"], reverse=True)[:200]
+    except (OSError, RuntimeError):
+        return []
 
 
 def _calendar_snapshot(path: Path) -> dict:
@@ -258,7 +298,7 @@ a{color:#175da8;text-decoration:none}a:hover{text-decoration:underline}
 <div class="panel"><h3>Delegate an upcoming Calendar event</h3><div id="attendance-events"></div></div>
 <div class="panel" style="margin-top:14px"><h3>Delegate an Inbox/Sent meeting invitation</h3><div class="muted">Selecting a mail candidate explicitly confirms that exact invitation for attendance. The verified Google account must still be an organizer/attendee or have a separately authorized meeting-space membership. No invitations are sent automatically.</div><div id="attendance-mail-events"></div></div>
 <div class="panel" style="margin-top:14px"><h3>Your attendance instructions</h3><div id="attendance-intents"></div></div></div>
-<div id="reports" class="section panel"><h3>Private meeting reports</h3><div class="notice">Reports are stored locally. Automatic email delivery or external sharing is disabled.</div><div class="empty">Report indexing will appear after a verified consented capture.</div></div>
+<div id="reports" class="section panel"><h3>Private meeting reports</h3><div class="notice">Reports are stored locally. Only private DOCX/PDF metadata is listed here. Automatic email delivery or external sharing is disabled.</div><div id="reports-list"><div class="empty">Loading local reports…</div></div></div>
 <div id="health" class="section"><div class="cards" id="health-cards"></div><div class="panel"><h3>System details</h3><div id="health-details"></div></div></div>
 </main></div>
 <script>
@@ -281,6 +321,16 @@ async function loadMailPage(folder){
  $(folder+"-prev").disabled=!result.has_previous;
  $(folder+"-next").disabled=!result.has_next;
 }
+async function loadReports(){
+ const target=$("reports-list");
+ try{
+  const response=await fetch("/api/reports",{cache:"no-store"});
+  if(!response.ok)throw Error("Report index unavailable");
+  const data=await response.json();
+  const rows=data.reports||[];
+  target.innerHTML=rows.length?'<table><thead><tr><th>Report</th><th>Format</th><th>Size</th><th>Modified</th><th>Local path</th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+esc(x.format.toUpperCase())+'</td><td>'+esc((x.size_bytes/1024).toFixed(1))+' KB</td><td>'+date(x.modified_at)+'</td><td><code>'+esc(x.path)+'</code></td></tr>').join('')+'</tbody></table>':'<div class="empty">No private DOCX/PDF reports found in the configured reports folder.</div>';
+ }catch(_){target.innerHTML='<div class="empty">Local report index is unavailable.</div>';}
+}
 function render(d){
 const attendeeSummary=event=>(event.attendees||[]).slice(0,12).map(x=>Array.isArray(x)?esc(x[0])+" ("+esc(x[1]||"response unknown")+")":(typeof x==="string"?esc(x):esc(x.email||"unknown attendee"))).join(", ")||"No attendee metadata";
 $("updated").textContent="Updated "+date(d.generated_at);
@@ -297,6 +347,7 @@ $("overview-upcoming").innerHTML=d.upcoming.slice(0,8).map(x=>'<div class="row">
 const msgCols=[["date","Date",date],["sender","From"],["recipients","To",v=>esc((v||[]).join(", "))],["subject","Subject"],["folder","Folder"],["attachments","Attachments",v=>esc((v||[]).map(a=>a.filename).join(", ")||"—")],["meeting_candidate","Meeting",v=>v?'<span class="tag">Candidate</span>':'—']];
 loadMailPage("inbox").catch(()=>{$("inbox-table").innerHTML='<div class="empty">Inbox page could not be loaded.</div>';});
 loadMailPage("sent").catch(()=>{$("sent-table").innerHTML='<div class="empty">Sent page could not be loaded.</div>';});
+loadReports();
 const mailMeet=d.mail_proposals.map(x=>({
  source:"Email · "+x.source_folder+" · UID "+x.source_uid,subject:x.title||x.meeting_id,
  date:x.starts_at,meeting_url:x.meeting_url,attendees:attendeeSummary(x),status:x.status,
@@ -410,12 +461,13 @@ document.addEventListener("click",async event=>{
 
 class LocalDashboardServer:
     def __init__(self, *, mail_monitor=None, meeting_registry=None, attendance_store=None,
-                 calendar_db_path=None, mailbox="contact@prabhat.online", port=8765):
+                 calendar_db_path=None, reports_dir=None, mailbox="contact@prabhat.online", port=8765):
         if isinstance(port, bool) or not 1024 <= port <= 65535:
             raise ValueError("Dashboard port must be between 1024 and 65535.")
         self.mail_monitor = mail_monitor or HostingerMailboxMonitor()
         self.meeting_registry = meeting_registry or MeetingRegistry()
         self.calendar_db_path = Path(calendar_db_path or _default_calendar_db())
+        self.reports_dir = Path(reports_dir or _default_reports_dir()).expanduser()
         self.attendance_store = attendance_store or AttendanceIntentStore(calendar_db_path=self.calendar_db_path)
         self.mailbox = mailbox
         self.port = port
@@ -500,6 +552,11 @@ class LocalDashboardServer:
                     response = json.dumps(result, ensure_ascii=False).encode("utf-8")
                     self._headers("application/json; charset=utf-8")
                     self.wfile.write(response)
+                    return
+                if urlsplit(self.path).path == "/api/reports":
+                    result = {"reports": list_report_metadata(outer.reports_dir)}
+                    self._headers("application/json; charset=utf-8")
+                    self.wfile.write(json.dumps(result, ensure_ascii=False).encode("utf-8"))
                     return
                 if urlsplit(self.path).path == "/api/snapshot":
                     snapshot = build_dashboard_snapshot(
