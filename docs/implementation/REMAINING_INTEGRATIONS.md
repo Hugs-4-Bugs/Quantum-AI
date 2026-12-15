@@ -212,5 +212,5 @@ The current release remains CAPTURE_ONLY. Live authenticated Meet, transcript-to
 
 - FR-69–FR-72 added to the PRD: verified participant naming, consistent Quantum-AI-owned labels, meeting-timezone greetings and natural turn-taking constraints.
 - The current speaker registry already requires an explicit founder confirmation or authenticated platform participant resource. No display-name/voice identity guessing is permitted.
-- A deterministic meeting-timezone greeting helper and unit tests are added on `feat/meeting-participant-intelligence-v2`. It requires active consent and FULL_DELEGATION authorization and never invokes inference or TTS.
+- A deterministic meeting-timezone greeting helper and unit tests are added on `feat/meeting-participant-intelligence-v2`. It re-evaluates the existing `evaluate_join` policy against the exact delegation and readiness snapshot (consent, disclosure, zero-cost and official Go inference authorization); it never invokes inference or TTS.
 - CAPTURE_ONLY remains silent. Participant-triggered reasoning/speech remains blocked pending official provider authorization/eligibility. Live diarization, platform resource identity, dashboard/report label propagation and actual speech remain founder acceptance/provider gates.
