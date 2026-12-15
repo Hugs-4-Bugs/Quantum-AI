@@ -43,7 +43,7 @@ class MeetingEvidencePipeline:
         self._closed = False
         self._seen: set[str] = set()
         self._evidence: list[TranscriptEvidence] = []
-        self._speaker_labels: dict[str, str] = {}
+        self._speaker_labels: dict[str, tuple[str, str, str]] = {}
 
     @property
     def consent_active(self) -> bool:
@@ -55,15 +55,18 @@ class MeetingEvidencePipeline:
         self._consent_active = True
 
     def map_speaker(self, speaker_id: str, label: str) -> None:
+        """Reject free-form labels; a name requires registry-backed identity proof."""
         self._require_consent()
         if not speaker_id or len(speaker_id) > 200:
             raise ValueError("speaker_id must contain 1–200 characters")
         if not isinstance(label, str) or not label.strip() or len(label.strip()) > 120:
             raise ValueError("speaker label must contain 1–120 characters")
-        self._speaker_labels[speaker_id] = label.strip()
+        raise EvidencePipelineError(
+            "Free-form labels cannot establish identity; use map_verified_speaker with a confirmed SpeakerIdentity."
+        )
 
     def map_verified_speaker(self, identity) -> None:
-        """Apply a validated identity mapping; display-name-only mappings are rejected."""
+        """Apply a mapping only when its source is a confirmed identity registry entry."""
         self._require_consent()
         from .speaker_attribution import SpeakerIdentity, AttributionBasis
         if not isinstance(identity, SpeakerIdentity):
@@ -71,7 +74,27 @@ class MeetingEvidencePipeline:
         if identity.basis not in (AttributionBasis.FOUNDER_LIVE_CONFIRMATION,
                                   AttributionBasis.AUTHENTICATED_PLATFORM_RESOURCE):
             raise EvidencePipelineError("Speaker identity verification basis is not accepted.")
-        self.map_speaker(identity.speaker_id, identity.display_label)
+        if not identity.participant_resource_id.strip() or not identity.confirmed_by.strip():
+            raise EvidencePipelineError("A stable participant resource and confirmation source are required.")
+        self._speaker_labels[identity.speaker_id] = (
+            identity.display_label, identity.participant_resource_id, identity.basis.value
+        )
+
+    def participant_context(self) -> tuple[dict[str, str], ...]:
+        """Return verified participants represented in retained transcript evidence."""
+        self._require_consent()
+        participants = {}
+        for item in self._evidence:
+            mapping = self._speaker_labels.get(item.speaker_id)
+            if mapping:
+                label, resource_id, basis = mapping
+                participants[item.speaker_id] = {
+                    "speaker_id": item.speaker_id,
+                    "display_label": label,
+                    "participant_resource_id": resource_id,
+                    "attribution_basis": basis,
+                }
+        return tuple(participants[key] for key in sorted(participants))
 
     def ingest(
         self,
@@ -107,11 +130,12 @@ class MeetingEvidencePipeline:
         if len(self._evidence) >= self.max_segments:
             raise EvidencePipelineError("meeting transcript segment limit reached; stop capture safely")
         digest = sha256(f"{self.meeting_id}:{segment_id}".encode()).hexdigest()[:16]
+        mapping = self._speaker_labels.get(speaker_id)
         item = TranscriptEvidence(
             evidence_ref=f"transcript:{digest}",
             segment_id=segment_id,
             speaker_id=speaker_id,
-            speaker_label=self._speaker_labels.get(speaker_id, "Unverified speaker"),
+            speaker_label=mapping[0] if mapping else "Unverified speaker",
             text=text.strip(),
             started_at=started_at.astimezone(timezone.utc),
             ended_at=ended_at.astimezone(timezone.utc),
