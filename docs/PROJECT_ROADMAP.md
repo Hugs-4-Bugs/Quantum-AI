@@ -260,3 +260,11 @@ For every PRD requirement, maintain:
 - Indexed every current functional requirement FR-01–FR-72 in the traceability matrix, explicitly marking reserved gaps and deferred conversational capabilities.
 - Added participant intelligence scope from PR #67 and roster exposure from PR #68 to the Phase 4 workstream.
 - This is an initial ID/inventory repair; exhaustive per-requirement source-line and positive/negative test mapping remains open. No Phase 0 exit or live acceptance is claimed.
+
+ 
+### 2026-12-15 — Current-main evidence reconciliation
+- PR #67 merged as `b4ecce772eda4cdcd50f90bbc37892641c47c866`; Foundation PR run #589 and post-merge run #590 passed.
+- PR #68 merged as `639bb5b76f478809b4d80daa89560813372e9633`; Foundation PR run #592 (333 tests) and post-merge run #593 passed.
+- PR #69 merged as `a3f0f601bf2f4a7bdd52cca0129805965c8b50f2`; Foundation PR run #596 and post-merge run #597 passed.
+- Phase 0 remains IN PROGRESS: FR inventory and section-qualified duplicate IDs are repaired, but exhaustive one-requirement-to-source/test/positive-negative/live-evidence mapping remains incomplete. Legacy status text that marks #67/#68 unmerged is historical and superseded by the current status baseline.
+- No founder Mac, Docker, database, report, Google profile or mailbox state was changed.
