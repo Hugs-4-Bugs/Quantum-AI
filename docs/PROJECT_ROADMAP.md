@@ -354,7 +354,45 @@ For every PRD requirement, maintain:
 - The demo is capture/roster/report, not an autonomous talking agent. Live Mac and real Meet acceptance remain pending.
 
 
+## Phase 5 audio device capability diagnostics — implementation submitted 2026-12-15
+- Add non-invasive macOS device enumeration for input/output capabilities and host API, plus a structured candidate loopback check.
+- Diagnostics must not open devices or mutate audio routing. Real two-person Google Meet audibility, echo, latency, interruption and cancellation remain live acceptance gates.
+- Exact-head CI pending; no hardware acceptance is claimed.
+
+
+## Remaining release gates — explicit disposition, 2026-12-15
+
+1. **Automatic voice recognition:** no automatic voice-to-person recognition is implemented. Diarization cluster IDs are not people. The existing manual founder confirmation is restricted to the exact signed-in Google identity resource and remains unavailable for client mapping without an independently authenticated correlation source. Do not use voiceprints or display-name matching.
+2. **Automatic participant conversation:** blocked. The current approved runtime is CAPTURE_ONLY and must not invoke inference or speak. FULL_DELEGATION requires an independently authorized, terms-compliant inference path; current founder Go plan use is not approved for participant-triggered requests. No alternative model/provider, proxy, batching or spend is allowed under current constraints.
+3. **Authenticated Google profile live acceptance:** code/CI is implemented. Mac-side storage prefix isolation, human same-context Google sign-in, OIDC receipt, profile generation, restore/write-back and per-join identity revalidation must be evidenced on the founder's Mac.
+4. **Real Meet/transcript acceptance:** code/CI is implemented. Requires a pre-existing internal Meet, explicit disclosure and all-participant consent, manual host admission, finalized Vexa transcript, confirmed remote leave, evidence-linked report and report review.
+5. **Mac audio acceptance:** code/unit tests are implemented. Requires physical Mac permission/device check, virtual loopback, actual remote audibility, echo/latency/interruption and stop behavior with a second consenting participant. Device enumeration is not acceptance.
+
+Exit rule: do not relabel any live gate PASS based on mocked tests, CI, synthetic STT smoke, screenshots of a device list or a report generated from synthetic evidence. The client demo remains capture-only until all critical gates and founder approval are recorded.
+
+ 
+## PR #96 review corrections — 2026-12-15
+- Speaker-confirmation provenance now survives roster refreshes using stable participant resource IDs; no display-name or voice inference is introduced.
+- Local loopback success now requires correlation with the emitted 440 Hz test tone; unrelated nonzero input is rejected.
+- Foundation run #49537020445 (run 685) passed all 367 deterministic tests on `47ddbcefb062334e1af8f238b73cec7b7101b19f`.
+- Dedicated authenticated Compose/Vexa validation on the same head remains in progress. Phase 4/5 live acceptance remains pending.
+
+ 
+## PR #96 final CI reconciliation — 2026-12-15
+- Exact PR head `52dcfbfb86950886586b2657fd03560644c9e525` passed Foundation run #686 (367 deterministic tests), dedicated authenticated Compose/Vexa run #239, and GitGuardian.
+- The Vexa workflow built/inspected the patched worker and runtime images and proved a DockerBackend-spawned workload retained the primary network, joined the dedicated STT network before start, and reached a disposable local HTTP STT health endpoint.
+- This closes the CI/code validation for the Docker runtime image and spawned-bot network implementation slice. It does not close founder-Mac connectivity to the actual Whisper container, real transcription, Google Meet admission, finalized transcript, remote leave, report or audio acceptance.
+
+Founder Mac execution baseline — 2026-12-15:
+- Local Git remains untouched: founder-reported HEAD `386a25f29dee4ff40f545e4fc3089ba06cc0567f`; after fetch origin/main `0eafabed4921fd28d6504027b3b9acee784c6f85` (50 commits ahead). Preserve local tracked edit and report files; inspect merge-base/diffs before any fast-forward.
+- Authenticated Compose is NOT configured: required BOT_AUTHENTICATED, userdata prefix, endpoint and scoped S3 credentials are blank/missing. Storage-init isolation proof and identity receipt do not exist yet; provisioning and bot creation are blocked.
+- Whisper is attached to `vexa-lite-net` and `vexa-v012_vexa`; dedicated `quantum-ai-stt` is absent. Preserve existing memberships until dedicated topology is explicitly configured and validated.
+- PR #96 merged. PR #95 remains open pending exact-head CI after latest CLI fixes. PR #92 remains open/non-mergeable against stale base; reconcile independently.
+- 7.7 GiB free disk requires Docker image/cache inspection before additional local builds.
+- No live Meet, Google identity restore, finalized transcript/report, acoustic audibility or handover is verified by terminal evidence.
+
+
 ## Founder acceptance preflight command — implementation submitted 2026-12-15
-- Consolidate read-only Compose/Google identity, Whisper-network and macOS device diagnostics into `quantum-ai acceptance preflight`.
-- Explicitly distinguish configuration PASS from live Meet, transcript, bot-to-STT and hardware acceptance. Report unsupported/blocked product capabilities without attempting policy workarounds.
-- CI pending; command does not mutate Docker, audio routing or credentials.
+- Added read-only `quantum-ai acceptance preflight` for authenticated Vexa Compose/Google identity, Whisper network configuration and macOS audio-device enumeration.
+- The command distinguishes local configuration checks from unproven spawned-bot connectivity, live Meet admission, finalized transcript/report, and physical Meet audio acceptance. It preserves CAPTURE_ONLY, no voiceprint-based identity recognition and no participant-triggered autonomous conversation under the current authorization boundary.
+- The command does not mutate Docker, browser profiles, credentials, networks or audio routing. It returns non-zero while required acceptance gates remain blocked/pending.
