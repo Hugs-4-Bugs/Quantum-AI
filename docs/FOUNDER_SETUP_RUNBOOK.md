@@ -331,3 +331,16 @@ The repository provides implementation and deterministic tests, not proof of liv
 - **Audio:** device enumeration and route-check only inspect metadata. With a consenting second participant, confirm remote audibility, no unacceptable echo, measured latency, barge-in/stop behavior and device-loss handling. Do not activate meeting speech; the audio test is a local routing diagnostic only.
 
 The client demo remains a controlled CAPTURE_ONLY transcript/report workflow. Do not describe it as an autonomous voice representative.
+
+
+### Local loopback round-trip test (diagnostic only)
+
+Once BlackHole is already installed and manually selected, use:
+
+```bash
+quantum-ai audio devices --json
+quantum-ai audio route-check --output-device OUTPUT_INDEX --meet-input-device INPUT_INDEX
+quantum-ai audio loopback-test --output-device OUTPUT_INDEX --input-device INPUT_INDEX --seconds 2
+```
+
+This opens the selected virtual input/output, emits a low-amplitude local test tone and checks that samples return with a measurable signal. It does not alter macOS or Meet routing, does not install the driver, and does not prove Google Meet or a remote participant receives audio. Confirm Meet audibility separately with a consenting second participant.
