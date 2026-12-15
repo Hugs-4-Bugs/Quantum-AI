@@ -131,3 +131,11 @@ The traceability matrix now includes function-name-level test inventory for core
 - DOCX/PDF export now renders the `MeetingReport.participant_context` collection through the shared section builder, matching Markdown output. Each row retains display label, participant resource reference and attribution basis.
 - The JSON export importer deliberately does not accept a caller-supplied `participant_context` field: imported JSON cannot self-assert verified identity provenance. Verified context must originate from the consent-gated evidence pipeline and trusted speaker registry.
 - Added a regression test for the shared DOCX/PDF section data. CI pending; no live transcript or client acceptance is implied.
+
+
+## Local report library quality gates
+1. Only regular DOCX/PDF files directly within the configured reports directory are listed.
+2. Symlinks and files with group/world permission bits are omitted.
+3. API returns metadata only; no report content, download or arbitrary path-read endpoint exists.
+4. Missing/unreadable report directories return an empty list without crashing the dashboard.
+5. Listing is loopback-only, bounded to 200 records and does not mutate report artifacts.
