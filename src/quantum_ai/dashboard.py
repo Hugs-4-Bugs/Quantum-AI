@@ -171,6 +171,7 @@ def build_dashboard_snapshot(*, mailbox="contact@prabhat.online",
         event["mail_sources"] = event_mail_sources.get(event["event_id"], [])
     inbox = [item for item in mail["messages"] if item["role"] == "inbox"]
     sent = [item for item in mail["messages"] if item["role"] == "sent"]
+    participant_context = []
     return {
         "generated_at": now.isoformat(),
         "mailbox": mailbox,
@@ -181,6 +182,7 @@ def build_dashboard_snapshot(*, mailbox="contact@prabhat.online",
         "upcoming": upcoming,
         "mail_proposals": mail_proposals,
         "attendance_intents": intents.list(),
+        "participant_context": participant_context,
         "counts": {
             "inbox": mail.get("total_counts", {}).get("inbox", len(inbox)),
             "sent": mail.get("total_counts", {}).get("sent", len(sent)),
@@ -191,6 +193,7 @@ def build_dashboard_snapshot(*, mailbox="contact@prabhat.online",
             "calendar_events": calendar.get("event_count", len(calendar["events"])),
             "upcoming_meetings": len(upcoming),
             "mail_proposals": len(mail_proposals),
+            "verified_participants": len(participant_context),
         },
         "attendance_policy": {
             "modes": ["WITH_FOUNDER", "ON_BEHALF"],
