@@ -108,17 +108,35 @@ class MacOSAudioHost:
         }
 
     def start(self):
+        """Open the explicitly selected devices; this can trigger macOS microphone permission."""
         with self._lock:
-            if self._stopped: raise MacOSAudioError("Stopped audio host instances cannot be restarted.")
-            if self._stream is not None: raise MacOSAudioError("Audio host already running.")
-            if self._fault is not None: raise MacOSAudioError("Faulted audio host cannot be started.")
+            if self._stopped:
+                raise MacOSAudioError("Stopped audio host instances cannot be restarted.")
+            if self._stream is not None:
+                raise MacOSAudioError("Audio host already running.")
+            if self._fault is not None:
+                raise MacOSAudioError("Faulted audio host cannot be started.")
             try:
-                stream=self._module().RawStream(samplerate=self.sample_rate,blocksize=self.samples_per_frame,
-                    dtype="int16",channels=1,device=(self.input_device,self.output_device),callback=self._callback)
+                sd = self._module()
+                stream = sd.RawStream(
+                    samplerate=self.sample_rate,
+                    blocksize=self.samples_per_frame,
+                    dtype="int16", channels=1,
+                    device=(self.input_device, self.output_device),
+                    callback=self._callback,
+                )
                 stream.start()
             except Exception as exc:
-                raise MacOSAudioError(f"Could not start audio devices ({type(exc).__name__}).") from None
-            self._stream=stream
+                message = str(exc).casefold()
+                if "permission" in message or "not authorized" in message or "denied" in message:
+                    raise MacOSAudioError(
+                        "macOS denied microphone/audio access. Grant Quantum-AI microphone permission in System Settings > Privacy & Security, then retry."
+                    ) from None
+                raise MacOSAudioError(
+                    f"Could not start audio devices ({type(exc).__name__}). Confirm the device indexes and sample rate."
+                ) from None
+            self._stream = stream
+
 
     def _cancel_producer(self):
         self._producer_cancel.set()
