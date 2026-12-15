@@ -321,3 +321,10 @@ For every PRD requirement, maintain:
 - PR #80 merged `ec2ef734f836aaf2c6646805f5ad3f072c795f1b`; Foundation #624 and post-merge #625 passed.
 - The dashboard now polls `/api/participant-roster` every five seconds and displays the live platform roster separately from speaker attribution. The capture state is owner-private, sanitized, session-cleared and stale-expiring.
 - Live Mac dashboard, Google OAuth, actual roster refresh and speaker-to-roster confirmation remain founder acceptance gates.
+
+
+## Private report retrieval delivery slice — 2026-12-15
+- Add an authenticated-by-loopback-origin, basename-only report download route for owner-private DOCX/PDF artifacts.
+- Validate file type, containment within the configured reports directory, regular-file status, no symlink traversal and owner-only permissions; stream files with attachment disposition and no-store/nosniff headers.
+- Add direct Download actions to the dashboard Reports panel. This is founder-local access only; no public hosting or automatic email/share delivery.
+- CI pending; live generated-report acceptance remains a founder-run gate.
