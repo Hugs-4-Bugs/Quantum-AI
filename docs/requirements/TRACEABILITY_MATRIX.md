@@ -1,6 +1,6 @@
 # PRD Requirement Traceability Matrix
 
-Baseline: `main` at PR #69 merge commit `a3f0f601bf2f4a7bdd52cca0129805965c8b50f2`.
+Baseline: `main` at PR #76 merge commit `0d2af1d6165b267bd63d3fa63bafc9687212a49d`.
 PRD source: `docs/PRODUCT_REQUIREMENTS.md` (current main; section-qualified duplicate IDs; see PR #69).
 Audit date: 2026-12-15.
 Scope: repository documentation and recorded implementation/CI evidence. This matrix does not claim live acceptance.
@@ -89,7 +89,7 @@ The source PRD currently defines FR-01–FR-27, FR-31–FR-27 etc.; FR-42–FR-4
 | FR-67 | Viewer fetches only exact indexed folder/UID with read-only BODY.PEEK and matching UIDVALIDITY. | P2 |
 | FR-68 | Queue only creates/revokes local intent; mail-only remains blocked absent Calendar/platform access proof. | P2/P3 |
 | FR-69 | During consented meeting, map diarization cluster to a name only through authenticated platform participant resource or explicit founder confirmation; unknown remains unverified. | P4 |
-| FR-70 | Propagate verified label + participant resource/basis through Quantum-AI-owned participant context, transcript, notes, report and dashboard; do not claim control of native Meet UI. | P4 |
+| FR-70 | Verified speaker context remains distinct; read-only Meet roster is shown during capture and included in a separate platform-metadata report section. | `tests/test_meeting_roster.py::test_reads_platform_labels_without_claiming_speaker_attribution`, `tests/test_capture_runner.py::test_capture_displays_roster_and_includes_it_in_private_report`, `tests/test_report_export.py::test_platform_roster_is_rendered_as_metadata_not_speaker_attribution`, existing evidence-report registry test. Foundation #614 and post-merge #615 passed. | **PENDING** — live Meet roster availability and real report consistency not validated. |
 | FR-71 | Authorized time-sensitive greeting uses timezone-aware clock in meeting IANA timezone; neutral fallback on invalid/missing time. | Deferred / P1 helper code |
 | FR-72 | Natural addressing/turn-taking only with verified identity, consent and approved inference; clarify on uncertainty and suppress interruption/overlap speech. | Deferred |
 
