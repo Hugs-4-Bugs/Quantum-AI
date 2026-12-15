@@ -70,9 +70,9 @@ class AudioRouteCliTests(unittest.TestCase):
         })()
         with patch.object(sys, "argv", ["quantum-ai", "audio", "loopback-test",
                                         "--output-device", "4", "--input-device", "4",
-                                        "--seconds", "0.5"]), \\
-             patch("quantum_ai.macos_audio.MacOSAudioHost.inspect_devices", return_value=devices), \\
-             patch.dict("sys.modules", {"sounddevice": fake_sd}), \\
+                                        "--seconds", "0.5"]), \
+             patch("quantum_ai.macos_audio.MacOSAudioHost.inspect_devices", return_value=devices), \
+             patch.dict("sys.modules", {"sounddevice": fake_sd}), \
              contextlib.redirect_stdout(output):
             result = main()
         self.assertEqual(result, 2)
@@ -105,9 +105,9 @@ class AudioRouteCliTests(unittest.TestCase):
         })()
         with patch.object(sys, "argv", ["quantum-ai", "audio", "loopback-test",
                                         "--output-device", "4", "--input-device", "4",
-                                        "--seconds", "0.5"]), \\
-             patch("quantum_ai.macos_audio.MacOSAudioHost.inspect_devices", return_value=devices), \\
-             patch.dict("sys.modules", {"sounddevice": fake_sd}), \\
+                                        "--seconds", "0.5"]), \
+             patch("quantum_ai.macos_audio.MacOSAudioHost.inspect_devices", return_value=devices), \
+             patch.dict("sys.modules", {"sounddevice": fake_sd}), \
              contextlib.redirect_stdout(output):
             result = main()
         self.assertEqual(result, 0)
