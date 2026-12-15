@@ -262,3 +262,11 @@ Conversation remains prohibited in CAPTURE_ONLY. The official provider-use autho
 - Foundation validation #49537020445 (run 685) passed all 367 deterministic tests on exact head `47ddbcefb062334e1af8f238b73cec7b7101b19f`.
 - Vexa authenticated Compose workflow #49537020530 (run 237) is still running on that same head. Keep the PR unmerged until both required workflows pass.
 - These CI checks do not prove live Mac provisioning, actual Whisper model transcription, Google Meet admission, transcript delivery or physical Meet audibility.
+
+ 
+## PR #96 final CI reconciliation — 2026-12-15
+- Exact PR head `52dcfbfb86950886586b2657fd03560644c9e525`: Foundation #49537199059 (run 686) passed 367 deterministic tests; Vexa authenticated Compose #49537199031 (run 239) passed; GitGuardian passed.
+- CI built and inspected the patched Vexa bot worker and runtime images, then launched a disposable workload through the actual patched DockerBackend. The workload retained the Vexa primary network, joined the dedicated STT network before start, and reached a disposable HTTP health endpoint named as local Whisper.
+- Docker runtime image build and spawned-workload network/HTTP reachability are now **CODE + CI VERIFIED**.
+- Still pending: run the same acceptance script on the founder Mac against the existing `vexa-lite-whisper` container after the explicit dedicated-network setup. CI's disposable endpoint is not the actual Whisper model, transcription quality or live Meet audio.
+- Authenticated Google profile restore/write-back, real Google Meet admission/consent, finalized transcript, remote leave, private report and physical audio acceptance remain founder-side gates under issue #27.
