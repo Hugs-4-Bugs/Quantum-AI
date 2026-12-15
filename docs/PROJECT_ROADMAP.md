@@ -328,3 +328,8 @@ For every PRD requirement, maintain:
 - Validate file type, containment, regular-file status, no symlink traversal and owner-only permissions; stream attachments with no-store/nosniff headers.
 - Add direct Download actions to the dashboard Reports panel. Founder-local access only; no public hosting or automatic email/share delivery.
 - CI pending; live generated-report acceptance remains a founder-run gate.
+
+
+## Private report download origin hardening — submitted 2026-12-15
+- Same-origin Fetch Metadata and Origin/Referer checks are added to the loopback download endpoint. Cross-site requests and requests without browser-origin evidence are rejected.
+- CI pending; founder browser compatibility check required.
