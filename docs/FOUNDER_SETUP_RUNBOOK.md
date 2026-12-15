@@ -318,3 +318,16 @@ quantum-ai audio route-check --output-device OUTPUT_INDEX --meet-input-device IN
 ```
 
 These commands inspect PortAudio device metadata only; they do not open the microphone, play sound, change system routing, or prove that Google Meet receives audio. The actual audibility, echo, latency and interruption test with a second consenting participant remains mandatory.
+
+
+## 10. Release-gate honesty — do not skip
+
+The repository provides implementation and deterministic tests, not proof of live account/device acceptance. The remaining gates are not completed by pulling code.
+
+- **Voice identity:** Vexa's speaker field is a diarization cluster. The terminal can request founder confirmation only for an authenticated signed-in identity that matches the exact approved Google subject. This is not recognition of client speakers. Leave all client voices unverified unless an independently authenticated correlation source is available and has been acceptance-tested.
+- **Conversation:** CAPTURE_ONLY cannot speak or call the model. Do not change delegation to FULL_DELEGATION or build participant-triggered model calls under the current Go plan-use restriction. No fallback provider/model, proxy or paid API is allowed under the existing operating contract.
+- **Authenticated Google profile:** complete the storage-init and prefix isolation proof, same-context profile login, signed OIDC receipt, generation pin, restore/write-back and per-join revalidation on this Mac. Never upload credentials, tokens, profile or browser files as evidence.
+- **Live meeting:** use only a short pre-existing internal meeting. All participants must hear the AI/transcription disclosure and explicitly consent; the actual host must admit manually. Require finalized transcript evidence, confirmed remote bot leave and a private non-empty report.
+- **Audio:** device enumeration and route-check only inspect metadata. With a consenting second participant, confirm remote audibility, no unacceptable echo, measured latency, barge-in/stop behavior and device-loss handling. Do not activate meeting speech; the audio test is a local routing diagnostic only.
+
+The client demo remains a controlled CAPTURE_ONLY transcript/report workflow. Do not describe it as an autonomous voice representative.
