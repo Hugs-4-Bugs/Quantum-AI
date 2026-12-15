@@ -282,9 +282,9 @@ def main() -> int:
             print("Local loopback capture finished: {} samples; 440 Hz correlation {:.3f}".format(count, ratio))
             print("This test is local only and does not prove Google Meet audibility.")
             if ratio < 0.20:
-                print("FAIL: emitted 440 Hz test tone was not reliably detected.")
+                print("FAIL: the emitted 440 Hz test tone was not reliably detected.")
                 return 2
-            print("PASS: emitted 440 Hz test tone detected.")
+            print("PASS: the emitted 440 Hz test tone was detected.")
             return 0
         except MacOSAudioError as exc:
             print(f"Loopback test failed: {exc}", file=sys.stderr)
