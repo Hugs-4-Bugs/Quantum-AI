@@ -341,3 +341,8 @@ For every PRD requirement, maintain:
 ## Private report download origin hardening — 2026-12-15
 - Enforce same-origin Fetch Metadata and Origin/Referer checks on the local report download route. Cross-site and browser requests without same-origin context evidence are rejected.
 - CI pending; browser compatibility remains a founder-side check.
+
+
+## Private report download origin hardening — submitted 2026-12-15
+- Same-origin Fetch Metadata and Origin/Referer checks are added to the loopback download endpoint. Cross-site requests and requests without browser-origin evidence are rejected.
+- CI pending; founder browser compatibility check required.
