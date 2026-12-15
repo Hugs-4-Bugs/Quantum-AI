@@ -364,3 +364,5 @@ quantum-ai acceptance preflight
 ```
 
 This read-only command checks authenticated Compose/Google identity, the configured Whisper network and local audio-device enumeration. It separately reports the live gates that remain unproven: spawned-bot-to-Whisper connectivity, live Meet admission, finalized transcript and private report, and two-person Meet audio acceptance. It does not print credentials, start containers, change networks or open audio streams. A non-zero exit means at least one required gate is still blocked or pending; it does not attempt automatic repair.
+
+The command's exit code 0 means local CAPTURE_ONLY preflight checks are configured and the operator may proceed to the separately governed internal acceptance attempt. It does not mark production/client release ready; JSON always reports `release_ready=false` and `release_status=PENDING_LIVE_ACCEPTANCE` until manual live evidence and founder sign-off are recorded.
