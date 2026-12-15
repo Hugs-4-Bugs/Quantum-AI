@@ -407,3 +407,11 @@ Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the P
 - The read-only Google Meet participant API now returns a bounded roster with participant resource name, sanitized platform display label, participant kind and stable Google user resource ID where the API provides one.
 - Anonymous, phone and display-name-only entries remain identity-unverified. Malformed/cross-conference resource names are omitted. Diarization clusters are not automatically mapped to roster participants.
 - This is code/CI evidence only. Live Meet API access, roster refresh cadence, actual participant identity semantics and explicit roster-to-speaker mapping remain pending founder-side acceptance.
+
+
+## Phase 0 identifier inventory repair — 2026-12-15
+- Created an auditable FR inventory in `docs/requirements/TRACEABILITY_MATRIX.md` covering FR-01–FR-72.
+- Kept reused FR-42–FR-48 identifiers intact but qualified each duplicate with its original ADR section; no silent renumbering or semantic rewriting.
+- Kept FR-28–FR-30 as reserved gaps pending a source/product-owner decision; no invented requirement text.
+- Participant-intelligence FR-69–FR-72 and merged roster PR #68 are now represented in the Phase 4 mapping.
+- Requirement-level implementation/test crosswalk is still being completed; Phase 0 remains IN PROGRESS.
