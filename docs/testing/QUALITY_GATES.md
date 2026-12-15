@@ -139,3 +139,9 @@ The traceability matrix now includes function-name-level test inventory for core
 3. API returns metadata only; no report content, download or arbitrary path-read endpoint exists.
 4. Missing/unreadable report directories return an empty list without crashing the dashboard.
 5. Listing is loopback-only, bounded to 200 records and does not mutate report artifacts.
+
+## Client-demo report destination integration — 2026-12-15
+- CLI capture and JSON report export now default to the same private directory indexed by the dashboard: `QUANTUM_REPORTS_DIR` or `~/.local/share/quantum-ai/reports`.
+- Default directory creation uses owner-only permissions; an existing directory with group/world permissions or a symlink is rejected rather than silently chmodded or followed.
+- Explicit `--output` remains supported. Existing report files are never overwritten; filenames are timestamped and sanitized.
+- CI pending. Founder must still verify the actual Mac directory permissions.
