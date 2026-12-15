@@ -197,3 +197,11 @@ The traceability matrix now includes function-name-level test inventory for core
 ## Report download same-origin quality gate
 - Reject cross-site `Sec-Fetch-Site`, mismatched `Origin`/`Referer`, and browser requests with no same-origin request-context evidence.
 - Same-origin dashboard download links remain functional; report bytes remain attachment-only with no-store/nosniff headers.
+
+
+## Consolidated founder acceptance preflight gates
+- `quantum-ai acceptance preflight` must be read-only and redact all secrets.
+- Report authenticated Compose/Google identity, Whisper network configuration and audio enumeration separately from live spawned-bot connectivity, Meet admission, transcript/report and physical audio acceptance.
+- Never promote a local configuration PASS into a live integration PASS.
+- Output must state CAPTURE_ONLY, automatic voice-to-person recognition not permitted under the identity requirements, and participant-facing autonomous conversation blocked without official authorization.
+- Return a non-zero exit while any critical live acceptance requirement remains pending or blocked.
