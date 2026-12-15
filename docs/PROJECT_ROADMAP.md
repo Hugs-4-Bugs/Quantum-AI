@@ -341,3 +341,9 @@ For every PRD requirement, maintain:
 ## Private report download origin hardening — 2026-12-15
 - Enforce same-origin Fetch Metadata and Origin/Referer checks on the local report download route. Cross-site and browser requests without same-origin context evidence are rejected.
 - CI pending; browser compatibility remains a founder-side check.
+
+
+## Founder-confirmed speaker mapping and private report retrieval — 2026-12-15
+- PR #86 merged `7b8b89017052ed37eeaf2435f545a91a5046056b`; Foundation #638 and post-merge #641 passed. New diarization clusters can be mapped only after the founder explicitly types `YES <number>` for a current roster entry. Invalid/blank input remains unverified; confirmed mappings backfill retained transcript segments.
+- PR #88 merged `dbdde169b7952c3cb8d56f2996c5b4a0196ecbd6`; Foundation #642 and post-merge #643/#644 passed. Private report downloads now require same-origin request context in addition to path, symlink and file-permission checks.
+- These changes do not enable automatic voice recognition, participant-facing speech, inference or TTS. Live founder confirmation, Google Meet roster and browser download acceptance remain pending.
