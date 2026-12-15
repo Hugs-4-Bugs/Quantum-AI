@@ -57,6 +57,34 @@ def list_report_metadata(directory: str | Path) -> list[dict]:
         return []
 
 
+
+def resolve_private_report(directory: str | Path, name: str) -> Path | None:
+    """Resolve one owner-private DOCX/PDF by basename; reject traversal and symlinks."""
+    import stat
+
+    if not isinstance(name, str) or not name or Path(name).name != name or name in {".", ".."}:
+        return None
+    if Path(name).suffix.lower() not in {".docx", ".pdf"}:
+        return None
+    root = Path(directory).expanduser()
+    try:
+        if root.is_symlink():
+            return None
+        root = root.resolve(strict=True)
+        candidate = root / name
+        if candidate.is_symlink():
+            return None
+        resolved = candidate.resolve(strict=True)
+        if resolved.parent != root:
+            return None
+        info = resolved.stat()
+        if not stat.S_ISREG(info.st_mode) or info.st_mode & 0o077:
+            return None
+        return resolved
+    except (OSError, RuntimeError):
+        return None
+
+
 def _calendar_snapshot(path: Path) -> dict:
     if not path.exists():
         return {"connected": False, "events": [], "last_sync": None, "event_count": 0}
@@ -328,7 +356,7 @@ async function loadReports(){
   if(!response.ok)throw Error("Report index unavailable");
   const data=await response.json();
   const rows=data.reports||[];
-  target.innerHTML=rows.length?'<table><thead><tr><th>Report</th><th>Format</th><th>Size</th><th>Modified</th><th>Local path</th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+esc(x.format.toUpperCase())+'</td><td>'+esc((x.size_bytes/1024).toFixed(1))+' KB</td><td>'+date(x.modified_at)+'</td><td><code>'+esc(x.path)+'</code></td></tr>').join('')+'</tbody></table>':'<div class="empty">No private DOCX/PDF reports found in the configured reports folder.</div>';
+  target.innerHTML=rows.length?'<table><thead><tr><th>Report</th><th>Format</th><th>Size</th><th>Modified</th><th>Download</th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+esc(x.format.toUpperCase())+'</td><td>'+esc((x.size_bytes/1024).toFixed(1))+' KB</td><td>'+date(x.modified_at)+'</td><td><a href="/api/reports/download?name='+encodeURIComponent(x.name)+'" rel="noopener">Download '+esc(x.format.toUpperCase())+'</a></td></tr>').join('')+'</tbody></table>':'<div class="empty">No private DOCX/PDF reports found in the configured reports folder.</div>';
  }catch(_){target.innerHTML='<div class="empty">Local report index is unavailable.</div>';}
 }
 function render(d){
@@ -580,6 +608,39 @@ class LocalDashboardServer:
                     result = {"reports": list_report_metadata(outer.reports_dir)}
                     self._headers("application/json; charset=utf-8")
                     self.wfile.write(json.dumps(result, ensure_ascii=False).encode("utf-8"))
+                    return
+                if urlsplit(self.path).path == "/api/reports/download":
+                    from urllib.parse import parse_qs, quote
+                    import mimetypes
+                    import stat
+                    params = parse_qs(urlsplit(self.path).query, keep_blank_values=False)
+                    names = params.get("name", [])
+                    report_path = resolve_private_report(outer.reports_dir, names[0]) if len(names) == 1 else None
+                    if report_path is None:
+                        self.send_error(404)
+                        return
+                    try:
+                        fd = os.open(report_path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+                        with os.fdopen(fd, "rb") as report_file:
+                            info = os.fstat(report_file.fileno())
+                            if not stat.S_ISREG(info.st_mode) or info.st_mode & 0o077:
+                                self.send_error(404)
+                                return
+                            self.send_response(200)
+                            self.send_header("Content-Type", mimetypes.guess_type(report_path.name)[0] or "application/octet-stream")
+                            self.send_header("Content-Length", str(info.st_size))
+                            self.send_header("Content-Disposition", "attachment; filename*=UTF-8''" + quote(report_path.name))
+                            self.send_header("Cache-Control", "no-store")
+                            self.send_header("X-Content-Type-Options", "nosniff")
+                            self.send_header("Referrer-Policy", "no-referrer")
+                            self.end_headers()
+                            while True:
+                                chunk = report_file.read(64 * 1024)
+                                if not chunk:
+                                    break
+                                self.wfile.write(chunk)
+                    except (OSError, ValueError):
+                        self.send_error(404)
                     return
                 if urlsplit(self.path).path == "/api/snapshot":
                     snapshot = build_dashboard_snapshot(
