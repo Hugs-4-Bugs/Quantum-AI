@@ -48,6 +48,65 @@ class MacOSAudioHost:
         except Exception as exc:
             raise MacOSAudioError(f"Device enumeration failed ({type(exc).__name__}).") from None
 
+
+    @staticmethod
+    def inspect_devices():
+        """Return device capabilities and host API metadata without opening streams."""
+        sd = MacOSAudioHost._module()
+        try:
+            host_apis = sd.query_hostapis()
+            devices = []
+            for index, raw in enumerate(sd.query_devices()):
+                api_index = raw.get("hostapi")
+                api_name = None
+                if isinstance(api_index, int) and 0 <= api_index < len(host_apis):
+                    api_name = str(host_apis[api_index].get("name") or "")[:120] or None
+                devices.append({
+                    "index": index,
+                    "name": str(raw.get("name", "Unknown device"))[:200],
+                    "host_api": api_name,
+                    "max_input_channels": int(raw.get("max_input_channels", 0)),
+                    "max_output_channels": int(raw.get("max_output_channels", 0)),
+                    "default_samplerate": float(raw.get("default_samplerate", 0.0)),
+                    "input_capable": int(raw.get("max_input_channels", 0)) >= 1,
+                    "output_capable": int(raw.get("max_output_channels", 0)) >= 1,
+                })
+            return devices
+        except Exception as exc:
+            raise MacOSAudioError(f"Device capability inspection failed ({type(exc).__name__}).") from None
+
+    @staticmethod
+    def validate_route_devices(*, output_device: int, meet_input_device: int,
+                               devices: list[dict] | None = None) -> dict:
+        """Validate candidate loopback direction using enumeration only; do not open devices."""
+        catalog = devices if devices is not None else MacOSAudioHost.inspect_devices()
+        by_id = {int(item["index"]): item for item in catalog}
+        output = by_id.get(output_device)
+        meet_input = by_id.get(meet_input_device)
+        if output is None or meet_input is None:
+            raise MacOSAudioError("Selected audio device index does not exist; re-run audio devices.")
+        if not output.get("output_capable"):
+            raise MacOSAudioError("Selected Quantum-AI output device does not expose an output channel.")
+        if not meet_input.get("input_capable"):
+            raise MacOSAudioError("Selected Google Meet microphone device does not expose an input channel.")
+        if str(output.get("name", "")).strip().casefold() != str(meet_input.get("name", "")).strip().casefold():
+            raise MacOSAudioError("Selected devices do not identify the same virtual loopback device.")
+        if output_device != meet_input_device:
+            # PortAudio may expose aggregate/input and output endpoints under separate
+            # indexes with the same display name; the match is descriptive only.
+            relationship = "same-name separate input/output endpoints"
+        else:
+            relationship = "single duplex device"
+        return {
+            "device_name": str(output.get("name", "")),
+            "output_device": output_device,
+            "meet_input_device": meet_input_device,
+            "relationship": relationship,
+            "host_api": output.get("host_api"),
+            "rate": output.get("default_samplerate"),
+            "enumeration_only": True,
+        }
+
     def start(self):
         with self._lock:
             if self._stopped: raise MacOSAudioError("Stopped audio host instances cannot be restarted.")
