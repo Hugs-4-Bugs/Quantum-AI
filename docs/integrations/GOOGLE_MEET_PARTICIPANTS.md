@@ -15,7 +15,7 @@ monitor = FounderPresenceMonitor("users/GOOGLE_USER_RESOURCE_ID")
 client = GoogleMeetParticipantsClient(token_provider=my_google_token_provider,
                                       monitor=monitor)
 snapshot = client.poll_once("conferenceRecords/CONFERENCE_RECORD_ID")
-print(snapshot.observation.state, snapshot.participant_count)
+print(snapshot.observation.state, snapshot.participant_count)\nfor participant in snapshot.participants:\n    print(participant.display_label, participant.identity_kind, participant.identity_verified)
 ```
 
 Call `poll_once` only from an explicitly delegated, consented meeting session.
@@ -30,11 +30,16 @@ Never log or persist the token in application logs.
   page tokens fail closed.
 - HTTP 401/403/404/429 are surfaced as safe errors. The caller must stop presence
   decisions on any API failure; it must not interpret an error as founder absence.
-- Presence matches only the exact signed-in Google user resource ID. Display
-  names, anonymous users, phone identities and transcript labels are not proof.
+- Presence matches only the exact signed-in Google user resource ID. The bounded
+  participant roster exposes the Meet participant resource name, platform display
+  label, identity kind and exact signed-in Google user resource ID when available.
+  A display label by itself, anonymous user, phone identity or transcript label is
+  not identity proof. The adapter never maps a diarization cluster to a person.
 - This does not discover conference records, perform Google OAuth, operate the
   Meet waiting room, admit participants, or control browser UI.
-- A successful API response proves only a point-in-time participant snapshot.
+- A successful API response proves only a point-in-time participant snapshot. Roster
+  labels are display metadata; only a valid signed-in `users/{id}` resource is marked
+  identity_verified, and that still does not prove which diarization cluster spoke.
   It does not prove physical presence, attention, speaking availability or
   founder consent to a particular action.
 - No live Google account/API call has been performed by CI. Local integration
