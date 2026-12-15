@@ -347,3 +347,8 @@ For every PRD requirement, maintain:
 - PR #86 merged `7b8b89017052ed37eeaf2435f545a91a5046056b`; Foundation #638 and post-merge #641 passed. New diarization clusters can be mapped only after the founder explicitly types `YES <number>` for a current roster entry. Invalid/blank input remains unverified; confirmed mappings backfill retained transcript segments.
 - PR #88 merged `dbdde169b7952c3cb8d56f2996c5b4a0196ecbd6`; Foundation #642 and post-merge #643/#644 passed. Private report downloads now require same-origin request context in addition to path, symlink and file-permission checks.
 - These changes do not enable automatic voice recognition, participant-facing speech, inference or TTS. Live founder confirmation, Google Meet roster and browser download acceptance remain pending.
+
+
+## Client demo readiness — 2026-12-15
+- Added docs/CLIENT_DEMO_RUNBOOK.md with the current code path: exact event discovery/approval, Vexa local STT preflight, dashboard startup, consented CAPTURE_ONLY capture, roster display, founder speaker confirmation and private report download.
+- The demo is capture/roster/report, not an autonomous talking agent. Live Mac and real Meet acceptance remain pending.
