@@ -599,3 +599,5 @@ Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the P
 - PR #99 merged as `3c7f70236fc38cd94a3cedd06d4769fea621cf12`; scheduled reports now use the owner-private output helper. Exact-head Foundation run #698 passed; post-merge run #701 passed.
 - Founder acceptance preflight has been reapplied to a branch based on post-PR #99 main. Fresh exact-head Foundation and Vexa workflows are required before merge.
 - Legacy PR #92 is superseded by merged PR #99. PR #95 is superseded by the reconciled acceptance PR.
+
+- Corrected `quantum-ai acceptance preflight`: local preflight success now means only that the four local CAPTURE_ONLY prerequisites pass. It retains manual Meet admission, consent, transcript/report, remote leave and physical audio as PENDING; `release_ready` remains false and `release_status=PENDING_LIVE_ACCEPTANCE`. It no longer has an unreachable success state caused by intentionally prohibited or manual checks.
