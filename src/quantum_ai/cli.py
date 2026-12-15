@@ -5,7 +5,7 @@ import getpass
 import sys
 from .siwc import SIWCError, connection_status, login, logout
 from .vexa import store_local_vexa_key
-from .report_export import ReportExportError, export_report, load_report_json
+from .report_export import ReportExportError, default_report_output_path, export_report, load_report_json
 
 def main() -> int:
     parser = argparse.ArgumentParser(prog="quantum-ai")
@@ -32,14 +32,14 @@ def main() -> int:
     capture.add_argument("--poll-interval-seconds", type=int, default=3)
     capture.add_argument("--transcript-startup-timeout-seconds", type=int, default=120,
                           help="Maximum wait for the first finalized transcript segment")
-    capture.add_argument("--output", required=True, help="New report path; existing files are never overwritten")
+    capture.add_argument("--output", default=None, help="Optional report path; defaults to the private dashboard report directory")
     capture.add_argument("--format", required=True, choices=("docx", "pdf"))
     report = sub.add_parser("report", help="Create a private meeting report file")
     report_sub = report.add_subparsers(dest="report_command", required=True)
     export = report_sub.add_parser("export", help="Export validated report JSON to DOCX or PDF")
     export.add_argument("--input", required=True, help="Path to report JSON")
     export.add_argument("--format", required=True, choices=("docx", "pdf"))
-    export.add_argument("--output", required=True, help="New output path; existing files are never overwritten")
+    export.add_argument("--output", default=None, help="Optional output path; defaults to the private dashboard report directory")
     audio = sub.add_parser("audio", help="Inspect and use local audio devices")
     audio_sub = audio.add_subparsers(dest="audio_command", required=True)
     audio_sub.add_parser("devices", help="List microphone and speaker devices")
@@ -190,13 +190,16 @@ def main() -> int:
                 meeting_started_at=args.meeting_started_at, duration_minutes=args.duration_minutes,
                 poll_interval_seconds=args.poll_interval_seconds,
                 transcript_startup_timeout_seconds=args.transcript_startup_timeout_seconds,
-                output_path=args.output, file_format=args.format)
+                output_path=args.output or str(default_report_output_path(args.meeting_title, args.format)),
+                file_format=args.format)
         except CaptureCommandError as exc:
             print(f"Meeting capture failed: {exc}", file=sys.stderr); return 2
         return 0
     if args.command == "report" and args.report_command == "export":
         try:
-            report_data = load_report_json(args.input); output = export_report(report_data, args.output, args.format)
+            report_data = load_report_json(args.input)
+            output_path = args.output or str(default_report_output_path(report_data.meeting_title, args.format))
+            output = export_report(report_data, output_path, args.format)
         except ReportExportError as exc:
             print(f"Report export failed: {exc}", file=sys.stderr); return 2
         print(f"Private {args.format.upper()} report created: {output}")

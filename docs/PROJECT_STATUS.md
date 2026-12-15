@@ -451,3 +451,9 @@ Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the P
 - Existing report files are not modified, moved or deleted. No content-serving or download route is exposed.
 - Default path: `~/.local/share/quantum-ai/reports`; override: `QUANTUM_REPORTS_DIR`.
 - CI and founder Mac dashboard acceptance pending.
+
+## Client-demo report destination integration — 2026-12-15
+- CLI capture and JSON report export now default to the same private directory indexed by the dashboard: `QUANTUM_REPORTS_DIR` or `~/.local/share/quantum-ai/reports`.
+- Default directory creation uses owner-only permissions; an existing directory with group/world permissions or a symlink is rejected rather than silently chmodded or followed.
+- Explicit `--output` remains supported. Existing report files are never overwritten; filenames are timestamped and sanitized.
+- CI pending. Founder must still verify the actual Mac directory permissions.
