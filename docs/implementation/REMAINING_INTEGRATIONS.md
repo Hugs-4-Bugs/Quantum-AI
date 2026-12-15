@@ -7,6 +7,14 @@ acceptance. A green CI run is not proof of a live Google Meet, hardware, mailbox
 provider workflow. Do not mark an item end-to-end verified without evidence from
 the exact Mac configuration.
 
+## Current repository state — reconciled 2026-12-15
+
+- Current main baseline: `a3f0f601bf2f4a7bdd52cca0129805965c8b50f2`.
+- PR #67 merged; Foundation PR run #589 and post-merge run #590 passed.
+- PR #68 merged; Foundation PR run #592 (333 tests) and post-merge run #593 passed.
+- PR #69 merged; Foundation PR run #596 and post-merge run #597 passed.
+- These results do not establish Mac, live Google Meet, mailbox or hardware acceptance. Issue #27 and issues #58–#61 remain live acceptance tracking.
+
 ## Repository state
 
 - PR #53, **Harden live Vexa capture and transcript ingestion**, was merged to
