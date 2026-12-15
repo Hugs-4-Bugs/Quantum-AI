@@ -65,6 +65,35 @@ class EvidencePipelineTests(unittest.TestCase):
         with self.assertRaises(EvidencePipelineError):
             self.pipeline.map_verified_speaker({"speaker_id": "sp1", "display_label": "Alice"})
 
+    def test_mapping_after_ingestion_backfills_existing_transcript_segments(self):
+        from quantum_ai.speaker_attribution import AttributionBasis, SpeakerAttributionRegistry
+        item = self.pipeline.ingest(
+            segment_id="before-confirmation", speaker_id="vexa:cluster-1", text="hello",
+            started_at=self.start, ended_at=self.start, final=True,
+        )
+        self.assertEqual(item.speaker_label, "Unverified speaker")
+        registry = SpeakerAttributionRegistry()
+        identity = registry.confirm(
+            speaker_id="vexa:cluster-1", participant_resource_id="conferenceRecords/c/participants/p1",
+            display_label="Client", basis=AttributionBasis.FOUNDER_LIVE_CONFIRMATION,
+            confirmed_by="founder_operator",
+        )
+        self.pipeline.map_verified_speaker(identity)
+        updated = self.pipeline.evidence_index()[0]
+        self.assertEqual(updated.speaker_label, "Client")
+        self.assertEqual(updated.participant_resource_id, "conferenceRecords/c/participants/p1")
+        self.assertEqual(updated.attribution_basis, "founder_live_confirmation")
+
+    def test_verified_mapping_rejects_forged_speaker_identity(self):
+        from quantum_ai.speaker_attribution import SpeakerIdentity, AttributionBasis
+        forged = SpeakerIdentity(
+            speaker_id="sp1", participant_resource_id="participants/1",
+            display_label="Alice", basis=AttributionBasis.FOUNDER_LIVE_CONFIRMATION,
+            confirmed_by="forged", _proof=object(),
+        )
+        with self.assertRaises(EvidencePipelineError):
+            self.pipeline.map_verified_speaker(forged)
+
     def test_withdrawal_stops_and_purges_in_memory_evidence(self):
         self.pipeline.ingest(
             segment_id="s1", speaker_id="sp1", text="hello",
