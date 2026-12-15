@@ -79,3 +79,15 @@ The roadmap is the mandatory execution sequence; this file remains the normative
 
 ## Exact test mapping requirement
 The traceability matrix now includes function-name-level test inventory for core Calendar, mailbox, transcript, capture, identity, audio, report, policy, audit and dashboard suites. This is still a grouped inventory; verify positive and negative coverage per individual requirement and add exact source line references before Phase 0 exit. Live integration and hardware evidence remain independent gates.
+
+
+## Participant identity, addressing and time-awareness gates (FR-69–FR-72)
+
+1. Unmapped diarization cluster remains “Unverified speaker”; display-name-only, email-only, voiceprint, accent and transcript-claim mapping is rejected.
+2. Authenticated participant resource and founder-confirmed mapping retain attribution basis and cannot be silently remapped to a conflicting person.
+3. Verified names are consistent in Quantum-AI-owned participant context and evidence outputs; no claim that Quantum-AI changes Google Meet's native UI.
+4. Greeting uses the meeting IANA timezone, not machine-local timezone; cover morning, afternoon, evening, late-night neutral wording, DST/timezone conversion, invalid timezone and naive clock rejection.
+5. Repeat participant contact does not cause repeated greetings.
+6. Missing consent or FULL_DELEGATION authorization blocks participant-facing greeting; CAPTURE_ONLY stays silent.
+7. Overlap, unknown speaker, low-confidence transcript or stale identity suppresses name-based addressing and triggers clarification/safe stop.
+8. Conversational follow-ups remain blocked until official inference authorization/eligibility is verified; no substitute model or alternate request path.
