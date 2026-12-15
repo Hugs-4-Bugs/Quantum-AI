@@ -287,7 +287,7 @@ a{color:#175da8;text-decoration:none}a:hover{text-decoration:underline}
 <span class="pill" id="updated">Loading status…</span></div>
 <div id="overview" class="section active"><div class="cards" id="metrics"></div><div class="grid">
 <div class="panel"><h3>Upcoming from Google Calendar</h3><div id="overview-upcoming"></div></div>
-<div class="panel"><h3>Monitoring summary</h3><div id="monitor-summary"></div></div></div></div>
+<div class="panel"><h3>Monitoring summary</h3><div id="monitor-summary"></div></div></div></div><div class="panel" style="margin-top:16px"><h3>Live Google Meet participants</h3><div class="muted">Platform display labels only — not proof of who spoke.</div><div id="live-roster"><div class="empty">No active consented meeting capture.</div></div></div>
 <div id="inbox" class="section panel"><h3>Inbox — received client correspondence</h3><div class="row"><input id="inbox-search" type="search" placeholder="Search sender, recipient or subject"><button id="inbox-search-button">Search</button><button id="inbox-prev">Previous</button><button id="inbox-next">Next</button><span id="inbox-page" class="muted"></span></div><div id="inbox-table"></div></div>
 <div id="sent" class="section panel"><h3>Sent — founder's outgoing correspondence</h3><div class="row"><input id="sent-search" type="search" placeholder="Search recipient, sender or subject"><button id="sent-search-button">Search</button><button id="sent-prev">Previous</button><button id="sent-next">Next</button><span id="sent-page" class="muted"></span></div><div id="sent-table"></div></div>
 <div id="message-detail" class="panel" hidden style="margin-top:16px"><div class="row"><h3>Message details</h3><button id="message-close">Close</button></div><div id="message-detail-content"></div></div>
@@ -405,7 +405,21 @@ for(const folder of ["inbox","sent"]){
 }
 
 async function refresh(){try{const response=await fetch("/api/snapshot",{cache:"no-store"});if(!response.ok)throw Error("snapshot unavailable");render(await response.json());}catch(_error){$("updated").textContent="Dashboard data unavailable";}}
-refresh();setInterval(refresh,60000);
+async function refreshRoster(){
+ const target=$("live-roster");
+ if(!target)return;
+ try{
+  const response=await fetch("/api/participant-roster",{cache:"no-store"});
+  if(!response.ok)throw Error("roster unavailable");
+  const data=await response.json();
+  if(!data.active){target.innerHTML='<div class="empty">No active consented meeting capture.</div>';return;}
+  const participants=(data.participants||[]).map(item=>
+   '<div class="row"><div><b>'+esc(item.display_label||"Unknown participant")+'</b><div class="muted">'+esc(item.identity_kind||"unknown participant type")+'</div></div><span class="tag">'+(item.signed_in_user_resource_present?'Google user resource present':'Display label only')+'</span></div>'
+  ).join('')||'<div class="empty">No participant entries returned yet.</div>';
+  target.innerHTML='<div class="row"><b>'+esc(data.meeting_title||"Active meeting")+'</b><span class="muted">Updated '+date(data.observed_at)+'</span></div>'+participants;
+ }catch(_error){target.innerHTML='<div class="empty">Live participant roster is unavailable.</div>';}
+}
+refresh();setInterval(refresh,60000);refreshRoster();setInterval(refreshRoster,5000);
 $("message-close").addEventListener("click",()=>{$("message-detail").hidden=true;});
 document.addEventListener("click",async event=>{
  const view=event.target.closest("[data-view-mail]");
@@ -495,6 +509,15 @@ class LocalDashboardServer:
                 if urlsplit(self.path).path == "/":
                     self._headers("text/html; charset=utf-8")
                     self.wfile.write(_PAGE.encode("utf-8"))
+                    return
+                if urlsplit(self.path).path == "/api/participant-roster":
+                    try:
+                        from .participant_roster_state import ParticipantRosterStateStore
+                        snapshot = ParticipantRosterStateStore().snapshot()
+                    except Exception:
+                        snapshot = {"active": False, "meeting_title": None, "observed_at": None, "participants": []}
+                    self._headers("application/json; charset=utf-8")
+                    self.wfile.write(json.dumps(snapshot, ensure_ascii=False).encode("utf-8"))
                     return
                 if urlsplit(self.path).path == "/api/message":
                     from urllib.parse import parse_qs
