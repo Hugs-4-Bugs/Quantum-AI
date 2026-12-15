@@ -56,3 +56,9 @@ Do not describe the system as an autonomous meeting representative or client-rea
 - The terminal shows sanitized platform display labels and signed-in identity kind; polling refreshes approximately every 15 seconds. Roster API failure is non-fatal to transcript capture and is reported clearly.
 - Platform roster metadata is carried into a distinct founder-report section. It is never merged into diarization speaker labels; an authenticated roster user ID does not identify which diarization cluster spoke.
 - CAPTURE_ONLY remains silent; this does not activate greetings, inference or TTS.
+
+
+
+## Ephemeral live roster presentation
+- The capture process shares a sanitized roster snapshot with the local dashboard using an owner-private ephemeral file. The file excludes OAuth tokens, Google resource identifiers and transcript text.
+- The dashboard polls a dedicated loopback endpoint; the panel is separate from registry-backed speaker attribution. Capture stop clears the file; the dashboard expires stale snapshots after 45 seconds.
