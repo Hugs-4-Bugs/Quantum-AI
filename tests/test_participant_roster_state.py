@@ -64,6 +64,20 @@ class ParticipantRosterStateStoreTests(unittest.TestCase):
             self.assertFalse(snapshot["active"])
             self.assertFalse(path.exists())
 
+    def test_symlink_state_file_is_not_followed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            parent = Path(directory) / "state"
+            parent.mkdir(mode=0o700)
+            target = parent / "target.json"
+            target.write_text("{}", encoding="utf-8")
+            target.chmod(0o600)
+            link = parent / "active-roster.json"
+            link.symlink_to(target)
+            store = ParticipantRosterStateStore(link)
+            with self.assertRaisesRegex(RuntimeError, "symlink"):
+                store.publish("session-1", "Meeting", ())
+            self.assertEqual(target.read_text(encoding="utf-8"), "{}")
+
     def test_non_private_directory_is_rejected_for_publish(self):
         with tempfile.TemporaryDirectory() as directory:
             parent = Path(directory) / "shared"
