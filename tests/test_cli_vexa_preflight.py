@@ -92,8 +92,10 @@ class VexaPreflightCliTests(unittest.TestCase):
              contextlib.redirect_stdout(output):
             result = main()
         payload = json.loads(output.getvalue())
-        self.assertEqual(result, 2)
+        self.assertEqual(result, 0)
+        self.assertTrue(payload["local_preflight_ready"])
         self.assertFalse(payload["release_ready"])
+        self.assertEqual(payload["release_status"], "PENDING_LIVE_ACCEPTANCE")
         checks = {item["name"]: item for item in payload["checks"]}
         self.assertEqual(checks["authenticated_vexa_compose"]["status"], "PASS")
         self.assertEqual(checks["google_identity"]["status"], "PASS")
@@ -101,7 +103,27 @@ class VexaPreflightCliTests(unittest.TestCase):
         self.assertEqual(checks["spawned_bot_to_whisper_connectivity"]["status"], "NOT_PROVEN")
         self.assertEqual(checks["automatic_voice_to_person_recognition"]["status"], "NOT_ALLOWED")
         self.assertEqual(checks["participant_facing_autonomous_conversation"]["status"], "BLOCKED")
+        self.assertEqual(checks["live_google_meet_join"]["status"], "PENDING")
+        self.assertEqual(checks["finalized_transcript_and_private_report"]["status"], "PENDING")
+        self.assertEqual(checks["mac_audio_loopback_audibility"]["status"], "PENDING")
         self.assertEqual(payload["mutations_performed"], [])
+
+    def test_acceptance_preflight_fails_when_required_local_gate_is_blocked(self):
+        import json
+        output = io.StringIO()
+        with patch.object(sys, "argv", ["quantum-ai", "acceptance", "preflight"]), \\
+             patch("quantum_ai.vexa_compose_preflight.verify_authenticated_vexa_runtime",
+                   side_effect=RuntimeError("not configured")), \\
+             patch("quantum_ai.vexa_compose_stt_preflight.verify_compose_stt_route",
+                   side_effect=RuntimeError("no dedicated network")), \\
+             patch("quantum_ai.macos_audio.MacOSAudioHost.list_devices", return_value=[{"index": 0}]), \\
+             contextlib.redirect_stdout(output):
+            result = main()
+        payload = json.loads(output.getvalue())
+        self.assertEqual(result, 2)
+        self.assertFalse(payload["local_preflight_ready"])
+        self.assertFalse(payload["release_ready"])
+        self.assertEqual(payload["release_status"], "PENDING_LIVE_ACCEPTANCE")
 
 
 if __name__ == "__main__":
