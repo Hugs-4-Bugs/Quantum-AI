@@ -275,6 +275,8 @@ class DashboardSnapshotTests(unittest.TestCase):
         self.assertIn('path == "/api/reports/download"', source)
         self.assertIn("resolve_private_report(", source)
         self.assertIn("O_NOFOLLOW", source)
+        self.assertIn("Sec-Fetch-Site", source)
+        self.assertIn("request_origin", source)
 
     def test_report_metadata_omits_symlinks_and_non_private_files(self):
         with tempfile.TemporaryDirectory() as tmp:
