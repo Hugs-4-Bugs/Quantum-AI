@@ -14,6 +14,34 @@ from .report import ActionItem, Evidence, MeetingReport
 class ReportExportError(RuntimeError):
     pass
 
+def default_report_output_path(meeting_title: str, file_format: str) -> Path:
+    """Create a private default destination for reports indexed by the dashboard."""
+    import re
+    import stat
+
+    fmt = file_format.lower() if isinstance(file_format, str) else ""
+    if fmt not in {"docx", "pdf"}:
+        raise ReportExportError("Choose report format docx or pdf.")
+    if not isinstance(meeting_title, str) or not meeting_title.strip():
+        raise ReportExportError("Meeting title is required for the report filename.")
+    configured = os.environ.get("QUANTUM_REPORTS_DIR", "").strip()
+    root = Path(configured).expanduser() if configured else Path.home() / ".local/share/quantum-ai/reports"
+    try:
+        if root.is_symlink():
+            raise ReportExportError("Report directory must not be a symlink.")
+        root.mkdir(mode=0o700, parents=True, exist_ok=True)
+        root = root.resolve(strict=True)
+        if not root.is_dir() or stat.S_IMODE(root.stat().st_mode) & 0o077:
+            raise ReportExportError("Report directory must be a private directory with owner-only permissions.")
+    except ReportExportError:
+        raise
+    except OSError:
+        raise ReportExportError("Private report directory could not be created or inspected.") from None
+    slug = re.sub(r"[^a-z0-9]+", "-", meeting_title.lower()).strip("-")[:60] or "meeting"
+    timestamp = datetime.now().astimezone().strftime("%Y%m%dT%H%M%S%f%z")
+    return root / f"{timestamp}-{slug}.{fmt}"
+
+
 
 def report_from_dict(data: dict[str, Any]) -> MeetingReport:
     """Validate a bounded, explicit JSON report payload before rendering."""
