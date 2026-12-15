@@ -130,9 +130,13 @@ class CaptureRunnerTests(unittest.TestCase):
             )
         self.assertEqual(result, "private-report.pdf")
         self.assertTrue(any("Client (signed_in_user" in item for item in messages))
+        from_vault = __import__("unittest.mock", fromlist=["ANY"]).ANY
         self.assertEqual(
             supervisor.export_founder_report.call_args.kwargs["platform_roster"],
             reader.poll_once.return_value,
+        )
+        self.assertEqual(
+            supervisor.export_founder_report.call_args.kwargs["meeting_title"], "Test meeting"
         )
 
     def test_capture_authentication_failure_happens_before_consent_prompt(self):
