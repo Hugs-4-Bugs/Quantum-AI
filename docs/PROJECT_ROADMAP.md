@@ -395,3 +395,14 @@ Founder Mac execution baseline — 2026-12-15:
 ## Scheduled report privacy hardening — submitted 2026-12-15
 - Scheduled reports now resolve through the same private output helper as direct capture. Explicit report directories are supported while retaining `QUANTUM_REPORTS_DIR` behavior.
 - Shared or symlinked directories fail before capture; regression tests cover owner-only directory creation and fail-closed behavior. CI pending.
+
+## Founder acceptance preflight command — implementation submitted 2026-12-15
+- Added read-only `quantum-ai acceptance preflight` for authenticated Vexa Compose/Google identity, Whisper network configuration and macOS audio-device enumeration.
+- The command distinguishes local configuration checks from unproven spawned-bot connectivity, live Meet admission, finalized transcript/report, and physical Meet audio acceptance. It preserves CAPTURE_ONLY, no voiceprint-based identity recognition and no participant-triggered autonomous conversation under the current authorization boundary.
+- The command does not mutate Docker, browser profiles, credentials, networks or audio routing. It returns non-zero while required acceptance gates remain blocked/pending.
+
+
+## Current PR reconciliation — 2026-12-15
+- Scheduled report privacy hardening merged as PR #99 (`3c7f70236fc38cd94a3cedd06d4769fea621cf12`); exact-head Foundation #698 passed and post-merge Foundation #701 passed.
+- Founder acceptance preflight code is on a branch based on the post-PR #99 main commit. Fresh exact-head Foundation and Vexa checks are required before merge.
+- PR #92 and PR #95 are superseded by their rebased replacements; do not merge stale branches.

@@ -581,3 +581,21 @@ Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the P
 - Fixed the scheduled `MeetingEmailScheduler` path to use `default_report_output_path`, the same owner-private directory helper as direct capture.
 - Explicit scheduler report directories are supported; owner-only directory permissions and symlink/shared-directory rejection are enforced before invoking the capture callback.
 - Added regression tests for 0700 directory creation and failure without capture when an existing directory is shared. Foundation and Vexa CI pending on rebased branch.
+
+## Consolidated founder acceptance preflight — implementation submitted 2026-12-15
+- Added a read-only `quantum-ai acceptance preflight` command to report authenticated Compose/Google identity, Whisper network configuration and audio-device enumeration together with the remaining live acceptance gates.
+- The report explicitly preserves `CAPTURE_ONLY`, labels spawned-bot connectivity and live Meet/report/audio acceptance as unproven, and labels automatic voice-to-person identification as not permitted and autonomous conversation as blocked under current authorization.
+- No credentials are printed and no Docker network/container/audio mutation is performed. CI pending; no live Mac acceptance is claimed.
+
+## Founder Mac acceptance evidence — 2026-12-15
+- Local repository before fetch: HEAD and origin/main both `386a25f29dee4ff40f545e4fc3089ba06cc0567f`. After fetch, origin/main was `0eafabed4921fd28d6504027b3b9acee784c6f85` (50 commits ahead). Preserve the tracked change to `scripts/start-vexa-self-hosted.sh`, untracked `meeting-report.docx` and `meeting-report.pdf`, and generated Python cache/egg-info; no reset, stash, checkout or pull was performed.
+- Vexa v0.12.28 Compose checkout and all listed services exist/run, but the inspected Compose `.env` had blank `BOT_AUTHENTICATED`, `BOT_USERDATA_S3_PATH`, `BOT_S3_ENDPOINT`, and missing `BOT_S3_ACCESS_KEY` / `BOT_S3_SECRET_KEY`. Storage-init prefix isolation and Google profile receipt therefore remain NOT PROVEN; profile provisioning and bot creation remain blocked.
+- Existing `vexa-lite-whisper` is attached to `vexa-lite-net` and `vexa-v012_vexa`; dedicated `quantum-ai-stt` is absent. Existing network memberships and Lite/Compose containers must be preserved until the dedicated topology is configured and validated.
+- Founder reported 7.7 GiB free disk; inspect Docker image/cache usage before local image builds. No local Docker image build, credential change, network change or profile provisioning is claimed.
+- Live acceptance remains pending: prefix isolation; same-browser Google identity receipt and profile restore/write-back; spawned bot to actual Whisper health; consented internal Meet admission/transcript/remote leave/private report; physical audio; security and operations sign-off.
+
+
+## Current PR reconciliation — 2026-12-15
+- PR #99 merged as `3c7f70236fc38cd94a3cedd06d4769fea621cf12`; scheduled reports now use the owner-private output helper. Exact-head Foundation run #698 passed; post-merge run #701 passed.
+- Founder acceptance preflight has been reapplied to a branch based on post-PR #99 main. Fresh exact-head Foundation and Vexa workflows are required before merge.
+- Legacy PR #92 is superseded by merged PR #99. PR #95 is superseded by the reconciled acceptance PR.
