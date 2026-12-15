@@ -147,7 +147,7 @@ def _sections(report: MeetingReport) -> list[tuple[str, list[str]]]:
     ]
     platform_roster = [
         f"{item.get('display_label', 'Unknown participant')} — kind: {item.get('identity_kind', 'unknown')}; "
-        f"Google user identity verified: {'yes' if item.get('identity_verified') is True else 'no'}"
+        f"signed-in Google user resource present: {'yes' if item.get('identity_verified') is True else 'no'}"
         for item in report.platform_roster
     ]
     return [
