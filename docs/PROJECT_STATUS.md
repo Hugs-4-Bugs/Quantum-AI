@@ -519,3 +519,8 @@ Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the P
 - Added an explicit founder terminal confirmation path when a new diarization cluster appears and a current roster is available. The operator must type `YES <number>` for a specific roster entry; otherwise the speaker remains unverified.
 - Mapping updates previously ingested evidence records, keeping transcript labels and report participant context consistent.
 - No participant-facing speech or model inference is enabled. CI and real meeting validation pending.
+
+
+## Report download same-origin hardening — implementation submitted 2026-12-15
+- The private DOCX/PDF download route validates Fetch Metadata and any supplied Origin/Referer against the local dashboard Host to prevent cross-site pages from triggering local report downloads.
+- CI pending; live browser compatibility remains a founder-side test.
