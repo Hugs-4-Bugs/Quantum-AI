@@ -36,3 +36,10 @@ Do not describe the system as an autonomous meeting representative or client-rea
 - `meeting_interaction.build_participant_greeting` formats a first-contact greeting using an explicit timezone-aware clock and the meeting's IANA timezone. Repeated arrivals do not trigger repeated greetings.
 - The helper is deterministic and does not call an LLM or TTS. It re-evaluates the existing `evaluate_join` policy against the exact meeting-bound delegation and complete runtime readiness snapshot, including disclosure, active consent, zero-cost and official Go inference authorization. CAPTURE_ONLY and NOTES_ONLY remain unable to greet or speak.
 - Conversational reasoning, adaptive follow-ups and spoken responses remain blocked until the official Go inference workflow is explicitly authorized and eligible. No alternate model, proxy, batching or workaround is permitted.
+
+
+## FR-69/FR-70 identity provenance enforcement — 2026-12-15
+- Free-form diarization label assignment is rejected; only a registry-confirmed `SpeakerIdentity` can introduce a person name.
+- Verified participant context carries stable participant resource and attribution basis into founder reports.
+- Dashboard data contract exposes a verified participant-context collection but must remain empty when no validated mapping source is attached.
+- Live roster-to-speaker matching remains a separate founder-confirmed acceptance gate.
