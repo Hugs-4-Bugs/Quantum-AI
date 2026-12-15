@@ -44,3 +44,10 @@ Never log or persist the token in application logs.
   founder consent to a particular action.
 - No live Google account/API call has been performed by CI. Local integration
   testing with a founder-controlled test meeting remains required.
+
+
+## Capture-session integration
+- During an explicitly delegated, consented CAPTURE_ONLY session, `MeetingRosterReader` resolves the active conference and polls the read-only participant endpoint.
+- The CLI displays sanitized platform labels and identity kind; it refreshes approximately every 15 seconds. API errors disable roster enrichment but do not stop transcript capture.
+- The private founder report contains a separate platform-roster section. This is not diarization attribution: `identity_verified` describes a signed-in Google user resource in the platform roster, not proof that the person produced a particular transcript segment.
+- The capture runtime never maps roster entries to speaker IDs. Such mapping still requires authenticated resource correlation or explicit founder live confirmation.
