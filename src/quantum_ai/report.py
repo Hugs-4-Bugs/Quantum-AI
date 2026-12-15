@@ -30,6 +30,7 @@ class MeetingReport:
     ai_disclosure: str
     consent_status: str
     participants: Sequence[str] = field(default_factory=tuple)
+    participant_context: Sequence[dict[str, str]] = field(default_factory=tuple)
     summary: Sequence[str] = field(default_factory=tuple)
     decisions: Sequence[Evidence] = field(default_factory=tuple)
     action_items: Sequence[ActionItem] = field(default_factory=tuple)
@@ -65,6 +66,9 @@ def render_markdown(report: MeetingReport) -> str:
 
 ## Participants
 {participants}
+
+## Verified participant context
+{bullets(tuple(str(item.get('display_label', 'Unverified speaker')) + ' — resource: ' + str(item.get('participant_resource_id', 'unknown')) + '; basis: ' + str(item.get('attribution_basis', 'unverified')) for item in report.participant_context))}
 
 ## Executive summary
 {bullets(report.summary)}
