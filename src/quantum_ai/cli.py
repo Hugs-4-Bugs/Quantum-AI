@@ -212,7 +212,7 @@ def main() -> int:
         return 0
     if args.command == "audio" and args.audio_command == "devices":
         from .macos_audio import MacOSAudioHost, MacOSAudioError
-        try: devices = MacOSAudioHost.list_devices()
+        try: devices = MacOSAudioHost.inspect_devices()
         except MacOSAudioError as exc:
             print(f"Audio device discovery failed: {exc}", file=sys.stderr); return 2
         for device in devices:
