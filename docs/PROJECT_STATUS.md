@@ -493,3 +493,10 @@ Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the P
 - Dashboard has a separate Live Google Meet participants panel refreshed every five seconds via a dedicated loopback endpoint. It labels roster entries as platform display metadata, not speaker attribution.
 - Capture clears its session state on stop; snapshots expire after 45 seconds without refresh. State directory/file permissions are owner-only.
 - CI and founder Mac acceptance pending.
+
+
+## Live roster dashboard delivery — 2026-12-15
+- PR #80 merged `ec2ef734f836aaf2c6646805f5ad3f072c795f1b`.
+- Foundation run #624 passed on PR head `bc204789`; post-merge run #625 passed on main `ec2ef734`.
+- The local dashboard displays a separate live participant roster panel. Capture publishes only sanitized display metadata to an owner-private ephemeral state file; it clears on stop and expires after 45 seconds without refresh.
+- No participant name is assigned to a diarization cluster automatically. CAPTURE_ONLY remains silent. Live Mac/Google OAuth/Meet acceptance remains pending.
