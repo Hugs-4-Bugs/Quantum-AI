@@ -316,13 +316,28 @@ def run_capture_command(
             accepted = supervisor.poll_once()
             if accepted and roster_state["participants"]:
                 try:
-                    confirm_unverified_speakers(
+                    mapped = confirm_unverified_speakers(
                         pipeline, roster_state["participants"],
                         authenticated_google_subject=authenticated_runtime.identity.subject,
                         authenticated_google_email=authenticated_runtime.identity.email,
                         registry=speaker_registry, confirm=confirm, write=write,
                         prompted=prompted_speakers,
                     )
+                    if mapped:
+                        roster_state["participants"] = tuple(
+                            {**item, "speaker_attribution_confirmed": True,
+                             "attribution_basis": "founder_live_confirmation"}
+                            if item.get("participant_resource_name") in {
+                                context["participant_resource_id"]
+                                for context in pipeline.participant_context()
+                            } else item
+                            for item in roster_state["participants"]
+                        )
+                        if roster_store is not None:
+                            roster_store.publish(
+                                delegation.delegation_id, meeting_title,
+                                roster_state["participants"],
+                            )
                 except Exception as exc:
                     write(f"Speaker identity confirmation skipped safely ({type(exc).__name__}); unknown speakers remain unverified.")
             reader = roster_state["reader"]
