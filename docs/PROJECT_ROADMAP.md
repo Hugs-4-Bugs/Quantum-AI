@@ -64,7 +64,7 @@ Exit evidence:
 - One exact release baseline and current CI evidence.
 - Requirement traceability matrix with no unowned/unmapped requirement.
 - Status documents agree and historical records are clearly marked.
-Next dependency: maintain the context-qualified FR-42–FR-48 mapping, explicitly retain FR-28–FR-30 as unassigned gaps, and complete requirement-by-requirement positive/negative test traceability before Phase 0 exit.
+Next dependency: complete exact source line ranges for every referenced positive/negative test; resolve or formally disposition the explicit FR-11, FR-19, FR-20, FR-36 and FR-51 coverage gaps; reconcile issue references #58–#61 and founder live acceptance #27. The first-pass crosswalk does not satisfy Phase 0 exit.
 
 ### Phase 1 — Authenticated Vexa Compose deployment
 Status: CODE + CI IMPLEMENTED / LIVE ACCEPTANCE PENDING
@@ -132,7 +132,7 @@ Scope:
 - Verify no empty report if finalized transcript is absent or remote leave is unconfirmed.
 - Treat diarization IDs as unverified clusters; map human identity only with authenticated platform evidence or explicit founder confirmation in a consenting test.
 - Expose the read-only Google Meet participant roster (stable participant resource, sanitized platform display label, participant kind and signed-in Google user resource ID when present) to Quantum-AI callers. Do not infer speaker identity from display labels or auto-map diarization clusters.
-- Enforce registry-backed identity mapping in transcript evidence; reject free-form speaker-label assignment. Carry verified participant resource and attribution basis into founder reports. Dashboard must show only verified mappings and must report none when no trusted mapping source is connected.
+- Enforce registry-backed identity mapping in transcript evidence; reject free-form speaker-label assignment. Carry verified participant resource and attribution basis into founder reports. The dashboard's verified participant-context field shows only registry-confirmed mappings; a separate live roster panel may show platform display labels but must never present them as speaker identities.
 - Implement FR-69–FR-72 participant identity/name propagation and time-aware greeting policy. Reuse the existing explicit speaker attribution registry; never infer identity from display names or voice. Greeting formatting must use the meeting timezone and remain gated behind active consent + FULL_DELEGATION. CAPTURE_ONLY remains silent.
 - Verify evidence-linked report claims, uncertainty labels, owners/dates, consent metadata and privacy classification.
 - Verify private atomic DOCX/PDF export, file permissions, retention and deletion.
