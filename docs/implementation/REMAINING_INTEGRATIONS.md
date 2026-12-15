@@ -270,3 +270,12 @@ Conversation remains prohibited in CAPTURE_ONLY. The official provider-use autho
 - Docker runtime image build and spawned-workload network/HTTP reachability are now **CODE + CI VERIFIED**.
 - Still pending: run the same acceptance script on the founder Mac against the existing `vexa-lite-whisper` container after the explicit dedicated-network setup. CI's disposable endpoint is not the actual Whisper model, transcription quality or live Meet audio.
 - Authenticated Google profile restore/write-back, real Google Meet admission/consent, finalized transcript, remote leave, private report and physical audio acceptance remain founder-side gates under issue #27.
+
+Founder Mac evidence reconciliation — 2026-12-15:
+The pinned Vexa Compose checkout and services exist and are running, but authenticated `.env` values remain blank/missing: BOT_AUTHENTICATED, BOT_USERDATA_S3_PATH, BOT_S3_ENDPOINT, BOT_S3_ACCESS_KEY and BOT_S3_SECRET_KEY. Root/scoped credential separation and storage-init prefix-isolation proof are NOT PROVEN. Do not run human profile provisioning until these gates pass.
+
+The existing Whisper container is attached to `vexa-lite-net` and `vexa-v012_vexa`; dedicated `quantum-ai-stt` is absent. No network mutation has been made. Live spawned-bot-to-actual-Whisper health remains PENDING.
+
+After fetch, local Git is 50 commits behind origin/main. Preserve the startup-script edit and both untracked reports; do not reset/stash/checkout/pull blindly. 7.7 GiB free disk requires Docker image/cache inspection before local image builds.
+
+PR #96 merged. PR #95 is still open; CLI fixes committed through `f360967f50ad54e3d56676aa8cc8fa0ba89b078c`, but exact-head CI has not yet been confirmed. PR #92 private scheduled-report-path fix remains open and non-mergeable against its stale base; reconcile separately.
