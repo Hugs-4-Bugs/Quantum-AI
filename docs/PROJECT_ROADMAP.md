@@ -376,3 +376,9 @@ Exit rule: do not relabel any live gate PASS based on mocked tests, CI, syntheti
 - Local loopback success now requires correlation with the emitted 440 Hz test tone; unrelated nonzero input is rejected.
 - Foundation run #49537020445 (run 685) passed all 367 deterministic tests on `47ddbcefb062334e1af8f238b73cec7b7101b19f`.
 - Dedicated authenticated Compose/Vexa validation on the same head remains in progress. Phase 4/5 live acceptance remains pending.
+
+ 
+## PR #96 final CI reconciliation — 2026-12-15
+- Exact PR head `52dcfbfb86950886586b2657fd03560644c9e525` passed Foundation run #686 (367 deterministic tests), dedicated authenticated Compose/Vexa run #239, and GitGuardian.
+- The Vexa workflow built/inspected the patched worker and runtime images and proved a DockerBackend-spawned workload retained the primary network, joined the dedicated STT network before start, and reached a disposable local HTTP STT health endpoint.
+- This closes the CI/code validation for the Docker runtime image and spawned-bot network implementation slice. It does not close founder-Mac connectivity to the actual Whisper container, real transcription, Google Meet admission, finalized transcript, remote leave, report or audio acceptance.
