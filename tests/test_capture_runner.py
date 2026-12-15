@@ -112,7 +112,7 @@ class CaptureRunnerTests(unittest.TestCase):
             "identity_verified": True,
         },)
         ticks = iter((0.0, 0.0, 0.0, 61.0))
-        with patch("quantum_ai.vexa_compose_stt_preflight.verify_compose_stt_route", return_value={"endpoint": "http://vexa-lite-whisper:8000", "network": "vexa-v012_vexa", "container": "vexa-lite-whisper", "health_status": "200"}), patch("quantum_ai.vexa_compose_preflight.verify_authenticated_vexa_runtime", return_value=authenticated_runtime()), patch("quantum_ai.vexa.VexaClient"), patch("quantum_ai.vexa.load_local_vexa_key", return_value="local-test-key"), patch("quantum_ai.meeting_supervisor.MeetingCaptureSupervisor", return_value=supervisor), patch("quantum_ai.meeting_roster.MeetingRosterReader.from_vault", return_value=reader):
+        with patch("quantum_ai.vexa_compose_stt_preflight.verify_compose_stt_route", return_value={"endpoint": "http://vexa-lite-whisper:8000", "network": "vexa-v012_vexa", "container": "vexa-lite-whisper", "health_status": "200"}), patch("quantum_ai.vexa_compose_preflight.verify_authenticated_vexa_runtime", return_value=authenticated_runtime()), patch("quantum_ai.vexa.VexaClient"), patch("quantum_ai.vexa.load_local_vexa_key", return_value="local-test-key"), patch("quantum_ai.meeting_supervisor.MeetingCaptureSupervisor", return_value=supervisor), patch("quantum_ai.meeting_roster.MeetingRosterReader.from_vault", return_value=reader) as roster_factory:
             messages = []
             result = run_capture_command(
                 meeting_url="https://meet.google.com/abc-defg-hij",
@@ -130,7 +130,11 @@ class CaptureRunnerTests(unittest.TestCase):
             )
         self.assertEqual(result, "private-report.pdf")
         self.assertTrue(any("Client (signed_in_user" in item for item in messages))
-        from_vault = __import__("unittest.mock", fromlist=["ANY"]).ANY
+        roster_factory.assert_called_once_with(
+            "https://meet.google.com/abc-defg-hij",
+            expected_google_subject="google-subject-123",
+            expected_google_email="mailtoprabhat72@gmail.com",
+        )
         self.assertEqual(
             supervisor.export_founder_report.call_args.kwargs["platform_roster"],
             reader.poll_once.return_value,
