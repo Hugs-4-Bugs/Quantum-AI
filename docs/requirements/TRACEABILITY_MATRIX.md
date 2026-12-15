@@ -115,3 +115,15 @@ These exact test functions were extracted from the following test files. They ar
 - This inventory is now function-name-level for core Calendar, mail, transcript, capture, identity, audio, audit, report, policy and dashboard suites. It is not a proof of exhaustive coverage: the matrix still needs every requirement cross-checked against every relevant positive and negative test, and exact source line ranges.
 - No test can substitute for live Google OAuth, Hostinger mailbox, authenticated browser profile restore/write-back, actual Meet admission, physical audio, live transcript/report, deletion/retention, egress or cost acceptance.
 - Some PRD requirements (notably multilingual accessibility, client/founder data separation, participant disclosure delivery, actual host admission and founder-presence identity signal) have no directly demonstrated live evidence in the current ledger and remain PENDING or BLOCKED.
+
+
+## New participant intelligence requirements (FR-69–FR-72)
+
+| PRD requirement | Capability / implementation | Automated verification | Live acceptance |
+|---|---|---|---|
+| FR-69 | Existing `src/quantum_ai/speaker_attribution.py` registry; mapping basis is authenticated platform resource or explicit founder confirmation only. | Existing `tests/test_speaker_attribution.py`; existing evidence-pipeline verified mapping tests. | **PENDING** — real Meet participant resource and diarization mapping not validated. |
+| FR-70 | Verified speaker labels flow into consent-gated transcript evidence; PRD explicitly limits name propagation claims to Quantum-AI-owned surfaces. | Existing `tests/test_evidence_pipeline.py`; integration coverage of every dashboard/report surface remains to be enumerated. | **PENDING** — end-to-end name consistency in real meeting outputs not validated. |
+| FR-71 | `src/quantum_ai/meeting_interaction.py::build_participant_greeting` uses an explicit aware clock and meeting IANA timezone. | `tests/test_meeting_interaction.py`: timezone conversion, daypart, late-night neutral fallback, naive clock and invalid timezone. | **PENDING** — real meeting timezone source and live clock behavior not validated. |
+| FR-72 | Deterministic greeting helper requires active consent + FULL_DELEGATION authorization; CAPTURE_ONLY remains silent. Adaptive participant-triggered reasoning remains provider-authorization blocked. | `tests/test_meeting_interaction.py`: missing consent/authorization, unknown identity and repeat-contact suppression. | **BLOCKED / PENDING** — official inference authorization and Go eligibility are not established; no participant-facing speech enabled. |
+
+The greeting helper formats a deterministic salutation only; it does not invoke an LLM or TTS. This is not evidence that full conversational interaction is enabled.
