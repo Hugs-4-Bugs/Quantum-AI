@@ -347,3 +347,10 @@ quantum-ai audio loopback-test --output-device OUTPUT_INDEX --input-device INPUT
 ```
 
 This opens the selected virtual input/output, emits a low-amplitude local test tone and checks that samples return with a measurable signal. It does not alter macOS or Meet routing, does not install the driver, and does not prove Google Meet or a remote participant receives audio. Confirm Meet audibility separately with a consenting second participant.
+
+ 
+## CI evidence — Docker runtime image and spawned STT network path (2026-12-15)
+The implementation is validated in GitHub Actions on PR #96 exact head `52dcfbfb86950886586b2657fd03560644c9e525`:
+- Foundation run #686 passed 367 deterministic tests.
+- Dedicated Vexa authenticated Compose run #239 passed. It built and inspected the patched bot worker and runtime images, then exercised the patched DockerBackend with a disposable spawned workload. The workload retained the primary Vexa network, joined the extra STT network before start, and received HTTP success from a disposable local-STT health endpoint.
+- This is not proof of the founder Mac's actual `vexa-lite-whisper` attachment, Whisper model transcription, Google Meet admission or live audio. Run the founder-side command sequence above only after the dedicated network and Compose configuration are explicitly set up. Preserve the existing `vexa-lite-net`, containers and volumes.
