@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from typing import Callable
 from urllib.parse import urlparse
 
-from .founder_presence import FounderPresenceMonitor, PresenceObservation
+from .founder_presence import FounderPresenceMonitor, PresenceObservation, PresenceState
 
 API_ROOT = "https://meet.googleapis.com/v2"
 MAX_PAGES = 20
@@ -102,7 +102,7 @@ class GoogleMeetParticipantsClient:
     def __init__(
         self,
         token_provider: Callable[[], str],
-        monitor: FounderPresenceMonitor,
+        monitor: FounderPresenceMonitor | None = None,
         *,
         timeout: int = 15,
         opener=urllib.request.urlopen,
@@ -191,7 +191,10 @@ class GoogleMeetParticipantsClient:
                 raise MeetParticipantsError("Google Meet pagination exceeded the configured page bound.")
             seen_tokens.add(next_token)
             page_token = next_token
-        observation = self._monitor.observe({"participants": participants})
-        if observation.state.value == "unknown":
-            raise MeetParticipantsError("Founder presence is unknown because the participant snapshot was invalid.")
+        if self._monitor is None:
+            observation = PresenceObservation(PresenceState.UNKNOWN, 0, "roster-only snapshot; founder presence monitor not configured")
+        else:
+            observation = self._monitor.observe({"participants": participants})
+            if observation.state.value == "unknown":
+                raise MeetParticipantsError("Founder presence is unknown because the participant snapshot was invalid.")
         return ParticipantSnapshot(observation, len(participants), pages, tuple(roster))
