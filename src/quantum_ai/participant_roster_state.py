@@ -57,10 +57,19 @@ class ParticipantRosterStateStore:
                     or not isinstance(kind, str) or len(kind) > 40
                     or not isinstance(present, bool)):
                 continue
+            confirmed = item.get("speaker_attribution_confirmed", False)
+            basis = item.get("attribution_basis")
+            if not isinstance(confirmed, bool):
+                confirmed = False
+            if confirmed is not True or basis != "founder_live_confirmation":
+                confirmed = False
+                basis = None
             safe.append({
                 "display_label": label.strip(),
                 "identity_kind": kind,
                 "signed_in_user_resource_present": present,
+                "speaker_attribution_confirmed": confirmed,
+                "attribution_basis": basis,
             })
         return safe
 
