@@ -189,6 +189,53 @@ def run_capture_command(
     first_segment_received = False
     try:
         supervisor.start(delegation, readiness)
+        roster_state = {"reader": None, "participants": (), "polls": 0}
+        try:
+            from .meeting_roster import MeetingRosterReader, MeetingRosterError
+            roster_state["reader"] = MeetingRosterReader.from_vault(meeting_url)
+            roster_state["participants"] = roster_state["reader"].poll_once()
+            if roster_state["participants"]:
+                names = ", ".join(
+                    f"{item['display_label']} ({item['identity_kind']}; "
+                    f"Google user identity {'verified' if item['identity_verified'] else 'unverified'})"
+                    for item in roster_state["participants"]
+                )
+                write("Google Meet participant roster (platform labels only; not speaker attribution): " + names)
+            else:
+                write("Google Meet participant roster: no participants returned by the read-only API yet.")
+        except Exception as exc:
+            roster_state["reader"] = None
+            write(
+                "Google Meet participant roster unavailable; transcript capture continues without "
+                f"roster enrichment ({type(exc).__name__})."
+            )
+
+        def poll_capture_once() -> int:
+            accepted = supervisor.poll_once()
+            reader = roster_state["reader"]
+            if reader is not None:
+                roster_state["polls"] += 1
+                refresh_after = max(1, (15 + poll_interval_seconds - 1) // poll_interval_seconds)
+                if roster_state["polls"] >= refresh_after:
+                    roster_state["polls"] = 0
+                    try:
+                        latest = reader.poll_once()
+                        if latest != roster_state["participants"]:
+                            roster_state["participants"] = latest
+                            names = ", ".join(
+                                f"{item['display_label']} ({item['identity_kind']}; "
+                                f"Google user identity {'verified' if item['identity_verified'] else 'unverified'})"
+                                for item in latest
+                            ) or "no active participants"
+                            write("Google Meet participant roster updated (not speaker attribution): " + names)
+                    except Exception as exc:
+                        roster_state["reader"] = None
+                        write(
+                            "Google Meet participant roster refresh stopped; transcript capture continues "
+                            f"without roster enrichment ({type(exc).__name__})."
+                        )
+            return accepted
+
         write("Vexa bot join requested. Confirm it is admitted in the meeting host UI.")
         write(
             "Waiting for the first finalized transcript segment "
@@ -204,7 +251,7 @@ def run_capture_command(
             monotonic() + transcript_startup_timeout_seconds,
         )
         while monotonic() < startup_deadline:
-            count = supervisor.poll_once()
+            count = poll_capture_once()
             if count:
                 first_segment_received = True
                 write(f"First finalized transcript segment received; {count} new segment(s) accepted.")
@@ -259,6 +306,7 @@ def run_capture_command(
             ai_disclosure=DISCLOSURE,
             output_path=output_path,
             file_format=file_format,
+            platform_roster=tuple(roster_state["participants"]),
         )
     except Exception as exc:
         raise CaptureCommandError(
