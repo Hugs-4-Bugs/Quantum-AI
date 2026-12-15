@@ -371,6 +371,6 @@ Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the P
 
 - Added FR-69–FR-72 to the PRD for verified participant identity, consistent name propagation in Quantum-AI outputs, meeting-timezone greetings and natural turn-taking.
 - Reuses the existing `SpeakerAttributionRegistry`; identity must be grounded in an authenticated participant resource or explicit founder confirmation. Display names/voice alone are not identity proof.
-- Added deterministic `meeting_interaction.build_participant_greeting` and focused unit tests. It formats first-contact greetings in the meeting IANA timezone and blocks unless active consent and FULL_DELEGATION authorization are both true. It performs no model inference or TTS.
+- Added deterministic `meeting_interaction.build_participant_greeting` and focused unit tests. It formats first-contact greetings in the meeting IANA timezone and re-evaluates the existing deterministic join policy against the exact meeting delegation and runtime readiness snapshot, including consent, disclosure, zero-cost and official Go inference authorization. It performs no model inference or TTS.
 - CAPTURE_ONLY remains silent. Natural participant-triggered reasoning/speech remains blocked until official provider authorization and eligibility are established.
 - This implementation is on feature branch `feat/meeting-participant-intelligence-v2`; CI and PR review are pending. No live Meet, diarization or Mac acceptance is claimed.
