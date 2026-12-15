@@ -6,6 +6,7 @@ persists or logs tokens and never attempts lobby admission or meeting control.
 from __future__ import annotations
 
 import json
+import re
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -18,6 +19,7 @@ from .founder_presence import FounderPresenceMonitor, PresenceObservation
 API_ROOT = "https://meet.googleapis.com/v2"
 MAX_PAGES = 20
 MAX_PARTICIPANTS = 250
+MAX_DISPLAY_LABEL = 120
 
 
 class MeetParticipantsError(RuntimeError):
@@ -25,10 +27,69 @@ class MeetParticipantsError(RuntimeError):
 
 
 @dataclass(frozen=True, slots=True)
+class MeetParticipant:
+    """Platform participant roster entry; a display label is not identity proof."""
+
+    participant_resource_name: str
+    display_label: str
+    identity_kind: str
+    google_user_resource_id: str | None
+    identity_verified: bool
+
+
+@dataclass(frozen=True, slots=True)
 class ParticipantSnapshot:
     observation: PresenceObservation
     participant_count: int
     pages_read: int
+    participants: tuple[MeetParticipant, ...]
+
+
+def _safe_display_label(value: object) -> str:
+    if not isinstance(value, str):
+        return "Unknown participant"
+    cleaned = re.sub(r"[\x00-\x1f\x7f]", "", value).strip()
+    if not cleaned:
+        return "Unknown participant"
+    return cleaned[:MAX_DISPLAY_LABEL]
+
+
+def _participant_roster_entry(record_name: str, raw: dict) -> MeetParticipant | None:
+    resource = raw.get("name")
+    prefix = record_name + "/participants/"
+    if not isinstance(resource, str) or not resource.startswith(prefix):
+        return None
+    suffix = resource[len(prefix):]
+    if not suffix or "/" in suffix or len(suffix) > 256:
+        return None
+
+    signed_in = raw.get("signedinUser")
+    anonymous = raw.get("anonymousUser")
+    phone = raw.get("phoneUser")
+    user_resource_id = None
+    if isinstance(signed_in, dict):
+        identity_kind = "signed_in_user"
+        label = signed_in.get("displayName")
+        candidate = signed_in.get("user")
+        if isinstance(candidate, str) and re.fullmatch(r"users/[A-Za-z0-9_-]{1,256}", candidate):
+            user_resource_id = candidate
+    elif isinstance(anonymous, dict):
+        identity_kind = "anonymous"
+        label = anonymous.get("displayName")
+    elif isinstance(phone, dict):
+        identity_kind = "phone"
+        label = phone.get("displayName")
+    else:
+        identity_kind = "unknown"
+        label = None
+
+    return MeetParticipant(
+        participant_resource_name=resource,
+        display_label=_safe_display_label(label),
+        identity_kind=identity_kind,
+        google_user_resource_id=user_resource_id,
+        identity_verified=user_resource_id is not None,
+    )
 
 
 class GoogleMeetParticipantsClient:
@@ -100,6 +161,8 @@ class GoogleMeetParticipantsClient:
         page_token = None
         seen_tokens: set[str] = set()
         participants: list[dict] = []
+        roster: list[MeetParticipant] = []
+        seen_resources: set[str] = set()
         pages = 0
         while True:
             params = {"pageSize": "100"}
@@ -113,6 +176,12 @@ class GoogleMeetParticipantsClient:
             if len(participants) + len(batch) > MAX_PARTICIPANTS:
                 raise MeetParticipantsError("Meeting exceeds the configured participant safety bound.")
             participants.extend(batch)
+            for raw in batch:
+                if isinstance(raw, dict):
+                    entry = _participant_roster_entry(record, raw)
+                    if entry and entry.participant_resource_name not in seen_resources:
+                        roster.append(entry)
+                        seen_resources.add(entry.participant_resource_name)
             next_token = payload.get("nextPageToken")
             if next_token is None:
                 break
@@ -125,4 +194,4 @@ class GoogleMeetParticipantsClient:
         observation = self._monitor.observe({"participants": participants})
         if observation.state.value == "unknown":
             raise MeetParticipantsError("Founder presence is unknown because the participant snapshot was invalid.")
-        return ParticipantSnapshot(observation, len(participants), pages)
+        return ParticipantSnapshot(observation, len(participants), pages, tuple(roster))
