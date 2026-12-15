@@ -95,7 +95,7 @@ class ReportExportTests(unittest.TestCase):
         sections = dict(_sections(report))
         self.assertEqual(
             sections["Google Meet participant roster (platform display labels; not speaker attribution)"],
-            ["Client — kind: anonymous; Google user identity verified: no"],
+            ["Client — kind: anonymous; signed-in Google user resource present: no"],
         )
         with self.assertRaises(ReportExportError):
             report_from_dict({**SAMPLE, "platform_roster": [{"display_label": "Fake verified person"}]})
@@ -115,7 +115,7 @@ class ReportExportTests(unittest.TestCase):
         sections = dict(_sections(report))
         self.assertEqual(
             sections["Google Meet participant roster (platform display labels; not speaker attribution)"],
-            ["Client — kind: anonymous; Google user identity verified: no"],
+            ["Client — kind: anonymous; signed-in Google user resource present: no"],
         )
         with self.assertRaises(ReportExportError):
             report_from_dict({**SAMPLE, "platform_roster": [{"display_label": "Forged"}]})
