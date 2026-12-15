@@ -34,9 +34,16 @@ class MeetingInteractionTests(unittest.TestCase):
         )
 
     def build(self, now=None, timezone_name="Asia/Kolkata", **overrides):
+        clock = now or self.now
+        delegation = overrides.pop("delegation", Delegation(
+            delegation_id="delegation-1", meeting_id="meeting-1", platform="google_meet",
+            mode=MeetingMode.FULL_DELEGATION, issued_at=clock - timedelta(minutes=1),
+            expires_at=clock + timedelta(hours=1), founder_principal="founder",
+            authority_profile="discovery", status=DelegationStatus.ACTIVE,
+        ))
         args = dict(
-            identity=self.identity, now=now or self.now, meeting_timezone=timezone_name,
-            delegation=self.delegation, requested_meeting_id="meeting-1",
+            identity=self.identity, now=clock, meeting_timezone=timezone_name,
+            delegation=delegation, requested_meeting_id="meeting-1",
             readiness=self.readiness,
         )
         args.update(overrides)
