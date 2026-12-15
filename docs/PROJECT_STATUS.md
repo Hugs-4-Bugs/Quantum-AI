@@ -451,3 +451,12 @@ Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the P
 - Existing report files are not modified, moved or deleted. No content-serving or download route is exposed.
 - Default path: `~/.local/share/quantum-ai/reports`; override: `QUANTUM_REPORTS_DIR`.
 - CI and founder Mac dashboard acceptance pending.
+
+
+## Live Google Meet roster propagation — implementation submitted 2026-12-15
+- The capture-only CLI now resolves the active conference through the approved Google OAuth vault and polls the read-only Meet participant API. Initial roster is displayed in the founder terminal and refreshed approximately every 15 seconds while capture continues.
+- Roster API failure is non-fatal to transcript capture and disables further roster polling; it never falls back to guessed names.
+- Platform display labels and signed-in Google user resource verification are kept separate from diarization speaker identity. No participant is assigned to a transcript speaker automatically.
+- The platform roster is carried into the private founder report as a distinct section, explicitly labelled as platform display metadata rather than speaker attribution. Imported JSON cannot self-assert roster provenance.
+- CAPTURE_ONLY remains silent. The time-aware greeting helper remains gated; no participant-facing speech or inference is enabled.
+- Foundation and authenticated Compose CI pending. No live Google OAuth, Meet roster, Mac capture or client demo acceptance is claimed.
