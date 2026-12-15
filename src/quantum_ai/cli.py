@@ -233,6 +233,60 @@ def main() -> int:
                     device["max_input_channels"], device["max_output_channels"], device["default_samplerate"]))
             if not devices: print("No audio devices were reported.")
         return 0
+    if args.command == "audio" and args.audio_command == "loopback-test":
+        from .macos_audio import MacOSAudioHost, MacOSAudioError
+        import math
+        import struct
+        try:
+            if not 0.5 <= args.seconds <= 5.0:
+                raise MacOSAudioError("Test duration must be between 0.5 and 5 seconds.")
+            devices = {item["index"]: item for item in MacOSAudioHost.inspect_devices()}
+            output = devices.get(args.output_device)
+            input_device = devices.get(args.input_device)
+            if output is None or input_device is None:
+                raise MacOSAudioError("Selected device index is unavailable; rerun audio devices.")
+            if not output["output_capable"] or not input_device["input_capable"]:
+                raise MacOSAudioError("Selected loopback must expose both output and input channels.")
+            if output["name"].strip().casefold() != input_device["name"].strip().casefold():
+                raise MacOSAudioError("Input and output must be the same named virtual loopback device.")
+            import sounddevice as sd
+            sample_rate = 16000
+            samples = int(sample_rate * args.seconds)
+            frequency = 440.0
+            tone = b"".join(struct.pack("<h", int(32767 * 0.15 * math.sin(2 * math.pi * frequency * n / sample_rate))) for n in range(samples))
+            received = bytearray()
+            try:
+                with sd.RawInputStream(samplerate=sample_rate, blocksize=320, dtype="int16", channels=1, device=args.input_device) as input_stream:
+                    with sd.RawOutputStream(samplerate=sample_rate, blocksize=320, dtype="int16", channels=1, device=args.output_device) as output_stream:
+                        written = 0
+                        while written < samples:
+                            frames = min(320, samples - written)
+                            output_stream.write(tone[written * 2:(written + frames) * 2])
+                            data, overflowed = input_stream.read(320)
+                            if overflowed:
+                                raise MacOSAudioError("Loopback input overflowed; test result is invalid.")
+                            received.extend(bytes(data))
+                            written += frames
+            except MacOSAudioError:
+                raise
+            except Exception as exc:
+                raise MacOSAudioError(f"Loopback stream failed ({type(exc).__name__}). Check macOS permissions and device sample-rate support.") from None
+            values = struct.unpack("<" + "h" * (len(received) // 2), received[:len(received) // 2 * 2])
+            count = len(values)
+            energy = sum(value * value for value in values)
+            sine = sum(value * math.sin(2 * math.pi * frequency * n / sample_rate) for n, value in enumerate(values))
+            cosine = sum(value * math.cos(2 * math.pi * frequency * n / sample_rate) for n, value in enumerate(values))
+            ratio = min(1.0, 2.0 * (sine*sine + cosine*cosine) / max(1, count * energy))
+            print("Local loopback capture finished: {} samples; 440 Hz correlation {:.3f}".format(count, ratio))
+            print("This test is local only and does not prove Google Meet audibility.")
+            if ratio < 0.20:
+                print("FAIL: emitted 440 Hz test tone was not reliably detected.")
+                return 2
+            print("PASS: emitted 440 Hz test tone detected.")
+            return 0
+        except MacOSAudioError as exc:
+            print(f"Loopback test failed: {exc}", file=sys.stderr)
+            return 2
     if args.command == "audio" and args.audio_command == "route-check":
         from .macos_audio import MacOSAudioHost, MacOSAudioError
         import json
