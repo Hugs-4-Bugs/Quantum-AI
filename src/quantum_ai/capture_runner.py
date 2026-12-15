@@ -90,12 +90,11 @@ def confirm_unverified_speakers(
             continue
         prompted.add(speaker_id)
         write("Unverified diarization cluster detected: " + speaker_id)
-        for index, participant in enumerate(candidates, start=1):
-            write(
-                f"{index}. {participant['display_label']} "
-                f"({participant.get('identity_kind', 'participant')}; "
-                f"{participant['participant_resource_name']})"
-            )
+        participant = candidates[0]
+        write(
+            f"Authenticated Google participant: {participant['display_label']} "
+            f"({participant['participant_resource_name']})"
+        )
         answer = confirm(
             "If you personally recognize this speaker as the authenticated Google account " +
             f"{authenticated_google_email.strip()}, type YES 1 to confirm; "
