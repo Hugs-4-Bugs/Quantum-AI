@@ -11,6 +11,7 @@ class AudioCliTests(unittest.TestCase):
         devices=[{"index":0,"name":"Built-in Microphone","max_input_channels":1,
                   "max_output_channels":0,"default_samplerate":48000}]
         with patch.object(sys,"argv",["quantum-ai","audio","devices"]), \
+             patch("quantum_ai.macos_audio.MacOSAudioHost._module", return_value=object()), \
              patch("quantum_ai.macos_audio.MacOSAudioHost.inspect_devices",return_value=[{**devices[0],"input_capable":True,"output_capable":False,"host_api":"Core Audio"}]) as listing, \
              contextlib.redirect_stdout(output):
             result=main()
