@@ -1,8 +1,8 @@
 # PRD Requirement Traceability Matrix
 
-Baseline: `main` at PR #64 merge commit `47407cbe1a950f0cf2c7352863fa9d75c2470ca3`.
-PRD source: `docs/PRODUCT_REQUIREMENTS.md` (blob `0b9cebd1b49dcd264640e1814ce520475308640c`).
-Audit date: 2026-12-14.
+Baseline: `main` at PR #69 merge commit `a3f0f601bf2f4a7bdd52cca0129805965c8b50f2`.
+PRD source: `docs/PRODUCT_REQUIREMENTS.md` (current main; section-qualified duplicate IDs; see PR #69).
+Audit date: 2026-12-15.
 Scope: repository documentation and recorded implementation/CI evidence. This matrix does not claim live acceptance.
 
 ## Status interpretation
