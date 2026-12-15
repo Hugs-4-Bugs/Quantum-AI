@@ -305,6 +305,7 @@ def main() -> int:
             print("Device: {}".format(output["name"]))
             print("Samples received: {}".format(len(values)))
             print("Captured RMS: {:.1f} / 32768; peak: {}".format(rms, peak))
+            print("Local device-path test only; this does not prove Google Meet receives the signal or verify remote audibility.")
             if rms < 20 or peak < 80:
                 print("FAIL: no usable signal was captured. Check virtual-device routing.")
                 return 2
