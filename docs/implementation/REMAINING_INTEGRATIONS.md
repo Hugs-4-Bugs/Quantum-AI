@@ -223,3 +223,8 @@ The current release remains CAPTURE_ONLY. Live authenticated Meet, transcript-to
 - A deterministic meeting-timezone greeting helper and unit tests are added on `feat/meeting-participant-intelligence-v2`. It re-evaluates the existing `evaluate_join` policy against the exact delegation and readiness snapshot (consent, disclosure, zero-cost and official Go inference authorization); it never invokes inference or TTS.
 - Foundation CI run #49446823821 (run #588) passed 331 deterministic tests on exact head `9bc061cbde331317d85021e1391b6374c7d5ffdc`; run #587 exposed and led to correction of an expired-delegation test fixture.
 - CAPTURE_ONLY remains silent. Participant-triggered reasoning/speech remains blocked pending official provider authorization/eligibility. Live diarization, platform resource identity, dashboard/report label propagation and actual speech remain founder acceptance/provider gates.
+
+
+## Audio device diagnostics — implementation submitted 2026-12-15
+- Added enumeration-only input/output capability and Core Audio host API inspection plus structured candidate-loopback diagnostics.
+- This improves device selection but intentionally does not change Mac permissions, open streams, play audio or mark Meet injection accepted. Real audibility, echo, latency, interruption and cancellation remain on founder acceptance issue #27.

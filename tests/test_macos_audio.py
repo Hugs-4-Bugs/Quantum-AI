@@ -126,3 +126,49 @@ class OutputOnlyPlaybackTests(unittest.TestCase):
             play_pcm16le(bytes())
 
 
+
+
+
+class DeviceCapabilityDiagnosticsTests(unittest.TestCase):
+    def test_inspect_devices_reports_capabilities_and_host_api(self):
+        fake_sd = type("FakeSoundDevice", (), {
+            "query_hostapis": staticmethod(lambda: [{"name": "Core Audio"}]),
+            "query_devices": staticmethod(lambda: [
+                {"name": "BlackHole 2ch", "hostapi": 0, "max_input_channels": 2,
+                 "max_output_channels": 2, "default_samplerate": 48000},
+                {"name": "Built-in Mic", "hostapi": 0, "max_input_channels": 1,
+                 "max_output_channels": 0, "default_samplerate": 44100},
+            ]),
+        })()
+        with patch.object(MacOSAudioHost, "_module", return_value=fake_sd):
+            devices = MacOSAudioHost.inspect_devices()
+        self.assertTrue(devices[0]["input_capable"])
+        self.assertTrue(devices[0]["output_capable"])
+        self.assertEqual(devices[0]["host_api"], "Core Audio")
+        self.assertFalse(devices[1]["output_capable"])
+
+    def test_validate_route_accepts_duplex_virtual_device_without_opening(self):
+        devices = [{"index": 4, "name": "BlackHole 2ch", "output_capable": True,
+                    "input_capable": True, "host_api": "Core Audio", "default_samplerate": 48000.0}]
+        route = MacOSAudioHost.validate_route_devices(
+            output_device=4, meet_input_device=4, devices=devices,
+        )
+        self.assertEqual(route["relationship"], "single duplex device")
+        self.assertTrue(route["enumeration_only"])
+
+    def test_validate_route_rejects_output_only_device_as_meet_input(self):
+        devices = [{"index": 1, "name": "Monitor", "output_capable": True,
+                    "input_capable": False, "host_api": "Core Audio", "default_samplerate": 48000.0}]
+        with self.assertRaises(MacOSAudioError):
+            MacOSAudioHost.validate_route_devices(output_device=1, meet_input_device=1, devices=devices)
+
+    def test_validate_route_rejects_differently_named_devices(self):
+        devices = [
+            {"index": 1, "name": "Speakers", "output_capable": True, "input_capable": True,
+             "host_api": "Core Audio", "default_samplerate": 48000.0},
+            {"index": 2, "name": "Microphone", "output_capable": True, "input_capable": True,
+             "host_api": "Core Audio", "default_samplerate": 48000.0},
+        ]
+        with self.assertRaises(MacOSAudioError):
+            MacOSAudioHost.validate_route_devices(output_device=1, meet_input_device=2, devices=devices)
+

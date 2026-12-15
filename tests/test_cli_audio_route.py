@@ -12,11 +12,11 @@ class AudioRouteCliTests(unittest.TestCase):
         ]
         with patch.object(sys, "argv", ["quantum-ai", "audio", "route-check",
                                         "--output-device", "4", "--meet-input-device", "4"]), \
-             patch("quantum_ai.macos_audio.MacOSAudioHost.list_devices", return_value=devices), \
+             patch("quantum_ai.macos_audio.MacOSAudioHost.validate_route_devices", return_value={"device_name":"BlackHole 2ch","output_device":4,"meet_input_device":4,"relationship":"single duplex device","host_api":"Core Audio","rate":48000.0,"enumeration_only":True}), \
              contextlib.redirect_stdout(output):
             result = main()
         self.assertEqual(result, 0)
-        self.assertIn("configuration check only", output.getvalue())
+        self.assertIn("enumeration-only configuration check", output.getvalue())
 
 
 if __name__ == "__main__":

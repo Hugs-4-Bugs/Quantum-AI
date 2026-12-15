@@ -305,3 +305,16 @@ live capture gates are verified. Both modes remain CAPTURE_ONLY with speech off.
 
 ## Client demo runbook
 See CLIENT_DEMO_RUNBOOK.md for the current safe capture-only demo sequence, exact CLI commands, roster confirmation flow, report download and explicit feature boundaries.
+
+
+### Audio device capability diagnostics
+
+Run the enumeration-only diagnostics before a consenting hardware test:
+
+```bash
+quantum-ai audio devices
+quantum-ai audio devices --json
+quantum-ai audio route-check --output-device OUTPUT_INDEX --meet-input-device INPUT_INDEX --json
+```
+
+These commands inspect PortAudio device metadata only; they do not open the microphone, play sound, change system routing, or prove that Google Meet receives audio. The actual audibility, echo, latency and interruption test with a second consenting participant remains mandatory.

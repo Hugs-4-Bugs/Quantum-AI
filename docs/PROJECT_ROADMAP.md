@@ -352,3 +352,9 @@ For every PRD requirement, maintain:
 ## Client demo readiness — 2026-12-15
 - Added docs/CLIENT_DEMO_RUNBOOK.md with the current code path: exact event discovery/approval, Vexa local STT preflight, dashboard startup, consented CAPTURE_ONLY capture, roster display, founder speaker confirmation and private report download.
 - The demo is capture/roster/report, not an autonomous talking agent. Live Mac and real Meet acceptance remain pending.
+
+
+## Phase 5 audio device capability diagnostics — implementation submitted 2026-12-15
+- Add non-invasive macOS device enumeration for input/output capabilities and host API, plus a structured candidate loopback check.
+- Diagnostics must not open devices or mutate audio routing. Real two-person Google Meet audibility, echo, latency, interruption and cancellation remain live acceptance gates.
+- Exact-head CI pending; no hardware acceptance is claimed.

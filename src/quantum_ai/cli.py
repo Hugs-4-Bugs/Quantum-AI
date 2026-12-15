@@ -42,13 +42,16 @@ def main() -> int:
     export.add_argument("--output", default=None, help="Optional output path; defaults to the private dashboard report directory")
     audio = sub.add_parser("audio", help="Inspect and use local audio devices")
     audio_sub = audio.add_subparsers(dest="audio_command", required=True)
-    audio_sub.add_parser("devices", help="List microphone and speaker devices")
+
+    devices = audio_sub.add_parser("devices", help="List local audio device capabilities")
+    devices.add_argument("--json", action="store_true", help="Print machine-readable device capability JSON")
     speak = audio_sub.add_parser("speak", help="Synthesize offline with macOS speech and play to a local device")
     speak.add_argument("--text", required=True)
     speak.add_argument("--device", type=int, default=None, help="Output device index from 'audio devices'")
     route = audio_sub.add_parser("route-check", help="Validate a candidate virtual audio loopback device")
     route.add_argument("--output-device", type=int, required=True, help="Quantum-AI playback device index")
     route.add_argument("--meet-input-device", type=int, required=True, help="Device index selected as Google Meet microphone")
+    route.add_argument("--json", action="store_true", help="Print machine-readable candidate route diagnostics")
     vexa = sub.add_parser("vexa", help="Configure the self-hosted meeting capture service")
     vexa_sub = vexa.add_subparsers(dest="vexa_command", required=True)
     vexa_sub.add_parser("configure-key", help="Save the API key printed by your self-hosted Vexa Docker stack")
@@ -206,32 +209,36 @@ def main() -> int:
         return 0
     if args.command == "audio" and args.audio_command == "devices":
         from .macos_audio import MacOSAudioHost, MacOSAudioError
-        try: devices = MacOSAudioHost.list_devices()
+        import json
+        try: devices = MacOSAudioHost.inspect_devices()
         except MacOSAudioError as exc:
             print(f"Audio device discovery failed: {exc}", file=sys.stderr); return 2
-        for device in devices:
-            print("{}: {} (input={}, output={}, default_rate={})".format(
-                device["index"], device["name"], device["max_input_channels"],
-                device["max_output_channels"], device["default_samplerate"]))
-        if not devices: print("No audio devices were reported.")
+        if args.json:
+            print(json.dumps(devices, ensure_ascii=False, indent=2))
+        else:
+            for device in devices:
+                print("{}: {} (host_api={}, input={}, output={}, default_rate={})".format(
+                    device["index"], device["name"], device["host_api"] or "unknown",
+                    device["max_input_channels"], device["max_output_channels"], device["default_samplerate"]))
+            if not devices: print("No audio devices were reported.")
         return 0
     if args.command == "audio" and args.audio_command == "route-check":
         from .macos_audio import MacOSAudioHost, MacOSAudioError
+        import json
         try:
-            devices = MacOSAudioHost.list_devices()
-            by_id = {int(item["index"]): item for item in devices}
-            output = by_id.get(args.output_device)
-            meet_input = by_id.get(args.meet_input_device)
-            if output is None or meet_input is None:
-                raise MacOSAudioError("Selected audio device index does not exist; re-run audio devices.")
-            if int(output["max_output_channels"]) < 1 or int(meet_input["max_input_channels"]) < 1:
-                raise MacOSAudioError("Selected devices do not expose the required output/input channels.")
-            if output["name"].strip().casefold() != meet_input["name"].strip().casefold():
-                raise MacOSAudioError("Selected devices do not identify the same virtual loopback device.")
-            print("Candidate virtual loopback device is present and exposes both directions.")
-            print("Quantum-AI output: {} ({})".format(output["name"], output["index"]))
-            print("Meet microphone: {} ({})".format(meet_input["name"], meet_input["index"]))
-            print("This is a configuration check only; verify actual audibility in a consenting test meeting.")
+            route_info = MacOSAudioHost.validate_route_devices(
+                output_device=args.output_device,
+                meet_input_device=args.meet_input_device,
+            )
+            if args.json:
+                print(json.dumps(route_info, ensure_ascii=False, indent=2))
+            else:
+                print("Candidate virtual loopback device is present and exposes both directions.")
+                print("Device: {} ({})".format(route_info["device_name"], route_info["relationship"]))
+                print("Quantum-AI output: {}".format(route_info["output_device"]))
+                print("Meet microphone: {}".format(route_info["meet_input_device"]))
+                print("Host API: {}; default sample rate: {}".format(route_info["host_api"], route_info["rate"]))
+                print("This is an enumeration-only configuration check; verify actual audibility in a consenting test meeting.")
         except MacOSAudioError as exc:
             print(f"Audio route check failed: {exc}", file=sys.stderr); return 2
         return 0
