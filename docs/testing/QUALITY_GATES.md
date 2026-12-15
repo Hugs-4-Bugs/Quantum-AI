@@ -204,3 +204,11 @@ The traceability matrix now includes function-name-level test inventory for core
 - Report input/output capabilities and host API metadata explicitly.
 - Reject a selected route if the chosen output lacks output channels or the Meet microphone lacks input channels.
 - Candidate loopback diagnostics never count as proof of actual Meet audibility; two-person consented live tests remain required.
+
+
+## Consolidated founder acceptance preflight gates
+- `quantum-ai acceptance preflight` is read-only and must not print secrets or mutate Docker, browser profiles, credentials, networks or audio routes.
+- Authenticated Compose/Google identity, Whisper network configuration and device enumeration are configuration-only checks.
+- Spawned-bot-to-Whisper connectivity, actual Meet admission, finalized transcript, remote leave, report generation and physical Meet audio are separate live acceptance gates.
+- The report must retain CAPTURE_ONLY, state that voiceprints cannot establish identity, and state that participant-triggered autonomous conversation is blocked without official provider authorization.
+- Return non-zero while any required release acceptance gate remains pending or blocked.
