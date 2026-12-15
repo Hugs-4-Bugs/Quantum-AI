@@ -227,3 +227,10 @@ Founder Mac blockers confirmed 2026-12-15:
 - Whisper memberships on `vexa-lite-net` and `vexa-v012_vexa` do not satisfy the dedicated STT-only network contract. Preserve them until dedicated network config and rollback are validated.
 - CI is not proof of founder-side spawned-bot connectivity, Google identity, Meet admission, transcript, private report, physical audio or handover.
 - Inspect Docker image/cache disk usage before additional local Docker builds when available disk is low.
+
+## Consolidated founder acceptance preflight gates
+- `quantum-ai acceptance preflight` is read-only and must not print secrets or mutate Docker, browser profiles, credentials, networks or audio routes.
+- Authenticated Compose/Google identity, Whisper network configuration and device enumeration are configuration-only checks.
+- Spawned-bot-to-Whisper connectivity, actual Meet admission, finalized transcript, remote leave, report generation and physical Meet audio are separate live acceptance gates.
+- The report must retain CAPTURE_ONLY, state that voiceprints cannot establish identity, and state that participant-triggered autonomous conversation is blocked without official provider authorization.
+- Return non-zero while any required release acceptance gate remains pending or blocked.
