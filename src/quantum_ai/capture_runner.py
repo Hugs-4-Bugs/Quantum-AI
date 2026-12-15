@@ -277,7 +277,7 @@ def run_capture_command(
     roster_store = None
     try:
         supervisor.start(delegation, readiness)
-        roster_state = {"reader": None, "participants": (), "polls": 0}
+        roster_state = {"reader": None, "participants": (), "polls": 0, "confirmed_resources": set()}
         try:
             from .meeting_roster import MeetingRosterReader, MeetingRosterError
             roster_state["reader"] = MeetingRosterReader.from_vault(
@@ -324,15 +324,14 @@ def run_capture_command(
                         prompted=prompted_speakers,
                     )
                     if mapped:
-                        confirmed_resources = {
+                        roster_state["confirmed_resources"].update(
                             context["participant_resource_id"]
                             for context in pipeline.participant_context()
-                        }
-                        roster_state["participants"] = tuple(
-                            {**item, "speaker_attribution_confirmed": True,
-                             "attribution_basis": "founder_live_confirmation"}
-                            if item.get("participant_resource_name") in confirmed_resources else item
-                            for item in roster_state["participants"]
+                            if context.get("participant_resource_id")
+                        )
+                        from .participant_roster_state import preserve_confirmed_attribution
+                        roster_state["participants"] = preserve_confirmed_attribution(
+                            roster_state["participants"], roster_state["confirmed_resources"]
                         )
                         if roster_store is not None:
                             roster_store.publish(
@@ -349,6 +348,10 @@ def run_capture_command(
                     roster_state["polls"] = 0
                     try:
                         latest = reader.poll_once()
+                        from .participant_roster_state import preserve_confirmed_attribution
+                        latest = preserve_confirmed_attribution(
+                            latest, roster_state["confirmed_resources"]
+                        )
                         changed = latest != roster_state["participants"]
                         roster_state["participants"] = latest
                         if roster_store is not None:
