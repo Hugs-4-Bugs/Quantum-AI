@@ -354,7 +354,7 @@ For every PRD requirement, maintain:
 - The demo is capture/roster/report, not an autonomous talking agent. Live Mac and real Meet acceptance remain pending.
 
 
-## Phase 5 audio device capability diagnostics — implementation submitted 2026-12-15
-- Add non-invasive macOS device enumeration for input/output capabilities and host API, plus a structured candidate loopback check.
-- Diagnostics must not open devices or mutate audio routing. Real two-person Google Meet audibility, echo, latency, interruption and cancellation remain live acceptance gates.
-- Exact-head CI pending; no hardware acceptance is claimed.
+## Founder acceptance preflight command — implementation submitted 2026-12-15
+- Consolidate read-only Compose/Google identity, Whisper-network and macOS device diagnostics into `quantum-ai acceptance preflight`.
+- Explicitly distinguish configuration PASS from live Meet, transcript, bot-to-STT and hardware acceptance. Report unsupported/blocked product capabilities without attempting policy workarounds.
+- CI pending; command does not mutate Docker, audio routing or credentials.
