@@ -369,3 +369,10 @@ For every PRD requirement, maintain:
 5. **Mac audio acceptance:** code/unit tests are implemented. Requires physical Mac permission/device check, virtual loopback, actual remote audibility, echo/latency/interruption and stop behavior with a second consenting participant. Device enumeration is not acceptance.
 
 Exit rule: do not relabel any live gate PASS based on mocked tests, CI, synthetic STT smoke, screenshots of a device list or a report generated from synthetic evidence. The client demo remains capture-only until all critical gates and founder approval are recorded.
+
+ 
+## PR #96 review corrections — 2026-12-15
+- Speaker-confirmation provenance now survives roster refreshes using stable participant resource IDs; no display-name or voice inference is introduced.
+- Local loopback success now requires correlation with the emitted 440 Hz test tone; unrelated nonzero input is rejected.
+- Foundation run #49537020445 (run 685) passed all 367 deterministic tests on `47ddbcefb062334e1af8f238b73cec7b7101b19f`.
+- Dedicated authenticated Compose/Vexa validation on the same head remains in progress. Phase 4/5 live acceptance remains pending.
