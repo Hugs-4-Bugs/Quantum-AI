@@ -204,6 +204,8 @@ def run_capture_command(
                 roster_store = ParticipantRosterStateStore()
                 roster_store.publish(delegation.delegation_id, meeting_title, roster_state["participants"])
             except Exception as exc:
+                if roster_store is not None:
+                    roster_store.clear(delegation.delegation_id)
                 roster_store = None
                 write(f"Live dashboard roster panel unavailable; terminal roster remains active ({type(exc).__name__}).")
             if roster_state["participants"]:
