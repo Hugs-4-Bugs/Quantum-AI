@@ -593,15 +593,33 @@ def main() -> int:
                "Identity must use an authenticated participant resource or explicit founder confirmation; voiceprints are not permitted.")
         record("participant_facing_autonomous_conversation", "BLOCKED",
                "CAPTURE_ONLY remains mandatory; participant-triggered ChatGPT Go inference is not authorized by current plan-use constraints.")
+        # Readiness is scoped to the supported CAPTURE_ONLY preflight.
+        # Human-meeting gates remain pending; prohibited/unsupported capabilities
+        # are reported but are not release prerequisites for capture-only mode.
+        required_local = {
+            "authenticated_vexa_compose",
+            "google_identity",
+            "whisper_network_configuration",
+            "macos_audio_devices",
+        }
+        local_checks = {item["name"]: item for item in checks if item["name"] in required_local}
+        local_ready = all(
+            local_checks.get(name, {}).get("status") == "PASS"
+            for name in required_local
+        )
         result = {
             "generated_at": datetime.now(timezone.utc).isoformat(),
             "runtime_mode": "CAPTURE_ONLY",
             "checks": checks,
-            "release_ready": all(item["status"] == "PASS" for item in checks),
+            "local_preflight_ready": local_ready,
+            "release_ready": False,
+            "release_status": "PENDING_LIVE_ACCEPTANCE",
             "mutations_performed": [],
         }
         print(json.dumps(result, ensure_ascii=False, indent=2))
-        return 0 if result["release_ready"] else 2
+        # Exit 0 means local configuration checks are ready for a founder-led
+        # internal acceptance attempt. It never means production/client release.
+        return 0 if local_ready else 2
 
     if args.command == "vexa" and args.vexa_command == "compose-storage-preflight":
         from .vexa_compose_preflight import VexaComposePreflightError, verify_compose_storage_ready
