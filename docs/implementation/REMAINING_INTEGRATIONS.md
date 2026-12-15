@@ -279,3 +279,8 @@ The existing Whisper container is attached to `vexa-lite-net` and `vexa-v012_vex
 After fetch, local Git is 50 commits behind origin/main. Preserve the startup-script edit and both untracked reports; do not reset/stash/checkout/pull blindly. 7.7 GiB free disk requires Docker image/cache inspection before local image builds.
 
 PR #96 merged. PR #95 is still open; CLI fixes committed through `f360967f50ad54e3d56676aa8cc8fa0ba89b078c`, but exact-head CI has not yet been confirmed. PR #92 private scheduled-report-path fix remains open and non-mergeable against its stale base; reconcile separately.
+
+## Consolidated founder acceptance preflight — implementation submitted 2026-12-15
+- Add `quantum-ai acceptance preflight` to collect read-only authenticated Vexa identity/Compose status, Whisper network configuration and macOS audio device enumeration.
+- The JSON report labels live bot-to-Whisper connectivity, live Meet admission/transcript/report, physical Meet audio, voice recognition and autonomous conversation separately; it cannot mark these live gates passed from local configuration checks.
+- No Docker or audio mutation is performed by the command. CI pending.
