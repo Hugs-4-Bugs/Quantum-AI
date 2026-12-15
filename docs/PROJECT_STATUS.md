@@ -512,3 +512,10 @@ Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the P
 - Dashboard report metadata is now paired with direct DOCX/PDF downloads.
 - Download resolution is basename-only and confined to the configured reports directory. Symlinks, path traversal, non-report formats, non-regular files and group/world-readable files are rejected. Opened descriptors are rechecked and files are streamed with attachment disposition.
 - Exact-head CI pending. No live Mac report generation is claimed.
+
+
+## Founder-confirmed speaker mapping hardening — implementation submitted 2026-12-15
+- Closed a trust-boundary gap: the evidence pipeline previously accepted any directly constructed `SpeakerIdentity` dataclass. It now requires the registry-issued in-process proof token.
+- Added an explicit founder terminal confirmation path when a new diarization cluster appears and a current roster is available. The operator must type `YES <number>` for a specific roster entry; otherwise the speaker remains unverified.
+- Mapping updates previously ingested evidence records, keeping transcript labels and report participant context consistent.
+- No participant-facing speech or model inference is enabled. CI and real meeting validation pending.

@@ -6,8 +6,11 @@ Display names and email text alone are never accepted as proof.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
+
+
+_IDENTITY_PROOF = object()
 
 
 class AttributionError(ValueError):
@@ -26,6 +29,11 @@ class SpeakerIdentity:
     display_label: str
     basis: AttributionBasis
     confirmed_by: str
+    _proof: object = field(repr=False, compare=False)
+
+
+def is_registry_confirmed_identity(identity: object) -> bool:
+    return isinstance(identity, SpeakerIdentity) and identity._proof is _IDENTITY_PROOF
 
 
 class SpeakerAttributionRegistry:
@@ -48,7 +56,7 @@ class SpeakerAttributionRegistry:
                 raise AttributionError("Speaker ID is already mapped; conflicting remap rejected.")
             return previous
         identity = SpeakerIdentity(speaker_id.strip(), participant_resource_id.strip(),
-                                   display_label.strip(), basis, confirmed_by.strip())
+                                   display_label.strip(), basis, confirmed_by.strip(), _IDENTITY_PROOF)
         self._identities[speaker_id] = identity
         return identity
 

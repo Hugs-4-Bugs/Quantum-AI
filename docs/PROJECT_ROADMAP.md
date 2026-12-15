@@ -328,3 +328,11 @@ For every PRD requirement, maintain:
 - Validate file type, containment, regular-file status, no symlink traversal and owner-only permissions; stream attachments with no-store/nosniff headers.
 - Add direct Download actions to the dashboard Reports panel. Founder-local access only; no public hosting or automatic email/share delivery.
 - CI pending; live generated-report acceptance remains a founder-run gate.
+
+
+## Founder-confirmed speaker mapping — implementation submitted 2026-12-15
+- When a new Vexa diarization cluster first appears during consented CAPTURE_ONLY, the founder terminal presents the current read-only Meet roster and asks for an explicit `YES <number>` confirmation.
+- A blank/invalid response leaves the cluster as `Unverified speaker`. No display-name matching, voice inference or automatic roster-to-diarization mapping occurs.
+- A founder-confirmed mapping is applied retroactively to earlier retained segments for that cluster so transcript labels and report participant context remain consistent.
+- Registry-issued identity proof is required by the evidence pipeline; directly constructed/forged `SpeakerIdentity` objects are rejected.
+- CI pending. Live founder confirmation and real Meet acceptance remain pending.
