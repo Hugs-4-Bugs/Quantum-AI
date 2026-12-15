@@ -139,3 +139,12 @@ The traceability matrix now includes function-name-level test inventory for core
 3. API returns metadata only; no report content, download or arbitrary path-read endpoint exists.
 4. Missing/unreadable report directories return an empty list without crashing the dashboard.
 5. Listing is loopback-only, bounded to 200 records and does not mutate report artifacts.
+
+
+## FR-69/FR-70 live roster propagation gates
+1. Roster polling uses the approved Google OAuth vault and the exact active conference record for the delegated Meet URL.
+2. Participant API failure never blocks transcript capture or creates guessed identities; it disables roster enrichment.
+3. Only sanitized platform display labels and API identity-kind metadata are shown.
+4. Platform roster is reported separately from speaker attribution; no diarization cluster is automatically mapped.
+5. Imported report JSON cannot provide its own platform-roster or verified participant provenance.
+6. CAPTURE_ONLY remains silent; roster polling never triggers model inference, greeting or TTS.
