@@ -310,6 +310,52 @@ live capture gates are verified. Both modes remain CAPTURE_ONLY with speech off.
 See CLIENT_DEMO_RUNBOOK.md for the current safe capture-only demo sequence, exact CLI commands, roster confirmation flow, report download and explicit feature boundaries.
 
 
+### Audio device capability diagnostics
+
+Run the enumeration-only diagnostics before a consenting hardware test:
+
+```bash
+quantum-ai audio devices
+quantum-ai audio devices --json
+quantum-ai audio route-check --output-device OUTPUT_INDEX --meet-input-device INPUT_INDEX --json
+```
+
+These commands inspect PortAudio device metadata only; they do not open the microphone, play sound, change system routing, or prove that Google Meet receives audio. The actual audibility, echo, latency and interruption test with a second consenting participant remains mandatory.
+
+
+## 10. Release-gate honesty — do not skip
+
+The repository provides implementation and deterministic tests, not proof of live account/device acceptance. The remaining gates are not completed by pulling code.
+
+- **Voice identity:** Vexa's speaker field is a diarization cluster. The terminal can request founder confirmation only for an authenticated signed-in identity that matches the exact approved Google subject. This is not recognition of client speakers. Leave all client voices unverified unless an independently authenticated correlation source is available and has been acceptance-tested.
+- **Conversation:** CAPTURE_ONLY cannot speak or call the model. Do not change delegation to FULL_DELEGATION or build participant-triggered model calls under the current Go plan-use restriction. No fallback provider/model, proxy or paid API is allowed under the existing operating contract.
+- **Authenticated Google profile:** complete the storage-init and prefix isolation proof, same-context profile login, signed OIDC receipt, generation pin, restore/write-back and per-join revalidation on this Mac. Never upload credentials, tokens, profile or browser files as evidence.
+- **Live meeting:** use only a short pre-existing internal meeting. All participants must hear the AI/transcription disclosure and explicitly consent; the actual host must admit manually. Require finalized transcript evidence, confirmed remote bot leave and a private non-empty report.
+- **Audio:** device enumeration and route-check only inspect metadata. With a consenting second participant, confirm remote audibility, no unacceptable echo, measured latency, barge-in/stop behavior and device-loss handling. Do not activate meeting speech; the audio test is a local routing diagnostic only.
+
+The client demo remains a controlled CAPTURE_ONLY transcript/report workflow. Do not describe it as an autonomous voice representative.
+
+
+### Local loopback round-trip test (diagnostic only)
+
+Once BlackHole is already installed and manually selected, use:
+
+```bash
+quantum-ai audio devices --json
+quantum-ai audio route-check --output-device OUTPUT_INDEX --meet-input-device INPUT_INDEX
+quantum-ai audio loopback-test --output-device OUTPUT_INDEX --input-device INPUT_INDEX --seconds 2
+```
+
+This opens the selected virtual input/output, emits a low-amplitude local test tone and checks that samples return with a measurable signal. It does not alter macOS or Meet routing, does not install the driver, and does not prove Google Meet or a remote participant receives audio. Confirm Meet audibility separately with a consenting second participant.
+
+ 
+## CI evidence — Docker runtime image and spawned STT network path (2026-12-15)
+The implementation is validated in GitHub Actions on PR #96 exact head `52dcfbfb86950886586b2657fd03560644c9e525`:
+- Foundation run #686 passed 367 deterministic tests.
+- Dedicated Vexa authenticated Compose run #239 passed. It built and inspected the patched bot worker and runtime images, then exercised the patched DockerBackend with a disposable spawned workload. The workload retained the primary Vexa network, joined the extra STT network before start, and received HTTP success from a disposable local-STT health endpoint.
+- This is not proof of the founder Mac's actual `vexa-lite-whisper` attachment, Whisper model transcription, Google Meet admission or live audio. Run the founder-side command sequence above only after the dedicated network and Compose configuration are explicitly set up. Preserve the existing `vexa-lite-net`, containers and volumes.
+
+
 ## One-command local acceptance report
 
 After installing the current code and activating `.venv`, run:
@@ -318,4 +364,4 @@ After installing the current code and activating `.venv`, run:
 quantum-ai acceptance preflight
 ```
 
-This is read-only. It checks the authenticated Compose identity receipt, the configured Whisper Docker network and local audio device enumeration, then separately lists what remains unproven: spawned-bot-to-Whisper connectivity, live Meet admission, finalized transcript/report, and two-person Meet audio acceptance. It never prints credentials, starts containers, changes networks or opens audio streams. A non-zero exit means one or more gates remain blocked/pending; it does not try to repair them automatically.
+This read-only command checks authenticated Compose/Google identity, the configured Whisper network and local audio-device enumeration. It separately reports the live gates that remain unproven: spawned-bot-to-Whisper connectivity, live Meet admission, finalized transcript and private report, and two-person Meet audio acceptance. It does not print credentials, start containers, change networks or open audio streams. A non-zero exit means at least one required gate is still blocked or pending; it does not attempt automatic repair.
