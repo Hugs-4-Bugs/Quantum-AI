@@ -97,6 +97,52 @@ class CaptureRunnerTests(unittest.TestCase):
         supervisor.stop.assert_called_once()
         supervisor.export_founder_report.assert_not_called()
 
+    def test_capture_displays_roster_and_includes_it_in_private_report(self):
+        from unittest.mock import Mock, patch
+        now = datetime(2026, 12, 10, 10, 0, tzinfo=timezone.utc)
+        supervisor = Mock()
+        supervisor.poll_once.return_value = 1
+        supervisor.export_founder_report.return_value = "private-report.pdf"
+        reader = Mock()
+        reader.poll_once.return_value = ({
+            "participant_resource_name": "conferenceRecords/abc/participants/p1",
+            "display_label": "Client",
+            "identity_kind": "signed_in_user",
+            "google_user_resource_id": "users/client",
+            "identity_verified": True,
+        },)
+        ticks = iter((0.0, 0.0, 0.0, 61.0))
+        with patch("quantum_ai.vexa_compose_stt_preflight.verify_compose_stt_route", return_value={"endpoint": "http://vexa-lite-whisper:8000", "network": "vexa-v012_vexa", "container": "vexa-lite-whisper", "health_status": "200"}), patch("quantum_ai.vexa_compose_preflight.verify_authenticated_vexa_runtime", return_value=authenticated_runtime()), patch("quantum_ai.vexa.VexaClient"), patch("quantum_ai.vexa.load_local_vexa_key", return_value="local-test-key"), patch("quantum_ai.meeting_supervisor.MeetingCaptureSupervisor", return_value=supervisor), patch("quantum_ai.meeting_roster.MeetingRosterReader.from_vault", return_value=reader) as roster_factory:
+            messages = []
+            result = run_capture_command(
+                meeting_url="https://meet.google.com/abc-defg-hij",
+                meeting_title="Test meeting",
+                meeting_started_at=now.isoformat(),
+                duration_minutes=1,
+                poll_interval_seconds=1,
+                output_path="unused.pdf",
+                file_format="pdf",
+                confirm=lambda _prompt: "YES",
+                write=messages.append,
+                clock=lambda: now,
+                monotonic=lambda: next(ticks),
+                sleep=lambda _seconds: None,
+            )
+        self.assertEqual(result, "private-report.pdf")
+        self.assertTrue(any("Client (signed_in_user" in item for item in messages))
+        roster_factory.assert_called_once_with(
+            "https://meet.google.com/abc-defg-hij",
+            expected_google_subject="google-subject-123",
+            expected_google_email="mailtoprabhat72@gmail.com",
+        )
+        self.assertEqual(
+            supervisor.export_founder_report.call_args.kwargs["platform_roster"],
+            reader.poll_once.return_value,
+        )
+        self.assertEqual(
+            supervisor.export_founder_report.call_args.kwargs["meeting_title"], "Test meeting"
+        )
+
     def test_capture_authentication_failure_happens_before_consent_prompt(self):
         from unittest.mock import Mock, patch
         now = datetime(2026, 12, 10, 10, 0, tzinfo=timezone.utc)
