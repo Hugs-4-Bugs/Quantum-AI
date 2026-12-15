@@ -197,3 +197,16 @@ The traceability matrix now includes function-name-level test inventory for core
 ## Report download same-origin quality gate
 - Reject cross-site `Sec-Fetch-Site`, mismatched `Origin`/`Referer`, and browser requests with no same-origin request-context evidence.
 - Same-origin dashboard download links remain functional; report bytes remain attachment-only with no-store/nosniff headers.
+
+
+## Scheduled report privacy quality gate
+1. Direct and scheduled captures must use the same private report-directory helper.
+2. Default/custom report directories must be owner-only (0700); report files must be owner-only (0600).
+3. Shared or symlinked report directories must fail before the bot/capture callback is invoked.
+4. QUANTUM_REPORTS_DIR must be respected by both direct and scheduled workflows.
+
+
+## Scheduled report privacy tests
+- `tests/test_meeting_scheduler.py::test_scheduler_uses_owner_private_reports_directory` verifies scheduled report directory mode 0700.
+- `tests/test_meeting_scheduler.py::test_scheduler_fails_closed_for_non_private_reports_directory` verifies capture is not invoked for a shared directory.
+- `tests/test_report_export.py::test_default_output_accepts_explicit_private_directory` verifies explicit scheduler directory handling.
