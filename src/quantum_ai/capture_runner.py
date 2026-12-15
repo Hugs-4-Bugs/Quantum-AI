@@ -34,6 +34,65 @@ def parse_aware_datetime(value: str) -> datetime:
     return parsed
 
 
+
+def confirm_unverified_speakers(
+    pipeline,
+    participants,
+    *,
+    registry,
+    confirm: Callable[[str], str],
+    write: Callable[[str], None],
+    prompted: set[str],
+) -> int:
+    """Let the founder explicitly bind a diarization cluster to a live roster entry."""
+    from .speaker_attribution import AttributionBasis
+
+    candidates = [
+        item for item in participants
+        if isinstance(item, dict)
+        and isinstance(item.get("participant_resource_name"), str)
+        and item["participant_resource_name"].strip()
+        and isinstance(item.get("display_label"), str)
+        and item["display_label"].strip()
+    ]
+    if not candidates:
+        return 0
+    mapped = 0
+    for evidence in pipeline.evidence_index():
+        speaker_id = evidence.speaker_id
+        if evidence.speaker_label != "Unverified speaker" or speaker_id in prompted:
+            continue
+        prompted.add(speaker_id)
+        write("Unverified diarization cluster detected: " + speaker_id)
+        for index, participant in enumerate(candidates, start=1):
+            write(
+                f"{index}. {participant['display_label']} "
+                f"({participant.get('identity_kind', 'participant')}; "
+                f"{participant['participant_resource_name']})"
+            )
+        answer = confirm(
+            "If you personally recognize this speaker, type YES <number> to confirm the matching participant; "
+            "press Enter to leave the speaker unverified: "
+        )
+        import re
+        match = re.fullmatch(r"YES\\s+([1-9][0-9]*)", answer.strip(), flags=re.IGNORECASE) if isinstance(answer, str) else None
+        if not match or int(match.group(1)) > len(candidates):
+            write("Speaker remains Unverified speaker.")
+            continue
+        participant = candidates[int(match.group(1)) - 1]
+        identity = registry.confirm(
+            speaker_id=speaker_id,
+            participant_resource_id=participant["participant_resource_name"],
+            display_label=participant["display_label"],
+            basis=AttributionBasis.FOUNDER_LIVE_CONFIRMATION,
+            confirmed_by="founder_operator",
+        )
+        pipeline.map_verified_speaker(identity)
+        write("Founder-confirmed speaker identity applied to transcript evidence: " + participant["display_label"])
+        mapped += 1
+    return mapped
+
+
 def run_capture_command(
     *,
     meeting_url: str,
@@ -172,6 +231,9 @@ def run_capture_command(
 
     pipeline = MeetingEvidencePipeline(ref.native_meeting_id)
     pipeline.grant_consent()
+    from .speaker_attribution import SpeakerAttributionRegistry
+    speaker_registry = SpeakerAttributionRegistry()
+    prompted_speakers: set[str] = set()
     audit_path = os.environ.get(
         "QUANTUM_AUDIT_PATH",
         str(Path.home() / ".local" / "share" / "quantum-ai" / "audit.jsonl"),
@@ -227,6 +289,14 @@ def run_capture_command(
         def poll_capture_once() -> int:
             nonlocal roster_store
             accepted = supervisor.poll_once()
+            if accepted and roster_state["participants"]:
+                try:
+                    confirm_unverified_speakers(
+                        pipeline, roster_state["participants"], registry=speaker_registry,
+                        confirm=confirm, write=write, prompted=prompted_speakers,
+                    )
+                except Exception as exc:
+                    write(f"Speaker identity confirmation skipped safely ({type(exc).__name__}); unknown speakers remain unverified.")
             reader = roster_state["reader"]
             if reader is not None:
                 roster_state["polls"] += 1
