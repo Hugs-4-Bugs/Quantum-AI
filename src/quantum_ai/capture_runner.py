@@ -192,7 +192,11 @@ def run_capture_command(
         roster_state = {"reader": None, "participants": (), "polls": 0}
         try:
             from .meeting_roster import MeetingRosterReader, MeetingRosterError
-            roster_state["reader"] = MeetingRosterReader.from_vault(meeting_url)
+            roster_state["reader"] = MeetingRosterReader.from_vault(
+                meeting_url,
+                expected_google_subject=authenticated_runtime.identity.subject,
+                expected_google_email=authenticated_runtime.identity.email,
+            )
             roster_state["participants"] = roster_state["reader"].poll_once()
             if roster_state["participants"]:
                 names = ", ".join(
@@ -274,7 +278,7 @@ def run_capture_command(
             )
 
         while monotonic() < session_deadline:
-            count = supervisor.poll_once()
+            count = poll_capture_once()
             if count:
                 write(f"New finalized transcript segments accepted: {count}")
             remaining = session_deadline - monotonic()
