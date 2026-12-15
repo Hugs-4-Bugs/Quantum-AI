@@ -365,3 +365,13 @@ Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the P
 - Whisper helper now targets a dedicated `quantum-ai-stt` network and preserves its original `vexa-lite-net` attachment. No founder Mac containers, networks or volumes were changed by this work.
 - Code/CI complete for this slice. Live Mac provisioning, authenticated profile restore/write-back, actual local Whisper route, Google Meet admission/consent, finalized transcript and private report remain unaccepted.
 - Phase 0 remains IN PROGRESS; this Phase 1 code merge does not waive the Phase 0 governance exit criteria.
+
+
+## Participant identity and time-aware interaction implementation — in progress
+
+- Added FR-69–FR-72 to the PRD for verified participant identity, consistent name propagation in Quantum-AI outputs, meeting-timezone greetings and natural turn-taking.
+- Reuses the existing `SpeakerAttributionRegistry`; identity must be grounded in an authenticated participant resource or explicit founder confirmation. Display names/voice alone are not identity proof.
+- Added deterministic `meeting_interaction.build_participant_greeting` and focused unit tests. It formats first-contact greetings in the meeting IANA timezone and re-evaluates the existing deterministic join policy against the exact meeting delegation and runtime readiness snapshot, including consent, disclosure, zero-cost and official Go inference authorization. It performs no model inference or TTS.
+- CAPTURE_ONLY remains silent. Natural participant-triggered reasoning/speech remains blocked until official provider authorization and eligibility are established.
+- Foundation CI run #49446823821 (run #588) passed on exact head `9bc061cbde331317d85021e1391b6374c7d5ffdc`: JSON contract validation, dependency installation, all 331 deterministic unit tests and mandatory context-file validation passed. The preceding run #587 exposed two test-fixture expiry errors; the fixture was corrected to bind delegation validity to each test clock, then the full suite passed.
+- PR #67 remains open pending final exact-head checks/merge. These are CI results only; no live Meet, diarization, Mac audio or participant-facing speech acceptance is claimed.

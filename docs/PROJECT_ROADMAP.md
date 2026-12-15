@@ -131,6 +131,7 @@ Scope:
 - Verify absolute/relative timestamp handling, timezone correctness, deduplication, completion and audit events.
 - Verify no empty report if finalized transcript is absent or remote leave is unconfirmed.
 - Treat diarization IDs as unverified clusters; map human identity only with authenticated platform evidence or explicit founder confirmation in a consenting test.
+- Implement FR-69–FR-72 participant identity/name propagation and time-aware greeting policy. Reuse the existing explicit speaker attribution registry; never infer identity from display names or voice. Greeting formatting must use the meeting timezone and remain gated behind active consent + FULL_DELEGATION. CAPTURE_ONLY remains silent.
 - Verify evidence-linked report claims, uncertainty labels, owners/dates, consent metadata and privacy classification.
 - Verify private atomic DOCX/PDF export, file permissions, retention and deletion.
 Exit evidence:
