@@ -184,3 +184,8 @@ The traceability matrix now includes function-name-level test inventory for core
 - Require the resolved file to remain directly inside the configured reports root, be regular, and have no group/world permissions.
 - Open with `O_NOFOLLOW`, re-check the opened descriptor with `fstat`, stream as an attachment, and set no-store/nosniff headers.
 - Dashboard download URL-encodes the report basename; metadata API never exposes file content.
+
+
+## Report download same-origin quality gate
+- The loopback report download route rejects cross-site `Sec-Fetch-Site`, mismatched `Origin`/`Referer`, and browser requests with no same-origin request-context evidence.
+- Same-origin dashboard download links remain functional; report bytes remain attachment-only with no-store/nosniff headers.
