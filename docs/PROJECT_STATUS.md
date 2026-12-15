@@ -486,3 +486,10 @@ Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the P
 - Added exact test-function references for positive and negative/fail-closed behavior across FR-01–FR-72.
 - Explicit gaps remain for fact/decision classification, report correction UX, outbound side-effect negative tests, cross-client isolation and LaunchAgent scheduling. No requirement was marked accepted from adjacent tests.
 - Exact source line ranges and full live acceptance evidence remain outstanding.
+
+
+## Live roster dashboard surface — implementation submitted 2026-12-15
+- Added a local-only ephemeral roster bridge from the consented capture process to the dashboard. Only display label, participant kind and presence of a signed-in Google user resource are published; Google resource IDs and capture session IDs are excluded.
+- Dashboard has a separate Live Google Meet participants panel refreshed every five seconds via a dedicated loopback endpoint. It labels roster entries as platform display metadata, not speaker attribution.
+- Capture clears its session state on stop; snapshots expire after 45 seconds without refresh. State directory/file permissions are owner-only.
+- CI and founder Mac acceptance pending.
