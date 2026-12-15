@@ -23,6 +23,7 @@ def build_report_draft(
     started_at: datetime,
     ended_at: datetime,
     ai_disclosure: str,
+    platform_roster: tuple[dict[str, str | bool | None], ...] = (),
 ) -> MeetingReport:
     """Create a private transcript-backed draft; caller must review before sharing."""
     if not pipeline.consent_active:
@@ -70,6 +71,7 @@ def build_report_draft(
         consent_status="Active consent recorded; founder review required.",
         participants=participants,
         participant_context=participant_context,
+        platform_roster=platform_roster,
         summary=transcript_lines,
         decisions=(),
         action_items=(),
