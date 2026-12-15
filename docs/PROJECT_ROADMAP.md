@@ -336,3 +336,8 @@ For every PRD requirement, maintain:
 - A founder-confirmed mapping is applied retroactively to earlier retained segments for that cluster so transcript labels and report participant context remain consistent.
 - Registry-issued identity proof is required by the evidence pipeline; directly constructed/forged `SpeakerIdentity` objects are rejected.
 - CI pending. Live founder confirmation and real Meet acceptance remain pending.
+
+
+## Private report download origin hardening — 2026-12-15
+- Enforce same-origin Fetch Metadata and Origin/Referer checks on the local report download route. Cross-site and browser requests without same-origin context evidence are rejected.
+- CI pending; browser compatibility remains a founder-side check.
