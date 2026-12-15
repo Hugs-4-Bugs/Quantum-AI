@@ -214,3 +214,10 @@ The traceability matrix now includes function-name-level test inventory for core
 - CAPTURE_ONLY must remain free of model calls, TTS, greetings, participant responses and autonomous actions.
 - Do not enable FULL_DELEGATION unless official provider authorization and exact permitted use are independently verified.
 - Authenticated profile, real Meet capture, finalized transcript, remote leave, report and Mac acoustic acceptance require redacted real-founder evidence. CI and synthetic tests are not substitutes.
+
+
+## Local audio loopback test quality gates
+- Command is opt-in and requires explicit input/output device indexes and 0.5–5 seconds.
+- The selected endpoints must be available, input/output capable and have the same device name.
+- Stream faults, permission denial, overflow and empty/near-silent return are failures.
+- A local returned signal is not evidence of Google Meet injection or remote audibility; second-participant acceptance remains mandatory.
