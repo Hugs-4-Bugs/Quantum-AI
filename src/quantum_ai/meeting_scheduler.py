@@ -43,7 +43,7 @@ class MeetingEmailScheduler:
             from .capture_runner import run_capture_command
             capture = run_capture_command
         self.capture = capture
-        self.reports_dir = Path(reports_dir or Path.home() / ".local/share/quantum-ai/reports").expanduser()
+        self.reports_dir = Path(reports_dir).expanduser() if reports_dir is not None else None
 
     def sync(self, *, since: str | None = None, limit: int = 100) -> tuple[int, int]:
         mailbox, username, password = mailbox_from_environment()
@@ -73,9 +73,16 @@ class MeetingEmailScheduler:
         if meeting.ends_at:
             ended = datetime.fromisoformat(meeting.ends_at.replace("Z", "+00:00"))
             duration = max(1, min(240, int((ended - started).total_seconds() // 60) or 1))
-        self.reports_dir.mkdir(parents=True, exist_ok=True)
         extension = "docx"
-        output = self.reports_dir / f"meeting-{started.strftime('%Y%m%dT%H%M%S')}-{meeting.event_key[:12]}.{extension}"
+        from .report_export import default_report_output_path
+        output = default_report_output_path(
+            meeting.title or "Founder-approved client meeting",
+            extension,
+            directory=self.reports_dir,
+        )
+        output = output.with_name(
+            f"meeting-{started.strftime('%Y%m%dT%H%M%S')}-{meeting.event_key[:12]}.{extension}"
+        )
         try:
             self.capture(
                 meeting_url=meeting.meeting_url,
