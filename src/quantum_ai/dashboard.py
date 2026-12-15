@@ -441,9 +441,12 @@ async function refreshRoster(){
   if(!response.ok)throw Error("roster unavailable");
   const data=await response.json();
   if(!data.active){target.innerHTML='<div class="empty">No active consented meeting capture.</div>';return;}
-  const participants=(data.participants||[]).map(item=>
-   '<div class="row"><div><b>'+esc(item.display_label||"Unknown participant")+'</b><div class="muted">'+esc(item.identity_kind||"unknown participant type")+'</div></div><span class="tag">'+(item.signed_in_user_resource_present?'Google user resource present':'Display label only')+'</span></div>'
-  ).join('')||'<div class="empty">No participant entries returned yet.</div>';
+  const participants=(data.participants||[]).map(item=>{
+   const attribution=item.speaker_attribution_confirmed===true && item.attribution_basis==="founder_live_confirmation"
+    ? '<span class="tag">Founder-confirmed speaker mapping</span>'
+    : '<span class="tag">Speaker identity unverified</span>';
+   return '<div class="row"><div><b>'+esc(item.display_label||"Unknown participant")+'</b><div class="muted">'+esc(item.identity_kind||"unknown participant type")+'</div></div><div>'+(item.signed_in_user_resource_present?'Google user resource present':'Display label only')+' · '+attribution+'</div></div>';
+  }).join('')||'<div class="empty">No participant entries returned yet.</div>';
   target.innerHTML='<div class="row"><b>'+esc(data.meeting_title||"Active meeting")+'</b><span class="muted">Updated '+date(data.observed_at)+'</span></div>'+participants;
  }catch(_error){target.innerHTML='<div class="empty">Live participant roster is unavailable.</div>';}
 }
