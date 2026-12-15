@@ -159,3 +159,11 @@ The traceability matrix now includes function-name-level test inventory for core
 ## Report presentation provenance tests
 - DOCX/PDF shared section test proves platform roster is separate from speaker identity.
 - Markdown report test proves the platform roster section is labelled as display metadata and does not become transcript speaker attribution.
+
+
+## Phase 0 requirement traceability audit gate
+1. Every non-reserved FR has an explicit implementation reference or an owned implementation gap.
+2. Every FR has a positive test and negative/fail-closed test, or an explicit `NO TEST / GAP` record.
+3. Test references resolve to exact current-main test function names.
+4. Exact source line ranges, live acceptance and founder approval are tracked separately from CI.
+5. No Phase 0 exit while any requirement is unowned or the crosswalk is incomplete.
