@@ -125,3 +125,9 @@ The traceability matrix now includes function-name-level test inventory for core
 4. Verified resource/basis provenance is retained in founder report context.
 5. Dashboard never promotes an ordinary platform display name into a verified participant; absent a trusted mapping source, it returns an empty participant-context collection.
 6. Consent withdrawal clears evidence/mapping state; report generation remains blocked.
+
+
+## FR-70 report-export provenance correction — 2026-12-15
+- DOCX/PDF export now renders the `MeetingReport.participant_context` collection through the shared section builder, matching Markdown output. Each row retains display label, participant resource reference and attribution basis.
+- The JSON export importer deliberately does not accept a caller-supplied `participant_context` field: imported JSON cannot self-assert verified identity provenance. Verified context must originate from the consent-gated evidence pipeline and trusted speaker registry.
+- Added a regression test for the shared DOCX/PDF section data. CI pending; no live transcript or client acceptance is implied.

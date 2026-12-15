@@ -269,3 +269,9 @@ For every PRD requirement, maintain:
 - PR #69 merged as `a3f0f601bf2f4a7bdd52cca0129805965c8b50f2`; Foundation PR run #596 and post-merge run #597 passed.
 - Phase 0 remains IN PROGRESS: FR inventory and section-qualified duplicate IDs are repaired, but exhaustive one-requirement-to-source/test/positive-negative/live-evidence mapping remains incomplete. Legacy status text that marks #67/#68 unmerged is historical and superseded by the current status baseline.
 - No founder Mac, Docker, database, report, Google profile or mailbox state was changed.
+
+
+## FR-70 report-export provenance correction — 2026-12-15
+- DOCX/PDF export now renders the `MeetingReport.participant_context` collection through the shared section builder, matching Markdown output. Each row retains display label, participant resource reference and attribution basis.
+- The JSON export importer deliberately does not accept a caller-supplied `participant_context` field: imported JSON cannot self-assert verified identity provenance. Verified context must originate from the consent-gated evidence pipeline and trusted speaker registry.
+- Added a regression test for the shared DOCX/PDF section data. CI pending; no live transcript or client acceptance is implied.

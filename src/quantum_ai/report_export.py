@@ -111,8 +111,15 @@ def _sections(report: MeetingReport) -> list[tuple[str, list[str]]]:
         f"{item.description} — Owner: {item.owner}; Due: {item.due_date}; Status: {item.status}"
         for item in report.action_items
     ]
+    verified_participants = [
+        f"{item.get('display_label', 'Unverified speaker')} — participant resource: "
+        f"{item.get('participant_resource_id', 'unknown')}; attribution basis: "
+        f"{item.get('attribution_basis', 'unverified')}"
+        for item in report.participant_context
+    ]
     return [
         ("Participants", list(report.participants)),
+        ("Verified participant context", verified_participants),
         ("Executive summary", list(report.summary)),
         ("Decisions and evidence", decisions),
         ("Action items", actions),
