@@ -127,3 +127,11 @@ These exact test functions were extracted from the following test files. They ar
 | FR-72 | Deterministic greeting helper re-evaluates `evaluate_join` against exact delegation and runtime readiness; CAPTURE_ONLY/NOTES_ONLY remain silent. Adaptive participant-triggered reasoning remains provider-authorization blocked. | `tests/test_meeting_interaction.py`: `test_capture_only_and_notes_only_cannot_greet`, `test_missing_consent_or_inference_entitlement_blocks_greeting`, `test_wrong_meeting_or_expired_delegation_is_rejected`, `test_unknown_or_unverified_identity_is_rejected`, `test_repeat_contact_does_not_repeat_greeting`. Foundation run #49446823821 / run #588 passed all 331 deterministic tests on `9bc061cbde331317d85021e1391b6374c7d5ffdc`. | **BLOCKED / PENDING** — official inference authorization and Go eligibility are not established; no participant-facing speech enabled. |
 
 The greeting helper formats a deterministic salutation only; it does not invoke an LLM or TTS. This is not evidence that full conversational interaction is enabled.
+
+
+## Google Meet participant roster implementation follow-up — 2026-12-15
+
+- `src/quantum_ai/google_meet_participants.py` now returns a bounded `ParticipantSnapshot.participants` roster containing the Meet participant resource name, sanitized display label, participant kind and signed-in Google user resource ID where supplied by the API.
+- Anonymous/phone/display-name-only entries are explicitly marked `identity_verified=False`; malformed or cross-conference participant resource names are omitted. No diarization cluster is automatically bound to a roster entry.
+- Tests: `tests/test_google_meet_participants.py` — `test_fetches_all_pages_and_detects_exact_signed_in_founder`, `test_display_name_without_signed_in_user_is_not_identity_proof`, `test_malformed_participant_resource_is_not_exposed`, plus pagination/token/shape rejection cases.
+- Live Google Meet API access and real roster-to-speaker mapping remain PENDING. The roster is API-derived metadata, not proof of who spoke.
