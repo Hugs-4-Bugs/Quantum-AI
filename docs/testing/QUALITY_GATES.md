@@ -221,3 +221,9 @@ The traceability matrix now includes function-name-level test inventory for core
 - The selected endpoints must be available, input/output capable and have the same device name.
 - Stream faults, permission denial, overflow and empty/near-silent return are failures.
 - A local returned signal is not evidence of Google Meet injection or remote audibility; second-participant acceptance remains mandatory.
+
+Founder Mac blockers confirmed 2026-12-15:
+- Authenticated Vexa is not ready while required Compose values are blank/missing; running containers are not evidence of authenticated readiness.
+- Whisper memberships on `vexa-lite-net` and `vexa-v012_vexa` do not satisfy the dedicated STT-only network contract. Preserve them until dedicated network config and rollback are validated.
+- CI is not proof of founder-side spawned-bot connectivity, Google identity, Meet admission, transcript, private report, physical audio or handover.
+- Inspect Docker image/cache disk usage before additional local Docker builds when available disk is low.
