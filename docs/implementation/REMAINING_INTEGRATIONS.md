@@ -279,3 +279,8 @@ The existing Whisper container is attached to `vexa-lite-net` and `vexa-v012_vex
 After fetch, local Git is 50 commits behind origin/main. Preserve the startup-script edit and both untracked reports; do not reset/stash/checkout/pull blindly. 7.7 GiB free disk requires Docker image/cache inspection before local image builds.
 
 PR #96 merged. PR #95 is still open; CLI fixes committed through `f360967f50ad54e3d56676aa8cc8fa0ba89b078c`, but exact-head CI has not yet been confirmed. PR #92 private scheduled-report-path fix remains open and non-mergeable against its stale base; reconcile separately.
+
+Current CI/PR reconciliation — 2026-12-15:
+- PR #95 head `f360967f50ad54e3d56676aa8cc8fa0ba89b078c`: Foundation run #694 passed all six validation steps. Dedicated Vexa run #254 is in progress; transparent-browser checks, upstream tests and module builds passed so far; image builds, spawned-STT connectivity and storage contract were not complete at last inspection. The subsequent synthetic-email privacy change `6e9690af69d6f9aa98c2c368f9959b00250b42d8` still needs exact-head CI.
+- PR #97 documentation reconciliation merged as `12a3ebc3b0facbe5f287c4403abca046d7f41fce`; post-merge Foundation #696 passed.
+- PR #92 is divergent from main: 8 commits ahead / 51 behind with merge base `386a25f`. Do not merge. Reapply its seven-file private scheduled-report change set on current main, then re-run Foundation and Vexa checks.
