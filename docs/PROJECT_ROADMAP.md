@@ -390,3 +390,9 @@ Founder Mac execution baseline — 2026-12-15:
 - PR #96 merged. PR #95 remains open pending exact-head CI after latest CLI fixes. PR #92 remains open/non-mergeable against stale base; reconcile independently.
 - 7.7 GiB free disk requires Docker image/cache inspection before additional local builds.
 - No live Meet, Google identity restore, finalized transcript/report, acoustic audibility or handover is verified by terminal evidence.
+
+Latest execution update — 2026-12-15:
+- PR #95 Foundation run #694 passed on exact head `f360967f50ad54e3d56676aa8cc8fa0ba89b078c`. Vexa run #254 was still running at last inspection; worker image, runtime image, spawned-STT test and storage contract had not yet finished. PR #95 remains open.
+- Replaced the real founder email in a synthetic test fixture with reserved `founder@example.invalid` on commit `6e9690af69d6f9aa98c2c368f9959b00250b42d8`; exact-head CI pending. Audio device output includes host API metadata.
+- PR #97 merged as `12a3ebc3b0facbe5f287c4403abca046d7f41fce`; post-merge Foundation #696 passed.
+- PR #92 is 8 commits ahead and 51 behind current main with merge base `386a25f`; it is not safe to merge until its change set is reapplied on current main and required CI passes.
