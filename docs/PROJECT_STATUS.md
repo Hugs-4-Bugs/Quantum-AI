@@ -535,3 +535,9 @@ Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the P
 ## Client demo runbook — 2026-12-15
 - Added a step-by-step safe demo runbook with verified CLI syntax and the current local workflow.
 - It explicitly prohibits claiming spoken greetings, autonomous participant interaction or automatic voice identification while CAPTURE_ONLY remains the only permitted runtime.
+
+
+## macOS audio device diagnostics — implementation submitted 2026-12-15
+- Added input/output capability flags and Core Audio host API metadata to device inspection, with JSON output and structured candidate-loopback diagnostics.
+- The route check remains enumeration-only and does not claim Meet audibility. No driver, system permission or audio routing change is made by these commands.
+- Exact-head CI pending; physical Mac audio acceptance remains open.
