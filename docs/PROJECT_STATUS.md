@@ -512,3 +512,8 @@ Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the P
 - Dashboard report metadata is now paired with direct DOCX/PDF downloads.
 - Download resolution is basename-only and confined to the configured reports directory. Symlinks, path traversal, non-report formats, non-regular files and group/world-readable files are rejected. Opened descriptors are rechecked and files are streamed with attachment disposition.
 - Exact-head CI pending. No live Mac report generation is claimed.
+
+
+## Report download same-origin hardening — submitted 2026-12-15
+- The private DOCX/PDF download route now validates Fetch Metadata and any supplied Origin/Referer against the local dashboard Host to prevent cross-site pages from triggering local report downloads.
+- Exact-head CI pending; live browser compatibility remains a founder-side test.
