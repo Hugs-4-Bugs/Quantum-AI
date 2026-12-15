@@ -535,3 +535,8 @@ Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the P
 ## Client demo runbook — 2026-12-15
 - Added a step-by-step safe demo runbook with verified CLI syntax and the current local workflow.
 - It explicitly prohibits claiming spoken greetings, autonomous participant interaction or automatic voice identification while CAPTURE_ONLY remains the only permitted runtime.
+
+
+## Scheduled report directory hardening — submitted 2026-12-15
+- Fixed a scheduled-path discrepancy: MeetingEmailScheduler previously created its reports directory with default umask permissions instead of the private report helper.
+- Scheduler now resolves its output through default_report_output_path; non-private/symlink directories fail before the capture callback. Added regression coverage for private directory creation and fail-closed behavior. CI pending.
