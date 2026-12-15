@@ -352,3 +352,8 @@ For every PRD requirement, maintain:
 ## Client demo readiness — 2026-12-15
 - Added docs/CLIENT_DEMO_RUNBOOK.md with the current code path: exact event discovery/approval, Vexa local STT preflight, dashboard startup, consented CAPTURE_ONLY capture, roster display, founder speaker confirmation and private report download.
 - The demo is capture/roster/report, not an autonomous talking agent. Live Mac and real Meet acceptance remain pending.
+
+
+## Scheduled report directory hardening — submitted 2026-12-15
+- Scheduled meeting reports now use the same private report-path helper as direct capture, including QUANTUM_REPORTS_DIR support, owner-only directory mode 0700, private files 0600 and symlink/shared-directory rejection.
+- A non-private report directory marks the claimed event failed safely before capture starts. CI pending.
