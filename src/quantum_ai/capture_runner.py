@@ -75,7 +75,7 @@ def confirm_unverified_speakers(
             "press Enter to leave the speaker unverified: "
         )
         import re
-        match = re.fullmatch(r"YES\\s+([1-9][0-9]*)", answer.strip(), flags=re.IGNORECASE) if isinstance(answer, str) else None
+        match = re.fullmatch(r"YES\s+([1-9][0-9]*)", answer.strip(), flags=re.IGNORECASE) if isinstance(answer, str) else None
         if not match or int(match.group(1)) > len(candidates):
             write("Speaker remains Unverified speaker.")
             continue
