@@ -30,10 +30,18 @@ class MeetingRosterReader:
         self._client = GoogleMeetParticipantsClient(token_provider, monitor=None, timeout=5)
 
     @classmethod
-    def from_vault(cls, meeting_url: str) -> "MeetingRosterReader":
+    def from_vault(
+        cls, meeting_url: str, *, expected_google_subject: str, expected_google_email: str,
+    ) -> "MeetingRosterReader":
         try:
             from .google_oauth import GoogleTokenProvider
             provider = GoogleTokenProvider.from_vault()
+            identity = provider.verify_identity()
+            if (identity.get("sub") != expected_google_subject
+                    or identity.get("email", "").casefold() != expected_google_email.casefold()):
+                raise MeetingRosterError(
+                    "Google Meet roster OAuth identity does not match the authenticated Vexa browser identity."
+                )
             return cls(meeting_url, provider.access_token)
         except MeetingRosterError:
             raise
