@@ -206,3 +206,11 @@ The current release remains CAPTURE_ONLY. Live authenticated Meet, transcript-to
 - Production network contract: set `DOCKER_EXTRA_NETWORK=quantum-ai-stt`; attach only Whisper and ephemeral Vexa bots to that dedicated network. Preserve the existing `vexa-lite-net`; do not expose Lite control-plane services to spawned bots. The reversible helper and founder runbook now enforce/document this contract.
 - Still pending on the founder Mac: configure the dedicated network and attach Whisper, run authenticated Compose storage/profile preflight, verify Google identity receipt and restore/write-back, then perform a short disclosed/consented internal Meet and verify finalized transcript, remote leave and private report.
 - CI Docker connectivity uses a disposable test HTTP endpoint. It is not evidence of connectivity to the founder's existing Whisper container or Google Meet acceptance.
+
+
+## Participant identity and meeting-local interaction — 2026-12-15
+
+- FR-69–FR-72 added to the PRD: verified participant naming, consistent Quantum-AI-owned labels, meeting-timezone greetings and natural turn-taking constraints.
+- The current speaker registry already requires an explicit founder confirmation or authenticated platform participant resource. No display-name/voice identity guessing is permitted.
+- A deterministic meeting-timezone greeting helper and unit tests are added on `feat/meeting-participant-intelligence-v2`. It requires active consent and FULL_DELEGATION authorization and never invokes inference or TTS.
+- CAPTURE_ONLY remains silent. Participant-triggered reasoning/speech remains blocked pending official provider authorization/eligibility. Live diarization, platform resource identity, dashboard/report label propagation and actual speech remain founder acceptance/provider gates.
