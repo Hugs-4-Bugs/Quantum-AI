@@ -110,9 +110,9 @@ def ingest_vexa_snapshot(
             raise VexaTranscriptError("Vexa speaker must be a short string or null.")
         speaker_name = speaker.strip() if isinstance(speaker, str) else ""
         speaker_id = "vexa:" + (hashlib.sha256(speaker_name.encode()).hexdigest()[:20] if speaker_name else "unattributed")
-        if speaker_name:
-            # A Vexa display label is diarization output, not proof of legal identity.
-            pipeline.map_speaker(speaker_id, f"Unverified Vexa speaker: {speaker_name}")
+        # The Vexa speaker field is a diarization cluster/display label only.
+        # Do not promote it into participant identity; the evidence pipeline will
+        # retain the stable cluster ID and label it "Unverified speaker".
         confidence = row.get("confidence")
         if confidence is not None:
             if isinstance(confidence, bool) or not isinstance(confidence, (int, float)):

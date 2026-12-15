@@ -431,3 +431,10 @@ Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the P
 - Kept FR-28–FR-30 as reserved gaps pending a source/product-owner decision; no invented requirement text.
 - Participant-intelligence FR-69–FR-72 and merged roster PR #68 are now represented in the Phase 4 mapping.
 - Requirement-level implementation/test crosswalk is still being completed; Phase 0 remains IN PROGRESS.
+
+
+## FR-69/FR-70 identity provenance enforcement — 2026-12-15
+- Evidence ingestion rejects arbitrary free-form speaker labels. A confirmed `SpeakerIdentity` with supported attribution basis, stable participant resource and confirmation source is required.
+- Verified mappings are represented with participant resource reference and attribution basis in evidence pipeline context and founder-report participant context. Unmapped speakers remain `Unverified speaker`.
+- Dashboard snapshot has an explicit `participant_context` array and verified-participant count. It remains empty until a trusted live mapping source is wired; platform display names alone are not promoted.
+- CI pending. No live Google Meet identity mapping or client acceptance is claimed.

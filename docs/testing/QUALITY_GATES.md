@@ -116,3 +116,12 @@ The traceability matrix now includes function-name-level test inventory for core
 - PR #69 merged as `a3f0f601bf2f4a7bdd52cca0129805965c8b50f2`; exact PR Foundation #596 and post-merge #597 passed.
 - Prior status entries that show these PRs open/pending are historical and must not be used as current release state.
 - Phase 0 does not exit until each FR has its exact implementation module, named positive/negative tests, commit-specific CI run, and live acceptance/PENDING state.
+
+
+## FR-69/FR-70 participant identity propagation gates
+1. Free-form labels cannot identify a diarization cluster; assignment fails closed.
+2. Named attribution requires a registry-confirmed identity with supported basis, stable participant resource reference and confirmation source.
+3. Unmapped transcript segments remain `Unverified speaker`.
+4. Verified resource/basis provenance is retained in founder report context.
+5. Dashboard never promotes an ordinary platform display name into a verified participant; absent a trusted mapping source, it returns an empty participant-context collection.
+6. Consent withdrawal clears evidence/mapping state; report generation remains blocked.

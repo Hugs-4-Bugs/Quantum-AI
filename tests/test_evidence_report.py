@@ -11,7 +11,13 @@ class EvidenceReportTests(unittest.TestCase):
         self.end = self.start + timedelta(minutes=30)
         self.pipeline = MeetingEvidencePipeline("meeting-1")
         self.pipeline.grant_consent()
-        self.pipeline.map_speaker("spk-1", "Founder")
+        from quantum_ai.speaker_attribution import AttributionBasis, SpeakerAttributionRegistry
+        registry = SpeakerAttributionRegistry()
+        self.pipeline.map_verified_speaker(registry.confirm(
+            speaker_id="spk-1", participant_resource_id="participants/founder",
+            display_label="Founder", basis=AttributionBasis.FOUNDER_LIVE_CONFIRMATION,
+            confirmed_by="founder-test",
+        ))
         self.pipeline.ingest(
             segment_id="seg-1", speaker_id="spk-1", text="We should review the proposal.",
             started_at=self.start, ended_at=self.start + timedelta(seconds=4),
@@ -25,6 +31,8 @@ class EvidenceReportTests(unittest.TestCase):
             ai_disclosure="I am Quantum-AI, an AI representative.",
         )
         self.assertEqual(report.participants, ("Founder",))
+        self.assertEqual(len(report.participant_context), 1)
+        self.assertEqual(report.participant_context[0]["participant_resource_id"], "participants/founder")
         self.assertIn("evidence: transcript:", report.summary[0])
         self.assertEqual(report.decisions, ())
         self.assertEqual(report.action_items, ())
