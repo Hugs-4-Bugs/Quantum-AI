@@ -560,3 +560,11 @@ Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the P
 - **Spawned workload networking:** PASS in CI. A DockerBackend-spawned workload retained the primary Vexa network, joined the dedicated STT network before container start and reached a disposable local HTTP health probe through `vexa-lite-whisper:8000`.
 - **Founder-side acceptance:** added `bash scripts/test-vexa-docker-backend-live-network.sh` to test the actual existing Whisper container from a spawned workload using the locally provisioned runtime image. This is still PENDING until run on the founder Mac. It never restarts/recreates existing services or alters persistent networks/volumes; it creates and removes only its own UUID-named test workload.
 - A passing local health-route test establishes container DNS/network/HTTP reachability only. It does not establish transcription accuracy, Vexa meeting audio delivery, Google Meet transcript capture or report acceptance.
+
+ 
+## PR #96 review corrections — 2026-12-15
+- Preserved founder-confirmed speaker attribution across subsequent live roster refreshes, keyed only by the stable authenticated participant resource; client/anonymous roster entries remain unverified.
+- Hardened the local audio loopback diagnostic to detect the emitted 440 Hz tone rather than accepting arbitrary nonzero input. Added positive-tone and unrelated-audio regression tests.
+- Foundation validation run #49537020445 (run 685) passed on commit `47ddbcefb062334e1af8f238b73cec7b7101b19f`; deterministic core suite: 367 tests passed.
+- The dedicated authenticated Compose/Vexa workflow on that same exact head is still running. Do not merge or claim PR #96 fully green until it completes.
+- No live Mac audio, Meet audibility, authenticated profile, real Whisper bot connection, or client acceptance is implied.
