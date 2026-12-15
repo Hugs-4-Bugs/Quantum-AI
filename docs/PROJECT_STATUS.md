@@ -524,3 +524,9 @@ Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the P
 ## Report download same-origin hardening — implementation submitted 2026-12-15
 - The private DOCX/PDF download route validates Fetch Metadata and any supplied Origin/Referer against the local dashboard Host to prevent cross-site pages from triggering local report downloads.
 - CI pending; live browser compatibility remains a founder-side test.
+
+
+## Founder confirmation and report download hardening — 2026-12-15
+- PR #86 merged `7b8b89017052ed37eeaf2435f545a91a5046056b`; Foundation run #638 and post-merge run #641 passed. The evidence pipeline now requires registry-issued identity proof. Founder confirmation is explicit and retroactive for already-retained transcript segments.
+- PR #88 merged `dbdde169b7952c3cb8d56f2996c5b4a0196ecbd6`; Foundation run #642 and post-merge runs #643/#644 passed. Local private report downloads now reject cross-site request contexts and preserve safe file/path checks.
+- Live Meet confirmation, local browser compatibility and client acceptance remain pending. CAPTURE_ONLY remains silent.
