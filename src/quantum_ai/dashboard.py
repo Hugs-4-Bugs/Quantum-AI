@@ -613,6 +613,22 @@ class LocalDashboardServer:
                     from urllib.parse import parse_qs, quote
                     import mimetypes
                     import stat
+                    fetch_site = self.headers.get("Sec-Fetch-Site")
+                    request_origin = self.headers.get("Origin")
+                    request_referer = self.headers.get("Referer")
+                    request_host = self.headers.get("Host", "")
+                    if fetch_site and fetch_site not in {"same-origin", "none"}:
+                        self.send_error(403)
+                        return
+                    if request_origin and urlsplit(request_origin).netloc != request_host:
+                        self.send_error(403)
+                        return
+                    if request_referer and urlsplit(request_referer).netloc != request_host:
+                        self.send_error(403)
+                        return
+                    if not (fetch_site or request_origin or request_referer):
+                        self.send_error(403)
+                        return
                     params = parse_qs(urlsplit(self.path).query, keep_blank_values=False)
                     names = params.get("name", [])
                     report_path = resolve_private_report(outer.reports_dir, names[0]) if len(names) == 1 else None
