@@ -575,3 +575,9 @@ Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the P
 - Exact PR head `52dcfbfb86950886586b2657fd03560644c9e525`: Foundation validation run #49537199059 (run 686) **PASSED**; dedicated authenticated Compose/transparent-browser validation run #49537199031 (run 239) **PASSED**; GitGuardian **PASSED**.
 - Foundation ran 367 deterministic tests. The Vexa workflow passed upstream join/remote-browser tests and module builds, built and inspected the actual patched bot worker and runtime images, and used the actual patched DockerBackend to spawn a workload that retained the primary network, joined the dedicated STT network before start, and reached the local Whisper HTTP health endpoint.
 - This is CI using a disposable HTTP health endpoint, not the founder's actual Whisper model/container or a real Meet session. Mac provisioning, profile restore/write-back, live Meet admission, transcript delivery, remote leave, report export and physical audio remain unverified.
+
+
+## Scheduled report privacy hardening — submitted 2026-12-15
+- Fixed the scheduled `MeetingEmailScheduler` path to use `default_report_output_path`, the same owner-private directory helper as direct capture.
+- Explicit scheduler report directories are supported; owner-only directory permissions and symlink/shared-directory rejection are enforced before invoking the capture callback.
+- Added regression tests for 0700 directory creation and failure without capture when an existing directory is shared. Foundation and Vexa CI pending on rebased branch.

@@ -64,6 +64,13 @@ class ReportExportTests(unittest.TestCase):
             self.assertTrue(output.name.endswith("-client-discovery-phase-1.pdf"))
             self.assertEqual(configured.stat().st_mode & 0o777, 0o700)
 
+    def test_default_output_accepts_explicit_private_directory(self):
+        with tempfile.TemporaryDirectory() as directory:
+            configured = Path(directory) / "scheduled-reports"
+            output = default_report_output_path("Scheduled client meeting", "docx", directory=configured)
+            self.assertEqual(output.parent, configured)
+            self.assertEqual(configured.stat().st_mode & 0o777, 0o700)
+
     def test_default_output_rejects_non_private_existing_directory(self):
         import os
         with tempfile.TemporaryDirectory() as directory:

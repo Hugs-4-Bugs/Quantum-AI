@@ -390,3 +390,8 @@ Founder Mac execution baseline — 2026-12-15:
 - PR #96 merged. PR #95 remains open pending exact-head CI after latest CLI fixes. PR #92 remains open/non-mergeable against stale base; reconcile independently.
 - 7.7 GiB free disk requires Docker image/cache inspection before additional local builds.
 - No live Meet, Google identity restore, finalized transcript/report, acoustic audibility or handover is verified by terminal evidence.
+
+
+## Scheduled report privacy hardening — submitted 2026-12-15
+- Scheduled reports now resolve through the same private output helper as direct capture. Explicit report directories are supported while retaining `QUANTUM_REPORTS_DIR` behavior.
+- Shared or symlinked directories fail before capture; regression tests cover owner-only directory creation and fail-closed behavior. CI pending.
