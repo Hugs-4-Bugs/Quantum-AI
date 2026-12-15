@@ -541,3 +541,14 @@ Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the P
 - Added input/output capability flags and Core Audio host API metadata to device inspection, with JSON output and structured candidate-loopback diagnostics.
 - The route check remains enumeration-only and does not claim Meet audibility. No driver, system permission or audio routing change is made by these commands.
 - Exact-head CI pending; physical Mac audio acceptance remains open.
+
+
+## Release acceptance correction — 2026-12-15
+
+- **Baseline correction:** founder-reported Mac fast-forward reached `386a25f` with local startup-script modification and generated reports retained. The subsequent GitHub engineering branch is based on the current GitHub `main`; do not infer live acceptance from this pull.
+- **Automatic voice recognition:** NOT IMPLEMENTED. Vexa speaker IDs remain diarization clusters. Current code permits only explicit founder confirmation for the same signed-in Google account subject; it does not automatically identify client voices. Client speaker identity remains unverified unless an independently authenticated participant-to-speaker correlation source exists.
+- **Participant-facing conversation:** BLOCKED by the existing provider/policy decision. CAPTURE_ONLY remains silent. Do not add participant-triggered model calls, substitute models, API billing, proxying, or other workarounds under the current ₹0/SIWC constraints.
+- **Authenticated Google profile:** CODE/CI IMPLEMENTED; founder Mac acceptance NOT VERIFIED. Requires storage-init/prefix isolation, same-context OIDC, Keychain receipt, pinned profile generation, restore/write-back and per-join identity revalidation on the founder Mac.
+- **Real Meet capture/transcript:** CODE/CI IMPLEMENTED; LIVE ACCEPTANCE NOT VERIFIED. Must pass an internal consented meeting with actual host admission, finalized transcript segments, confirmed remote leave and private non-empty report.
+- **Mac audio:** CODE/UNIT TESTED; HARDWARE ACCEPTANCE NOT VERIFIED. Local device enumeration/route diagnostics and offline TTS are not remote Meet audibility. Requires physical permission, chosen devices, virtual loopback, second-participant audibility, echo/latency/interruption measurements.
+- **No client pilot is approved** until each critical live gate is supported by redacted founder-side evidence.
