@@ -158,7 +158,8 @@ class MeetingCaptureSupervisor:
             raise stop_error
 
     def build_founder_report_draft(
-        self, *, meeting_title: str, ended_at: datetime, ai_disclosure: str
+        self, *, meeting_title: str, ended_at: datetime, ai_disclosure: str,
+        platform_roster: tuple[dict[str, str | bool | None], ...] = (),
     ) -> MeetingReport:
         if not self._stopped:
             raise MeetingCaptureError("Stop capture before building the founder report draft.")
@@ -167,12 +168,13 @@ class MeetingCaptureSupervisor:
         return build_report_draft(
             self.pipeline, meeting_title=meeting_title, platform="google_meet",
             started_at=self.meeting_started_at, ended_at=ended_at,
-            ai_disclosure=ai_disclosure,
+            ai_disclosure=ai_disclosure, platform_roster=platform_roster,
         )
 
     def export_founder_report(
         self, *, meeting_title: str, ended_at: datetime, ai_disclosure: str,
         output_path: str, file_format: str,
+        platform_roster: tuple[dict[str, str | bool | None], ...] = (),
     ):
         """Build and export a private report from stopped, consented live evidence.
 
@@ -180,7 +182,7 @@ class MeetingCaptureSupervisor:
         """
         report = self.build_founder_report_draft(
             meeting_title=meeting_title, ended_at=ended_at,
-            ai_disclosure=ai_disclosure,
+            ai_disclosure=ai_disclosure, platform_roster=platform_roster,
         )
         result = export_report(report, output_path, file_format)
         self._audit(AuditEventType.REPORT_CREATED, "founder_report_exported")

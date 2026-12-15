@@ -38,6 +38,23 @@ class EvidenceReportTests(unittest.TestCase):
         self.assertEqual(report.action_items, ())
         self.assertTrue(any("not been inferred" in item for item in report.transcript_limitations))
 
+    def test_preserves_platform_roster_separately_from_speaker_identity(self):
+        roster = ({
+            "participant_resource_name": "conferenceRecords/abc/participants/p1",
+            "display_label": "Client",
+            "identity_kind": "signed_in_user",
+            "google_user_resource_id": "users/client",
+            "identity_verified": True,
+        },)
+        report = build_report_draft(
+            self.pipeline, meeting_title="Discovery", platform="google_meet",
+            started_at=self.start, ended_at=self.end, ai_disclosure="AI disclosed.",
+            platform_roster=roster,
+        )
+        self.assertEqual(report.platform_roster, roster)
+        self.assertEqual(report.participant_context[0]["display_label"], "Founder")
+        self.assertNotEqual(report.platform_roster[0]["display_label"], report.participant_context[0]["display_label"])
+
     def test_refuses_after_consent_withdrawal(self):
         self.pipeline.withdraw_consent()
         with self.assertRaises(EvidenceReportError):

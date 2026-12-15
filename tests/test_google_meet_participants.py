@@ -49,6 +49,20 @@ class GoogleMeetParticipantsTests(unittest.TestCase):
         self.assertIn("pageToken=page-two", self.requests[1][0].full_url)
         self.assertEqual(self.requests[0][0].get_header("Authorization"), "Bearer test-access-token")
 
+    def test_roster_only_poll_does_not_require_founder_presence_monitor(self):
+        self.pages = [{
+            "participants": [{
+                "name": "conferenceRecords/abc123/participants/p1",
+                "signedinUser": {"user": "users/founder", "displayName": "Prabhat"},
+            }]
+        }]
+        client = GoogleMeetParticipantsClient(lambda: "test-access-token", monitor=None,
+                                              opener=lambda request, timeout: FakeResponse(self.pages.pop(0)))
+        result = client.poll_once("conferenceRecords/abc123")
+        self.assertEqual(result.observation.state, PresenceState.UNKNOWN)
+        self.assertEqual(result.participants[0].display_label, "Prabhat")
+        self.assertTrue(result.participants[0].identity_verified)
+
     def test_display_name_without_signed_in_user_is_not_identity_proof(self):
         self.pages = [{
             "participants": [{
