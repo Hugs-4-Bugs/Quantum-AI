@@ -46,6 +46,26 @@ class ReportExportTests(unittest.TestCase):
             ["Founder — participant resource: participants/founder; attribution basis: founder_live_confirmation"],
         )
 
+    def test_platform_roster_is_rendered_as_metadata_not_speaker_attribution(self):
+        from dataclasses import replace
+        report = replace(
+            report_from_dict(SAMPLE),
+            platform_roster=({
+                "participant_resource_name": "conferenceRecords/abc/participants/p1",
+                "display_label": "Client",
+                "identity_kind": "anonymous",
+                "google_user_resource_id": None,
+                "identity_verified": False,
+            },),
+        )
+        sections = dict(_sections(report))
+        self.assertEqual(
+            sections["Google Meet participant roster (platform display labels; not speaker attribution)"],
+            ["Client — kind: anonymous; Google user identity verified: no"],
+        )
+        with self.assertRaises(ReportExportError):
+            report_from_dict({**SAMPLE, "platform_roster": [{"display_label": "Fake verified person"}]})
+
     def test_rejects_unknown_fields(self):
         with self.assertRaises(ReportExportError):
             report_from_dict({**SAMPLE, "send_email": True})
