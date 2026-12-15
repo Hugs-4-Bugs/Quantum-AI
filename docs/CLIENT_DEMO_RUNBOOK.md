@@ -132,3 +132,9 @@ The report library exposes metadata separately from report content. Downloads ar
 ## Demo claims that must not be made
 
 Do not describe this build as an autonomous voice agent. It does not yet speak to meeting participants, greet them by name, run participant-triggered inference, or automatically identify voices. Those behaviors require the separately authorized FULL_DELEGATION path and founder acceptance of the audio, provider and consent gates. The current demo demonstrates controlled meeting capture, roster visibility, human-confirmed speaker attribution and evidence-linked reporting.
+
+## Acceptance status correction
+
+This runbook describes a **capture-only** demonstration, not an autonomous voice agent. Vexa diarization clusters do not identify client speakers. The current founder confirmation helper is constrained to the exact authenticated Google account subject; it cannot establish client identity. Keep client speaker labels unverified unless an independently authenticated participant-to-audio correlation source is available.
+
+Participant-facing conversation, greetings and speech are disabled. Do not change this to FULL_DELEGATION without a separately approved provider-use path and updated policy review. Mac audio diagnostics do not prove Meet audibility. Live profile, Meet transcript and hardware gates must be completed on the founder Mac before client delivery.
