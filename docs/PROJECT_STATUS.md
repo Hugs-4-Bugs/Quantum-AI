@@ -552,3 +552,11 @@ Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the P
 - **Real Meet capture/transcript:** CODE/CI IMPLEMENTED; LIVE ACCEPTANCE NOT VERIFIED. Must pass an internal consented meeting with actual host admission, finalized transcript segments, confirmed remote leave and private non-empty report.
 - **Mac audio:** CODE/UNIT TESTED; HARDWARE ACCEPTANCE NOT VERIFIED. Local device enumeration/route diagnostics and offline TTS are not remote Meet audibility. Requires physical permission, chosen devices, virtual loopback, second-participant audibility, echo/latency/interruption measurements.
 - **No client pilot is approved** until each critical live gate is supported by redacted founder-side evidence.
+
+
+## Docker runtime image and spawned local Whisper path — verification update 2026-12-15
+
+- **Docker runtime image:** PASS in CI. The Vexa workflow built/inspected the patched Vexa bot worker and runtime images; the runtime image executed the fail-closed extra-network DockerBackend tests.
+- **Spawned workload networking:** PASS in CI. A DockerBackend-spawned workload retained the primary Vexa network, joined the dedicated STT network before container start and reached a disposable local HTTP health probe through `vexa-lite-whisper:8000`.
+- **Founder-side acceptance:** added `bash scripts/test-vexa-docker-backend-live-network.sh` to test the actual existing Whisper container from a spawned workload using the locally provisioned runtime image. This is still PENDING until run on the founder Mac. It never restarts/recreates existing services or alters persistent networks/volumes; it creates and removes only its own UUID-named test workload.
+- A passing local health-route test establishes container DNS/network/HTTP reachability only. It does not establish transcription accuracy, Vexa meeting audio delivery, Google Meet transcript capture or report acceptance.
