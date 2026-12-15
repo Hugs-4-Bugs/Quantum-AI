@@ -301,3 +301,7 @@ separately verified supported meeting-space membership is required. No invite is
 sent automatically. These controls do not start a Vexa bot. Actual automatic attendance is not enabled until the
 authenticated Vexa profile, account binding, host access, disclosure, consent and
 live capture gates are verified. Both modes remain CAPTURE_ONLY with speech off.
+
+
+## Client demo runbook
+See CLIENT_DEMO_RUNBOOK.md for the current safe capture-only demo sequence, exact CLI commands, roster confirmation flow, report download and explicit feature boundaries.
