@@ -71,6 +71,8 @@ class DashboardSnapshotTests(unittest.TestCase):
         self.assertEqual(snapshot["counts"]["upcoming_meetings"], 1)
         self.assertEqual(snapshot["upcoming"][0]["summary"], "Calendar meeting")
         self.assertEqual(snapshot["google_account"], "mailtoprabhat72@gmail.com")
+        self.assertEqual(snapshot["participant_context"], [])
+        self.assertEqual(snapshot["counts"]["verified_participants"], 0)
         self.assertNotIn("body_text", snapshot["mail"]["messages"][0])
 
 
