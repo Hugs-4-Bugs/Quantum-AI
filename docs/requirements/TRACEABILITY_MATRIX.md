@@ -1,6 +1,6 @@
 # PRD Requirement Traceability Matrix
 
-Baseline: `main` at PR #76 merge commit `0d2af1d6165b267bd63d3fa63bafc9687212a49d`.
+Baseline: `main` at PR #78 merge commit `ad178e73a9121ae9ebccdc7837b36f2cdaf053b7`.
 PRD source: `docs/PRODUCT_REQUIREMENTS.md` (current main; section-qualified duplicate IDs; see PR #69).
 Audit date: 2026-12-15.
 Scope: repository documentation and recorded implementation/CI evidence. This matrix does not claim live acceptance.
@@ -150,7 +150,7 @@ Each test name below is an exact test function from the current repository. A ro
 | FR-42 (ADR-0023 mail) | `test_scans_inbox_and_sent_and_persists_per_folder_uid_cursors`; `test_folder_discovery_uses_imap_special_use_sent_attribute` | `test_rejects_non_hostinger_mail_endpoint`; `test_credentials_required_before_connection` | Live Hostinger scan pending. |
 | FR-43 (ADR-0023 OAuth) | `test_accepts_only_expected_verified_google_identity`; `test_valid_same_browser_receipt_matches_keychain_oauth_subject` | `test_rejects_other_google_account`; `test_wrong_subject_is_rejected`; `test_receipt_must_match_current_google_oauth_identity` | Live browser/OAuth identity restore pending. |
 | FR-44 (ADR-0023 selection) | `test_extracts_distinct_meet_links_and_timezone_from_calendar_events`; `test_registry_claims_only_approved_due_meetings` | `test_missing_timezone_requires_review_not_automatic_schedule`; `test_higher_sequence_reschedule_resets_founder_approval`; `test_cancelled_invitation_revokes_approval` | Live event resolution/delegation pending. |
-| FR-45 (ADR-0023 dashboard) | `test_snapshot_separates_inbox_sent_and_uses_calendar_as_schedule`; `test_dashboard_wires_mail_view_and_mail_only_attendance_controls` | `test_dashboard_filters_calendar_history_before_future_event_limit`; `test_dashboard...` server/host guards reviewed; explicit unauthorized-host negative coverage incomplete. | Live local dashboard acceptance pending. |
+| FR-45 (ADR-0023 dashboard) | `test_snapshot_separates_inbox_sent_and_uses_calendar_as_schedule`; `test_dashboard_wires_mail_view_and_mail_only_attendance_controls` | `test_dashboard_filters_calendar_history_before_future_event_limit`; `test_report_metadata_omits_symlinks_and_non_private_files` | Explicit unauthorized-host negative coverage and live local dashboard acceptance remain pending. |
 | FR-46 (ADR-0023 lobby) | `test_verified_host_explicit_approval_admits_exact_request`; `test_unlisted_request_asks_actual_host_and_holds` | `test_client_side_vouch_cannot_admit_guest`; `test_unrecognized_confirmer_cannot_vouch`; `test_confirmation_for_different_request_cannot_vouch` | Live host UI/admission pending. |
 | FR-47 (ADR-0023 data) | `test_message_parser_extracts_text_and_attachment_metadata`; `test_on_demand_uid_fetch_checks_uidvalidity_and_reads_with_body_peek` | `test_oversized_message_is_skipped_before_body_fetch_and_other_messages_continue`; `test_message_parser_rejects_excessive_mime_part_count` | Cross-client isolation and external egress evidence pending. |
 | FR-48 (ADR-0023 outbound) | No outbound mail or Calendar mutation feature is exposed in current CLI | No dedicated negative test asserting no send/update API invocation | Add static/API inventory and regression test; gap remains. |
