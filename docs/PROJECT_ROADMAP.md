@@ -358,3 +358,14 @@ For every PRD requirement, maintain:
 - Add non-invasive macOS device enumeration for input/output capabilities and host API, plus a structured candidate loopback check.
 - Diagnostics must not open devices or mutate audio routing. Real two-person Google Meet audibility, echo, latency, interruption and cancellation remain live acceptance gates.
 - Exact-head CI pending; no hardware acceptance is claimed.
+
+
+## Remaining release gates — explicit disposition, 2026-12-15
+
+1. **Automatic voice recognition:** no automatic voice-to-person recognition is implemented. Diarization cluster IDs are not people. The existing manual founder confirmation is restricted to the exact signed-in Google identity resource and remains unavailable for client mapping without an independently authenticated correlation source. Do not use voiceprints or display-name matching.
+2. **Automatic participant conversation:** blocked. The current approved runtime is CAPTURE_ONLY and must not invoke inference or speak. FULL_DELEGATION requires an independently authorized, terms-compliant inference path; current founder Go plan use is not approved for participant-triggered requests. No alternative model/provider, proxy, batching or spend is allowed under current constraints.
+3. **Authenticated Google profile live acceptance:** code/CI is implemented. Mac-side storage prefix isolation, human same-context Google sign-in, OIDC receipt, profile generation, restore/write-back and per-join identity revalidation must be evidenced on the founder's Mac.
+4. **Real Meet/transcript acceptance:** code/CI is implemented. Requires a pre-existing internal Meet, explicit disclosure and all-participant consent, manual host admission, finalized Vexa transcript, confirmed remote leave, evidence-linked report and report review.
+5. **Mac audio acceptance:** code/unit tests are implemented. Requires physical Mac permission/device check, virtual loopback, actual remote audibility, echo/latency/interruption and stop behavior with a second consenting participant. Device enumeration is not acceptance.
+
+Exit rule: do not relabel any live gate PASS based on mocked tests, CI, synthetic STT smoke, screenshots of a device list or a report generated from synthetic evidence. The client demo remains capture-only until all critical gates and founder approval are recorded.
