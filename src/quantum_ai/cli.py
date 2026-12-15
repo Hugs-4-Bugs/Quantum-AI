@@ -45,6 +45,7 @@ def main() -> int:
     audio_sub.add_parser("devices", help="List microphone and speaker devices")
     devices = audio_sub.choices["devices"]
     devices.add_argument("--json", action="store_true", help="Print machine-readable device capability JSON")
+    devices.set_defaults(json=False)
     speak = audio_sub.add_parser("speak", help="Synthesize offline with macOS speech and play to a local device")
     speak.add_argument("--text", required=True)
     speak.add_argument("--device", type=int, default=None, help="Output device index from 'audio devices'")
@@ -52,6 +53,7 @@ def main() -> int:
     route.add_argument("--output-device", type=int, required=True, help="Quantum-AI playback device index")
     route.add_argument("--meet-input-device", type=int, required=True, help="Device index selected as Google Meet microphone")
     route.add_argument("--json", action="store_true", help="Print machine-readable route diagnostics")
+    route.set_defaults(json=False)
     loopback = audio_sub.add_parser("loopback-test", help="Run a short local virtual-device round-trip diagnostic; does not test Google Meet")
     loopback.add_argument("--output-device", type=int, required=True)
     loopback.add_argument("--input-device", type=int, required=True)
