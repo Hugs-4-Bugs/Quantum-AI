@@ -81,7 +81,7 @@ class VexaPreflightCliTests(unittest.TestCase):
 
         output = io.StringIO()
         fake_runtime = type("Runtime", (), {
-            "identity": type("Identity", (), {"email": "mailtoprabhat72@gmail.com"})(),
+            "identity": type("Identity", (), {"email": "founder@example.invalid"})(),
         })()
         fake_stt = {"extra_network": "quantum-ai-stt"}
         fake_devices = [{"index": 0}, {"index": 1}]
