@@ -202,3 +202,10 @@ The greeting helper formats a deterministic salutation only; it does not invoke 
 - Anonymous/phone/display-name-only entries are explicitly marked `identity_verified=False`; malformed or cross-conference participant resource names are omitted. No diarization cluster is automatically bound to a roster entry.
 - Tests: `tests/test_google_meet_participants.py` — `test_fetches_all_pages_and_detects_exact_signed_in_founder`, `test_display_name_without_signed_in_user_is_not_identity_proof`, `test_malformed_participant_resource_is_not_exposed`, plus pagination/token/shape rejection cases.
 - Live Google Meet API access and real roster-to-speaker mapping remain PENDING. The roster is API-derived metadata, not proof of who spoke.
+
+
+
+## FR-70 live roster dashboard tests
+- `tests/test_participant_roster_state.py` covers owner-private permissions, field sanitization, session-scoped clear and stale expiry.
+- `tests/test_dashboard.py::test_live_roster_panel_is_wired_to_local_ephemeral_api` verifies the UI panel and dedicated endpoint are present.
+- Live Google Meet roster/dashboard refresh and actual Mac permission acceptance remain PENDING.
