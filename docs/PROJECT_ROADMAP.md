@@ -64,7 +64,7 @@ Exit evidence:
 - One exact release baseline and current CI evidence.
 - Requirement traceability matrix with no unowned/unmapped requirement.
 - Status documents agree and historical records are clearly marked.
-Next dependency: establish baseline and complete the FR-by-FR matrix before changing runtime behavior.
+Next dependency: maintain the context-qualified FR-42–FR-48 mapping, explicitly retain FR-28–FR-30 as unassigned gaps, and complete requirement-by-requirement positive/negative test traceability before Phase 0 exit.
 
 ### Phase 1 — Authenticated Vexa Compose deployment
 Status: CODE + CI IMPLEMENTED / LIVE ACCEPTANCE PENDING
@@ -252,3 +252,11 @@ For every PRD requirement, maintain:
 - Core positive/negative test names are now mapped by requirement group; exhaustive per-requirement coverage and source line ranges remain open. This is not yet Phase 0 exit.
 - Issues #58–#61 have current-status addenda with PR #62 merge SHA and both successful post-merge workflows; historical stale Draft notes remain preserved and superseded.
 - Next: normalize duplicate PRD identifiers and address missing FR-28–FR-30 via a controlled source change, then update all cross-references and re-run CI.
+
+
+### 2026-12-15 — PRD identifier audit and participant-intelligence additions
+- Preserved legacy functional requirement numbers and added mandatory section-qualified labels for the duplicate FR-42–FR-48 definitions (ADR-0023 vs ADR-0025).
+- Recorded FR-28–FR-30 as unassigned gaps rather than inventing requirements.
+- Indexed every current functional requirement FR-01–FR-72 in the traceability matrix, explicitly marking reserved gaps and deferred conversational capabilities.
+- Added participant intelligence scope from PR #67 and roster exposure from PR #68 to the Phase 4 workstream.
+- This is an initial ID/inventory repair; exhaustive per-requirement source-line and positive/negative test mapping remains open. No Phase 0 exit or live acceptance is claimed.
