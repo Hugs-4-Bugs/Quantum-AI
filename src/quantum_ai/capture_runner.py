@@ -201,7 +201,7 @@ def run_capture_command(
             if roster_state["participants"]:
                 names = ", ".join(
                     f"{item['display_label']} ({item['identity_kind']}; "
-                    f"Google user identity {'verified' if item['identity_verified'] else 'unverified'})"
+                    f"signed-in Google user resource {'present' if item['identity_verified'] else 'not present'})"
                     for item in roster_state["participants"]
                 )
                 write("Google Meet participant roster (platform labels only; not speaker attribution): " + names)
@@ -228,7 +228,7 @@ def run_capture_command(
                             roster_state["participants"] = latest
                             names = ", ".join(
                                 f"{item['display_label']} ({item['identity_kind']}; "
-                                f"Google user identity {'verified' if item['identity_verified'] else 'unverified'})"
+                                f"signed-in Google user resource {'present' if item['identity_verified'] else 'not present'})"
                                 for item in latest
                             ) or "no active participants"
                             write("Google Meet participant roster updated (not speaker attribution): " + names)
