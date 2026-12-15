@@ -246,3 +246,11 @@ The following distinctions remain authoritative for release decisions:
 Do not infer a client speaker's identity from the founder's Google subject, a display label, Vexa speaker cluster, voice similarity or a participant list alone. Client diarization clusters remain unverified unless a separately authenticated and tested source correlates the audio track to the participant resource.
 
 Conversation remains prohibited in CAPTURE_ONLY. The official provider-use authorization and eligibility path must be independently established before a participant-triggered inference workflow can be reconsidered. No model substitution or provider bypass is permitted.
+
+
+## Spawned-bot to local Whisper verification — 2026-12-15
+
+- PR #96 Vexa authenticated Compose run #49529521115 passed. It built and inspected the patched bot worker image and patched runtime image, then executed the patched DockerBackend from inside the runtime image.
+- The CI integration test started a real DockerBackend workload across distinct primary and STT bridge networks and successfully called an HTTP health endpoint through the `vexa-lite-whisper:8000` service alias. CI's Whisper endpoint is a disposable HTTP probe, not the founder's Whisper model container.
+- Added a safe founder-side command: `bash scripts/test-vexa-docker-backend-live-network.sh`. It verifies the provisioned runtime image and existing Whisper network memberships, launches a UUID-named temporary workload through the real DockerBackend, calls the founder's actual local Whisper health endpoint and removes only that temporary workload.
+- Code/CI: PASS. Founder Mac runtime image build, local network attachment and actual Whisper endpoint test: PENDING until the command is run on the founder Mac. This test does not prove speech transcription, bot audio delivery or Google Meet capture.
