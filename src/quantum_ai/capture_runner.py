@@ -324,20 +324,21 @@ def run_capture_command(
                         prompted=prompted_speakers,
                     )
                     if mapped:
-                        roster_state["participants"] = tuple(
-                            {**item, "speaker_attribution_confirmed": True,
-                             "attribution_basis": "founder_live_confirmation"}
-                            if item.get("participant_resource_name") in {
-                                context["participant_resource_id"]
-                                for context in pipeline.participant_context()
-                            } else item
-                            for item in roster_state["participants"]
+                    confirmed_resources = {
+                        context["participant_resource_id"]
+                        for context in pipeline.participant_context()
+                    }
+                    roster_state["participants"] = tuple(
+                        {**item, "speaker_attribution_confirmed": True,
+                         "attribution_basis": "founder_live_confirmation"}
+                        if item.get("participant_resource_name") in confirmed_resources else item
+                        for item in roster_state["participants"]
+                    )
+                    if roster_store is not None:
+                        roster_store.publish(
+                            delegation.delegation_id, meeting_title,
+                            roster_state["participants"],
                         )
-                        if roster_store is not None:
-                            roster_store.publish(
-                                delegation.delegation_id, meeting_title,
-                                roster_state["participants"],
-                            )
                 except Exception as exc:
                     write(f"Speaker identity confirmation skipped safely ({type(exc).__name__}); unknown speakers remain unverified.")
             reader = roster_state["reader"]
