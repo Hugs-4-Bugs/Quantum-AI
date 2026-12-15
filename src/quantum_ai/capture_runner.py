@@ -105,7 +105,6 @@ def confirm_unverified_speakers(
         if not match or int(match.group(1)) > len(candidates):
             write("Speaker remains Unverified speaker.")
             continue
-        participant = candidates[0]
         identity = registry.confirm(
             speaker_id=speaker_id,
             participant_resource_id=participant["participant_resource_name"],
