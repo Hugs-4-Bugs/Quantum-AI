@@ -580,3 +580,11 @@ Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the P
 - Added a read-only `quantum-ai acceptance preflight` command to report authenticated Compose/Google identity, Whisper network configuration and audio-device enumeration together with the remaining live acceptance gates.
 - The report explicitly preserves `CAPTURE_ONLY`, labels spawned-bot connectivity and live Meet/report/audio acceptance as unproven, and labels automatic voice-to-person identification as not permitted and autonomous conversation as blocked under current authorization.
 - No credentials are printed and no Docker network/container/audio mutation is performed. CI pending; no live Mac acceptance is claimed.
+
+
+## Founder Mac acceptance evidence — 2026-12-15
+- Local repository before fetch: HEAD and origin/main both `386a25f29dee4ff40f545e4fc3089ba06cc0567f`. After fetch, origin/main was `0eafabed4921fd28d6504027b3b9acee784c6f85` (50 commits ahead). Preserve the tracked change to `scripts/start-vexa-self-hosted.sh`, untracked `meeting-report.docx` and `meeting-report.pdf`, and generated Python cache/egg-info; no reset, stash, checkout or pull was performed.
+- Vexa v0.12.28 Compose checkout and all listed services exist/run, but the inspected Compose `.env` had blank `BOT_AUTHENTICATED`, `BOT_USERDATA_S3_PATH`, `BOT_S3_ENDPOINT`, and missing `BOT_S3_ACCESS_KEY` / `BOT_S3_SECRET_KEY`. Storage-init prefix isolation and Google profile receipt therefore remain NOT PROVEN; profile provisioning and bot creation remain blocked.
+- Existing `vexa-lite-whisper` is attached to `vexa-lite-net` and `vexa-v012_vexa`; dedicated `quantum-ai-stt` is absent. Existing network memberships and Lite/Compose containers must be preserved until the dedicated topology is configured and validated.
+- Founder reported 7.7 GiB free disk; inspect Docker image/cache usage before local image builds. No local Docker image build, credential change, network change or profile provisioning is claimed.
+- Live acceptance remains pending: prefix isolation; same-browser Google identity receipt and profile restore/write-back; spawned bot to actual Whisper health; consented internal Meet admission/transcript/remote leave/private report; physical audio; security and operations sign-off.
