@@ -228,3 +228,21 @@ The current release remains CAPTURE_ONLY. Live authenticated Meet, transcript-to
 ## Audio device diagnostics — implementation submitted 2026-12-15
 - Added enumeration-only input/output capability and Core Audio host API inspection plus structured candidate-loopback diagnostics.
 - This improves device selection but intentionally does not change Mac permissions, open streams, play audio or mark Meet injection accepted. Real audibility, echo, latency, interruption and cancellation remain on founder acceptance issue #27.
+
+
+## Acceptance matrix correction — 2026-12-15
+
+The following distinctions remain authoritative for release decisions:
+
+| Capability | Code/CI | Founder-side evidence | Release |
+|---|---|---|---|
+| Automatic voice-to-person recognition | NOT IMPLEMENTED | None | BLOCKED |
+| Manual founder speaker confirmation | IMPLEMENTED; constrained to exact authenticated Google subject in capture roster | Real participant/session correlation still required for client identities | PARTIAL |
+| Automatic participant conversation | Policy helper only; no runtime inference path | Provider authorization and eligible use not established | BLOCKED |
+| Authenticated Google browser profile | IMPLEMENTED / CI | Mac provisioning, storage isolation, profile restore/write-back | PENDING |
+| Real Meet capture/transcript | IMPLEMENTED / CI | Consented internal Meet, host admission, actual transcript and confirmed remote leave | PENDING |
+| macOS local audio/TTS | IMPLEMENTED / UNIT TESTED | Permission/device/loopback/remote audibility/echo/latency/interruption test | PENDING |
+
+Do not infer a client speaker's identity from the founder's Google subject, a display label, Vexa speaker cluster, voice similarity or a participant list alone. Client diarization clusters remain unverified unless a separately authenticated and tested source correlates the audio track to the participant resource.
+
+Conversation remains prohibited in CAPTURE_ONLY. The official provider-use authorization and eligibility path must be independently established before a participant-triggered inference workflow can be reconsidered. No model substitution or provider bypass is permitted.
