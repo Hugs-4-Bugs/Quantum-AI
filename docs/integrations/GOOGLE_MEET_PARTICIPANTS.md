@@ -51,3 +51,10 @@ Never log or persist the token in application logs.
 - The CLI displays sanitized platform labels and identity kind; it refreshes approximately every 15 seconds. API errors disable roster enrichment but do not stop transcript capture.
 - The private founder report contains a separate platform-roster section. This is not diarization attribution: `identity_verified` describes a signed-in Google user resource in the platform roster, not proof that the person produced a particular transcript segment.
 - The capture runtime never maps roster entries to speaker IDs. Such mapping still requires authenticated resource correlation or explicit founder live confirmation.
+
+
+
+## Dashboard live roster panel
+- During a consented capture, the CLI publishes a short-lived, owner-private state snapshot for the local dashboard. It includes display label, participant kind and whether a signed-in Google user resource is present; it does not persist participant resource IDs or tokens.
+- The dashboard polls the loopback-only `/api/participant-roster` endpoint every five seconds and escapes all labels before rendering.
+- The snapshot is cleared on capture stop and expires after 45 seconds without refresh. The panel explicitly says this is platform display metadata, not proof of who spoke.

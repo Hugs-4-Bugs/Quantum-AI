@@ -167,3 +167,13 @@ The traceability matrix now includes function-name-level test inventory for core
 3. Test references resolve to exact current-main test function names.
 4. Exact source line ranges, live acceptance and founder approval are tracked separately from CI.
 5. No Phase 0 exit while any requirement is unowned or the crosswalk is incomplete.
+
+
+
+## Live roster dashboard quality gates
+1. Capture publishes roster state only after consented session start and exact Google OAuth/Vexa identity match.
+2. State file contains only sanitized display labels, participant kind and signed-in-user-resource presence; it must not contain Google resource IDs, tokens or transcript text.
+3. State directory/file permissions are 0700/0600; symlinks and non-private directories fail closed for roster display without blocking transcript capture.
+4. Dashboard reads only the dedicated roster snapshot endpoint and escapes all display strings before HTML rendering.
+5. Roster state is cleared on capture stop and expires after 45 seconds without refresh.
+6. UI explicitly distinguishes platform display labels from verified diarization speaker identity.
