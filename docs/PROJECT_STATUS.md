@@ -438,3 +438,10 @@ Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the P
 - Verified mappings are represented with participant resource reference and attribution basis in evidence pipeline context and founder-report participant context. Unmapped speakers remain `Unverified speaker`.
 - Dashboard snapshot has an explicit `participant_context` array and verified-participant count. It remains empty until a trusted live mapping source is wired; platform display names alone are not promoted.
 - CI pending. No live Google Meet identity mapping or client acceptance is claimed.
+
+
+## Client-demo report library — implementation in progress 2026-12-15
+- Added a loopback-only, read-only report metadata endpoint and Reports tab integration for private DOCX/PDF files.
+- Report contents are not served by the dashboard. Symlinked, non-DOCX/PDF and group/world-readable files are omitted.
+- Directory is configurable through `QUANTUM_REPORTS_DIR`, defaulting to `~/.local/share/quantum-ai/reports`.
+- Existing files are not modified. CI and founder demo-folder configuration remain pending.
