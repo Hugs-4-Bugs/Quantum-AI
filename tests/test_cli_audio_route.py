@@ -64,10 +64,9 @@ class AudioRouteCliTests(unittest.TestCase):
                 ]
                 self.offset += frames
                 return (b"".join(struct.pack("<h", value) for value in values), False)
-        fake_sd = type("FakeSoundDevice", (), {
-            "RawInputStream": lambda **kwargs: FakeStream(input_stream=True, **kwargs),
-            "RawOutputStream": lambda **kwargs: FakeStream(**kwargs),
-        })()
+        fake_sd = type("FakeSoundDevice", (), {})()
+        fake_sd.RawInputStream = lambda **kwargs: FakeStream(input_stream=True, **kwargs)
+        fake_sd.RawOutputStream = lambda **kwargs: FakeStream(**kwargs)
         with patch.object(sys, "argv", ["quantum-ai", "audio", "loopback-test",
                                         "--output-device", "4", "--input-device", "4",
                                         "--seconds", "0.5"]), \
@@ -99,10 +98,9 @@ class AudioRouteCliTests(unittest.TestCase):
                 ]
                 self.offset += frames
                 return (b"".join(struct.pack("<h", value) for value in values), False)
-        fake_sd = type("FakeSoundDevice", (), {
-            "RawInputStream": lambda **kwargs: FakeStream(**kwargs),
-            "RawOutputStream": lambda **kwargs: FakeStream(**kwargs),
-        })()
+        fake_sd = type("FakeSoundDevice", (), {})()
+        fake_sd.RawInputStream = lambda **kwargs: FakeStream(**kwargs)
+        fake_sd.RawOutputStream = lambda **kwargs: FakeStream(**kwargs)
         with patch.object(sys, "argv", ["quantum-ai", "audio", "loopback-test",
                                         "--output-device", "4", "--input-device", "4",
                                         "--seconds", "0.5"]), \
