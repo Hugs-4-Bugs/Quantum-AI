@@ -34,13 +34,14 @@ class EvidencePipelineTests(unittest.TestCase):
         self.assertIsNone(self.pipeline.ingest(**args))
         self.assertEqual(len(self.pipeline.evidence_index()), 1)
 
-    def test_speaker_mapping_requires_explicit_mapping(self):
-        self.pipeline.map_speaker("sp1", "Client representative")
+    def test_free_form_speaker_label_cannot_establish_identity(self):
+        with self.assertRaises(EvidencePipelineError):
+            self.pipeline.map_speaker("sp1", "Client representative")
         item = self.pipeline.ingest(
             segment_id="s1", speaker_id="sp1", text="hello",
             started_at=self.start, ended_at=self.start, final=True,
         )
-        self.assertEqual(item.speaker_label, "Client representative")
+        self.assertEqual(item.speaker_label, "Unverified speaker")
 
     def test_verified_identity_registry_mapping_is_applied(self):
         from quantum_ai.speaker_attribution import AttributionBasis, SpeakerAttributionRegistry
@@ -56,6 +57,9 @@ class EvidencePipelineTests(unittest.TestCase):
             started_at=self.start, ended_at=self.start, final=True,
         )
         self.assertEqual(item.speaker_label, "Founder")
+        participant = self.pipeline.participant_context()[0]
+        self.assertEqual(participant["participant_resource_id"], "participants/123")
+        self.assertEqual(participant["attribution_basis"], "founder_live_confirmation")
 
     def test_verified_mapping_rejects_arbitrary_label_objects(self):
         with self.assertRaises(EvidencePipelineError):
