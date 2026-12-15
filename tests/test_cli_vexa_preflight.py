@@ -70,5 +70,39 @@ class VexaPreflightCliTests(unittest.TestCase):
         self.assertIn("STT route unavailable", output.getvalue())
 
 
+
+    def test_acceptance_preflight_reports_runtime_boundaries_without_secrets(self):
+        import contextlib
+        import io
+        import json
+        import sys
+        from unittest.mock import patch
+        from quantum_ai.cli import main
+
+        output = io.StringIO()
+        fake_runtime = type("Runtime", (), {
+            "identity": type("Identity", (), {"email": "mailtoprabhat72@gmail.com"})(),
+        })()
+        fake_stt = {"extra_network": "quantum-ai-stt"}
+        fake_devices = [{"index": 0}, {"index": 1}]
+        with patch.object(sys, "argv", ["quantum-ai", "acceptance", "preflight"]), \
+             patch("quantum_ai.vexa_compose_preflight.verify_authenticated_vexa_runtime", return_value=fake_runtime), \
+             patch("quantum_ai.vexa_compose_stt_preflight.verify_compose_stt_route", return_value=fake_stt), \
+             patch("quantum_ai.macos_audio.MacOSAudioHost.list_devices", return_value=fake_devices), \
+             contextlib.redirect_stdout(output):
+            result = main()
+        payload = json.loads(output.getvalue())
+        self.assertEqual(result, 2)
+        self.assertFalse(payload["release_ready"])
+        checks = {item["name"]: item for item in payload["checks"]}
+        self.assertEqual(checks["authenticated_vexa_compose"]["status"], "PASS")
+        self.assertEqual(checks["google_identity"]["status"], "PASS")
+        self.assertEqual(checks["whisper_network_configuration"]["status"], "PASS")
+        self.assertEqual(checks["spawned_bot_to_whisper_connectivity"]["status"], "NOT_PROVEN")
+        self.assertEqual(checks["automatic_voice_to_person_recognition"]["status"], "NOT_ALLOWED")
+        self.assertEqual(checks["participant_facing_autonomous_conversation"]["status"], "BLOCKED")
+        self.assertEqual(payload["mutations_performed"], [])
+
+
 if __name__ == "__main__":
     unittest.main()
