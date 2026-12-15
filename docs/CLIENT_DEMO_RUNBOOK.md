@@ -56,9 +56,9 @@ Open http://127.0.0.1:8765 in the browser. Keep this process running during capt
 
 The Overview tab has a Live Google Meet participants panel. It refreshes every five seconds while a roster snapshot is active. The Reports tab lists private DOCX/PDF files and provides same-origin download links.
 
-## 4. Discover and approve the exact meeting
+## 4. Choose the meeting-start path
 
-In Terminal 2:
+**Scheduled, mail-approved path:** use this when demonstrating the product's invitation workflow. In Terminal 2:
 
 ```bash
 cd /Users/prabhatkumar/Downloads/Quantum-AI
@@ -67,15 +67,18 @@ quantum-ai meetings sync
 quantum-ai meetings list
 ```
 
-Copy the exact event key for the intended meeting, then approve only that event:
+Copy the exact event key for the intended meeting and approve only that event:
 
 ```bash
 quantum-ai meetings approve "PASTE_EXACT_EVENT_KEY"
+quantum-ai meetings watch --poll-seconds 10
 ```
 
-Approval records founder intent for that exact calendar event. It does not itself start the bot.
+The watcher polls read-only mail, claims only due founder-approved events, and starts the capture workflow at the scheduled time. The operator must still confirm the disclosure and participant consent interactively. Scheduled reports are saved as private DOCX files.
 
-## 5. Capture the meeting
+**Immediate manual capture path:** use the direct capture command in the next section when the meeting is already in progress. This path does not consume the mail/calendar approval record; it requires a canonical Meet URL and its own explicit operator disclosure/consent confirmation before joining.
+
+## 5. Immediate manual capture
 
 Set the canonical HTTPS Meet URL, title and actual meeting start time. The timestamp must be ISO-8601 with an explicit timezone and must be within the supported recent-start window.
 
