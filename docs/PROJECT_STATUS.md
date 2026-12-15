@@ -506,3 +506,9 @@ Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the P
 - Current documentation baseline is PR #81 merge commit `b54e4c86bfa7506f9ee01a3b48137708a728f9b9`; its Foundation run #626 passed and post-merge run #627 passed.
 - Phase 0 remains IN PROGRESS. The FR-01–FR-72 positive/negative crosswalk is a first pass; exact source line ranges for all referenced tests, explicit gap resolution and issue/acceptance reconciliation are not complete.
 - The verified participant-context dashboard field and the live platform roster panel are separate. Platform display labels are not speaker identity evidence.
+
+
+## Private report retrieval — implementation submitted 2026-12-15
+- Dashboard report metadata is now paired with direct DOCX/PDF downloads.
+- Download resolution is basename-only and confined to the configured reports directory. Symlinks, path traversal, non-report formats, non-regular files and group/world-readable files are rejected. Opened descriptors are rechecked and files are streamed with attachment disposition.
+- Exact-head CI pending. No live Mac report generation is claimed.

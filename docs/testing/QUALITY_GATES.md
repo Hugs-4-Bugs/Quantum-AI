@@ -177,3 +177,10 @@ The traceability matrix now includes function-name-level test inventory for core
 4. Dashboard reads only the dedicated roster snapshot endpoint and escapes all display strings before HTML rendering.
 5. Roster state is cleared on capture stop and expires after 45 seconds without refresh.
 6. UI explicitly distinguishes platform display labels from verified diarization speaker identity.
+
+
+## Private report download gates
+- Accept only one basename for `.docx` or `.pdf`; reject traversal and symlinks.
+- Require the resolved file to remain directly inside the configured reports root, be regular, and have no group/world permissions.
+- Open with `O_NOFOLLOW`, re-check the opened descriptor with `fstat`, stream as an attachment, and set no-store/nosniff headers.
+- Dashboard download URL-encodes the report basename; metadata API never exposes file content.
