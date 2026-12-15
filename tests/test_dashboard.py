@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from quantum_ai.dashboard import _PAGE, LocalDashboardServer, build_dashboard_snapshot
+from quantum_ai.dashboard import _PAGE, LocalDashboardServer, build_dashboard_snapshot, list_report_metadata
 from quantum_ai.attendance_intents import AttendanceIntentStore
 
 
@@ -225,6 +225,38 @@ class DashboardSnapshotTests(unittest.TestCase):
         self.assertIn("client@example.com", snapshot["mail_proposals"][0]["attendees"])
 
 
+
+    def test_report_metadata_lists_only_private_docx_pdf_without_reading_contents(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "reports"
+            root.mkdir(mode=0o700)
+            docx = root / "founder-report.docx"
+            pdf = root / "founder-report.pdf"
+            txt = root / "notes.txt"
+            docx.write_bytes(b"private-docx")
+            pdf.write_bytes(b"private-pdf")
+            txt.write_text("not a report", encoding="utf-8")
+            docx.chmod(0o600)
+            pdf.chmod(0o600)
+            txt.chmod(0o600)
+            records = list_report_metadata(root)
+        self.assertEqual({item["name"] for item in records}, {"founder-report.docx", "founder-report.pdf"})
+        self.assertTrue(all(item["private"] for item in records))
+        self.assertTrue(all(item["size_bytes"] > 0 for item in records))
+
+    def test_report_metadata_omits_symlinks_and_non_private_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "reports"
+            root.mkdir(mode=0o700)
+            secret = Path(tmp) / "outside.pdf"
+            secret.write_bytes(b"outside")
+            secret.chmod(0o600)
+            link = root / "linked.pdf"
+            link.symlink_to(secret)
+            loose = root / "world-readable.pdf"
+            loose.write_bytes(b"public")
+            loose.chmod(0o644)
+            self.assertEqual(list_report_metadata(root), [])
 
     def test_dashboard_wires_mail_view_and_mail_only_attendance_controls(self):
         self.assertIn('fetch("/api/message?"', _PAGE)
