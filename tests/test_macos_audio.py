@@ -1,309 +1,131 @@
-"""Optional macOS duplex audio host and offline speech synthesis."""
-from __future__ import annotations
-import os, queue, shutil, subprocess, sys, tempfile, threading, wave
-from pathlib import Path
-from .audio_duplex import AudioDuplexController, AudioDuplexError
+import unittest
+from unittest.mock import patch
+from quantum_ai.macos_audio import MacOSAudioError,MacOSAudioHost,MacOSSayTTS,play_pcm16le
+from quantum_ai.acoustics import EnergyVAD,NLMSAEC
+from quantum_ai.audio_duplex import AudioDuplexController
 
-class MacOSAudioError(RuntimeError):
-    pass
+class AudioHostTests(unittest.TestCase):
+ def setUp(self):
+  self.controller=AudioDuplexController(vad=EnergyVAD(sample_rate=16000),aec=NLMSAEC(taps=16),stop_playback=lambda:None)
+ def test_invalid_frame_configuration(self):
+  with self.assertRaises(ValueError): MacOSAudioHost(self.controller,frame_ms=15)
+ def test_enqueue_requires_running_host_and_aligned_pcm(self):
+  host=MacOSAudioHost(self.controller)
+  with self.assertRaises(MacOSAudioError): host.enqueue_pcm16le(b"\\x00\\x00")
+  host._stream=object()
+  self.assertEqual(host.enqueue_pcm16le(b"\\x00\\x00"),1)
+  with self.assertRaises(MacOSAudioError): host.enqueue_pcm16le(b"x")
+ def test_callback_routes_pcm_through_controller(self):
+  host=MacOSAudioHost(self.controller); frame=bytes(host.frame_bytes); output=bytearray(host.frame_bytes)
+  host._callback(frame,output,host.samples_per_frame,None,None)
+  self.assertEqual(bytes(output),frame)
+  cleaned=host.read_clean_microphone_frame(timeout=.01)
+  self.assertEqual(len(cleaned),host.frame_bytes)
+  self.assertEqual(cleaned,frame)
 
-class MacOSAudioHost:
-    """Explicit mono PCM16LE duplex host; no device opens until start()."""
-    def __init__(self, controller: AudioDuplexController, *, input_device=None, output_device=None,
-                 sample_rate=16000, frame_ms=10, queue_frames=200):
-        if sample_rate < 8000 or frame_ms not in (10,20,30) or queue_frames < 10:
-            raise ValueError("Invalid audio configuration.")
-        if controller.sample_rate != sample_rate:
-            raise ValueError("Audio host and duplex controller sample rates must match.")
-        self.controller=controller
-        self.input_device,self.output_device=input_device,output_device
-        self.sample_rate,self.frame_ms=sample_rate,frame_ms
-        self.samples_per_frame=sample_rate*frame_ms//1000
-        self.frame_bytes=self.samples_per_frame*2
-        self._playback=queue.Queue(maxsize=queue_frames)
-        self._cleaned=queue.Queue(maxsize=queue_frames)
-        self._stream=None; self._fault=None; self._stopped=False; self._lock=threading.Lock()
-        self._producer_lock=threading.Lock()
-        self._producer_cancel=threading.Event()
-        self._producer_thread=None
-        self._producer_active=False
-        self._producer_done=threading.Event()
-        self._producer_done.set()
+ def test_long_speech_streams_through_bounded_queue(self):
+  class FakeStream:
+   def stop(self): pass
+   def close(self): pass
+  host=MacOSAudioHost(self.controller,queue_frames=10); host._stream=FakeStream()
+  pcm=bytes(host.frame_bytes*50)
+  count=host.enqueue_pcm16le(pcm)
+  self.assertEqual(count,50)
+  self.assertIsNotNone(host._producer_thread)
+  self.assertLessEqual(host._playback.maxsize,10)
+  host.stop()
+  self.assertFalse(self.controller.playback_active)
 
-    @staticmethod
-    def _module():
-        try:
-            import sounddevice
-            return sounddevice
-        except ImportError:
-            raise MacOSAudioError("Install the optional audio extra in the project venv.") from None
+ def test_capture_queue_overrun_fails_closed(self):
+  host=MacOSAudioHost(self.controller,queue_frames=10)
+  host._cleaned=__import__("queue").Queue(maxsize=1)
+  frame=bytes(host.frame_bytes); output=bytearray(host.frame_bytes)
+  host._callback(frame,output,host.samples_per_frame,None,None)
+  host._callback(frame,output,host.samples_per_frame,None,None)
+  self.assertIn("capture integrity lost",host.fault)
+  self.assertEqual(bytes(output),bytes(host.frame_bytes))
 
-    @staticmethod
-    def list_devices():
-        sd=MacOSAudioHost._module()
-        try:
-            return [{"index":i,"name":d["name"],"max_input_channels":d["max_input_channels"],
-                     "max_output_channels":d["max_output_channels"],"default_samplerate":d["default_samplerate"]}
-                    for i,d in enumerate(sd.query_devices())]
-        except Exception as exc:
-            raise MacOSAudioError(f"Device enumeration failed ({type(exc).__name__}).") from None
+ def test_faulted_callback_stays_silent_without_more_dsp(self):
+  host=MacOSAudioHost(self.controller); frame=bytes(host.frame_bytes); output=bytearray(host.frame_bytes)
+  host._callback(frame,output,host.samples_per_frame,None,"input overflow")
+  with patch.object(self.controller,"process_frame",side_effect=AssertionError("DSP must remain disabled")):
+   output[:]=bytes([1])*host.frame_bytes
+   host._callback(frame,output,host.samples_per_frame,None,None)
+  self.assertEqual(bytes(output),bytes(host.frame_bytes))
 
+ def test_unexpected_callback_frame_fails_closed(self):
+  host=MacOSAudioHost(self.controller); output=bytearray(host.frame_bytes)
+  host._callback(bytes(host.frame_bytes),output,host.samples_per_frame+1,None,None)
+  self.assertIn("Unexpected audio frame size",host.fault)
+  self.assertEqual(bytes(output),bytes(host.frame_bytes))
+  with patch.object(self.controller,"process_frame",side_effect=AssertionError("DSP must remain disabled")):
+   host._callback(bytes(host.frame_bytes),output,host.samples_per_frame,None,None)
 
-    @staticmethod
-    def inspect_devices():
-        """Return device capabilities and host API metadata without opening streams."""
-        sd = MacOSAudioHost._module()
-        try:
-            host_apis = sd.query_hostapis()
-            devices = []
-            for index, raw in enumerate(sd.query_devices()):
-                api_index = raw.get("hostapi")
-                api_name = None
-                if isinstance(api_index, int) and 0 <= api_index < len(host_apis):
-                    api_name = str(host_apis[api_index].get("name") or "")[:120] or None
-                devices.append({
-                    "index": index,
-                    "name": str(raw.get("name", "Unknown device"))[:200],
-                    "host_api": api_name,
-                    "max_input_channels": int(raw.get("max_input_channels", 0)),
-                    "max_output_channels": int(raw.get("max_output_channels", 0)),
-                    "default_samplerate": float(raw.get("default_samplerate", 0.0)),
-                    "input_capable": int(raw.get("max_input_channels", 0)) >= 1,
-                    "output_capable": int(raw.get("max_output_channels", 0)) >= 1,
-                })
-            return devices
-        except Exception as exc:
-            raise MacOSAudioError(f"Device capability inspection failed ({type(exc).__name__}).") from None
+ def test_stopped_host_cannot_be_restarted(self):
+  host=MacOSAudioHost(self.controller)
+  host.stop()
+  with patch.object(host,"_module",side_effect=AssertionError("device must not reopen")):
+   with self.assertRaises(MacOSAudioError):
+    host.start()
 
-    @staticmethod
-    def validate_route_devices(*, output_device: int, meet_input_device: int,
-                               devices: list[dict] | None = None) -> dict:
-        """Validate candidate loopback direction using enumeration only; do not open devices."""
-        catalog = devices if devices is not None else MacOSAudioHost.inspect_devices()
-        by_id = {int(item["index"]): item for item in catalog}
-        output = by_id.get(output_device)
-        meet_input = by_id.get(meet_input_device)
-        if output is None or meet_input is None:
-            raise MacOSAudioError("Selected audio device index does not exist; re-run audio devices.")
-        if not output.get("output_capable"):
-            raise MacOSAudioError("Selected Quantum-AI output device does not expose an output channel.")
-        if not meet_input.get("input_capable"):
-            raise MacOSAudioError("Selected Google Meet microphone device does not expose an input channel.")
-        if str(output.get("name", "")).strip().casefold() != str(meet_input.get("name", "")).strip().casefold():
-            raise MacOSAudioError("Selected devices do not identify the same virtual loopback device.")
-        if output_device != meet_input_device:
-            # PortAudio may expose aggregate/input and output endpoints under separate
-            # indexes with the same display name; the match is descriptive only.
-            relationship = "same-name separate input/output endpoints"
-        else:
-            relationship = "single duplex device"
-        return {
-            "device_name": str(output.get("name", "")),
-            "output_device": output_device,
-            "meet_input_device": meet_input_device,
-            "relationship": relationship,
-            "host_api": output.get("host_api"),
-            "rate": output.get("default_samplerate"),
-            "enumeration_only": True,
-        }
+ def test_callback_after_stop_is_silent_and_skips_dsp(self):
+  host=MacOSAudioHost(self.controller)
+  host.stop()
+  frame=bytes(host.frame_bytes)
+  output=bytearray([1]*host.frame_bytes)
+  with patch.object(self.controller,"process_frame",side_effect=AssertionError("DSP must not run")):
+   host._callback(frame,output,host.samples_per_frame,None,None)
+  self.assertEqual(bytes(output),bytes(host.frame_bytes))
+  self.assertEqual(host._cleaned.qsize(),0)
 
-    def start(self):
-        with self._lock:
-            if self._stopped: raise MacOSAudioError("Stopped audio host instances cannot be restarted.")
-            if self._stream is not None: raise MacOSAudioError("Audio host already running.")
-            if self._fault is not None: raise MacOSAudioError("Faulted audio host cannot be started.")
-            try:
-                stream=self._module().RawStream(samplerate=self.sample_rate,blocksize=self.samples_per_frame,
-                    dtype="int16",channels=1,device=(self.input_device,self.output_device),callback=self._callback)
-                stream.start()
-            except Exception as exc:
-                raise MacOSAudioError(f"Could not start audio devices ({type(exc).__name__}).") from None
-            self._stream=stream
-
-    def _cancel_producer(self):
-        self._producer_cancel.set()
-        thread=self._producer_thread
-        if thread is not None and thread is not threading.current_thread():
-            thread.join(timeout=1.0)
-        with self._producer_lock:
-            if thread is self._producer_thread and (thread is None or not thread.is_alive()):
-                self._producer_thread=None
-                self._producer_active=False
-                self._producer_done.set()
-
-    def _flush(self):
-        # Called from the real-time audio callback: never join or block here.
-        self._producer_cancel.set()
-        while True:
-            try: self._playback.get_nowait()
-            except queue.Empty: break
-
-    def _feed_playback(self, frames):
-        try:
-            for frame in frames:
-                while not self._producer_cancel.is_set():
-                    try:
-                        self._playback.put(frame, timeout=0.1)
-                        break
-                    except queue.Full:
-                        continue
-                if self._producer_cancel.is_set():
-                    break
-        except Exception:
-            self._fault="Speech producer failed; output silenced."
-            self._flush()
-        finally:
-            with self._producer_lock:
-                self._producer_active=False
-                self._producer_thread=None
-                self._producer_done.set()
-
-    def _callback(self,indata,outdata,frames,_time_info,status):
-        # Some host APIs can deliver a final callback while a stream is closing.
-        # A stopped instance must remain terminal and must not run DSP or enqueue mic data.
-        if self._stopped:
-            outdata[:]=bytes(len(outdata))
-            return
-        if self._fault is not None:
-            outdata[:]=bytes(len(outdata)); self._flush(); self.controller.playback_finished(); return
-        if status:
-            self._fault="Audio device underflow/overflow; stream must be stopped."
-            outdata[:]=bytes(len(outdata)); self._flush(); self.controller.playback_finished(); return
-        if frames!=self.samples_per_frame:
-            outdata[:]=bytes(len(outdata)); self._fault="Unexpected audio frame size."
-            self._flush(); self.controller.playback_finished(); return
-        if self._producer_cancel.is_set():
-            self._flush()
-            far=bytes(self.frame_bytes)
-        else:
-            try: far=self._playback.get_nowait()
-            except queue.Empty: far=bytes(self.frame_bytes)
-        outdata[:]=far
-        try:
-            result=self.controller.process_frame(bytes(indata),far)
-            if result.speech_cancelled: self._flush()
-            try: self._cleaned.put_nowait(result.cleaned_microphone_pcm16le)
-            except queue.Full:
-                self._fault="Clean microphone consumer too slow; capture integrity lost."
-                outdata[:]=bytes(len(outdata))
-                self._flush()
-                self.controller.playback_finished()
-                return
-            if self._playback.empty() and self._producer_done.is_set():
-                self.controller.playback_finished()
-        except (AudioDuplexError,ValueError):
-            outdata[:]=bytes(len(outdata)); self._fault="DSP failed; output silenced."
-            self.controller.playback_finished()
-
-    def enqueue_pcm16le(self,pcm:bytes)->int:
-        if not isinstance(pcm,bytes) or not pcm or len(pcm)%2:
-            raise MacOSAudioError("Speech must be non-empty mono PCM16LE.")
-        remainder=len(pcm)%self.frame_bytes
-        if remainder: pcm += bytes(self.frame_bytes-remainder)
-        if self._stream is None: raise MacOSAudioError("Start audio host before queuing speech.")
-        frames=[pcm[i:i+self.frame_bytes] for i in range(0,len(pcm),self.frame_bytes)]
-        with self._producer_lock:
-            if self._producer_active:
-                raise MacOSAudioError("Speech playback is already being produced.")
-            self._producer_cancel.clear()
-            self._producer_done.clear()
-            self._producer_active=True
-            self.controller.playback_started()
-            producer=threading.Thread(target=self._feed_playback,args=(frames,),
-                                      name="quantum-audio-playback-producer",daemon=True)
-            self._producer_thread=producer
-            producer.start()
-        return len(frames)
-
-    def enqueue_speech(self, text: str, tts=None) -> int:
-        """Synthesize offline speech and queue it through the live duplex host.
-
-        The host must already be started. The caller is responsible for checking
-        meeting consent, delegation and speech authority before invoking this.
-        """
-        if self._stream is None:
-            raise MacOSAudioError("Start audio host before queuing speech.")
-        engine = tts or MacOSSayTTS(sample_rate=self.sample_rate)
-        if getattr(engine, "sample_rate", self.sample_rate) != self.sample_rate:
-            raise MacOSAudioError("TTS and audio host sample rates must match.")
-        return self.enqueue_pcm16le(engine.synthesize(text))
-
-    def read_clean_microphone_frame(self,timeout=None):
-        if self._fault: raise MacOSAudioError(self._fault)
-        try: return self._cleaned.get(timeout=timeout)
-        except queue.Empty: raise MacOSAudioError("Microphone frame timeout.") from None
-
-    def stop(self):
-        with self._lock:
-            self._stopped=True
-            stream,self._stream=self._stream,None
-            self._cancel_producer()
-            self._flush(); self.controller.playback_finished()
-            if stream is not None:
-                try: stream.stop()
-                finally: stream.close()
-
-    @property
-    def fault(self): return self._fault
+ def test_tts_rejects_invalid_text(self):
+  tts=MacOSSayTTS()
+  with self.assertRaises(MacOSAudioError): tts.synthesize("")
+  with self.assertRaises(MacOSAudioError): tts.synthesize("x"*4001)
 
 
-class MacOSSayTTS:
-    """Offline macOS say + afconvert synthesis to mono PCM16LE."""
-    def __init__(self,*,sample_rate=16000,voice=None,timeout=30):
-        if sample_rate not in (16000,22050,24000,44100,48000): raise ValueError("Unsupported sample rate.")
-        self.sample_rate,self.voice,self.timeout=sample_rate,voice,timeout
-    def synthesize(self,text):
-        if not isinstance(text,str) or not text.strip() or len(text)>4000:
-            raise MacOSAudioError("Speech text must contain 1-4000 characters.")
-        if sys.platform!="darwin" or not shutil.which("say") or not shutil.which("afconvert"):
-            raise MacOSAudioError("macOS say and afconvert commands are required.")
-        with tempfile.TemporaryDirectory(prefix="quantum-ai-tts-") as directory:
-            source,target=Path(directory)/"speech.aiff",Path(directory)/"speech.wav"
-            text_file=Path(directory)/"speech.txt"
-            text_file.write_text(text,encoding="utf-8")
-            text_file.chmod(0o600)
-            cmd=["say","-f",str(text_file),"-o",str(source)]
-            if self.voice: cmd.extend(["-v",self.voice])
-            convert=["afconvert","-f","WAVE","-d",f"LEI16@{self.sample_rate}","-c","1",str(source),str(target)]
-            try:
-                subprocess.run(cmd,check=True,capture_output=True,timeout=self.timeout)
-                subprocess.run(convert,check=True,capture_output=True,timeout=self.timeout)
-                with wave.open(str(target),"rb") as wav:
-                    if wav.getnchannels()!=1 or wav.getsampwidth()!=2 or wav.getframerate()!=self.sample_rate:
-                        raise MacOSAudioError("Unexpected speech audio format.")
-                    pcm=wav.readframes(wav.getnframes())
-            except subprocess.TimeoutExpired: raise MacOSAudioError("Speech synthesis timed out.") from None
-            except subprocess.CalledProcessError as exc: raise MacOSAudioError(f"Speech synthesis failed ({exc.returncode}).") from None
-            except (OSError,wave.Error): raise MacOSAudioError("Could not read generated speech.") from None
-        if not pcm or len(pcm)%2: raise MacOSAudioError("Speech synthesis returned malformed audio.")
-        return pcm
+ def test_enqueue_speech_requires_running_host(self):
+  host=MacOSAudioHost(self.controller)
+  with self.assertRaises(MacOSAudioError): host.enqueue_speech("Hello")
+
+ def test_enqueue_speech_synthesizes_and_queues_after_start(self):
+  class FakeTTS:
+   sample_rate=16000
+   def synthesize(self,text): return bytes(320)
+  host=MacOSAudioHost(self.controller); host._stream=object()
+  count=host.enqueue_speech("Hello",tts=FakeTTS())
+  self.assertEqual(count,1)
+  host._producer_thread.join(timeout=1)
+  self.assertEqual(host._playback.qsize(),1)
+
+ def test_playback_state_finishes_after_last_queued_frame(self):
+  host=MacOSAudioHost(self.controller); host._stream=object()
+  host.enqueue_pcm16le(bytes(host.frame_bytes))
+  host._producer_thread.join(timeout=1)
+  output=bytearray(host.frame_bytes)
+  host._callback(bytes(host.frame_bytes),output,host.samples_per_frame,None,None)
+  self.assertFalse(self.controller.playback_active)
+ def test_device_status_fault_silences_output(self):
+  host=MacOSAudioHost(self.controller); self.controller.playback_started()
+  output=bytearray([1]*host.frame_bytes)
+  host._callback(bytes(host.frame_bytes),output,host.samples_per_frame,None,"input overflow")
+  self.assertEqual(bytes(output),bytes(host.frame_bytes))
+  self.assertFalse(self.controller.playback_active)
+  self.assertIn("underflow/overflow",host.fault)
+
+if __name__=="__main__": unittest.main()
 
 
-def play_pcm16le(pcm: bytes, *, output_device=None, sample_rate: int = 16000,
-                 frame_samples: int = 320) -> None:
-    """Play mono PCM16LE to one explicitly selected local output device.
+class OutputOnlyPlaybackTests(unittest.TestCase):
+    def test_rejects_malformed_pcm_before_opening_device(self):
+        with self.assertRaises(MacOSAudioError):
+            play_pcm16le(bytes([0]))
 
-    This output-only helper does not open a microphone and does not imply a
-    Google Meet route. The caller must use a verified virtual loopback device
-    if the audio is intended to enter another application's microphone input.
-    """
-    if not isinstance(pcm, bytes) or not pcm or len(pcm) % 2:
-        raise MacOSAudioError("Speech must be non-empty mono PCM16LE.")
-    if sample_rate < 8000 or frame_samples < 1:
-        raise MacOSAudioError("Invalid speaker playback configuration.")
-    sd = MacOSAudioHost._module()
-    frame_bytes = frame_samples * 2
-    try:
-        with sd.RawOutputStream(
-            samplerate=sample_rate, blocksize=frame_samples,
-            dtype="int16", channels=1, device=output_device,
-        ) as stream:
-            for offset in range(0, len(pcm), frame_bytes):
-                stream.write(pcm[offset:offset + frame_bytes])
-    except Exception as exc:
-        raise MacOSAudioError(
-            f"Speaker playback failed ({type(exc).__name__})."
-        ) from None
+    def test_rejects_empty_pcm_before_opening_device(self):
+        with self.assertRaises(MacOSAudioError):
+            play_pcm16le(bytes())
+
+
 
 
 
