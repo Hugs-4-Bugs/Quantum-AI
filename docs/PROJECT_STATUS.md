@@ -476,3 +476,8 @@ Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the P
 - PR #76 merged `0d2af1d6165b267bd63d3fa63bafc9687212a49d`; Foundation #614 and post-merge #615 passed. Read-only Meet roster is connected to consented capture and private report output.
 - These are code and CI results. Live Google OAuth, Meet roster, authenticated Vexa profile restore/write-back, host admission, consent, actual transcript delivery and founder Mac acceptance remain separate and unverified.
 - Current permitted mode remains CAPTURE_ONLY. The product does not speak to participants or run participant-triggered model inference.
+
+## Test-suite deduplication correction — 2026-12-15
+- Removed a duplicated `test_platform_roster_is_rendered_as_metadata_not_speaker_attribution` method definition in `tests/test_report_export.py`. Python's class definition had silently replaced the first method with the second; one test was being counted, not two.
+- Added explicit Markdown report coverage for platform roster separation from verified speaker attribution.
+- CI pending.
