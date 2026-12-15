@@ -352,3 +352,9 @@ For every PRD requirement, maintain:
 ## Client demo readiness — 2026-12-15
 - Added docs/CLIENT_DEMO_RUNBOOK.md with the current code path: exact event discovery/approval, Vexa local STT preflight, dashboard startup, consented CAPTURE_ONLY capture, roster display, founder speaker confirmation and private report download.
 - The demo is capture/roster/report, not an autonomous talking agent. Live Mac and real Meet acceptance remain pending.
+
+
+## Founder acceptance preflight command — implementation submitted 2026-12-15
+- Consolidate read-only Compose/Google identity, Whisper-network and macOS device diagnostics into `quantum-ai acceptance preflight`.
+- Explicitly distinguish configuration PASS from live Meet, transcript, bot-to-STT and hardware acceptance. Report unsupported/blocked product capabilities without attempting policy workarounds.
+- CI pending; command does not mutate Docker, audio routing or credentials.
