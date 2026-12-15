@@ -197,3 +197,10 @@ The traceability matrix now includes function-name-level test inventory for core
 ## Report download same-origin quality gate
 - Reject cross-site `Sec-Fetch-Site`, mismatched `Origin`/`Referer`, and browser requests with no same-origin request-context evidence.
 - Same-origin dashboard download links remain functional; report bytes remain attachment-only with no-store/nosniff headers.
+
+
+## Audio device diagnostic gates
+- Device inspection must use the device enumeration API only and must not open microphone/speaker streams.
+- Report input/output capabilities and host API metadata explicitly.
+- Reject a selected route if the chosen output lacks output channels or the Meet microphone lacks input channels.
+- Candidate loopback diagnostics never count as proof of actual Meet audibility; two-person consented live tests remain required.
