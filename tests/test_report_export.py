@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from quantum_ai.report_export import ReportExportError, export_report, load_report_json, report_from_dict
+from quantum_ai.report_export import ReportExportError, _sections, export_report, load_report_json, report_from_dict
 
 
 SAMPLE = {
@@ -28,6 +28,23 @@ class ReportExportTests(unittest.TestCase):
         self.assertEqual(report.meeting_title, "Client discovery")
         self.assertEqual(len(report.decisions), 1)
         self.assertEqual(len(report.action_items), 1)
+
+    def test_verified_participant_provenance_is_in_shared_export_sections(self):
+        from dataclasses import replace
+        report = replace(
+            report_from_dict(SAMPLE),
+            participant_context=({
+                "speaker_id": "spk-1",
+                "display_label": "Founder",
+                "participant_resource_id": "participants/founder",
+                "attribution_basis": "founder_live_confirmation",
+            },),
+        )
+        sections = dict(_sections(report))
+        self.assertEqual(
+            sections["Verified participant context"],
+            ["Founder — participant resource: participants/founder; attribution basis: founder_live_confirmation"],
+        )
 
     def test_rejects_unknown_fields(self):
         with self.assertRaises(ReportExportError):
