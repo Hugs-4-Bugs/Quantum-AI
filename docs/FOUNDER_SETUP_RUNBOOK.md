@@ -307,14 +307,12 @@ live capture gates are verified. Both modes remain CAPTURE_ONLY with speech off.
 See CLIENT_DEMO_RUNBOOK.md for the current safe capture-only demo sequence, exact CLI commands, roster confirmation flow, report download and explicit feature boundaries.
 
 
-### Audio device capability diagnostics
+## One-command local acceptance report
 
-Run the enumeration-only diagnostics before a consenting hardware test:
+After installing the current code and activating `.venv`, run:
 
 ```bash
-quantum-ai audio devices
-quantum-ai audio devices --json
-quantum-ai audio route-check --output-device OUTPUT_INDEX --meet-input-device INPUT_INDEX --json
+quantum-ai acceptance preflight
 ```
 
-These commands inspect PortAudio device metadata only; they do not open the microphone, play sound, change system routing, or prove that Google Meet receives audio. The actual audibility, echo, latency and interruption test with a second consenting participant remains mandatory.
+This is read-only. It checks the authenticated Compose identity receipt, the configured Whisper Docker network and local audio device enumeration, then separately lists what remains unproven: spawned-bot-to-Whisper connectivity, live Meet admission, finalized transcript/report, and two-person Meet audio acceptance. It never prints credentials, starts containers, changes networks or opens audio streams. A non-zero exit means one or more gates remain blocked/pending; it does not try to repair them automatically.
