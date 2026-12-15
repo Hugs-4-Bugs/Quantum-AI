@@ -154,3 +154,8 @@ The traceability matrix now includes function-name-level test inventory for core
 4. Platform roster is reported separately from speaker attribution; no diarization cluster is automatically mapped.
 5. Imported report JSON cannot provide its own platform-roster or verified participant provenance.
 6. CAPTURE_ONLY remains silent; roster polling never triggers model inference, greeting or TTS.
+
+
+## Report presentation provenance tests
+- DOCX/PDF shared section test proves platform roster is separate from speaker identity.
+- Markdown report test proves the platform roster section is labelled as display metadata and does not become transcript speaker attribution.
