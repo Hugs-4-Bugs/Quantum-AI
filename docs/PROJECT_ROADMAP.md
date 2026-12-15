@@ -269,3 +269,10 @@ For every PRD requirement, maintain:
 - PR #69 merged as `a3f0f601bf2f4a7bdd52cca0129805965c8b50f2`; Foundation PR run #596 and post-merge run #597 passed.
 - Phase 0 remains IN PROGRESS: FR inventory and section-qualified duplicate IDs are repaired, but exhaustive one-requirement-to-source/test/positive-negative/live-evidence mapping remains incomplete. Legacy status text that marks #67/#68 unmerged is historical and superseded by the current status baseline.
 - No founder Mac, Docker, database, report, Google profile or mailbox state was changed.
+
+
+### 2026-12-15 — Local report library for client demo
+- Added a read-only local report metadata index for private DOCX/PDF artifacts in the configured reports directory (`QUANTUM_REPORTS_DIR` or `~/.local/share/quantum-ai/reports`).
+- Dashboard Reports view lists filename, format, size, modified time and local path; no report body/content endpoint is exposed.
+- Symlinks, non-report files and files with group/world permissions are omitted. Existing report files are not overwritten, moved or deleted.
+- CI pending; report listing metadata is not proof of capture or report correctness.
