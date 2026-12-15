@@ -6,7 +6,7 @@ for a founder-reviewed report pipeline.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from hashlib import sha256
 import math
@@ -70,17 +70,29 @@ class MeetingEvidencePipeline:
     def map_verified_speaker(self, identity) -> None:
         """Apply a mapping only when its source is a confirmed identity registry entry."""
         self._require_consent()
-        from .speaker_attribution import SpeakerIdentity, AttributionBasis
-        if not isinstance(identity, SpeakerIdentity):
-            raise EvidencePipelineError("A verified SpeakerIdentity mapping is required.")
+        from .speaker_attribution import (
+            AttributionBasis, is_registry_confirmed_identity,
+        )
+        if not is_registry_confirmed_identity(identity):
+            raise EvidencePipelineError("A SpeakerIdentity issued by SpeakerAttributionRegistry is required.")
         if identity.basis not in (AttributionBasis.FOUNDER_LIVE_CONFIRMATION,
                                   AttributionBasis.AUTHENTICATED_PLATFORM_RESOURCE):
             raise EvidencePipelineError("Speaker identity verification basis is not accepted.")
         if not identity.participant_resource_id.strip() or not identity.confirmed_by.strip():
             raise EvidencePipelineError("A stable participant resource and confirmation source are required.")
-        self._speaker_labels[identity.speaker_id] = (
-            identity.display_label, identity.participant_resource_id, identity.basis.value
-        )
+        mapping = (identity.display_label, identity.participant_resource_id, identity.basis.value)
+        self._speaker_labels[identity.speaker_id] = mapping
+        # A founder may confirm a cluster after its first segments arrived.
+        # Update those retained records too, so transcript and participant context agree.
+        self._evidence = [
+            replace(
+                item,
+                speaker_label=mapping[0],
+                participant_resource_id=mapping[1],
+                attribution_basis=mapping[2],
+            ) if item.speaker_id == identity.speaker_id else item
+            for item in self._evidence
+        ]
 
     def participant_context(self) -> tuple[dict[str, str], ...]:
         """Return verified participants represented in retained transcript evidence."""
