@@ -303,3 +303,7 @@ For every PRD requirement, maintain:
 - The platform roster is carried into the private founder report as a distinct section, explicitly labelled as platform display metadata rather than speaker attribution. Imported JSON cannot self-assert roster provenance.
 - CAPTURE_ONLY remains silent. The time-aware greeting helper remains gated; no participant-facing speech or inference is enabled.
 - Foundation and authenticated Compose CI pending. No live Google OAuth, Meet roster, Mac capture or client demo acceptance is claimed.
+
+## Phase 0 traceability crosswalk — first pass submitted 2026-12-15
+- Added requirement-by-requirement positive/negative automated test references for FR-01–FR-72, explicitly marking reserved IDs and requirements without dedicated tests.
+- This is a first-pass audit, not Phase 0 exit: exact source line ranges, exhaustive assertion-level review, historical issue/PR reconciliation and live acceptance evidence remain outstanding.
