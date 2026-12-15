@@ -305,3 +305,14 @@ live capture gates are verified. Both modes remain CAPTURE_ONLY with speech off.
 
 ## Client demo runbook
 See CLIENT_DEMO_RUNBOOK.md for the current safe capture-only demo sequence, exact CLI commands, roster confirmation flow, report download and explicit feature boundaries.
+
+
+## One-command local acceptance report
+
+After installing the current code and activating `.venv`, run:
+
+```bash
+quantum-ai acceptance preflight
+```
+
+This is read-only. It checks the authenticated Compose identity receipt, the configured Whisper Docker network and local audio device enumeration, then separately lists what remains unproven: spawned-bot-to-Whisper connectivity, live Meet admission, finalized transcript/report, and two-person Meet audio acceptance. It never prints credentials, starts containers, changes networks or opens audio streams. A non-zero exit means one or more gates remain blocked/pending; it does not try to repair them automatically.
