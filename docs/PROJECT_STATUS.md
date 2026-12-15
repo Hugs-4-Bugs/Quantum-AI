@@ -466,3 +466,13 @@ Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the P
 - The platform roster is carried into the private founder report as a distinct section, explicitly labelled as platform display metadata rather than speaker attribution. Imported JSON cannot self-assert roster provenance.
 - CAPTURE_ONLY remains silent. The time-aware greeting helper remains gated; no participant-facing speech or inference is enabled.
 - Foundation and authenticated Compose CI pending. No live Google OAuth, Meet roster, Mac capture or client demo acceptance is claimed.
+
+
+## Report library and participant roster delivery — 2026-12-15
+- PR #71 merged `e9c8819313542ac940039f6c72b2c1bb3cf4fab8`; Foundation #603 and post-merge #604 passed. Free-form speaker labels can no longer establish identity.
+- PR #73 merged `6cb2ab25ecb8f65cf2d2c15e03042dc10a485785`; Foundation #606 and post-merge #607 passed. DOCX/PDF retain registry-backed participant provenance.
+- PR #74 merged `27185599b24fdc3a83892862c399a064cd45d6d2`; Foundation #608 and post-merge #609 passed. The loopback dashboard indexes private DOCX/PDF metadata only.
+- PR #75 merged `39725cb66971bb5768526df44738f671680a788c`; Foundation #610/#611 and authenticated Compose #197/#198 passed. Capture and JSON export now default to the private dashboard report directory.
+- PR #76 merged `0d2af1d6165b267bd63d3fa63bafc9687212a49d`; Foundation #614 and post-merge #615 passed. Read-only Meet roster is connected to consented capture and private report output.
+- These are code and CI results. Live Google OAuth, Meet roster, authenticated Vexa profile restore/write-back, host admission, consent, actual transcript delivery and founder Mac acceptance remain separate and unverified.
+- Current permitted mode remains CAPTURE_ONLY. The product does not speak to participants or run participant-triggered model inference.
