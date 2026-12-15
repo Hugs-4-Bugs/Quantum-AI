@@ -241,3 +241,5 @@ Founder Mac blockers confirmed 2026-12-15:
 - Spawned-bot-to-Whisper connectivity, actual Meet admission, finalized transcript, remote leave, report generation and physical Meet audio are separate live acceptance gates.
 - The report must retain CAPTURE_ONLY, state that voiceprints cannot establish identity, and state that participant-triggered autonomous conversation is blocked without official provider authorization.
 - Return non-zero while any required release acceptance gate remains pending or blocked.
+
+- Acceptance preflight must not aggregate manual/unsupported capability checks into a permanently unreachable local-readiness result. `local_preflight_ready` is true only when the four local CAPTURE_ONLY prerequisites pass; exit 0 permits a founder-led internal acceptance attempt, not production/client release. `release_ready` remains false and `release_status=PENDING_LIVE_ACCEPTANCE` while live gates remain pending.
