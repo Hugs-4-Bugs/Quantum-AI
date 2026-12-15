@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from quantum_ai.dashboard import _PAGE, LocalDashboardServer, build_dashboard_snapshot, list_report_metadata
+from quantum_ai.dashboard import _PAGE, LocalDashboardServer, build_dashboard_snapshot, list_report_metadata, resolve_private_report
 from quantum_ai.attendance_intents import AttendanceIntentStore
 
 
@@ -248,6 +248,33 @@ class DashboardSnapshotTests(unittest.TestCase):
         self.assertEqual({item["name"] for item in records}, {"founder-report.docx", "founder-report.pdf"})
         self.assertTrue(all(item["private"] for item in records))
         self.assertTrue(all(item["size_bytes"] > 0 for item in records))
+
+
+    def test_private_report_resolver_accepts_only_private_basename_docx_pdf(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "reports"
+            root.mkdir(mode=0o700)
+            report = root / "client report.pdf"
+            report.write_bytes(b"private report")
+            report.chmod(0o600)
+            outside = Path(tmp) / "outside.pdf"
+            outside.write_bytes(b"outside")
+            outside.chmod(0o600)
+            (root / "linked.pdf").symlink_to(outside)
+            self.assertEqual(resolve_private_report(root, report.name), report.resolve())
+            self.assertIsNone(resolve_private_report(root, "../outside.pdf"))
+            self.assertIsNone(resolve_private_report(root, "linked.pdf"))
+            self.assertIsNone(resolve_private_report(root, "notes.txt"))
+            report.chmod(0o644)
+            self.assertIsNone(resolve_private_report(root, report.name))
+
+    def test_report_dashboard_has_download_link_and_safe_endpoint(self):
+        self.assertIn('/api/reports/download?name=', _PAGE)
+        import inspect
+        source = inspect.getsource(LocalDashboardServer)
+        self.assertIn('path == "/api/reports/download"', source)
+        self.assertIn("resolve_private_report(", source)
+        self.assertIn("O_NOFOLLOW", source)
 
     def test_report_metadata_omits_symlinks_and_non_private_files(self):
         with tempfile.TemporaryDirectory() as tmp:
