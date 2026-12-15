@@ -537,7 +537,7 @@ Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the P
 - It explicitly prohibits claiming spoken greetings, autonomous participant interaction or automatic voice identification while CAPTURE_ONLY remains the only permitted runtime.
 
 
-## macOS audio device diagnostics — implementation submitted 2026-12-15
-- Added input/output capability flags and Core Audio host API metadata to device inspection, with JSON output and structured candidate-loopback diagnostics.
-- The route check remains enumeration-only and does not claim Meet audibility. No driver, system permission or audio routing change is made by these commands.
-- Exact-head CI pending; physical Mac audio acceptance remains open.
+## Consolidated founder acceptance preflight — implementation submitted 2026-12-15
+- Added a read-only `quantum-ai acceptance preflight` command to report authenticated Compose/Google identity, Whisper network configuration and audio-device enumeration together with the remaining live acceptance gates.
+- The report explicitly preserves `CAPTURE_ONLY`, labels spawned-bot connectivity and live Meet/report/audio acceptance as unproven, and labels automatic voice-to-person identification as not permitted and autonomous conversation as blocked under current authorization.
+- No credentials are printed and no Docker network/container/audio mutation is performed. CI pending; no live Mac acceptance is claimed.
