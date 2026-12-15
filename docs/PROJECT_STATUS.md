@@ -21,6 +21,22 @@ Last updated: 2026-12-13 (PR #62 merged; Foundation + Vexa post-merge CI PASS on
 
 Overall status: mailbox/calendar/dashboard/attendance-intent code is implemented; authenticated Vexa joining has a conditional code path behind strict Compose, identity, profile-generation, local STT, consent and delegation gates. Live Mac provisioning and Meet acceptance remain BLOCKED; NOT client-ready.
 
+
+## Current release baseline — verified 2026-12-15
+
+- Current `main` at this reconciliation: `a3f0f601bf2f4a7bdd52cca0129805965c8b50f2`.
+- PR #67 participant greeting/policy helper merged as `b4ecce772eda4cdcd50f90bbc37892641c47c866`; exact PR-head Foundation run #589 and post-merge run #590 passed.
+- PR #68 Google Meet participant roster merged as `639bb5b76f478809b4d80daa89560813372e9633`; exact PR-head Foundation run #592 (333 tests) and post-merge run #593 passed.
+- PR #69 Phase 0 requirement-ID inventory/qualification merged as `a3f0f601bf2f4a7bdd52cca0129805965c8b50f2`; exact PR-head Foundation run #596 passed and post-merge run #597 passed.
+- These are repository and CI facts only. No new Mac/Google/Meet/hardware/mailbox live acceptance is recorded.
+
+## Evidence ledger reconciliation — 2026-12-15
+
+- Previous status text that says PR #67 is open, PR #68 is pending, or references the old 2026-12-14 main head is superseded by this section.
+- PR #67 and PR #68 are merged; PR #69 is merged. Do not reopen them for live acceptance. Founder live acceptance remains issue #27 and the relevant open issues #58–#61.
+- PR #69 repaired identifier context/inventory but did not finish exhaustive per-requirement implementation/test/source-line mapping. Phase 0 remains IN PROGRESS.
+- The initial 2026-12-14 status sections remain as historical evidence; this top-level release baseline is authoritative for current status.
+
 ## Capability ledger
 
 | Capability | Status | Evidence / remaining gate |
