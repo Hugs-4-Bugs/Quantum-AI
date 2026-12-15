@@ -184,3 +184,11 @@ The traceability matrix now includes function-name-level test inventory for core
 - Require the resolved file to remain directly inside the configured reports root, be regular, and have no group/world permissions.
 - Open with `O_NOFOLLOW`, re-check the opened descriptor with `fstat`, stream as an attachment, and set no-store/nosniff headers.
 - Dashboard download URL-encodes the report basename; metadata API never exposes file content.
+
+
+## Founder-confirmed speaker attribution gates
+- A `SpeakerIdentity` not issued by `SpeakerAttributionRegistry` must be rejected by the evidence pipeline.
+- A diarization cluster may be mapped only after explicit founder confirmation of one current roster entry using the `YES <number>` prompt.
+- Blank, malformed, out-of-range or absent confirmation leaves the cluster unverified.
+- A confirmed mapping must update previously retained segments for that cluster and carry participant resource/basis into report evidence.
+- CAPTURE_ONLY remains silent; no participant-facing speech is authorized by identity confirmation.
