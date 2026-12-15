@@ -1,6 +1,6 @@
 # PRD Requirement Traceability Matrix
 
-Baseline: `main` at PR #69 merge commit `a3f0f601bf2f4a7bdd52cca0129805965c8b50f2`.
+Baseline: `main` at PR #76 merge commit `0d2af1d6165b267bd63d3fa63bafc9687212a49d`.
 PRD source: `docs/PRODUCT_REQUIREMENTS.md` (current main; section-qualified duplicate IDs; see PR #69).
 Audit date: 2026-12-15.
 Scope: repository documentation and recorded implementation/CI evidence. This matrix does not claim live acceptance.
@@ -89,7 +89,7 @@ The source PRD currently defines FR-01–FR-27, FR-31–FR-27 etc.; FR-42–FR-4
 | FR-67 | Viewer fetches only exact indexed folder/UID with read-only BODY.PEEK and matching UIDVALIDITY. | P2 |
 | FR-68 | Queue only creates/revokes local intent; mail-only remains blocked absent Calendar/platform access proof. | P2/P3 |
 | FR-69 | During consented meeting, map diarization cluster to a name only through authenticated platform participant resource or explicit founder confirmation; unknown remains unverified. | P4 |
-| FR-70 | Propagate verified label + participant resource/basis through Quantum-AI-owned participant context, transcript, notes, report and dashboard; do not claim control of native Meet UI. | P4 |
+| FR-70 | Verified speaker context remains distinct; read-only Meet roster is shown during capture and included in a separate platform-metadata report section. | `tests/test_meeting_roster.py::test_reads_platform_labels_without_claiming_speaker_attribution`, `tests/test_capture_runner.py::test_capture_displays_roster_and_includes_it_in_private_report`, `tests/test_report_export.py::test_platform_roster_is_rendered_as_metadata_not_speaker_attribution`, existing evidence-report registry test. Foundation #614 and post-merge #615 passed. | **PENDING** — live Meet roster availability and real report consistency not validated. |
 | FR-71 | Authorized time-sensitive greeting uses timezone-aware clock in meeting IANA timezone; neutral fallback on invalid/missing time. | Deferred / P1 helper code |
 | FR-72 | Natural addressing/turn-taking only with verified identity, consent and approved inference; clarify on uncertainty and suppress interruption/overlap speech. | Deferred |
 
@@ -104,7 +104,7 @@ The source PRD currently defines FR-01–FR-27, FR-31–FR-27 etc.; FR-42–FR-4
 | PRD requirement | Capability / implementation | Automated verification | Live acceptance |
 |---|---|---|---|
 | FR-69 | Registry-backed `SpeakerIdentity` is required by evidence ingestion; free-form labels are rejected; participant resource + basis retained. | `tests/test_evidence_pipeline.py::test_free_form_speaker_label_cannot_establish_identity`, `::test_verified_identity_registry_mapping_is_applied`, `::test_verified_mapping_rejects_arbitrary_label_objects`. | **PENDING** — live roster-to-diarization binding not validated. |
-| FR-70 | Verified participant resource/basis carried into founder-report context; dashboard schema exposes only a trusted mapping slot and explicit count. | `tests/test_evidence_report.py::test_builds_evidence_linked_draft_without_inventing_decisions`, dashboard snapshot verified-empty assertion. | **PENDING** — live source connection and real output consistency not validated. |
+| FR-70 | Verified speaker context remains distinct; read-only Meet roster is displayed during capture and included in a separate platform-metadata report section. | `tests/test_meeting_roster.py::test_reads_platform_labels_without_claiming_speaker_attribution`, `tests/test_capture_runner.py::test_capture_displays_roster_and_includes_it_in_private_report`, `tests/test_report_export.py::test_platform_roster_is_rendered_as_metadata_not_speaker_attribution`, plus evidence-report registry mapping test. Foundation #614 and post-merge #615 passed. | **PENDING** — live Meet roster availability and actual report consistency not validated. |
 | FR-71 | `src/quantum_ai/meeting_interaction.py::build_participant_greeting` uses an explicit aware clock and meeting IANA timezone. | `tests/test_meeting_interaction.py`: `test_uses_meeting_timezone_not_host_timezone`, `test_afternoon_and_evening_are_time_aware`, `test_late_night_uses_neutral_hello`, `test_naive_time_is_rejected`, `test_invalid_timezone_is_rejected`. | **PENDING** — real meeting timezone source and live clock behavior not validated. |
 | FR-72 | Deterministic greeting helper re-evaluates `evaluate_join` against exact delegation and runtime readiness; CAPTURE_ONLY/NOTES_ONLY remain silent. Adaptive participant-triggered reasoning remains provider-authorization blocked. | `tests/test_meeting_interaction.py`: `test_capture_only_and_notes_only_cannot_greet`, `test_missing_consent_or_inference_entitlement_blocks_greeting`, `test_wrong_meeting_or_expired_delegation_is_rejected`, `test_unknown_or_unverified_identity_is_rejected`, `test_repeat_contact_does_not_repeat_greeting`. Foundation run #49446823821 / run #588 passed all 331 deterministic tests on `9bc061cbde331317d85021e1391b6374c7d5ffdc`. | **BLOCKED / PENDING** — official inference authorization and Go eligibility are not established; no participant-facing speech enabled. |
 

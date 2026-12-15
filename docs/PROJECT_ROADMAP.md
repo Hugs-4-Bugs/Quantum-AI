@@ -142,6 +142,12 @@ Exit evidence:
 Dependencies: Phases 1 and 3.
 Next dependency: prove the complete real capture-to-report path.
 
+Code update — 2026-12-15:
+- PR #73 merged `6cb2ab25ecb8f65cf2d2c15e03042dc10a485785`: verified participant provenance now appears in DOCX/PDF, and imported JSON cannot self-assert it. Foundation #606 and post-merge #607 passed.
+- PR #76 merged `0d2af1d6165b267bd63d3fa63bafc9687212a49d`: approved read-only Meet roster is connected to consented capture, identity-bound to the Vexa browser receipt, refreshed approximately every 15 seconds, displayed in the founder terminal and carried separately into private reports. Foundation #614 and post-merge #615 passed.
+- Roster API errors are non-fatal and never create guessed identities. No roster-to-diarization auto-mapping, greeting, inference or speech is enabled.
+- Live Google OAuth, Meet API availability, actual roster refresh, transcript correlation and client-session acceptance remain PENDING.
+
 ### Phase 5 — Mac audio, interruption and founder handover
 Status: CODE/UNIT TESTED / HARDWARE ACCEPTANCE PENDING
 Scope:
