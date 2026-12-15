@@ -52,7 +52,7 @@ class ParticipantRosterStateStore:
                 continue
             label = item.get("display_label")
             kind = item.get("identity_kind")
-            present = item.get("identity_verified")
+            present = item.get("identity_verified", item.get("signed_in_user_resource_present"))
             if (not isinstance(label, str) or not label.strip() or len(label) > 200
                     or not isinstance(kind, str) or len(kind) > 40
                     or not isinstance(present, bool)):
