@@ -49,3 +49,10 @@ Do not describe the system as an autonomous meeting representative or client-rea
 - DOCX/PDF export now renders the `MeetingReport.participant_context` collection through the shared section builder, matching Markdown output. Each row retains display label, participant resource reference and attribution basis.
 - The JSON export importer deliberately does not accept a caller-supplied `participant_context` field: imported JSON cannot self-assert verified identity provenance. Verified context must originate from the consent-gated evidence pipeline and trusted speaker registry.
 - Added a regression test for the shared DOCX/PDF section data. CI pending; no live transcript or client acceptance is implied.
+
+
+## Live platform roster during capture
+- `MeetingRosterReader` uses the approved Google OAuth token vault and active Meet conference record. It performs bounded read-only roster polling only after capture has started under explicit operator consent.
+- The terminal shows sanitized platform display labels and signed-in identity kind; polling refreshes approximately every 15 seconds. Roster API failure is non-fatal to transcript capture and is reported clearly.
+- Platform roster metadata is carried into a distinct founder-report section. It is never merged into diarization speaker labels; an authenticated roster user ID does not identify which diarization cluster spoke.
+- CAPTURE_ONLY remains silent; this does not activate greetings, inference or TTS.
