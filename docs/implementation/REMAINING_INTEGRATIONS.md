@@ -225,6 +225,7 @@ The current release remains CAPTURE_ONLY. Live authenticated Meet, transcript-to
 - CAPTURE_ONLY remains silent. Participant-triggered reasoning/speech remains blocked pending official provider authorization/eligibility. Live diarization, platform resource identity, dashboard/report label propagation and actual speech remain founder acceptance/provider gates.
 
 
-## Audio device diagnostics — implementation submitted 2026-12-15
-- Added enumeration-only input/output capability and Core Audio host API inspection plus structured candidate-loopback diagnostics.
-- This improves device selection but intentionally does not change Mac permissions, open streams, play audio or mark Meet injection accepted. Real audibility, echo, latency, interruption and cancellation remain on founder acceptance issue #27.
+## Consolidated founder acceptance preflight — implementation submitted 2026-12-15
+- Add `quantum-ai acceptance preflight` to collect read-only authenticated Vexa identity/Compose status, Whisper network configuration and macOS audio device enumeration.
+- The JSON report labels live bot-to-Whisper connectivity, live Meet admission/transcript/report, physical Meet audio, voice recognition and autonomous conversation separately; it cannot mark these live gates passed from local configuration checks.
+- No Docker or audio mutation is performed by the command. CI pending.
