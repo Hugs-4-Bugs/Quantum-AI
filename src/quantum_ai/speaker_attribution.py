@@ -40,6 +40,9 @@ class SpeakerAttributionRegistry:
     def __init__(self) -> None:
         self._identities: dict[str, SpeakerIdentity] = {}
 
+    def __contains__(self, speaker_id: str) -> bool:
+        return speaker_id in self._identities
+
     def confirm(
         self, *, speaker_id: str, participant_resource_id: str,
         display_label: str, basis: AttributionBasis, confirmed_by: str,

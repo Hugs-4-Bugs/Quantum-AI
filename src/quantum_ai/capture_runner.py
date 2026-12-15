@@ -39,23 +39,49 @@ def confirm_unverified_speakers(
     pipeline,
     participants,
     *,
+    authenticated_google_subject: str,
+    authenticated_google_email: str,
     registry,
     confirm: Callable[[str], str],
     write: Callable[[str], None],
     prompted: set[str],
 ) -> int:
-    """Let the founder explicitly bind a diarization cluster to a live roster entry."""
+    """Bind a cluster only to a signed-in roster entry for the approved Google identity.
+
+    The founder must still personally recognize the speaker. A display label alone
+    is never sufficient; anonymous, phone and other signed-in users are excluded.
+    """
     from .speaker_attribution import AttributionBasis
+
+    if not isinstance(authenticated_google_subject, str) or not authenticated_google_subject.strip():
+        write("Speaker confirmation unavailable: authenticated Google subject is missing.")
+        return 0
+    if not isinstance(authenticated_google_email, str) or not authenticated_google_email.strip():
+        write("Speaker confirmation unavailable: authenticated Google email is missing.")
+        return 0
 
     candidates = [
         item for item in participants
         if isinstance(item, dict)
+        and item.get("identity_kind") == "signed_in_user"
+        and item.get("identity_verified") is True
+        and item.get("google_user_resource_id") == "users/" + authenticated_google_subject.strip()
         and isinstance(item.get("participant_resource_name"), str)
         and item["participant_resource_name"].strip()
         and isinstance(item.get("display_label"), str)
         and item["display_label"].strip()
     ]
     if not candidates:
+        write(
+            "No authenticated roster participant is bound to the approved Google subject; "
+            "speaker clusters remain unverified. Email/display labels are not identity proof."
+        )
+        return 0
+    if len(candidates) > 1:
+        write(
+            "Multiple roster entries claim the same authenticated Google identity; "
+            "speaker confirmation is disabled as ambiguous."
+        )
         return 0
     mapped = 0
     for evidence in pipeline.evidence_index():
@@ -64,14 +90,14 @@ def confirm_unverified_speakers(
             continue
         prompted.add(speaker_id)
         write("Unverified diarization cluster detected: " + speaker_id)
-        for index, participant in enumerate(candidates, start=1):
-            write(
-                f"{index}. {participant['display_label']} "
-                f"({participant.get('identity_kind', 'participant')}; "
-                f"{participant['participant_resource_name']})"
-            )
+        participant = candidates[0]
+        write(
+            f"Authenticated Google participant: {participant['display_label']} "
+            f"({participant['participant_resource_name']})"
+        )
         answer = confirm(
-            "If you personally recognize this speaker, type YES <number> to confirm the matching participant; "
+            "If you personally recognize this speaker as the authenticated Google account " +
+            f"{authenticated_google_email.strip()}, type YES 1 to confirm; "
             "press Enter to leave the speaker unverified: "
         )
         import re
@@ -79,7 +105,6 @@ def confirm_unverified_speakers(
         if not match or int(match.group(1)) > len(candidates):
             write("Speaker remains Unverified speaker.")
             continue
-        participant = candidates[int(match.group(1)) - 1]
         identity = registry.confirm(
             speaker_id=speaker_id,
             participant_resource_id=participant["participant_resource_name"],
@@ -252,7 +277,7 @@ def run_capture_command(
     roster_store = None
     try:
         supervisor.start(delegation, readiness)
-        roster_state = {"reader": None, "participants": (), "polls": 0}
+        roster_state = {"reader": None, "participants": (), "polls": 0, "confirmed_resources": set()}
         try:
             from .meeting_roster import MeetingRosterReader, MeetingRosterError
             roster_state["reader"] = MeetingRosterReader.from_vault(
@@ -291,10 +316,28 @@ def run_capture_command(
             accepted = supervisor.poll_once()
             if accepted and roster_state["participants"]:
                 try:
-                    confirm_unverified_speakers(
-                        pipeline, roster_state["participants"], registry=speaker_registry,
-                        confirm=confirm, write=write, prompted=prompted_speakers,
+                    mapped = confirm_unverified_speakers(
+                        pipeline, roster_state["participants"],
+                        authenticated_google_subject=authenticated_runtime.identity.subject,
+                        authenticated_google_email=authenticated_runtime.identity.email,
+                        registry=speaker_registry, confirm=confirm, write=write,
+                        prompted=prompted_speakers,
                     )
+                    if mapped:
+                        roster_state["confirmed_resources"].update(
+                            context["participant_resource_id"]
+                            for context in pipeline.participant_context()
+                            if context.get("participant_resource_id")
+                        )
+                        from .participant_roster_state import preserve_confirmed_attribution
+                        roster_state["participants"] = preserve_confirmed_attribution(
+                            roster_state["participants"], roster_state["confirmed_resources"]
+                        )
+                        if roster_store is not None:
+                            roster_store.publish(
+                                delegation.delegation_id, meeting_title,
+                                roster_state["participants"],
+                            )
                 except Exception as exc:
                     write(f"Speaker identity confirmation skipped safely ({type(exc).__name__}); unknown speakers remain unverified.")
             reader = roster_state["reader"]
@@ -305,6 +348,10 @@ def run_capture_command(
                     roster_state["polls"] = 0
                     try:
                         latest = reader.poll_once()
+                        from .participant_roster_state import preserve_confirmed_attribution
+                        latest = preserve_confirmed_attribution(
+                            latest, roster_state["confirmed_resources"]
+                        )
                         changed = latest != roster_state["participants"]
                         roster_state["participants"] = latest
                         if roster_store is not None:

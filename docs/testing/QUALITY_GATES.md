@@ -204,3 +204,20 @@ The traceability matrix now includes function-name-level test inventory for core
 - Report input/output capabilities and host API metadata explicitly.
 - Reject a selected route if the chosen output lacks output channels or the Meet microphone lacks input channels.
 - Candidate loopback diagnostics never count as proof of actual Meet audibility; two-person consented live tests remain required.
+
+
+## Release acceptance boundary — 2026-12-15
+
+- Diarization cluster IDs must never be presented as automatic human voice recognition.
+- The capture runner may only offer manual founder confirmation for a roster participant whose signed-in Google resource ID matches the authenticated browser identity subject; other participants remain unverified.
+- The founder's identity appearing in the same conference does not prove that a client diarization cluster belongs to that founder. A mapping is still a human assertion, not biometric recognition.
+- CAPTURE_ONLY must remain free of model calls, TTS, greetings, participant responses and autonomous actions.
+- Do not enable FULL_DELEGATION unless official provider authorization and exact permitted use are independently verified.
+- Authenticated profile, real Meet capture, finalized transcript, remote leave, report and Mac acoustic acceptance require redacted real-founder evidence. CI and synthetic tests are not substitutes.
+
+
+## Local audio loopback test quality gates
+- Command is opt-in and requires explicit input/output device indexes and 0.5–5 seconds.
+- The selected endpoints must be available, input/output capable and have the same device name.
+- Stream faults, permission denial, overflow and empty/near-silent return are failures.
+- A local returned signal is not evidence of Google Meet injection or remote audibility; second-participant acceptance remains mandatory.

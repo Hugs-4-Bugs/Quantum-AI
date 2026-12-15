@@ -137,7 +137,7 @@ The human-controlled provisioner is implemented as scripts/provision-vexa-authen
 
 The pinned Vexa browser contains stealth/fingerprint spoofing, fake-media and humanized-input behavior. Issue #59 removes those behaviors and uses ordinary Playwright interactions only. If Google rejects ordinary automation, stop; do not restore evasion.
 
-The read-only command is quantum-ai vexa compose-stt-preflight --vexa-dir "$HOME/.local/share/quantum-ai/vexa-compose-v0.12.28". It verifies the pinned source, local Whisper endpoint, patched runtime image selection, explicit DOCKER_EXTRA_NETWORK setting and Whisper membership in that network. It does not prove that a newly spawned bot can reach Whisper. The patched runtime preserves DOCKER_NETWORK as the primary Vexa control-plane network and attaches each new bot to DOCKER_EXTRA_NETWORK before start. The actual bot-to-Whisper route remains unproven until a spawned-bot acceptance test. No existing Lite container, network, volume or service is modified by preflight or provisioning.
+The read-only command is `quantum-ai vexa compose-stt-preflight --vexa-dir "$HOME/.local/share/quantum-ai/vexa-compose-v0.12.28"`. It verifies the pinned source, local Whisper endpoint, patched runtime image selection, explicit `DOCKER_EXTRA_NETWORK` setting and Whisper membership in that network. It does not itself prove live bot connectivity. The patched runtime preserves `DOCKER_NETWORK` as the primary Vexa control-plane network and attaches each new bot to `DOCKER_EXTRA_NETWORK` before start. After the authenticated runtime image has been built and the existing Whisper container is attached to the dedicated STT network, run `bash scripts/test-vexa-docker-backend-live-network.sh` to launch a uniquely named, temporary workload through that actual DockerBackend and request the existing Whisper `/health` endpoint. The script removes only its own temporary workload; it does not restart/recreate Compose services or alter existing volumes or networks. This proves spawned-container DNS/network/HTTP health reachability, not transcription quality, meeting audio delivery or Google Meet acceptance.
 
 The current Whisper container remains attached to its original `vexa-lite-net` network. Do not attach it to the Vexa control-plane network and do not use `vexa-lite-net` as the production bot STT network. Configure `DOCKER_EXTRA_NETWORK=quantum-ai-stt` in the Vexa Compose `.env`; create that dedicated bridge explicitly with `docker network create quantum-ai-stt`; then attach only the existing Whisper container to it using the reversible helper below. The helper verifies that the original `vexa-lite-net` attachment remains and refuses non-dedicated network names. It never creates networks, restarts/recreates Whisper or touches volumes.
 
@@ -147,7 +147,10 @@ After `DOCKER_EXTRA_NETWORK` is set in the Compose `.env` and the authenticated 
 docker network create quantum-ai-stt
 QUANTUM_APPROVE_STT_NETWORK_CONNECT=YES bash scripts/manage-vexa-whisper-network.sh
 quantum-ai vexa compose-stt-preflight --vexa-dir "$HOME/.local/share/quantum-ai/vexa-compose-v0.12.28"
+bash scripts/test-vexa-docker-backend-live-network.sh
 ```
+
+The final command creates one disposable Python workload via the built runtime image, verifies that it retains both Docker networks, requests the real `vexa-lite-whisper:8000/health` endpoint and deletes only that uniquely named test workload. It does not run model transcription or start/restart Vexa services. A successful result closes the founder-side spawned-container network/health gate; live meeting audio/transcript acceptance remains separate.
 
 Rollback is explicit and reversible:
 
@@ -318,3 +321,36 @@ quantum-ai audio route-check --output-device OUTPUT_INDEX --meet-input-device IN
 ```
 
 These commands inspect PortAudio device metadata only; they do not open the microphone, play sound, change system routing, or prove that Google Meet receives audio. The actual audibility, echo, latency and interruption test with a second consenting participant remains mandatory.
+
+
+## 10. Release-gate honesty — do not skip
+
+The repository provides implementation and deterministic tests, not proof of live account/device acceptance. The remaining gates are not completed by pulling code.
+
+- **Voice identity:** Vexa's speaker field is a diarization cluster. The terminal can request founder confirmation only for an authenticated signed-in identity that matches the exact approved Google subject. This is not recognition of client speakers. Leave all client voices unverified unless an independently authenticated correlation source is available and has been acceptance-tested.
+- **Conversation:** CAPTURE_ONLY cannot speak or call the model. Do not change delegation to FULL_DELEGATION or build participant-triggered model calls under the current Go plan-use restriction. No fallback provider/model, proxy or paid API is allowed under the existing operating contract.
+- **Authenticated Google profile:** complete the storage-init and prefix isolation proof, same-context profile login, signed OIDC receipt, generation pin, restore/write-back and per-join revalidation on this Mac. Never upload credentials, tokens, profile or browser files as evidence.
+- **Live meeting:** use only a short pre-existing internal meeting. All participants must hear the AI/transcription disclosure and explicitly consent; the actual host must admit manually. Require finalized transcript evidence, confirmed remote bot leave and a private non-empty report.
+- **Audio:** device enumeration and route-check only inspect metadata. With a consenting second participant, confirm remote audibility, no unacceptable echo, measured latency, barge-in/stop behavior and device-loss handling. Do not activate meeting speech; the audio test is a local routing diagnostic only.
+
+The client demo remains a controlled CAPTURE_ONLY transcript/report workflow. Do not describe it as an autonomous voice representative.
+
+
+### Local loopback round-trip test (diagnostic only)
+
+Once BlackHole is already installed and manually selected, use:
+
+```bash
+quantum-ai audio devices --json
+quantum-ai audio route-check --output-device OUTPUT_INDEX --meet-input-device INPUT_INDEX
+quantum-ai audio loopback-test --output-device OUTPUT_INDEX --input-device INPUT_INDEX --seconds 2
+```
+
+This opens the selected virtual input/output, emits a low-amplitude local test tone and checks that samples return with a measurable signal. It does not alter macOS or Meet routing, does not install the driver, and does not prove Google Meet or a remote participant receives audio. Confirm Meet audibility separately with a consenting second participant.
+
+ 
+## CI evidence — Docker runtime image and spawned STT network path (2026-12-15)
+The implementation is validated in GitHub Actions on PR #96 exact head `52dcfbfb86950886586b2657fd03560644c9e525`:
+- Foundation run #686 passed 367 deterministic tests.
+- Dedicated Vexa authenticated Compose run #239 passed. It built and inspected the patched bot worker and runtime images, then exercised the patched DockerBackend with a disposable spawned workload. The workload retained the primary Vexa network, joined the extra STT network before start, and received HTTP success from a disposable local-STT health endpoint.
+- This is not proof of the founder Mac's actual `vexa-lite-whisper` attachment, Whisper model transcription, Google Meet admission or live audio. Run the founder-side command sequence above only after the dedicated network and Compose configuration are explicitly set up. Preserve the existing `vexa-lite-net`, containers and volumes.

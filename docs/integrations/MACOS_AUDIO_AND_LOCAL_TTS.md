@@ -47,3 +47,16 @@ control the Meet UI or prove remote audibility.
 ## Verification boundary
 
 Unit tests cover deterministic validation only. Real microphone permission, device selection, sample-rate behavior, queue latency, acoustic echo, interruption, device loss and audibility in a consenting Meet test remain manual acceptance tests. A mixed microphone channel cannot reliably identify multiple speakers; speaker attribution remains unverified unless supplied by a validated separated-track source.
+
+
+## Local virtual-loopback round-trip diagnostic
+
+After manually installing/approving a virtual device, run:
+
+```bash
+quantum-ai audio devices --json
+quantum-ai audio route-check --output-device OUTPUT_INDEX --meet-input-device INPUT_INDEX
+quantum-ai audio loopback-test --output-device OUTPUT_INDEX --input-device INPUT_INDEX --seconds 2
+```
+
+The round-trip test opens only the explicitly chosen input/output endpoints, sends a low-amplitude local 440 Hz test tone and measures whether usable samples return. It is a local device-path test only; it does not connect to Google Meet or prove a remote participant can hear it. The command is opt-in and runs only when invoked. It does not change system routing or install drivers.

@@ -228,3 +228,45 @@ The current release remains CAPTURE_ONLY. Live authenticated Meet, transcript-to
 ## Audio device diagnostics — implementation submitted 2026-12-15
 - Added enumeration-only input/output capability and Core Audio host API inspection plus structured candidate-loopback diagnostics.
 - This improves device selection but intentionally does not change Mac permissions, open streams, play audio or mark Meet injection accepted. Real audibility, echo, latency, interruption and cancellation remain on founder acceptance issue #27.
+
+
+## Acceptance matrix correction — 2026-12-15
+
+The following distinctions remain authoritative for release decisions:
+
+| Capability | Code/CI | Founder-side evidence | Release |
+|---|---|---|---|
+| Automatic voice-to-person recognition | NOT IMPLEMENTED | None | BLOCKED |
+| Manual founder speaker confirmation | IMPLEMENTED; constrained to exact authenticated Google subject in capture roster | Real participant/session correlation still required for client identities | PARTIAL |
+| Automatic participant conversation | Policy helper only; no runtime inference path | Provider authorization and eligible use not established | BLOCKED |
+| Authenticated Google browser profile | IMPLEMENTED / CI | Mac provisioning, storage isolation, profile restore/write-back | PENDING |
+| Real Meet capture/transcript | IMPLEMENTED / CI | Consented internal Meet, host admission, actual transcript and confirmed remote leave | PENDING |
+| macOS local audio/TTS | IMPLEMENTED / UNIT TESTED | Permission/device/loopback/remote audibility/echo/latency/interruption test | PENDING |
+
+Do not infer a client speaker's identity from the founder's Google subject, a display label, Vexa speaker cluster, voice similarity or a participant list alone. Client diarization clusters remain unverified unless a separately authenticated and tested source correlates the audio track to the participant resource.
+
+Conversation remains prohibited in CAPTURE_ONLY. The official provider-use authorization and eligibility path must be independently established before a participant-triggered inference workflow can be reconsidered. No model substitution or provider bypass is permitted.
+
+
+## Spawned-bot to local Whisper verification — 2026-12-15
+
+- PR #96 Vexa authenticated Compose run #49529521115 passed. It built and inspected the patched bot worker image and patched runtime image, then executed the patched DockerBackend from inside the runtime image.
+- The CI integration test started a real DockerBackend workload across distinct primary and STT bridge networks and successfully called an HTTP health endpoint through the `vexa-lite-whisper:8000` service alias. CI's Whisper endpoint is a disposable HTTP probe, not the founder's Whisper model container.
+- Added a safe founder-side command: `bash scripts/test-vexa-docker-backend-live-network.sh`. It verifies the provisioned runtime image and existing Whisper network memberships, launches a UUID-named temporary workload through the real DockerBackend, calls the founder's actual local Whisper health endpoint and removes only that temporary workload.
+- Code/CI: PASS. Founder Mac runtime image build, local network attachment and actual Whisper endpoint test: PENDING until the command is run on the founder Mac. This test does not prove speech transcription, bot audio delivery or Google Meet capture.
+
+ 
+## PR #96 review corrections — 2026-12-15
+- Addressed both P2 review findings: roster confirmation provenance is retained across refreshes by stable participant resource; loopback diagnostics correlate captured audio with the emitted 440 Hz tone and reject unrelated signal.
+- Added regression tests for confirmed/unconfirmed participants and matching/unrelated audio.
+- Foundation validation #49537020445 (run 685) passed all 367 deterministic tests on exact head `47ddbcefb062334e1af8f238b73cec7b7101b19f`.
+- Vexa authenticated Compose workflow #49537020530 (run 237) is still running on that same head. Keep the PR unmerged until both required workflows pass.
+- These CI checks do not prove live Mac provisioning, actual Whisper model transcription, Google Meet admission, transcript delivery or physical Meet audibility.
+
+ 
+## PR #96 final CI reconciliation — 2026-12-15
+- Exact PR head `52dcfbfb86950886586b2657fd03560644c9e525`: Foundation #49537199059 (run 686) passed 367 deterministic tests; Vexa authenticated Compose #49537199031 (run 239) passed; GitGuardian passed.
+- CI built and inspected the patched Vexa bot worker and runtime images, then launched a disposable workload through the actual patched DockerBackend. The workload retained the Vexa primary network, joined the dedicated STT network before start, and reached a disposable HTTP health endpoint named as local Whisper.
+- Docker runtime image build and spawned-workload network/HTTP reachability are now **CODE + CI VERIFIED**.
+- Still pending: run the same acceptance script on the founder Mac against the existing `vexa-lite-whisper` container after the explicit dedicated-network setup. CI's disposable endpoint is not the actual Whisper model, transcription quality or live Meet audio.
+- Authenticated Google profile restore/write-back, real Google Meet admission/consent, finalized transcript, remote leave, private report and physical audio acceptance remain founder-side gates under issue #27.

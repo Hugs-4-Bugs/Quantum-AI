@@ -8,6 +8,7 @@ on:
       - "scripts/patch-vexa-docker-extra-network.py"
       - "scripts/test-vexa-docker-backend-extra-network.py"
       - "scripts/test-vexa-docker-backend-live-network.py"
+      - "scripts/test-vexa-docker-backend-live-network.sh"
       - "scripts/manage-vexa-whisper-network.sh"
       - "docs/FOUNDER_SETUP_RUNBOOK.md"
       - "src/quantum_ai/vexa_compose_stt_preflight.py"
@@ -34,6 +35,7 @@ on:
       - "scripts/patch-vexa-docker-extra-network.py"
       - "scripts/test-vexa-docker-backend-extra-network.py"
       - "scripts/test-vexa-docker-backend-live-network.py"
+      - "scripts/test-vexa-docker-backend-live-network.sh"
       - "src/quantum_ai/vexa_compose_stt_preflight.py"
       - "src/quantum_ai/cli.py"
       - "tests/test_vexa_docker_extra_network_patcher.py"
@@ -81,6 +83,9 @@ jobs:
           bash -n scripts/prepare-vexa-authenticated-compose.sh
           bash -n scripts/start-vexa-self-hosted.sh
           bash -n scripts/manage-vexa-whisper-network.sh
+          bash -n scripts/test-vexa-docker-backend-live-network.sh
+          test -r scripts/test-vexa-docker-backend-live-network.py
+          echo "PASS: founder-side spawned Whisper connectivity test is present and shell syntax is valid."
 
       - name: Checkout pinned upstream Vexa
         uses: actions/checkout@v4
