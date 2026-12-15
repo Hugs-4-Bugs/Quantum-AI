@@ -30,6 +30,19 @@ class MeetingRosterReaderTests(unittest.TestCase):
         self.assertEqual(roster[0]["google_user_resource_id"], "users/client")
         self.assertNotIn("speaker_id", roster[0])
 
+    def test_from_vault_rejects_google_identity_mismatch(self):
+        provider = SimpleNamespace(
+            verify_identity=lambda: {"sub": "other-subject", "email": "mailtoprabhat72@gmail.com"},
+            access_token=lambda: "token",
+        )
+        with patch("quantum_ai.google_oauth.GoogleTokenProvider.from_vault", return_value=provider):
+            with self.assertRaisesRegex(MeetingRosterError, "does not match"):
+                MeetingRosterReader.from_vault(
+                    "https://meet.google.com/abc-defg-hij",
+                    expected_google_subject="approved-subject",
+                    expected_google_email="mailtoprabhat72@gmail.com",
+                )
+
     def test_fails_closed_when_active_conference_cannot_be_resolved(self):
         with patch(
             "quantum_ai.meeting_roster.GoogleMeetConferenceDiscovery",
