@@ -6,7 +6,7 @@ import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from quantum_ai.participant_roster_state import ParticipantRosterStateStore
+from quantum_ai.participant_roster_state import ParticipantRosterStateStore, preserve_confirmed_attribution
 
 
 class ParticipantRosterStateStoreTests(unittest.TestCase):
@@ -88,6 +88,29 @@ class ParticipantRosterStateStoreTests(unittest.TestCase):
             store = ParticipantRosterStateStore(parent / "active-roster.json")
             with self.assertRaisesRegex(RuntimeError, "owner-only permissions"):
                 store.publish("session-1", "Meeting", ())
+
+
+    def test_founder_confirmation_survives_platform_roster_refresh(self):
+        original = ({
+            "participant_resource_name": "conferenceRecords/abc/participants/p1",
+            "display_label": "Founder",
+            "identity_kind": "signed_in_user",
+        },)
+        refreshed = ({
+            "participant_resource_name": "conferenceRecords/abc/participants/p1",
+            "display_label": "Founder (renamed)",
+            "identity_kind": "signed_in_user",
+        }, {
+            "participant_resource_name": "conferenceRecords/abc/participants/p2",
+            "display_label": "Client",
+            "identity_kind": "signed_in_user",
+        })
+        preserved = preserve_confirmed_attribution(
+            refreshed, {"conferenceRecords/abc/participants/p1"}
+        )
+        self.assertTrue(preserved[0]["speaker_attribution_confirmed"])
+        self.assertEqual(preserved[0]["attribution_basis"], "founder_live_confirmation")
+        self.assertNotIn("speaker_attribution_confirmed", preserved[1])
 
 
 if __name__ == "__main__":
