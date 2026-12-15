@@ -315,3 +315,9 @@ For every PRD requirement, maintain:
 - The loopback dashboard polls a dedicated `/api/participant-roster` endpoint every five seconds and renders the live roster separately from verified transcript speaker attribution.
 - The state is cleared when capture ends and expires after 45 seconds of missed refresh. The panel explicitly says platform display labels are not proof of who spoke.
 - CI pending; live Mac/dashboard and Google OAuth acceptance remain pending.
+
+
+## Live roster dashboard delivery — 2026-12-15
+- PR #80 merged `ec2ef734f836aaf2c6646805f5ad3f072c795f1b`; Foundation #624 and post-merge #625 passed.
+- The dashboard now polls `/api/participant-roster` every five seconds and displays the live platform roster separately from speaker attribution. The capture state is owner-private, sanitized, session-cleared and stale-expiring.
+- Live Mac dashboard, Google OAuth, actual roster refresh and speaker-to-roster confirmation remain founder acceptance gates.
