@@ -500,3 +500,9 @@ Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the P
 - Foundation run #624 passed on PR head `bc204789`; post-merge run #625 passed on main `ec2ef734`.
 - The local dashboard displays a separate live participant roster panel. Capture publishes only sanitized display metadata to an owner-private ephemeral state file; it clears on stop and expires after 45 seconds without refresh.
 - No participant name is assigned to a diarization cluster automatically. CAPTURE_ONLY remains silent. Live Mac/Google OAuth/Meet acceptance remains pending.
+
+
+## Release baseline and remaining traceability gates — 2026-12-15
+- Current documentation baseline is PR #81 merge commit `b54e4c86bfa7506f9ee01a3b48137708a728f9b9`; its Foundation run #626 passed and post-merge run #627 passed.
+- Phase 0 remains IN PROGRESS. The FR-01–FR-72 positive/negative crosswalk is a first pass; exact source line ranges for all referenced tests, explicit gap resolution and issue/acceptance reconciliation are not complete.
+- The verified participant-context dashboard field and the live platform roster panel are separate. Platform display labels are not speaker identity evidence.
