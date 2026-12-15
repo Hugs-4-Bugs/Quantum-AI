@@ -18,6 +18,27 @@ MAX_PARTICIPANTS = 250
 MAX_AGE_SECONDS = 45
 
 
+def preserve_confirmed_attribution(
+    participants: Sequence[dict], confirmed_resources: set[str] | frozenset[str]
+) -> tuple[dict, ...]:
+    """Carry explicit founder confirmations across platform roster refreshes.
+
+    The stable participant resource is the join key; display labels and voice
+    similarity are never used to infer identity.
+    """
+    confirmed = {value for value in confirmed_resources if isinstance(value, str) and value}
+    return tuple(
+        {
+            **item,
+            "speaker_attribution_confirmed": True,
+            "attribution_basis": "founder_live_confirmation",
+        }
+        if isinstance(item, dict) and item.get("participant_resource_name") in confirmed
+        else item
+        for item in participants
+    )
+
+
 class ParticipantRosterStateError(RuntimeError):
     """Unsafe or unavailable local roster state."""
 
