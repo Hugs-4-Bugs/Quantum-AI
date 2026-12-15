@@ -111,15 +111,19 @@ class CaptureRunnerTests(unittest.TestCase):
         )
         participants = ({
             "participant_resource_name": "conferenceRecords/c/participants/p1",
-            "display_label": "Client", "identity_kind": "signed_in_user",
+            "display_label": "Founder", "identity_kind": "signed_in_user",
+            "google_user_resource_id": "users/google-subject-123", "identity_verified": True,
         },)
         messages = []
         mapped = confirm_unverified_speakers(
-            pipeline, participants, registry=SpeakerAttributionRegistry(),
+            pipeline, participants,
+            authenticated_google_subject="google-subject-123",
+            authenticated_google_email="mailtoprabhat72@gmail.com",
+            registry=SpeakerAttributionRegistry(),
             confirm=lambda _prompt: "YES 1", write=messages.append, prompted=set(),
         )
         self.assertEqual(mapped, 1)
-        self.assertEqual(pipeline.evidence_index()[0].speaker_label, "Client")
+        self.assertEqual(pipeline.evidence_index()[0].speaker_label, "Founder")
         self.assertTrue(any("Founder-confirmed" in item for item in messages))
 
     def test_founder_confirmation_does_not_guess_on_plain_yes(self):
@@ -135,14 +139,52 @@ class CaptureRunnerTests(unittest.TestCase):
         )
         participants = ({
             "participant_resource_name": "conferenceRecords/c/participants/p1",
-            "display_label": "Client", "identity_kind": "signed_in_user",
+            "display_label": "Founder", "identity_kind": "signed_in_user",
+            "google_user_resource_id": "users/google-subject-123", "identity_verified": True,
         },)
         mapped = confirm_unverified_speakers(
-            pipeline, participants, registry=SpeakerAttributionRegistry(),
+            pipeline, participants, authenticated_google_subject="google-subject-123",
+            authenticated_google_email="mailtoprabhat72@gmail.com",
+            registry=SpeakerAttributionRegistry(),
             confirm=lambda _prompt: "YES", write=lambda _message: None, prompted=set(),
         )
         self.assertEqual(mapped, 0)
         self.assertEqual(pipeline.evidence_index()[0].speaker_label, "Unverified speaker")
+
+    def test_speaker_confirmation_rejects_unverified_or_other_google_roster_entries(self):
+        from quantum_ai.capture_runner import confirm_unverified_speakers
+        from quantum_ai.evidence_pipeline import MeetingEvidencePipeline
+        from quantum_ai.speaker_attribution import SpeakerAttributionRegistry
+        now = datetime(2026, 12, 10, 10, 0, tzinfo=timezone.utc)
+        pipeline = MeetingEvidencePipeline("meeting")
+        pipeline.grant_consent()
+        pipeline.ingest(
+            segment_id="s1", speaker_id="vexa:cluster-1", text="hello",
+            started_at=now, ended_at=now, final=True,
+        )
+        participants = (
+            {"participant_resource_name":"conferenceRecords/c/participants/p1",
+             "display_label":"Client","identity_kind":"signed_in_user",
+             "google_user_resource_id":"users/other-subject","identity_verified":True},
+            {"participant_resource_name":"conferenceRecords/c/participants/p2",
+             "display_label":"Unverified","identity_kind":"signed_in_user",
+             "google_user_resource_id":"users/google-subject-123","identity_verified":False},
+            {"participant_resource_name":"conferenceRecords/c/participants/p3",
+             "display_label":"Anonymous","identity_kind":"anonymous",
+             "google_user_resource_id":None,"identity_verified":False},
+        )
+        confirm = __import__("unittest.mock", fromlist=["Mock"]).Mock(return_value="YES 1")
+        messages = []
+        mapped = confirm_unverified_speakers(
+            pipeline, participants, authenticated_google_subject="google-subject-123",
+            authenticated_google_email="mailtoprabhat72@gmail.com",
+            registry=SpeakerAttributionRegistry(), confirm=confirm,
+            write=messages.append, prompted=set(),
+        )
+        self.assertEqual(mapped, 0)
+        confirm.assert_not_called()
+        self.assertEqual(pipeline.evidence_index()[0].speaker_label, "Unverified speaker")
+        self.assertTrue(any("No authenticated roster participant" in item for item in messages))
 
     def test_capture_displays_roster_and_includes_it_in_private_report(self):
         from unittest.mock import Mock, patch
