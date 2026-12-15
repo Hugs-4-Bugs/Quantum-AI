@@ -307,3 +307,11 @@ For every PRD requirement, maintain:
 ## Phase 0 traceability crosswalk — first pass submitted 2026-12-15
 - Added requirement-by-requirement positive/negative automated test references for FR-01–FR-72, explicitly marking reserved IDs and requirements without dedicated tests.
 - This is a first-pass audit, not Phase 0 exit: exact source line ranges, exhaustive assertion-level review, historical issue/PR reconciliation and live acceptance evidence remain outstanding.
+
+
+
+## Live roster dashboard surface — implementation submitted 2026-12-15
+- The capture process publishes only sanitized platform display labels and participant kind to an owner-private ephemeral state file (`~/.local/share/quantum-ai/active-roster.json`, mode 0600 under a 0700 directory). Google user resource IDs and session IDs are not exposed to the dashboard.
+- The loopback dashboard polls a dedicated `/api/participant-roster` endpoint every five seconds and renders the live roster separately from verified transcript speaker attribution.
+- The state is cleared when capture ends and expires after 45 seconds of missed refresh. The panel explicitly says platform display labels are not proof of who spoke.
+- CI pending; live Mac/dashboard and Google OAuth acceptance remain pending.
