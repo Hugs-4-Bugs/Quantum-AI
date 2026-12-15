@@ -397,3 +397,13 @@ Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the P
 - No automatic diarization-cluster-to-person mapping was added; that still requires the existing authenticated resource mapping or explicit founder confirmation.
 - Added roster tests for signed-in user identity, anonymous display labels, malformed cross-conference resource names and pagination.
 - Change is on `feat/meet-participant-roster`; CI/PR pending. No live Google API/Meet session has been run.
+
+
+### PR #68 — Google Meet participant roster — merged 2026-12-15
+
+- PR #68 merged to `main` as `639bb5b76f478809b4d80daa89560813372e9633`.
+- Foundation PR validation run #592 passed on exact PR head `cd0d9560d730fed39e8d7362002c8a28dc8ac655`: 333 deterministic tests, JSON contract validation, dependency installation and mandatory context-file validation. GitGuardian passed on the same head.
+- Post-merge Foundation validation run #593 (`49447414554`) passed on exact merge commit `639bb5b76f478809b4d80daa89560813372e9633`.
+- The read-only Google Meet participant API now returns a bounded roster with participant resource name, sanitized platform display label, participant kind and stable Google user resource ID where the API provides one.
+- Anonymous, phone and display-name-only entries remain identity-unverified. Malformed/cross-conference resource names are omitted. Diarization clusters are not automatically mapped to roster participants.
+- This is code/CI evidence only. Live Meet API access, roster refresh cadence, actual participant identity semantics and explicit roster-to-speaker mapping remain pending founder-side acceptance.
