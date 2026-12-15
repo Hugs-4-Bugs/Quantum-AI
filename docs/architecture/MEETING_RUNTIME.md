@@ -43,3 +43,9 @@ Do not describe the system as an autonomous meeting representative or client-rea
 - Verified participant context carries stable participant resource and attribution basis into founder reports.
 - Dashboard data contract exposes a verified participant-context collection but must remain empty when no validated mapping source is attached.
 - Live roster-to-speaker matching remains a separate founder-confirmed acceptance gate.
+
+
+## FR-70 report-export provenance correction — 2026-12-15
+- DOCX/PDF export now renders the `MeetingReport.participant_context` collection through the shared section builder, matching Markdown output. Each row retains display label, participant resource reference and attribution basis.
+- The JSON export importer deliberately does not accept a caller-supplied `participant_context` field: imported JSON cannot self-assert verified identity provenance. Verified context must originate from the consent-gated evidence pipeline and trusted speaker registry.
+- Added a regression test for the shared DOCX/PDF section data. CI pending; no live transcript or client acceptance is implied.
