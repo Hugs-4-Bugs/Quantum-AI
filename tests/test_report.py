@@ -5,6 +5,31 @@ from quantum_ai.report import ActionItem, Evidence, MeetingReport, render_markdo
 
 
 class ReportTests(unittest.TestCase):
+    def test_markdown_keeps_platform_roster_separate_from_speaker_identity(self):
+        now = datetime.now(timezone.utc)
+        report = MeetingReport(
+            meeting_title="Roster display",
+            platform="google_meet",
+            started_at=now,
+            ended_at=now,
+            ai_disclosure="Delivered",
+            consent_status="Granted",
+            participants=("Unverified speaker",),
+            participant_context=(),
+            platform_roster=({
+                "participant_resource_name": "conferenceRecords/abc/participants/p1",
+                "display_label": "Client",
+                "identity_kind": "anonymous",
+                "google_user_resource_id": None,
+                "identity_verified": False,
+            },),
+        )
+        output = render_markdown(report)
+        self.assertIn("Google Meet participant roster (platform display labels; not speaker attribution)", output)
+        self.assertIn("Client — kind: anonymous; signed-in Google user resource present: no", output)
+        self.assertIn("Unverified speaker", output)
+        self.assertNotIn("Client: transcript", output)
+
     def test_report_is_private_and_evidence_linked(self):
         now = datetime.now(timezone.utc)
         report = MeetingReport(
