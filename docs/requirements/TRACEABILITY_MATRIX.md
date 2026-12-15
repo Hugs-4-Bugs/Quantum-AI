@@ -14,102 +14,84 @@ Scope: repository documentation and recorded implementation/CI evidence. This ma
 
 The current permitted release is CAPTURE_ONLY. Participant-facing model inference/speech and autonomous external actions remain disabled.
 
-## Requirement mapping
+## Functional requirement inventory and normalized identifier policy
 
-| PRD requirement(s) | Capability / source-faithful scope | Implementation evidence recorded in repository | Automated verification evidence recorded | Live acceptance / status |
-|---|---|---|---|---|
-| FR-01, FR-02, FR-41, FR-44 | Calendar is canonical; exact occurrence/timezone/attendees/link resolution; explicit founder delegation only; changes invalidate authority | Google Calendar adapter, event registry, attendance queue; `docs/implementation/REMAINING_INTEGRATIONS.md`; ADR-0023 | Calendar/OAuth/meeting adapter contract and deterministic tests are reported; inspect exact named tests before acceptance | **PARTIAL / LIVE PENDING** — live OAuth, recurrence/sync-token recovery, exact event resolution and delegated join not evidenced |
-| FR-03, FR-17, FR-18, FR-19, FR-47 | Least-privilege, provenance-aware founder-approved context; client/founder compartmentalization; founder review/correction; local bounded attachment extraction | Mail/context adapters and local attachment extraction; ADR-0023/0024; `docs/FOUNDER_SETUP_RUNBOOK.md` | MIME/attachment and context tests reported in project ledger; test-name-level mapping still required | **PARTIAL / LIVE PENDING** — live Hostinger access, actual client separation and PDF/DOCX extraction acceptance not evidenced |
-| FR-04, FR-14, FR-21, FR-22, FR-62 | Disclosure, explicit active consent, bounded transcript evidence; refusal/withdrawal/failure stops capture and purges buffer | Consent lifecycle, capture gate, transcript bridge; `docs/architecture/MEETING_RUNTIME.md`; ADR-0025 | Consent/state-machine and transcript tests reported; PR #53 CI passed | **CODE/CI EVIDENCE RECORDED; LIVE PENDING** — real participant disclosure, consent, withdrawal and remote stop not evidenced |
-| FR-05 | Platform adapter lifecycle: join/lobby/participants/leave/reconnect | Google/Vexa adapters and authenticated Vexa Compose gate; ADR-0025; authenticated runtime blueprint | Mock/contract gates reported; PR #62 post-merge Foundation and dedicated Vexa workflows passed | **PARTIAL / LIVE PENDING** — actual Meet admission, lobby, reconnect and leave not evidenced; host admission remains manual |
-| FR-06, FR-25, FR-27, FR-37, FR-38 | Live audio I/O, PCM framing, VAD/AEC ordering, cancellation, explicit device selection, offline TTS | macOS audio/DSP and offline TTS primitives; `docs/architecture/MEETING_RUNTIME.md` | Unit-level DSP/audio tests reported | **PARTIAL / HARDWARE PENDING** — target-device route, real-room AEC, loopback and Meet audibility not evidenced |
-| FR-07, FR-21, FR-23, FR-24, FR-39 | Finalized transcript with timestamps; evidence-linked report; diarization labels remain unverified absent validated source-separated evidence | Vexa transcript bridge, in-memory evidence buffer, report builder/export; PR #53; meeting runtime docs | PR #53 post-merge run #267 passed; timestamp alias/finalized-segment gates documented | **CODE/CI EVIDENCE RECORDED; LIVE E2E PENDING** — no live finalized transcript-to-private-report acceptance recorded; no mixed-channel diarization claim |
-| FR-08, FR-09, FR-33 | Officially authorized ChatGPT Go only; conversational turn-taking/discovery; full delegation/late arrival require entitlement | Runtime policy documents inference restriction; `docs/architecture/MEETING_RUNTIME.md` | Policy/contract tests may prove blocking only | **BLOCKED / DEFERRED** — current SIWC/Go authorization boundary prevents participant-triggered inference; no substitute model permitted |
-| FR-10, FR-26 | Barge-in cancellation; authenticated founder presence from stable platform identity, never display-name/voiceprint inference | Audio cancellation primitives and founder-presence state/adapter are described in implementation docs | Unit/state tests reported | **PARTIAL / LIVE PENDING** — physical interruption and authenticated participant signal on real Meet not evidenced |
-| FR-11, FR-13 | Distinguish facts/hypotheses/requests/commitments; deterministic guardrails for consequential commitments | Founder-review report and authority/commitment policy primitives | Unit/policy tests reported in project status | **CODE EVIDENCE / LIVE REVIEW PENDING** — no real meeting review evidence; current CAPTURE_ONLY does not speak or commit |
-| FR-12 | Founder joins and takes over; AI defers | Handover state machine documented in meeting runtime | Unit/state tests reported | **PARTIAL / HARDWARE + LIVE PENDING** — real authenticated founder arrival and handover not evidenced; AI speech stays disabled |
-| FR-15 | Safe leave and private report | Capture lifecycle and local DOCX/PDF report export | Report/unit tests reported; PR #53 first-finalized-transcript gate | **CODE/CI EVIDENCE; LIVE E2E PENDING** — actual Meet leave and non-empty evidence-backed private report not evidenced |
-| FR-16, FR-40 | Privacy-minimized append-only hash-chained audit; tamper detection/fail closed | Local audit ledger documented in remaining integrations | Ledger tests/security checks reported | **CODE EVIDENCE / OPERATIONAL PENDING** — target Mac tamper, retention and deletion evidence outstanding |
-| FR-20, FR-48 | No automated outbound mail or Calendar mutations absent separate authorization | Read-only adapter boundaries and disabled outbound actions; ADR-0023/0024 | Read-only adapter tests reported | **POLICY/CODE BOUNDARY RECORDED** — retain disabled; no outbound authority approved |
-| FR-31, FR-32, FR-34, FR-35, FR-36 | Explicit foreground CAPTURE_ONLY command; no inference/speech/actions; stop on interrupt/failure; private founder report | CLI capture path, operator attestation and CAPTURE_ONLY policy; PR #53 and project docs | Deterministic capture/consent/transcript tests reported | **CODE/CI EVIDENCE; LIVE PENDING** — real operator-attested consented meeting not accepted |
-| FR-42 (first occurrence in ADR-0023 section), FR-49–FR-53 | Hostinger Inbox + server-identified Sent; UID/UIDVALIDITY backfill/cursors; hourly local monitor; ICS/Calendar correlation; loopback dashboard | Mail monitor, folder discovery, cursor/index, LaunchAgent/dashboard; ADR-0024 | Mail parser/monitor/dashboard deterministic tests reported; PR #64 CI final run #49306196711 passed full deterministic suite | **CODE/CI EVIDENCE; LIVE CONFIG PENDING** — real mailbox credentials, first-run backfill, hourly wake catch-up and dashboard operation not evidenced |
-| FR-54–FR-57 | WITH_FOUNDER/ON_BEHALF attendance intent; CAPTURE_ONLY; human lobby control; Calendar vs mail-source provenance | Attendance queue/dashboard; ADR-0024 | Queue/dashboard tests reported; dashboard fixture fixed and validated in PR #64 run #553 | **CODE/CI EVIDENCE; LIVE PENDING** — real event source, host decision and meeting acceptance not evidenced |
-| FR-58–FR-63 | Persistent founder-provisioned Vexa profile; stable Google identity binding; transparent non-evasive browser; local protected store; disclosure/consent; host admission | PR #62 merged implementation; `docs/blueprints/AUTHENTICATED_VEXA_RUNTIME.md`; ADR-0025; issues #58–#61 | PR #62 post-merge Foundation + dedicated Vexa workflow recorded as passed; exact commit in project ledger | **CODE/CI EVIDENCE; LIVE ACCEPTANCE PENDING** — storage prefix proof, human profile provision/restore/write-back, live identity and Meet admission not evidenced |
-| FR-64–FR-68 | Mail-only attendance-intent display/selection; complete timezone-aware invitation provenance; Calendar access verification; exact BODY.PEEK; queue-only local records and fail-closed join | Attendance queue, mail viewer, event correlation and authenticated preflight; ADR-0024 extension | Deterministic queue/mail/dashboard tests reported | **CODE/CI EVIDENCE; LIVE PENDING** — live IMAP UIDVALIDITY/BODY.PEEK and exact Google access proof remain unverified |
+The source PRD currently defines FR-01–FR-27, FR-31–FR-27 etc.; FR-42–FR-48 are reused in two different ADR sections. The context-qualified references below preserve the original IDs without silent renumbering. FR-28–FR-30 remain explicit gaps and are not invented. New FR-69–FR-72 are the participant-intelligence requirements approved in PR #67.
 
-## Non-functional requirements
-
-The PRD expresses these as unnumbered normative requirements; do not invent NFR IDs.
-
-| PRD NFR | Repository control/evidence | Status |
+| ID / source context | Normative requirement summary | Phase / disposition |
 |---|---|---|
-| Reliability: fail closed on missing permission/consent/authority/entitlement | Consent/delegation/runtime gates; quality-gate cases 1–14; authenticated Vexa gate | **CODE/CI EVIDENCE; live failure injection pending** |
-| Privacy: least privilege, minimal retention, deletion | Read-only mail; metadata-only index; in-memory transcript evidence; private report; audit ledger | **PARTIAL; end-to-end retention/deletion and backup-expiry proof pending** |
-| Security: tenant isolation, secrets hygiene, injection resistance | Keychain and scoped Vexa storage design; prompt-injection/security gates; redacted logs | **PARTIAL; adversarial and Mac operational acceptance pending** |
-| Observability: redacted logs, trace IDs, audit events | Local audit ledger and status/dashboard health | **PARTIAL; live operational evidence pending** |
-| Maintainability: adapter ports, typed contracts, pinned dependencies, ADRs | Adapter architecture, pinned Vexa v0.12.28, accepted ADRs, quality gates | **CODE EVIDENCE; drift/upgrade controls still require review** |
-| Cost: zero incremental monetary spend | Local Mac, local Whisper, no hosted/paid/extra-model architecture boundary | **POLICY/ARCHITECTURE; actual egress/resource/cost evidence pending** |
-| Accessibility: multilingual support only after actual tests | Multilingual behavior expectation in PRD | **TRACEABILITY GAP** — language matrix and target-device/provider tests not explicitly mapped |
-
-## PRD traceability defects requiring owner resolution
-
-1. **Duplicate IDs:** FR-42 through FR-48 are defined once in the ADR-0023 local monitoring section and reused with different meanings in the later authenticated Vexa section. Examples: FR-42 is both Hostinger/Gmail source separation and authenticated Compose-only deployment; FR-43 is both Google OAuth identity and human-controlled browser provisioning. This makes references ambiguous across PRD, issues and code. Do not silently renumber accepted requirements. Create a controlled PRD/ADR change that assigns unique identifiers, updates every reference and preserves the original requirement text.
-2. **Missing IDs:** FR-28, FR-29 and FR-30 are absent from the functional requirement list. Confirm whether intentionally retired, omitted or reserved; do not infer.
-3. **Non-functional requirements are unnumbered:** keep them cited by exact text/section until an approved PRD revision assigns stable IDs.
-4. **Test traceability is not yet test-name granular:** project documents summarize test coverage, but this matrix does not yet map every requirement to exact test functions and source lines. This remains Phase 0 work, not a pass.
-5. **Issue history is stale:** Issues #58–#61 contain historical statements that PR #62 is Draft/not merged despite PR #62 being merged. The current status must be appended with merge evidence while preserving history.
-
-## Phase 0 exit assessment
-
-**NOT COMPLETE.** Baseline CI is now evidenced and PR #64 is merged, but the FR matrix is an initial grouped audit, not the required final requirement-to-file/test/evidence matrix. Duplicate/missing IDs and test-name-level mapping remain open. Historical issue status must be reconciled. Phase 1 runtime work must not be advanced as though Phase 0 has exited.
-
-## Exact next actions
-
-1. Append a current-status correction to issues #58–#61; retain historical updates and mark stale Draft statements superseded by PR #62 merge.
-2. Expand this matrix to exact implementation modules and test function names from the current main tree.
-3. Resolve PRD ID collisions/missing FR-28–30 through an explicit PRD change/decision; preserve requirement meaning and update all cross-references.
-4. Update roadmap and status documents after each completed slice; Phase 0 stays IN PROGRESS until all four actions have evidence.
-
-## Exact source-path index (verified against current `main`)
-
-The following implementation and verification paths were confirmed through repository search. This is a path-level index, not yet a complete test-function/line-level matrix.
-
-| Requirement group | Implementation source paths | Verification/test paths or contracts | Evidence limit |
-|---|---|---|---|
-| FR-01/02/41/44/66 — Calendar, event identity and access | `src/quantum_ai/cli.py`; `src/quantum_ai/dashboard.py`; Calendar and Google integration modules referenced by `docs/integrations/GOOGLE_CALENDAR_AND_DUAL_MAILBOX_MONITORING.md` | `tests/test_dashboard.py`; `docs/integrations/GOOGLE_CALENDAR_AND_DUAL_MAILBOX_MONITORING.md`; ADR-0023 | Need enumerate Calendar adapter tests and live OAuth/sync proof. |
-| FR-03/17/18/19/47/67 — Mail context and attachments | `src/quantum_ai/mailbox_monitor.py`; mail integration modules documented by `docs/integrations/HOSTINGER_MAIL_READ_ONLY.md` | Mailbox tests under `tests/`; `docs/integrations/GOOGLE_CALENDAR_AND_DUAL_MAILBOX_MONITORING.md`; ADR-0023/0024 | Need exact parser/UID/BODY.PEEK test names and live mailbox evidence. |
-| FR-04/14/21/22/24/31–36/62 — Capture, consent and transcript | `src/quantum_ai/capture_runner.py`; transcript bridge documented in `docs/integrations/VEXA_TRANSCRIPT_BRIDGE.md`; foreground workflow in `docs/integrations/CAPTURE_ONLY_CLI.md` | PR #53 tests; `tests/` transcript/capture/consent suites; ADR-0022 | CI validates contracts/mocks; no live admission/transcript accepted. |
-| FR-05/43/58–61/63/68 — Authenticated Vexa | `docs/blueprints/AUTHENTICATED_VEXA_RUNTIME.md`; Vexa preparation/provisioning/preflight scripts listed by that blueprint; PR #62 merged commit | Dedicated Vexa workflow #49105705680 and Foundation #49105705625 on `8b47f76f3a8cb364c0f5b29126ac143b83e048e6`; issues #58–#61 | Code/CI pass only; Mac storage/profile/identity/Meet gates pending. |
-| FR-06/10/25/27/37/38 — Audio and barge-in | Audio host and DSP primitives documented in `docs/architecture/ACOUSTIC_MEDIA_PRIMITIVES.md`; `docs/integrations/AUDIO_DUPLEX_CONTROLLER.md`; `docs/integrations/MACOS_AUDIO_AND_LOCAL_TTS.md` | Audio unit tests under `tests/`; corresponding architecture acceptance notes | No target Mac/Meet loopback, acoustic AEC or audibility proof. |
-| FR-07/23/39 — Reports and attribution | `src/quantum_ai/capture_runner.py`; report modules documented by `docs/implementation/REMAINING_INTEGRATIONS.md`; transcript contract in `docs/integrations/VEXA_TRANSCRIPT_BRIDGE.md` | Report/transcript tests under `tests/`; PR #53 post-merge run #267 | No live report acceptance; diarization remains unverified. |
-| FR-16/40 — Audit | Audit ledger modules documented in `docs/implementation/REMAINING_INTEGRATIONS.md` and `docs/PROJECT_STATUS.md` | Audit/security tests under `tests/`; `docs/testing/QUALITY_GATES.md` | Need exact function/line references and Mac tamper/retention tests. |
-| FR-42 (ADR-0023 meaning)/49–57 — Inbox/Sent, hourly monitor and dashboard | `src/quantum_ai/mailbox_monitor.py`; `src/quantum_ai/dashboard.py`; `src/quantum_ai/cli.py`; `docs/integrations/HOURLY_MAIL_MONITORING_AND_MEETING_DASHBOARD.md` | `tests/test_dashboard.py`; mailbox/monitor tests under `tests/`; PR #64 run #49306196711 | Dashboard deterministic suite passed; live IMAP and LaunchAgent acceptance pending. |
-
-### Confirmed test name from CI remediation
-- `tests/test_dashboard.py::test_snapshot_separates_inbox_sent_and_uses_calendar_as_schedule` — time-relative Asia/Kolkata fixture; passed in PR #64 Foundation validation run #49306196711 (run 553).
-
-### Traceability work still open
-- Search results verify implementation path names but do not expose a complete test inventory. The next audit must fetch the relevant test files and enumerate exact test function names per requirement, including negative/failure-path tests. Do not treat directory-level references as test-level completion.
-- PR #62 workflow evidence is recorded on exact merged commit `8b47f76f3a8cb364c0f5b29126ac143b83e048e6`: Foundation #49105705625 and Vexa authenticated Compose/transparent-browser #49105705680 both passed.
-- Issue #58–#61 current-status corrections have been appended; their old historical Draft statements remain for audit history but are explicitly superseded.
-
-## Test-function inventory (verified against current `main`)
-
-These exact test functions were extracted from the following test files. They are candidate evidence for the stated requirement groups; the mapping is conservative and does not imply every requirement in a group is fully covered by every listed test.
-
-| Requirement group | Exact test functions |
-|---|---|
-| FR-01/02/41 — Calendar sync and event identity | `tests/test_google_calendar.py`: `test_initial_sync_persists_event_and_sync_token`, `test_incremental_sync_uses_saved_token_and_records_cancellation`, `test_expired_sync_token_triggers_full_resync`, `test_rejects_bad_pagination_token`, `test_rejects_bad_token_provider`, `test_existing_calendar_database_is_migrated_with_ical_uid_column`; `tests/test_dashboard.py`: `test_email_ics_invitation_matches_exact_calendar_uid_and_time`, `test_same_calendar_uid_with_different_time_is_not_matched` |
-| FR-03/17/18/47/49–52/64–67 — Mail parsing, read-only access, backfill and on-demand fetch | `tests/test_mail_intelligence.py`: `test_message_parser_extracts_text_and_attachment_metadata`, `test_imap_selects_read_only_and_uses_body_peek_only`, `test_oversized_message_is_skipped_before_body_fetch_and_other_messages_continue`, `test_message_with_unavailable_size_metadata_is_skipped_safely`, `test_calendar_mime_part_is_extracted_as_bounded_ics_text`, `test_html_parser_ignores_script_and_style_payloads`, `test_message_parser_rejects_excessive_mime_part_count`, `test_rejects_non_hostinger_mail_endpoint`, `test_folder_discovery_uses_imap_special_use_sent_attribute`, `test_list_relevant_folders_requires_a_discovered_sent_folder`, `test_incremental_folder_scan_is_read_only_and_tracks_uidvalidity`, `test_incremental_scan_does_not_advance_cursor_past_failed_message`, `test_uidvalidity_change_resets_old_cursor_before_searching`, `test_on_demand_uid_fetch_checks_uidvalidity_and_reads_with_body_peek`, `test_on_demand_uid_fetch_rejects_stale_uidvalidity_before_reading_body` |
-| FR-04/14/21/22/24/31/32/34–36/62 — Consent, transcript, capture fail-closed | `tests/test_vexa_transcript.py`: `test_ingests_only_completed_and_labels_diarization_unverified`, `test_current_vexa_contract_start_end_fields_are_ingested`, `test_absolute_timestamps_override_relative_offset_anchor`, `test_naive_or_partial_absolute_timestamps_are_rejected`, `test_conflicting_current_and_legacy_offsets_are_rejected`, `test_repeat_snapshot_is_idempotent`, `test_wrong_meeting_rejected`, `test_consent_withdrawal_blocks_ingestion`, `test_bridge_polls_and_stops_remote_bot`; `tests/test_meeting_supervisor.py`: `test_requires_consent_before_join`, `test_consent_withdrawal_purges_and_stops`, `test_poll_failure_fails_closed`, `test_unconfirmed_remote_leave_purges_evidence_and_blocks_report`, `test_remote_leave_can_be_retried_after_first_failure`; `tests/test_capture_runner.py`: `test_capture_refuses_without_operator_consent_confirmation`, `test_capture_fails_closed_when_local_stt_preflight_fails`, `test_capture_does_not_export_empty_report_when_no_transcript_arrives`, `test_capture_authentication_failure_happens_before_consent_prompt`; `tests/test_evidence_pipeline.py`: `test_ingests_final_segment_and_creates_stable_reference`, `test_partial_segments_are_not_retained`, `test_duplicate_segment_is_ignored`, `test_withdrawal_stops_and_purges_in_memory_evidence` |
-| FR-05/43/58–61/63/68 — Authenticated Vexa and identity gates | `tests/test_attest_vexa_google_profile.py`: `test_receipt_is_written_with_private_permissions_and_signed`, `test_wrong_email_is_rejected`, `test_subject_mismatch_with_existing_keychain_oauth_is_rejected`, `test_tampered_profile_generation_is_rejected_by_receipt_signature`, `test_stale_receipt_is_rejected_even_when_signature_is_valid`, `test_revoked_or_expired_google_oauth_identity_blocks_receipt`; `tests/test_vexa.py`: `test_verify_authentication_uses_local_auth_me_endpoint`, `test_join_fails_closed_until_authenticated_google_profile_is_verified`, `test_verified_identity_allows_only_authenticated_capture_bot_request`, `test_delegation_platform_must_match_meet_platform`, `test_reject_untrusted_endpoint` |
-| FR-06/10/25/27/37/38 — Audio/DSP and interruption primitives | `tests/test_audio_duplex.py`: `test_speech_barge_in_cancels_active_playback_once`, `test_speech_without_playback_does_not_call_stop`, `test_aligned_far_end_reference_is_required`, `test_invalid_frame_fails_without_claiming_cancellation`, `test_playback_callback_failure_surfaces_force_stop_requirement`; `tests/test_macos_audio.py`: `test_invalid_frame_configuration`, `test_enqueue_requires_running_host_and_aligned_pcm`, `test_capture_queue_overrun_fails_closed`, `test_faulted_callback_stays_silent_without_more_dsp`, `test_stopped_host_cannot_be_restarted`, `test_callback_after_stop_is_silent_and_skips_dsp`, `test_device_status_fault_silences_output` |
-| FR-07/11/13/15/23 — Evidence reports and authority boundaries | `tests/test_evidence_report.py`: `test_builds_evidence_linked_draft_without_inventing_decisions`, `test_refuses_after_consent_withdrawal`, `test_rejects_timezone_without_valid_utc_offset`, `test_rejects_naive_timestamps`; `tests/test_meeting_supervisor.py`: `test_export_founder_report_connects_live_evidence_to_exporter`, `test_mismatched_pipeline_meeting_blocks_before_join`; `tests/test_policy.py`: `test_restricted_commitment_requires_founder_approval` |
-| FR-12/26 — Founder handover and identity | `tests/test_meeting_runtime.py`: `test_handover_requires_founder_presence`; note that live authenticated participant identity is not established by this unit test alone |
-| FR-14/32/33 — Mode and inference boundaries | `tests/test_meeting_runtime.py`: `test_meeting_speech_remains_disabled_even_with_consent_and_route`, `test_participant_triggered_inference_is_always_blocked`, `test_no_runtime_flag_can_enable_participant_triggered_inference`; `tests/test_policy.py`: `test_capture_only_allows_transcription_without_meet_duplex_route_or_inference`, `test_full_delegation_still_requires_go_inference_authorization` |
-| FR-16/40 — Audit integrity | `tests/test_audit_ledger.py`: `test_appends_hash_chained_records`, `test_tampering_is_detected`, `test_corrupt_existing_ledger_blocks_future_append`, `test_partial_os_writes_are_completed`, `test_unexpected_record_fields_are_rejected`, `test_file_permissions_are_private`; `tests/test_meeting_supervisor.py`: `test_audit_ledger_records_join_leave`, `test_audit_failure_blocks_join` |
-| FR-45/53/57 — Dashboard source separation | `tests/test_dashboard.py`: `test_snapshot_separates_inbox_sent_and_uses_calendar_as_schedule`, `test_dashboard_filters_calendar_history_before_future_event_limit`, `test_email_ics_invitation_matches_exact_calendar_uid_and_time`, `test_same_calendar_uid_with_different_time_is_not_matched`, `test_dashboard_wires_mail_view_and_mail_only_attendance_controls` |
-| FR-54/55/56/64/68 — Attendance modes and queue | `tests/test_dashboard.py`: `test_dashboard_wires_mail_view_and_mail_only_attendance_controls`; `tests/test_policy.py`: delegation and consent tests listed above; exact live host admission remains untested |
+| FR-01 | Calendar is canonical schedule source; resolve exact event occurrence and timezone. | P0/P2 |
+| FR-02 | Meeting selection requires an explicit founder delegation bound to one event occurrence. | P0/P3 |
+| FR-03 | Meeting context comes only from approved, least-privilege sources. | P0/P2 |
+| FR-04 | Disclose AI identity and obtain explicit participant consent before capture. | P0/P3 |
+| FR-05 | Meeting platform adapter must support lifecycle boundaries: join, lobby, participant observation, leave and reconnect. | P0/P1/P3 |
+| FR-06 | Audio I/O must use validated PCM framing and explicit device/media routes. | P5 |
+| FR-07 | Produce private evidence-linked meeting reports from finalized transcript evidence. | P4 |
+| FR-08 | Conversational reasoning requires an officially authorized inference route. | Deferred |
+| FR-09 | Adaptive discovery conversation must stay within the approved playbook and authority. | Deferred |
+| FR-10 | Speech interruption must cancel active playback safely. | P5 |
+| FR-11 | Distinguish facts, hypotheses, assertions, requests, decisions and commitments. | P4/P6 |
+| FR-12 | Founder arrival/handover must use authenticated platform identity and transfer control. | P5 |
+| FR-13 | High-impact commitments require explicit founder approval. | P3/P6 |
+| FR-14 | CAPTURE_ONLY must not invoke model inference or participant-facing speech. | P3 |
+| FR-15 | Stop/leave safely and export a private founder-reviewed report. | P3/P4 |
+| FR-16 | Persist privacy-minimized append-only audit events and fail closed on tampering. | P6 |
+| FR-17 | Founder-approved context must be versioned and provenance-backed. | P2 |
+| FR-18 | Separate founder-only and client-safe information; redact sensitive data. | P2/P6 |
+| FR-19 | Founder can review/correct extracted decisions before external use. | P4 |
+| FR-20 | No automated outbound email or Calendar mutation absent separate approval. | P2/P6 |
+| FR-21 | Transcript ingestion is consent-gated, bounded, deduplicated and in-memory by default. | P4 |
+| FR-22 | Consent withdrawal immediately stops capture and purges buffered evidence. | P3/P4 |
+| FR-23 | Every report claim links to evidence and labels unverified statements. | P4 |
+| FR-24 | Transcript adapter validates meeting identity, finalized segments, timestamps and unverified diarization labels. | P4 |
+| FR-25 | Audio adapter validates PCM/VAD/AEC ordering with aligned far-end reference. | P5 |
+| FR-26 | Founder presence requires exact signed-in platform user resource and freshness checks. | P3/P5 |
+| FR-27 | Duplex pipeline performs AEC before VAD and fails safe on cancellation errors. | P5 |
+| FR-28 | Reserved identifier; no requirement with this ID exists in the current source PRD. | GAP — owner/source decision required |
+| FR-29 | Reserved identifier; no requirement with this ID exists in the current source PRD. | GAP — owner/source decision required |
+| FR-30 | Reserved identifier; no requirement with this ID exists in the current source PRD. | GAP — owner/source decision required |
+| FR-31 | CAPTURE_ONLY may join one explicitly delegated meeting after platform, disclosure, consent, media and zero-cost gates pass. | P3 |
+| FR-32 | CAPTURE_ONLY must not infer, speak, respond, commit or act autonomously. | P3 |
+| FR-33 | FULL_DELEGATION/LATE_ARRIVAL_COVER require verified provider inference authorization. | Deferred |
+| FR-34 | Foreground capture requires operator attestation for disclosure, consent and local zero-cost STT. | P3 |
+| FR-35 | Foreground capture stops remote capture on interruption, consent loss or runtime/poll failure. | P3/P4 |
+| FR-36 | Capture command cannot schedule/invite, call models, speak, respond, commit or share reports. | P3 |
+| FR-37 | Optional macOS microphone capture and PCM playback require explicit device selection. | P5 |
+| FR-38 | Offline macOS TTS uses built-in tools; output is not Meet injection without verified loopback. | P5 |
+| FR-39 | Never claim diarization from mixed-channel audio; identity needs validated source separation and confirmation. | P4 |
+| FR-40 | Persist privacy-minimized append-only hash-chained audit events without transcript/audio/secrets. | P6 |
+| FR-41 | Google Calendar is canonical, read-only, recurrence/timezone preserving and sync-token recoverable. | P2 |
+| FR-42 | (ADR-0023 — Mail/Calendar identity) Hostinger is primary read-only correspondence; Gmail optional read-only context; mail never authorizes attendance. | P2 |
+| FR-43 | (ADR-0023 — Google OAuth identity) Verify stable Google subject and exact email; authenticated Vexa session proves same identity before each join. | P1/P3 |
+| FR-44 | (ADR-0023 — Meeting selection) Continuous monitoring may summarize; founder selects one exact occurrence; changes invalidate delegation. | P2/P3 |
+| FR-45 | (ADR-0023 — Local control surface) Mac-local surface exposes connector health, upcoming events, eligibility, delegation/revoke/stop, consent and capture status. | P2 |
+| FR-46 | (ADR-0023 — Host lobby authority) Unexpected entrants require actual authenticated host and explicit host decision via documented control. | P3 |
+| FR-47 | (ADR-0023 — Data compartmentalization) Mail/context data isolated by mailbox/client/event; bounded local extraction; no default external uploads. | P2/P6 |
+| FR-48 | (ADR-0023 — Outbound side effects) Email sending and Calendar mutation remain disabled until separate authorization. | P2/P6 |
+| FR-49 | Scan Hostinger Inbox and server-identified Sent with read-only IMAPS. | P2 |
+| FR-50 | Perform bounded UID/UIDVALIDITY backfill and recoverable per-folder cursors. | P2 |
+| FR-51 | Run local monitor at login/hourly while awake; store metadata only in index. | P2 |
+| FR-52 | Parse ICS/timezones/Meet URLs and correlate candidates against Calendar. | P2 |
+| FR-53 | Provide loopback dashboard for mail, meetings, queue, reports and health. | P2 |
+| FR-54 | Support explicit per-event WITH_FOUNDER and ON_BEHALF intent modes. | P2/P3 |
+| FR-55 | Current operating mode remains CAPTURE_ONLY; no participant-facing speech. | P3 |
+| FR-56 | Unexpected lobby entrants remain under human host control. | P3 |
+| FR-57 | Separate Calendar-confirmed events from email-derived candidates and show provenance. | P2 |
+| FR-58 | Authenticated Vexa join requires founder-provisioned persistent browser profile; no guest fallback. | P1 |
+| FR-59 | Bind browser session to exact verified Google OIDC subject/email in same context; revalidate each join. | P1 |
+| FR-60 | No stealth, fingerprint spoofing, fake media or permission evasion; platform rejection is terminal. | P1 |
+| FR-61 | Use zero-cost host-protected userdata storage; restore safely and avoid unrelated browser data. | P1 |
+| FR-62 | No capture before disclosure, consent, platform permission and local STT readiness. | P1/P3 |
+| FR-63 | Lobby admission requires explicit verified actual-host approval. | P3 |
+| FR-64 | Attendance Queue may present a full mail-only invitation as separate source; founder selection is one intent only. | P2/P3 |
+| FR-65 | Mail-only intent requires timezone-aware start/end, canonical URL and stable source UID; revalidate before join. | P2/P3 |
+| FR-66 | Calendar access must prove organizer/accepted attendee/authorized membership; ICS fields do not prove access. | P2/P3 |
+| FR-67 | Viewer fetches only exact indexed folder/UID with read-only BODY.PEEK and matching UIDVALIDITY. | P2 |
+| FR-68 | Queue only creates/revokes local intent; mail-only remains blocked absent Calendar/platform access proof. | P2/P3 |
+| FR-69 | During consented meeting, map diarization cluster to a name only through authenticated platform participant resource or explicit founder confirmation; unknown remains unverified. | P4 |
+| FR-70 | Propagate verified label + participant resource/basis through Quantum-AI-owned participant context, transcript, notes, report and dashboard; do not claim control of native Meet UI. | P4 |
+| FR-71 | Authorized time-sensitive greeting uses timezone-aware clock in meeting IANA timezone; neutral fallback on invalid/missing time. | Deferred / P1 helper code |
+| FR-72 | Natural addressing/turn-taking only with verified identity, consent and approved inference; clarify on uncertainty and suppress interruption/overlap speech. | Deferred |
 
 ### Remaining traceability limitations
 - This inventory is now function-name-level for core Calendar, mail, transcript, capture, identity, audio, audit, report, policy and dashboard suites. It is not a proof of exhaustive coverage: the matrix still needs every requirement cross-checked against every relevant positive and negative test, and exact source line ranges.

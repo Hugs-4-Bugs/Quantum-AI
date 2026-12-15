@@ -101,3 +101,9 @@ The traceability matrix now includes function-name-level test inventory for core
 4. Anonymous/phone entries retain their platform label/kind but remain identity-unverified.
 5. Roster display labels are sanitized and bounded; duplicate participant resource names are deduplicated.
 6. The adapter does not infer or assign diarization speaker clusters to roster entries. That requires explicit founder confirmation or a separately validated mapping source.
+
+
+## Phase 0 identifier integrity gate
+- Every FR-42–FR-48 reference must include its section context: ADR-0023 mail/calendar or ADR-0025 authenticated Vexa browser.
+- FR-28–FR-30 remain explicit reserved gaps until a sourced product decision assigns requirements; do not fill by inference.
+- Traceability must cover all source PRD IDs plus FR-69–FR-72, with implementation, exact positive/negative test names, CI SHA/run, live evidence or PENDING status.

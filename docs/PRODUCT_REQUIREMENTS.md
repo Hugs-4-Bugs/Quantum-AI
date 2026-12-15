@@ -142,6 +142,14 @@ All critical quality gates must pass on the exact deployment configuration. No s
 - FR-47 Quantum-AI may issue an authenticated bot request only after deployment, storage, identity, browser-compliance, exact delegation, disclosure, consent, local STT and zero-cost gates all pass. No anonymous fallback.
 - FR-48 A browser identity/session may be used by at most one concurrent bot. Session restore and write-back failures must be surfaced as typed terminal failures.
 
+## Controlled identifier normalization decision (2026-12-15)
+
+- Preserve legacy FR-42–FR-48 numbers exactly as authored; all references must use the context labels `ADR-0023 — Mail/Calendar` or `ADR-0025 — Authenticated Vexa browser`.
+- No implicit numeric remapping is performed because existing issues/ADRs/tests may refer to the old numbers.
+- FR-28–FR-30 are recorded as reserved gaps. They must not be populated without an approved product decision identifying the missing source requirements.
+- FR-69–FR-72 are the new participant-intelligence requirements, with source text retained in the PRD and traceability matrix.
+- All new status and roadmap references to FR-42–FR-48 must include their section context. Existing historical references are preserved and cross-referenced here.
+
 ## Requirement identifier integrity note (2026-12-14)
 
 The initial PRD uses FR-42 through FR-48 more than once with different meanings: once in the ADR-0023 local monitoring section and again in the later authenticated Google Meet browser requirements section. FR-28 through FR-30 are absent from the current functional requirement sequence. The non-functional requirements are intentionally listed without stable NFR identifiers in this version.
