@@ -91,3 +91,13 @@ The traceability matrix now includes function-name-level test inventory for core
 6. Missing consent or FULL_DELEGATION authorization blocks participant-facing greeting; CAPTURE_ONLY stays silent.
 7. Overlap, unknown speaker, low-confidence transcript or stale identity suppresses name-based addressing and triggers clarification/safe stop.
 8. Conversational follow-ups remain blocked until official inference authorization/eligibility is verified; no substitute model or alternate request path.
+
+
+## Google Meet participant roster gates (FR-05/26/69/70)
+
+1. Participant API pagination remains bounded; invalid/repeated page tokens and malformed participant pages fail closed.
+2. Roster entries must be bound to the exact conference record's participant resource path; cross-conference/malformed resource names are not exposed.
+3. Signed-in identity is marked verified only when the API supplies a syntactically valid stable `users/{id}` resource. Display labels alone never verify identity.
+4. Anonymous/phone entries retain their platform label/kind but remain identity-unverified.
+5. Roster display labels are sanitized and bounded; duplicate participant resource names are deduplicated.
+6. The adapter does not infer or assign diarization speaker clusters to roster entries. That requires explicit founder confirmation or a separately validated mapping source.
