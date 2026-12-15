@@ -125,3 +125,11 @@ The traceability matrix now includes function-name-level test inventory for core
 4. Verified resource/basis provenance is retained in founder report context.
 5. Dashboard never promotes an ordinary platform display name into a verified participant; absent a trusted mapping source, it returns an empty participant-context collection.
 6. Consent withdrawal clears evidence/mapping state; report generation remains blocked.
+
+
+## Local report library quality gates
+1. Only regular DOCX/PDF files directly within the configured reports directory are listed.
+2. Symlinks and files with group/world permission bits are omitted.
+3. The API returns metadata only; no report content, download or arbitrary path-read endpoint is added.
+4. Missing/unreadable report directories produce an empty list, not a dashboard crash.
+5. The index is loopback-only, bounded to 200 records, and does not mutate reports.
