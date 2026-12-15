@@ -110,15 +110,24 @@ class VexaPreflightCliTests(unittest.TestCase):
 
     def test_acceptance_preflight_fails_when_required_local_gate_is_blocked(self):
         import json
+        from unittest.mock import patch
         output = io.StringIO()
-        with patch.object(sys, "argv", ["quantum-ai", "acceptance", "preflight"]), \\
-             patch("quantum_ai.vexa_compose_preflight.verify_authenticated_vexa_runtime",
-                   side_effect=RuntimeError("not configured")), \\
-             patch("quantum_ai.vexa_compose_stt_preflight.verify_compose_stt_route",
-                   side_effect=RuntimeError("no dedicated network")), \\
-             patch("quantum_ai.macos_audio.MacOSAudioHost.list_devices", return_value=[{"index": 0}]), \\
-             contextlib.redirect_stdout(output):
-            result = main()
+        argv = ["quantum-ai", "acceptance", "preflight"]
+        with patch.object(sys, "argv", argv):
+            with patch(
+                "quantum_ai.vexa_compose_preflight.verify_authenticated_vexa_runtime",
+                side_effect=RuntimeError("not configured"),
+            ):
+                with patch(
+                    "quantum_ai.vexa_compose_stt_preflight.verify_compose_stt_route",
+                    side_effect=RuntimeError("no dedicated network"),
+                ):
+                    with patch(
+                        "quantum_ai.macos_audio.MacOSAudioHost.list_devices",
+                        return_value=[{"index": 0}],
+                    ):
+                        with contextlib.redirect_stdout(output):
+                            result = main()
         payload = json.loads(output.getvalue())
         self.assertEqual(result, 2)
         self.assertFalse(payload["local_preflight_ready"])
