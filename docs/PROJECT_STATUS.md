@@ -481,3 +481,8 @@ Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the P
 - Removed a duplicated `test_platform_roster_is_rendered_as_metadata_not_speaker_attribution` method definition in `tests/test_report_export.py`. Python's class definition had silently replaced the first method with the second; one test was being counted, not two.
 - Added explicit Markdown report coverage for platform roster separation from verified speaker attribution.
 - CI pending.
+
+## Phase 0 positive/negative test crosswalk — first pass
+- Added exact test-function references for positive and negative/fail-closed behavior across FR-01–FR-72.
+- Explicit gaps remain for fact/decision classification, report correction UX, outbound side-effect negative tests, cross-client isolation and LaunchAgent scheduling. No requirement was marked accepted from adjacent tests.
+- Exact source line ranges and full live acceptance evidence remain outstanding.
