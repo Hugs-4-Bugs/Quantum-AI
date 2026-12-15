@@ -27,3 +27,12 @@ Vexa transcript snapshots are validated against the delegated meeting and only f
 - Full live session with real devices, Vexa, Google OAuth, participant consent, barge-in and report export.
 
 Do not describe the system as an autonomous meeting representative or client-ready until all critical live acceptance gates pass.
+
+
+## Participant identity, names and time-aware interaction (FR-69–FR-72)
+
+- Reuse `SpeakerAttributionRegistry`; only authenticated platform participant resource IDs or explicit founder live confirmation can bind a diarization cluster to a person. Never infer identity from display-name similarity, voiceprints, accent, appearance or transcript claims.
+- Use the confirmed display label consistently in Quantum-AI-owned participant context and evidence outputs. Google Meet controls its own native participant labels; Quantum-AI does not rewrite other participants' UI.
+- `meeting_interaction.build_participant_greeting` formats a first-contact greeting using an explicit timezone-aware clock and the meeting's IANA timezone. Repeated arrivals do not trigger repeated greetings.
+- The helper is deterministic and does not call an LLM or TTS. It fails closed unless active consent and the existing FULL_DELEGATION authorization are both supplied. CAPTURE_ONLY remains silent and capture-only.
+- Conversational reasoning, adaptive follow-ups and spoken responses remain blocked until the official Go inference workflow is explicitly authorized and eligible. No alternate model, proxy, batching or workaround is permitted.
