@@ -99,6 +99,44 @@ END:VCALENDAR"""
             self.assertEqual(capture.call_args.kwargs["meeting_url"], "https://meet.google.com/abc-defg-hij")
             self.assertEqual(registry.list()[0].status, "completed")
 
+    def test_scheduler_uses_owner_private_reports_directory(self):
+        import stat
+        with tempfile.TemporaryDirectory() as tmp:
+            registry = MeetingRegistry(Path(tmp) / "meetings.sqlite3")
+            item = self._invitation("client-private", "abc-defg-hij")
+            registry.upsert(item)
+            now = datetime(2026, 12, 11, 11, 30, tzinfo=timezone.utc)
+            registry.approve(item.event_key, now=now)
+            reports = Path(tmp) / "reports"
+            capture = Mock()
+            scheduler = MeetingEmailScheduler(
+                registry=registry, mailbox=Mock(), capture=capture,
+                clock=lambda: now, reports_dir=reports,
+            )
+            self.assertEqual(scheduler.run_due_once(), (item.event_key, "completed"))
+            self.assertEqual(stat.S_IMODE(reports.stat().st_mode), 0o700)
+            self.assertEqual(Path(capture.call_args.kwargs["output_path"]).parent, reports)
+
+    def test_scheduler_fails_closed_for_non_private_reports_directory(self):
+        import stat
+        with tempfile.TemporaryDirectory() as tmp:
+            registry = MeetingRegistry(Path(tmp) / "meetings.sqlite3")
+            item = self._invitation("client-shared", "abc-defg-hij")
+            registry.upsert(item)
+            now = datetime(2026, 12, 11, 11, 30, tzinfo=timezone.utc)
+            registry.approve(item.event_key, now=now)
+            reports = Path(tmp) / "shared-reports"
+            reports.mkdir(mode=0o755)
+            reports.chmod(0o755)
+            capture = Mock()
+            scheduler = MeetingEmailScheduler(
+                registry=registry, mailbox=Mock(), capture=capture,
+                clock=lambda: now, reports_dir=reports,
+            )
+            self.assertEqual(scheduler.run_due_once(), (item.event_key, "failed"))
+            capture.assert_not_called()
+            self.assertEqual(stat.S_IMODE(reports.stat().st_mode), 0o755)
+
     def test_failed_capture_is_recorded_and_not_retried_automatically(self):
         with tempfile.TemporaryDirectory() as tmp:
             registry = MeetingRegistry(Path(tmp) / "meetings.sqlite3")
