@@ -568,3 +568,10 @@ Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the P
 - Foundation validation run #49537020445 (run 685) passed on commit `47ddbcefb062334e1af8f238b73cec7b7101b19f`; deterministic core suite: 367 tests passed.
 - The dedicated authenticated Compose/Vexa workflow on that same exact head is still running. Do not merge or claim PR #96 fully green until it completes.
 - No live Mac audio, Meet audibility, authenticated profile, real Whisper bot connection, or client acceptance is implied.
+
+ 
+## PR #96 final CI reconciliation — 2026-12-15
+- Supersedes the earlier note that the dedicated Vexa workflow was pending.
+- Exact PR head `52dcfbfb86950886586b2657fd03560644c9e525`: Foundation validation run #49537199059 (run 686) **PASSED**; dedicated authenticated Compose/transparent-browser validation run #49537199031 (run 239) **PASSED**; GitGuardian **PASSED**.
+- Foundation ran 367 deterministic tests. The Vexa workflow passed upstream join/remote-browser tests and module builds, built and inspected the actual patched bot worker and runtime images, and used the actual patched DockerBackend to spawn a workload that retained the primary network, joined the dedicated STT network before start, and reached the local Whisper HTTP health endpoint.
+- This is CI using a disposable HTTP health endpoint, not the founder's actual Whisper model/container or a real Meet session. Mac provisioning, profile restore/write-back, live Meet admission, transcript delivery, remote leave, report export and physical audio remain unverified.
