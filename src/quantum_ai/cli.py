@@ -52,6 +52,10 @@ def main() -> int:
     route.add_argument("--output-device", type=int, required=True, help="Quantum-AI playback device index")
     route.add_argument("--meet-input-device", type=int, required=True, help="Device index selected as Google Meet microphone")
     route.add_argument("--json", action="store_true", help="Print machine-readable candidate route diagnostics")
+    loopback = audio_sub.add_parser("loopback-test", help="Send a local test tone through an explicitly selected virtual loopback and read it back")
+    loopback.add_argument("--output-device", type=int, required=True, help="Virtual loopback output device index")
+    loopback.add_argument("--input-device", type=int, required=True, help="Matching virtual loopback input device index")
+    loopback.add_argument("--seconds", type=float, default=2.0, help="Test duration, 0.5 to 5 seconds")
     vexa = sub.add_parser("vexa", help="Configure the self-hosted meeting capture service")
     vexa_sub = vexa.add_subparsers(dest="vexa_command", required=True)
     vexa_sub.add_parser("configure-key", help="Save the API key printed by your self-hosted Vexa Docker stack")
@@ -242,6 +246,74 @@ def main() -> int:
         except MacOSAudioError as exc:
             print(f"Audio route check failed: {exc}", file=sys.stderr); return 2
         return 0
+    if args.command == "audio" and args.audio_command == "loopback-test":
+        from .macos_audio import MacOSAudioHost, MacOSAudioError
+        import math
+        import struct
+        import time
+        try:
+            if not 0.5 <= args.seconds <= 5.0:
+                raise MacOSAudioError("Test duration must be between 0.5 and 5 seconds.")
+            devices = {item["index"]: item for item in MacOSAudioHost.inspect_devices()}
+            output = devices.get(args.output_device)
+            input_device = devices.get(args.input_device)
+            if output is None or input_device is None:
+                raise MacOSAudioError("Selected device index is unavailable; rerun audio devices.")
+            if not output["output_capable"] or not input_device["input_capable"]:
+                raise MacOSAudioError("Selected loopback must expose both output and input channels.")
+            if output["name"].strip().casefold() != input_device["name"].strip().casefold():
+                raise MacOSAudioError("Input and output must be the same named virtual loopback device.")
+            import sounddevice as sd
+            sample_rate = 16000
+            duration = args.seconds
+            samples = int(sample_rate * duration)
+            frequency = 440.0
+            amplitude = 0.15
+            tone = b"".join(
+                struct.pack("<h", int(32767 * amplitude * math.sin(2 * math.pi * frequency * n / sample_rate)))
+                for n in range(samples)
+            )
+            received = bytearray()
+            try:
+                with sd.RawInputStream(samplerate=sample_rate, blocksize=320, dtype="int16",
+                                       channels=1, device=args.input_device) as input_stream:
+                    with sd.RawOutputStream(samplerate=sample_rate, blocksize=320, dtype="int16",
+                                            channels=1, device=args.output_device) as output_stream:
+                        written = 0
+                        while written < samples:
+                            chunk = tone[written * 2:min(samples, written + 320) * 2]
+                            output_stream.write(chunk)
+                            try:
+                                data, overflowed = input_stream.read(320)
+                                received.extend(bytes(data))
+                                if overflowed:
+                                    raise MacOSAudioError("Loopback input overflowed; test result is invalid.")
+                            except Exception as exc:
+                                raise MacOSAudioError(f"Could not read loopback input ({type(exc).__name__}).") from None
+                            written += min(320, samples - written)
+            except MacOSAudioError:
+                raise
+            except Exception as exc:
+                message = str(exc).casefold()
+                if "permission" in message or "denied" in message:
+                    raise MacOSAudioError("macOS denied microphone/audio access. Grant permission in System Settings > Privacy & Security.") from None
+                raise MacOSAudioError(f"Loopback stream failed ({type(exc).__name__}); check sample-rate support and selected devices.") from None
+            values = struct.unpack("<" + "h" * (len(received) // 2), received[:len(received) // 2 * 2])
+            rms = (sum(value * value for value in values) / max(1, len(values))) ** 0.5
+            peak = max((abs(value) for value in values), default=0)
+            print("Local loopback capture finished.")
+            print("Device: {}".format(output["name"]))
+            print("Samples received: {}".format(len(values)))
+            print("Captured RMS: {:.1f} / 32768; peak: {}".format(rms, peak))
+            if rms < 20 or peak < 80:
+                print("FAIL: no usable signal was captured. Check virtual-device routing.")
+                return 2
+            print("PASS: a local signal returned through the selected loopback device.")
+            print("This does not prove Google Meet receives the signal or verify remote audibility.")
+            return 0
+        except MacOSAudioError as exc:
+            print(f"Loopback test failed: {exc}", file=sys.stderr)
+            return 2
     if args.command == "audio" and args.audio_command == "speak":
         from .macos_audio import MacOSSayTTS, MacOSAudioError, play_pcm16le
         try:
