@@ -74,16 +74,16 @@ class MeetingEmailScheduler:
             ended = datetime.fromisoformat(meeting.ends_at.replace("Z", "+00:00"))
             duration = max(1, min(240, int((ended - started).total_seconds() // 60) or 1))
         extension = "docx"
-        from .report_export import default_report_output_path
-        output = default_report_output_path(
-            meeting.title or "Founder-approved client meeting",
-            extension,
-            directory=self.reports_dir,
-        )
-        output = output.with_name(
-            f"meeting-{started.strftime('%Y%m%dT%H%M%S')}-{meeting.event_key[:12]}.{extension}"
-        )
         try:
+            from .report_export import default_report_output_path
+            output = default_report_output_path(
+                meeting.title or "Founder-approved client meeting",
+                extension,
+                directory=self.reports_dir,
+            )
+            output = output.with_name(
+                f"meeting-{started.strftime('%Y%m%dT%H%M%S')}-{meeting.event_key[:12]}.{extension}"
+            )
             self.capture(
                 meeting_url=meeting.meeting_url,
                 meeting_title=meeting.title or "Founder-approved client meeting",
