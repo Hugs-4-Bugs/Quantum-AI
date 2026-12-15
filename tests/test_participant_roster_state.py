@@ -29,6 +29,8 @@ class ParticipantRosterStateStoreTests(unittest.TestCase):
                 "display_label": "Client",
                 "identity_kind": "signed_in_user",
                 "signed_in_user_resource_present": True,
+                "speaker_attribution_confirmed": False,
+                "attribution_basis": None,
             }])
             self.assertEqual(path.stat().st_mode & 0o777, 0o600)
             self.assertEqual(path.parent.stat().st_mode & 0o777, 0o700)
