@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from quantum_ai.report_export import ReportExportError, _sections, export_report, load_report_json, report_from_dict
+from quantum_ai.report_export import ReportExportError, _sections, default_report_output_path, export_report, load_report_json, report_from_dict
 
 
 SAMPLE = {
@@ -46,6 +46,40 @@ class ReportExportTests(unittest.TestCase):
             ["Founder — participant resource: participants/founder; attribution basis: founder_live_confirmation"],
         )
 
+    def test_default_output_uses_private_configured_reports_directory(self):
+        import os
+        with tempfile.TemporaryDirectory() as directory:
+            configured = Path(directory) / "private-reports"
+            previous = os.environ.get("QUANTUM_REPORTS_DIR")
+            os.environ["QUANTUM_REPORTS_DIR"] = str(configured)
+            try:
+                output = default_report_output_path("Client discovery / Phase 1", "pdf")
+            finally:
+                if previous is None:
+                    os.environ.pop("QUANTUM_REPORTS_DIR", None)
+                else:
+                    os.environ["QUANTUM_REPORTS_DIR"] = previous
+            self.assertEqual(output.parent, configured)
+            self.assertEqual(output.suffix, ".pdf")
+            self.assertTrue(output.name.endswith("-client-discovery-phase-1.pdf"))
+            self.assertEqual(configured.stat().st_mode & 0o777, 0o700)
+
+    def test_default_output_rejects_non_private_existing_directory(self):
+        import os
+        with tempfile.TemporaryDirectory() as directory:
+            configured = Path(directory) / "shared-reports"
+            configured.mkdir(mode=0o755)
+            configured.chmod(0o755)
+            previous = os.environ.get("QUANTUM_REPORTS_DIR")
+            os.environ["QUANTUM_REPORTS_DIR"] = str(configured)
+            try:
+                with self.assertRaisesRegex(ReportExportError, "owner-only permissions"):
+                    default_report_output_path("Client discovery", "docx")
+            finally:
+                if previous is None:
+                    os.environ.pop("QUANTUM_REPORTS_DIR", None)
+                else:
+                    os.environ["QUANTUM_REPORTS_DIR"] = previous
     def test_rejects_unknown_fields(self):
         with self.assertRaises(ReportExportError):
             report_from_dict({**SAMPLE, "send_email": True})
