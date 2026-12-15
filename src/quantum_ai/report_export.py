@@ -117,9 +117,15 @@ def _sections(report: MeetingReport) -> list[tuple[str, list[str]]]:
         f"{item.get('attribution_basis', 'unverified')}"
         for item in report.participant_context
     ]
+    platform_roster = [
+        f"{item.get('display_label', 'Unknown participant')} — kind: {item.get('identity_kind', 'unknown')}; "
+        f"Google user identity verified: {'yes' if item.get('identity_verified') is True else 'no'}"
+        for item in report.platform_roster
+    ]
     return [
         ("Participants", list(report.participants)),
         ("Verified participant context", verified_participants),
+        ("Google Meet participant roster (platform display labels; not speaker attribution)", platform_roster),
         ("Executive summary", list(report.summary)),
         ("Decisions and evidence", decisions),
         ("Action items", actions),
