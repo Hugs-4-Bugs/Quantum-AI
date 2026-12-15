@@ -107,3 +107,12 @@ The traceability matrix now includes function-name-level test inventory for core
 - Every FR-42–FR-48 reference must include its section context: ADR-0023 mail/calendar or ADR-0025 authenticated Vexa browser.
 - FR-28–FR-30 remain explicit reserved gaps until a sourced product decision assigns requirements; do not fill by inference.
 - Traceability must cover all source PRD IDs plus FR-69–FR-72, with implementation, exact positive/negative test names, CI SHA/run, live evidence or PENDING status.
+
+
+## Current repository/PR evidence gate — 2026-12-15
+
+- PR #67 merged as `b4ecce772eda4cdcd50f90bbc37892641c47c866`; exact PR Foundation #589 and post-merge #590 passed.
+- PR #68 merged as `639bb5b76f478809b4d80daa89560813372e9633`; exact PR Foundation #592 (333 deterministic tests) and post-merge #593 passed.
+- PR #69 merged as `a3f0f601bf2f4a7bdd52cca0129805965c8b50f2`; exact PR Foundation #596 and post-merge #597 passed.
+- Prior status entries that show these PRs open/pending are historical and must not be used as current release state.
+- Phase 0 does not exit until each FR has its exact implementation module, named positive/negative tests, commit-specific CI run, and live acceptance/PENDING state.
