@@ -575,3 +575,8 @@ Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the P
 - Exact PR head `52dcfbfb86950886586b2657fd03560644c9e525`: Foundation validation run #49537199059 (run 686) **PASSED**; dedicated authenticated Compose/transparent-browser validation run #49537199031 (run 239) **PASSED**; GitGuardian **PASSED**.
 - Foundation ran 367 deterministic tests. The Vexa workflow passed upstream join/remote-browser tests and module builds, built and inspected the actual patched bot worker and runtime images, and used the actual patched DockerBackend to spawn a workload that retained the primary network, joined the dedicated STT network before start, and reached the local Whisper HTTP health endpoint.
 - This is CI using a disposable HTTP health endpoint, not the founder's actual Whisper model/container or a real Meet session. Mac provisioning, profile restore/write-back, live Meet admission, transcript delivery, remote leave, report export and physical audio remain unverified.
+
+## Consolidated founder acceptance preflight — implementation submitted 2026-12-15
+- Added a read-only `quantum-ai acceptance preflight` command to report authenticated Compose/Google identity, Whisper network configuration and audio-device enumeration together with the remaining live acceptance gates.
+- The report explicitly preserves `CAPTURE_ONLY`, labels spawned-bot connectivity and live Meet/report/audio acceptance as unproven, and labels automatic voice-to-person identification as not permitted and autonomous conversation as blocked under current authorization.
+- No credentials are printed and no Docker network/container/audio mutation is performed. CI pending; no live Mac acceptance is claimed.
