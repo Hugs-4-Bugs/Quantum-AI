@@ -46,6 +46,7 @@ def build_report_draft(
 
     ordered = sorted(evidence, key=lambda item: (item.started_at, item.evidence_ref))
     participants = tuple(dict.fromkeys(item.speaker_label for item in ordered))
+    participant_context = pipeline.participant_context()
     transcript_lines = tuple(
         f"[{item.started_at.isoformat()}] {item.speaker_label}: {item.text} "
         f"(evidence: {item.evidence_ref}; confidence: "
@@ -68,6 +69,7 @@ def build_report_draft(
         ai_disclosure=ai_disclosure.strip(),
         consent_status="Active consent recorded; founder review required.",
         participants=participants,
+        participant_context=participant_context,
         summary=transcript_lines,
         decisions=(),
         action_items=(),
