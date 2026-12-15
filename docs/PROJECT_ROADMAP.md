@@ -406,3 +406,5 @@ Founder Mac execution baseline — 2026-12-15:
 - Scheduled report privacy hardening merged as PR #99 (`3c7f70236fc38cd94a3cedd06d4769fea621cf12`); exact-head Foundation #698 passed and post-merge Foundation #701 passed.
 - Founder acceptance preflight code is on a branch based on the post-PR #99 main commit. Fresh exact-head Foundation and Vexa checks are required before merge.
 - PR #92 and PR #95 are superseded by their rebased replacements; do not merge stale branches.
+
+- Acceptance preflight readiness is scoped to local CAPTURE_ONLY prerequisites. The CLI returns success only when authenticated Compose/Google identity, dedicated Whisper network configuration and audio enumeration all pass. Manual Meet admission, consent, finalized transcript/report, remote leave and physical audio remain pending live acceptance; JSON never marks production/client release ready.
