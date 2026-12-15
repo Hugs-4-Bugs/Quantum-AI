@@ -84,6 +84,8 @@ jobs:
           bash -n scripts/start-vexa-self-hosted.sh
           bash -n scripts/manage-vexa-whisper-network.sh
           bash -n scripts/test-vexa-docker-backend-live-network.sh
+          test -r scripts/test-vexa-docker-backend-live-network.py
+          echo "PASS: founder-side spawned Whisper connectivity test is present and shell syntax is valid."
 
       - name: Checkout pinned upstream Vexa
         uses: actions/checkout@v4
