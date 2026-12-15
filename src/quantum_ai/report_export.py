@@ -14,7 +14,9 @@ from .report import ActionItem, Evidence, MeetingReport
 class ReportExportError(RuntimeError):
     pass
 
-def default_report_output_path(meeting_title: str, file_format: str) -> Path:
+def default_report_output_path(
+    meeting_title: str, file_format: str, *, directory: str | Path | None = None,
+) -> Path:
     """Create a private default destination for reports indexed by the dashboard."""
     import re
     import stat
@@ -25,7 +27,10 @@ def default_report_output_path(meeting_title: str, file_format: str) -> Path:
     if not isinstance(meeting_title, str) or not meeting_title.strip():
         raise ReportExportError("Meeting title is required for the report filename.")
     configured = os.environ.get("QUANTUM_REPORTS_DIR", "").strip()
-    root = Path(configured).expanduser() if configured else Path.home() / ".local/share/quantum-ai/reports"
+    if directory is not None:
+        root = Path(directory).expanduser()
+    else:
+        root = Path(configured).expanduser() if configured else Path.home() / ".local/share/quantum-ai/reports"
     try:
         if root.is_symlink():
             raise ReportExportError("Report directory must not be a symlink.")
