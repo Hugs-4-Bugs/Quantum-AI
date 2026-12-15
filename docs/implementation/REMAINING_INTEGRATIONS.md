@@ -223,3 +223,9 @@ The current release remains CAPTURE_ONLY. Live authenticated Meet, transcript-to
 - A deterministic meeting-timezone greeting helper and unit tests are added on `feat/meeting-participant-intelligence-v2`. It re-evaluates the existing `evaluate_join` policy against the exact delegation and readiness snapshot (consent, disclosure, zero-cost and official Go inference authorization); it never invokes inference or TTS.
 - Foundation CI run #49446823821 (run #588) passed 331 deterministic tests on exact head `9bc061cbde331317d85021e1391b6374c7d5ffdc`; run #587 exposed and led to correction of an expired-delegation test fixture.
 - CAPTURE_ONLY remains silent. Participant-triggered reasoning/speech remains blocked pending official provider authorization/eligibility. Live diarization, platform resource identity, dashboard/report label propagation and actual speech remain founder acceptance/provider gates.
+
+
+## Consolidated founder acceptance preflight — implementation submitted 2026-12-15
+- Add `quantum-ai acceptance preflight` to collect read-only authenticated Vexa identity/Compose status, Whisper network configuration and macOS audio device enumeration.
+- The JSON report labels live bot-to-Whisper connectivity, live Meet admission/transcript/report, physical Meet audio, voice recognition and autonomous conversation separately; it cannot mark these live gates passed from local configuration checks.
+- No Docker or audio mutation is performed by the command. CI pending.
