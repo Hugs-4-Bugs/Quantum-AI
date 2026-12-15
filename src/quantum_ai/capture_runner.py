@@ -223,6 +223,7 @@ def run_capture_command(
             )
 
         def poll_capture_once() -> int:
+            nonlocal roster_store
             accepted = supervisor.poll_once()
             reader = roster_state["reader"]
             if reader is not None:
