@@ -375,3 +375,16 @@ Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the P
 - CAPTURE_ONLY remains silent. Natural participant-triggered reasoning/speech remains blocked until official provider authorization and eligibility are established.
 - Foundation CI run #49446823821 (run #588) passed on exact head `9bc061cbde331317d85021e1391b6374c7d5ffdc`: JSON contract validation, dependency installation, all 331 deterministic unit tests and mandatory context-file validation passed. The preceding run #587 exposed two test-fixture expiry errors; the fixture was corrected to bind delegation validity to each test clock, then the full suite passed.
 - PR #67 remains open pending final exact-head checks/merge. These are CI results only; no live Meet, diarization, Mac audio or participant-facing speech acceptance is claimed.
+
+
+### PR #67 — verified participant identity and meeting-local greetings — merged 2026-12-15
+
+- PR #67 merged to `main` as `b4ecce772eda4cdcd50f90bbc37892641c47c866`.
+- Foundation PR validation run #589 passed on exact PR head `ed09fbd51fe2d69feae09dc12566920c8e662b4d`: 331 deterministic tests, JSON contracts, dependency installation and mandatory context-file validation. GitGuardian passed on the same head.
+- Post-merge Foundation validation run #590 (`49446984909`) passed on exact merge commit `b4ecce772eda4cdcd50f90bbc37892641c47c866`.
+- The first CI attempt (#587) exposed two test-fixture errors because test clocks advanced beyond the fixture delegation expiry. The fixture now creates a delegation window around each test clock; the full 331-test suite passed on the subsequent exact PR head.
+- FR-69: identity mapping continues to require authenticated platform participant resource or explicit founder confirmation; diarization IDs alone remain unverified.
+- FR-70: verified labels already flow into consent-gated transcript evidence and founder report. End-to-end participant context/dashboard propagation is not yet wired or live-validated; this remains an implementation/acceptance follow-up rather than a claimed pass.
+- FR-71: deterministic greeting helper uses the explicit meeting IANA timezone and timezone-aware clock; unit tests cover local conversion, dayparts, neutral late-night greeting and invalid inputs.
+- FR-72: helper re-evaluates the existing exact-meeting delegation/readiness policy. CAPTURE_ONLY and NOTES_ONLY cannot greet or speak. No LLM or TTS was added. Participant-triggered conversational reasoning remains blocked pending official provider authorization and eligibility.
+- No Mac containers, Google profile, local databases, credentials or live Meet sessions were modified or tested by this remote change.
