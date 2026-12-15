@@ -22,9 +22,9 @@ class GoogleMeetParticipantsTests(unittest.TestCase):
     def setUp(self):
         self.requests = []
         self.pages = [
-            {"participants": [{"signedinUser": {"user": "users/founder"}, "latestEndTime": None}],
+            {"participants": [{"name": "conferenceRecords/abc123/participants/p1", "signedinUser": {"user": "users/founder", "displayName": "Prabhat"}, "latestEndTime": None}],
              "nextPageToken": "page-two"},
-            {"participants": [{"anonymousUser": {"displayName": "Guest"}, "latestEndTime": None}]},
+            {"participants": [{"name": "conferenceRecords/abc123/participants/p2", "anonymousUser": {"displayName": "Guest"}, "latestEndTime": None}]},
         ]
         def opener(request, timeout):
             self.requests.append((request, timeout))
@@ -40,9 +40,36 @@ class GoogleMeetParticipantsTests(unittest.TestCase):
         self.assertEqual(result.observation.state, PresenceState.PRESENT)
         self.assertEqual(result.participant_count, 2)
         self.assertEqual(result.pages_read, 2)
+        self.assertEqual(result.participants[0].display_label, "Prabhat")
+        self.assertTrue(result.participants[0].identity_verified)
+        self.assertEqual(result.participants[0].google_user_resource_id, "users/founder")
+        self.assertEqual(result.participants[1].display_label, "Guest")
+        self.assertFalse(result.participants[1].identity_verified)
         self.assertEqual(len(self.requests), 2)
         self.assertIn("pageToken=page-two", self.requests[1][0].full_url)
         self.assertEqual(self.requests[0][0].get_header("Authorization"), "Bearer test-access-token")
+
+    def test_display_name_without_signed_in_user_is_not_identity_proof(self):
+        self.pages = [{
+            "participants": [{
+                "name": "conferenceRecords/abc123/participants/anon",
+                "anonymousUser": {"displayName": "Guest"},
+            }]
+        }]
+        result = self.client.poll_once("conferenceRecords/abc123")
+        self.assertEqual(result.participants[0].display_label, "Guest")
+        self.assertFalse(result.participants[0].identity_verified)
+        self.assertIsNone(result.participants[0].google_user_resource_id)
+
+    def test_malformed_participant_resource_is_not_exposed(self):
+        self.pages = [{
+            "participants": [{
+                "name": "conferenceRecords/other/participants/p1",
+                "signedinUser": {"user": "users/guest", "displayName": "Guest"},
+            }]
+        }]
+        result = self.client.poll_once("conferenceRecords/abc123")
+        self.assertEqual(result.participants, ())
 
     def test_rejects_untrusted_resource_name(self):
         with self.assertRaises(MeetParticipantsError):

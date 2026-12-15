@@ -388,3 +388,12 @@ Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the P
 - FR-71: deterministic greeting helper uses the explicit meeting IANA timezone and timezone-aware clock; unit tests cover local conversion, dayparts, neutral late-night greeting and invalid inputs.
 - FR-72: helper re-evaluates the existing exact-meeting delegation/readiness policy. CAPTURE_ONLY and NOTES_ONLY cannot greet or speak. No LLM or TTS was added. Participant-triggered conversational reasoning remains blocked pending official provider authorization and eligibility.
 - No Mac containers, Google profile, local databases, credentials or live Meet sessions were modified or tested by this remote change.
+
+
+## Google Meet participant roster — code added, CI pending
+
+- Extended the read-only Google Meet participants adapter to return a bounded, sanitized participant roster alongside the existing founder-presence observation.
+- Each roster entry carries the Meet participant resource name, display label, identity kind and exact signed-in Google user resource ID when available. Anonymous/phone/display-name-only entries are not identity-verified.
+- No automatic diarization-cluster-to-person mapping was added; that still requires the existing authenticated resource mapping or explicit founder confirmation.
+- Added roster tests for signed-in user identity, anonymous display labels, malformed cross-conference resource names and pagination.
+- Change is on `feat/meet-participant-roster`; CI/PR pending. No live Google API/Meet session has been run.
