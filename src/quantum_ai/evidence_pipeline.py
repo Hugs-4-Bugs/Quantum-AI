@@ -27,6 +27,8 @@ class TranscriptEvidence:
     started_at: datetime
     ended_at: datetime
     confidence: float | None
+    participant_resource_id: str | None = None
+    attribution_basis: str | None = None
 
 
 class MeetingEvidencePipeline:
@@ -140,6 +142,8 @@ class MeetingEvidencePipeline:
             started_at=started_at.astimezone(timezone.utc),
             ended_at=ended_at.astimezone(timezone.utc),
             confidence=confidence,
+            participant_resource_id=mapping[1] if mapping else None,
+            attribution_basis=mapping[2] if mapping else None,
         )
         self._seen.add(segment_id)
         self._evidence.append(item)
