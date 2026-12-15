@@ -500,3 +500,9 @@ Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the P
 - Foundation run #624 passed on PR head `bc204789`; post-merge run #625 passed on main `ec2ef734`.
 - The local dashboard displays a separate live participant roster panel. Capture publishes only sanitized display metadata to an owner-private ephemeral state file; it clears on stop and expires after 45 seconds without refresh.
 - No participant name is assigned to a diarization cluster automatically. CAPTURE_ONLY remains silent. Live Mac/Google OAuth/Meet acceptance remains pending.
+
+
+## Private report retrieval — implementation submitted 2026-12-15
+- Dashboard already indexed owner-private DOCX/PDF metadata; this change completes the user-facing retrieval path with direct download actions.
+- Download resolution is basename-only and confined to the configured reports directory. Symlinks, path traversal, non-report formats, non-regular files and group/world-readable files are rejected. File bytes are streamed as attachments with no-store and nosniff headers.
+- Exact-head CI pending. This does not claim a live capture/report has been generated on the founder Mac.
