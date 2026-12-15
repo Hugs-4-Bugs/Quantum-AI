@@ -275,3 +275,10 @@ For every PRD requirement, maintain:
 - DOCX/PDF export now renders the `MeetingReport.participant_context` collection through the shared section builder, matching Markdown output. Each row retains display label, participant resource reference and attribution basis.
 - The JSON export importer deliberately does not accept a caller-supplied `participant_context` field: imported JSON cannot self-assert verified identity provenance. Verified context must originate from the consent-gated evidence pipeline and trusted speaker registry.
 - Added a regression test for the shared DOCX/PDF section data. CI pending; no live transcript or client acceptance is implied.
+
+
+### Local report library — client-demo usability slice
+- Added a read-only local report metadata index for private DOCX/PDF artifacts in `QUANTUM_REPORTS_DIR` or `~/.local/share/quantum-ai/reports`.
+- Dashboard Reports view lists filename, format, size, modified time and local path. The API does not expose report contents, downloads, arbitrary path reads, delete or rename.
+- Symlinks, non-report files and group/world-readable files are omitted; listing is bounded to 200.
+- CI pending. This feature does not establish capture-to-report correctness or live Mac acceptance.

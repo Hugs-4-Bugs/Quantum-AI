@@ -444,3 +444,10 @@ Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the P
 - DOCX/PDF export now renders the `MeetingReport.participant_context` collection through the shared section builder, matching Markdown output. Each row retains display label, participant resource reference and attribution basis.
 - The JSON export importer deliberately does not accept a caller-supplied `participant_context` field: imported JSON cannot self-assert verified identity provenance. Verified context must originate from the consent-gated evidence pipeline and trusted speaker registry.
 - Added a regression test for the shared DOCX/PDF section data. CI pending; no live transcript or client acceptance is implied.
+
+
+## Local report library — implementation submitted 2026-12-15
+- Added loopback-only `GET /api/reports` metadata endpoint and Reports tab for local private DOCX/PDF artifacts.
+- Existing report files are not modified, moved or deleted. No content-serving or download route is exposed.
+- Default path: `~/.local/share/quantum-ai/reports`; override: `QUANTUM_REPORTS_DIR`.
+- CI and founder Mac dashboard acceptance pending.
