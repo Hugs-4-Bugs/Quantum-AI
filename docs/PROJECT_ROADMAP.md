@@ -382,3 +382,11 @@ Exit rule: do not relabel any live gate PASS based on mocked tests, CI, syntheti
 - Exact PR head `52dcfbfb86950886586b2657fd03560644c9e525` passed Foundation run #686 (367 deterministic tests), dedicated authenticated Compose/Vexa run #239, and GitGuardian.
 - The Vexa workflow built/inspected the patched worker and runtime images and proved a DockerBackend-spawned workload retained the primary network, joined the dedicated STT network before start, and reached a disposable local HTTP STT health endpoint.
 - This closes the CI/code validation for the Docker runtime image and spawned-bot network implementation slice. It does not close founder-Mac connectivity to the actual Whisper container, real transcription, Google Meet admission, finalized transcript, remote leave, report or audio acceptance.
+
+Founder Mac execution baseline — 2026-12-15:
+- Local Git remains untouched: founder-reported HEAD `386a25f29dee4ff40f545e4fc3089ba06cc0567f`; after fetch origin/main `0eafabed4921fd28d6504027b3b9acee784c6f85` (50 commits ahead). Preserve local tracked edit and report files; inspect merge-base/diffs before any fast-forward.
+- Authenticated Compose is NOT configured: required BOT_AUTHENTICATED, userdata prefix, endpoint and scoped S3 credentials are blank/missing. Storage-init isolation proof and identity receipt do not exist yet; provisioning and bot creation are blocked.
+- Whisper is attached to `vexa-lite-net` and `vexa-v012_vexa`; dedicated `quantum-ai-stt` is absent. Preserve existing memberships until dedicated topology is explicitly configured and validated.
+- PR #96 merged. PR #95 remains open pending exact-head CI after latest CLI fixes. PR #92 remains open/non-mergeable against stale base; reconcile independently.
+- 7.7 GiB free disk requires Docker image/cache inspection before additional local builds.
+- No live Meet, Google identity restore, finalized transcript/report, acoustic audibility or handover is verified by terminal evidence.
