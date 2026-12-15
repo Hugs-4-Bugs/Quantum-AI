@@ -301,15 +301,28 @@ def main() -> int:
             values = struct.unpack("<" + "h" * (len(received) // 2), received[:len(received) // 2 * 2])
             rms = (sum(value * value for value in values) / max(1, len(values))) ** 0.5
             peak = max((abs(value) for value in values), default=0)
+            # Project the captured samples onto 440 Hz sine/cosine bases. This
+            # accepts arbitrary phase/latency but rejects unrelated ambient audio.
+            count = len(values)
+            energy = sum(value * value for value in values)
+            if count and energy:
+                sine = sum(value * math.sin(2 * math.pi * frequency * index / sample_rate)
+                           for index, value in enumerate(values))
+                cosine = sum(value * math.cos(2 * math.pi * frequency * index / sample_rate)
+                             for index, value in enumerate(values))
+                tone_ratio = min(1.0, 2.0 * (sine * sine + cosine * cosine) / (count * energy))
+            else:
+                tone_ratio = 0.0
             print("Local loopback capture finished.")
             print("Device: {}".format(output["name"]))
             print("Samples received: {}".format(len(values)))
             print("Captured RMS: {:.1f} / 32768; peak: {}".format(rms, peak))
+            print("Captured 440 Hz tone correlation: {:.3f}".format(tone_ratio))
             print("Local device-path test only; this does not prove Google Meet receives the signal or verify remote audibility.")
-            if rms < 20 or peak < 80:
-                print("FAIL: no usable signal was captured. Check virtual-device routing.")
+            if rms < 20 or peak < 80 or tone_ratio < 0.20:
+                print("FAIL: the emitted 440 Hz test tone was not reliably detected. Check virtual-device routing.")
                 return 2
-            print("PASS: a local signal returned through the selected loopback device.")
+            print("PASS: the emitted 440 Hz test tone was detected through the selected loopback device.")
             print("This does not prove Google Meet receives the signal or verify remote audibility.")
             return 0
         except MacOSAudioError as exc:
