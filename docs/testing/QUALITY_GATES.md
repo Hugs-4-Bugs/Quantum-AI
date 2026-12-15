@@ -192,3 +192,8 @@ The traceability matrix now includes function-name-level test inventory for core
 - Blank, malformed, out-of-range or absent confirmation leaves the cluster unverified.
 - A confirmed mapping must update previously retained segments for that cluster and carry participant resource/basis into report evidence.
 - CAPTURE_ONLY remains silent; no participant-facing speech is authorized by identity confirmation.
+
+
+## Report download same-origin quality gate
+- Reject cross-site `Sec-Fetch-Site`, mismatched `Origin`/`Referer`, and browser requests with no same-origin request-context evidence.
+- Same-origin dashboard download links remain functional; report bytes remain attachment-only with no-store/nosniff headers.
