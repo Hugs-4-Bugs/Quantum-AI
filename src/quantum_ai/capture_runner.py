@@ -187,6 +187,7 @@ def run_capture_command(
     )
 
     first_segment_received = False
+    roster_store = None
     try:
         supervisor.start(delegation, readiness)
         roster_state = {"reader": None, "participants": (), "polls": 0}
@@ -198,6 +199,13 @@ def run_capture_command(
                 expected_google_email=authenticated_runtime.identity.email,
             )
             roster_state["participants"] = roster_state["reader"].poll_once()
+            try:
+                from .participant_roster_state import ParticipantRosterStateStore
+                roster_store = ParticipantRosterStateStore()
+                roster_store.publish(delegation.delegation_id, meeting_title, roster_state["participants"])
+            except Exception as exc:
+                roster_store = None
+                write(f"Live dashboard roster panel unavailable; terminal roster remains active ({type(exc).__name__}).")
             if roster_state["participants"]:
                 names = ", ".join(
                     f"{item['display_label']} ({item['identity_kind']}; "
@@ -224,8 +232,16 @@ def run_capture_command(
                     roster_state["polls"] = 0
                     try:
                         latest = reader.poll_once()
-                        if latest != roster_state["participants"]:
-                            roster_state["participants"] = latest
+                        changed = latest != roster_state["participants"]
+                        roster_state["participants"] = latest
+                        if roster_store is not None:
+                            try:
+                                roster_store.publish(delegation.delegation_id, meeting_title, latest)
+                            except Exception as exc:
+                                roster_store.clear(delegation.delegation_id)
+                                roster_store = None
+                                write(f"Live dashboard roster panel disabled; terminal roster remains active ({type(exc).__name__}).")
+                        if changed:
                             names = ", ".join(
                                 f"{item['display_label']} ({item['identity_kind']}; "
                                 f"signed-in Google user resource {'present' if item['identity_verified'] else 'not present'})"
@@ -234,6 +250,9 @@ def run_capture_command(
                             write("Google Meet participant roster updated (not speaker attribution): " + names)
                     except Exception as exc:
                         roster_state["reader"] = None
+                        if roster_store is not None:
+                            roster_store.clear(delegation.delegation_id)
+                            roster_store = None
                         write(
                             "Google Meet participant roster refresh stopped; transcript capture continues "
                             f"without roster enrichment ({type(exc).__name__})."
@@ -301,6 +320,9 @@ def run_capture_command(
         raise CaptureCommandError(
             f"Capture stopped safely ({type(exc).__name__})."
         ) from None
+    finally:
+        if roster_store is not None:
+            roster_store.clear(delegation.delegation_id)
 
     ended = clock()
     try:
