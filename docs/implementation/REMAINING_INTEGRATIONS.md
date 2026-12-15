@@ -284,3 +284,5 @@ PR #96 merged. PR #95 is still open; CLI fixes committed through `f360967f50ad54
 - Add `quantum-ai acceptance preflight` to collect read-only authenticated Vexa identity/Compose status, Whisper network configuration and macOS audio device enumeration.
 - The JSON report labels live bot-to-Whisper connectivity, live Meet admission/transcript/report, physical Meet audio, voice recognition and autonomous conversation separately; it cannot mark these live gates passed from local configuration checks.
 - No Docker or audio mutation is performed by the command. CI pending.
+
+- Acceptance preflight exit 0 is limited to local CAPTURE_ONLY readiness (authenticated Compose + Google identity, Whisper dedicated-network configuration and audio device enumeration). It is not release acceptance. Live Meet admission, consent, finalized transcript, remote leave, private report and physical audio remain independently pending; JSON keeps `release_ready=false` until governed live acceptance and founder approval.
