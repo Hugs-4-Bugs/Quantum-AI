@@ -227,3 +227,9 @@ Founder Mac blockers confirmed 2026-12-15:
 - Whisper memberships on `vexa-lite-net` and `vexa-v012_vexa` do not satisfy the dedicated STT-only network contract. Preserve them until dedicated network config and rollback are validated.
 - CI is not proof of founder-side spawned-bot connectivity, Google identity, Meet admission, transcript, private report, physical audio or handover.
 - Inspect Docker image/cache disk usage before additional local Docker builds when available disk is low.
+
+Latest CI reconciliation — 2026-12-15:
+- Acceptance preflight PR #95 requires exact-head Foundation and Vexa authenticated Compose workflows, including patched worker/runtime builds, spawned-STT DockerBackend check and storage contract. Foundation run #694 passed; Vexa #254 was still in progress at last inspection. The subsequent synthetic-email privacy fix on `6e9690a` needs its own exact-head tests before merge.
+- Audio device selection output must retain PortAudio host API metadata as well as channel capabilities.
+- Synthetic identity fixtures must use reserved `.invalid` addresses, never the founder's real mailbox identity.
+- PR #92 cannot be merged from its stale diverged base; its privacy regression tests must be reapplied and rerun on current main.
