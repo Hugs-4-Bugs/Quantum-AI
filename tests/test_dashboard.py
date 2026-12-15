@@ -35,6 +35,11 @@ class FakeRegistry:
 
 
 class DashboardSnapshotTests(unittest.TestCase):
+    def test_live_roster_panel_is_wired_to_local_ephemeral_api(self):
+        self.assertIn('id="live-roster"', _PAGE)
+        self.assertIn("/api/participant-roster", _PAGE)
+        self.assertIn("not proof of who spoke", _PAGE)
+
     def test_snapshot_separates_inbox_sent_and_uses_calendar_as_schedule(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "calendar.sqlite3"
