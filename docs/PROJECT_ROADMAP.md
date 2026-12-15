@@ -132,6 +132,7 @@ Scope:
 - Verify no empty report if finalized transcript is absent or remote leave is unconfirmed.
 - Treat diarization IDs as unverified clusters; map human identity only with authenticated platform evidence or explicit founder confirmation in a consenting test.
 - Expose the read-only Google Meet participant roster (stable participant resource, sanitized platform display label, participant kind and signed-in Google user resource ID when present) to Quantum-AI callers. Do not infer speaker identity from display labels or auto-map diarization clusters.
+- Enforce registry-backed identity mapping in transcript evidence; reject free-form speaker-label assignment. Carry verified participant resource and attribution basis into founder reports. Dashboard must show only verified mappings and must report none when no trusted mapping source is connected.
 - Implement FR-69–FR-72 participant identity/name propagation and time-aware greeting policy. Reuse the existing explicit speaker attribution registry; never infer identity from display names or voice. Greeting formatting must use the meeting timezone and remain gated behind active consent + FULL_DELEGATION. CAPTURE_ONLY remains silent.
 - Verify evidence-linked report claims, uncertainty labels, owners/dates, consent metadata and privacy classification.
 - Verify private atomic DOCX/PDF export, file permissions, retention and deletion.
