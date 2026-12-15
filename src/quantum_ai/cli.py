@@ -52,6 +52,11 @@ def main() -> int:
     route.add_argument("--output-device", type=int, required=True, help="Quantum-AI playback device index")
     route.add_argument("--meet-input-device", type=int, required=True, help="Device index selected as Google Meet microphone")
     route.add_argument("--json", action="store_true", help="Print machine-readable route diagnostics")
+    loopback = audio_sub.add_parser("loopback-test", help="Run a short local virtual-device round-trip diagnostic; does not test Google Meet")
+    loopback.add_argument("--output-device", type=int, required=True)
+    loopback.add_argument("--input-device", type=int, required=True)
+    loopback.add_argument("--seconds", type=float, default=2.0)
+
     acceptance = sub.add_parser("acceptance", help="Run a read-only founder-side readiness and acceptance preflight")
     acceptance_sub = acceptance.add_subparsers(dest="acceptance_command", required=True)
     acceptance_preflight = acceptance_sub.add_parser("preflight", help="Check local Compose, Google identity, Whisper network and audio devices without changing them")
