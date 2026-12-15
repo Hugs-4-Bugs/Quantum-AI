@@ -32,7 +32,7 @@ class VexaTranscriptTests(unittest.TestCase):
         items = self.pipeline.evidence_index()
         self.assertEqual(count, 1)
         self.assertEqual(len(items), 1)
-        self.assertEqual(items[0].speaker_label, "Unverified Vexa speaker: Alice")
+        self.assertEqual(items[0].speaker_label, "Unverified speaker")
         self.assertEqual(items[0].started_at, self.started)
         self.assertAlmostEqual(items[0].confidence, 0.91)
 
