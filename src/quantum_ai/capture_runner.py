@@ -83,8 +83,6 @@ def confirm_unverified_speakers(
             "speaker confirmation is disabled as ambiguous."
         )
         return 0
-    if not candidates:
-        return 0
     mapped = 0
     for evidence in pipeline.evidence_index():
         speaker_id = evidence.speaker_id
