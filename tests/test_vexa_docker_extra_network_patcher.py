@@ -87,7 +87,7 @@ def test_patch_is_idempotent_and_check_only_passes_after_apply(tmp_path):
 
 def test_wrong_upstream_tag_fails_closed(tmp_path):
     root = make_checkout(tmp_path, tag="v0.12.27")
-    with unittest.TestCase().assertRaisesRegex(PATCHER.PatchError, "exactly v0.12.28"):
+    with unittest.TestCase().assertRaisesRegex(PATCHER.PatchError, r"pinned exactly to v0\.12\.28"):
         PATCHER.apply(root)
 
 
