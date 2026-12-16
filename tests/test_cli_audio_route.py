@@ -4,6 +4,7 @@ from quantum_ai.cli import main
 
 
 class AudioRouteCliTests(unittest.TestCase):
+
     def test_loopback_test_command_validates_devices_and_reports_local_only(self):
         output = io.StringIO()
         devices = [
@@ -40,7 +41,6 @@ class AudioRouteCliTests(unittest.TestCase):
         self.assertIn("FAIL: the emitted 440 Hz test tone", output.getvalue())
         self.assertIn("does not prove Google Meet", output.getvalue())
 
-
     def test_loopback_test_rejects_unrelated_nonzero_audio(self):
         import math
         import struct
@@ -76,6 +76,42 @@ class AudioRouteCliTests(unittest.TestCase):
             result = main()
         self.assertEqual(result, 2)
         self.assertIn("emitted 440 Hz test tone was not reliably detected", output.getvalue())
+
+    def test_loopback_test_rejects_attenuated_440hz_tone(self):
+        import math
+        import struct
+        output = io.StringIO()
+        devices = [{
+            "index": 4, "name": "BlackHole 2ch", "input_capable": True,
+            "output_capable": True, "max_input_channels": 2, "max_output_channels": 2,
+            "default_samplerate": 48000.0, "host_api": "Core Audio",
+        }]
+        class FakeStream:
+            def __init__(self, **kwargs): self.offset = 0
+            def __enter__(self): return self
+            def __exit__(self, *_args): return False
+            def write(self, _chunk): pass
+            def read(self, frames):
+                # A clean 440 Hz tone is present but attenuated below the accepted level.
+                values = [
+                    int(5 * math.sin(2 * math.pi * 440 * (self.offset + i) / 16000 + 0.4))
+                    for i in range(frames)
+                ]
+                self.offset += frames
+                return (b"".join(struct.pack("<h", value) for value in values), False)
+        fake_sd = type("FakeSoundDevice", (), {})()
+        fake_sd.RawInputStream = lambda **kwargs: FakeStream(**kwargs)
+        fake_sd.RawOutputStream = lambda **kwargs: FakeStream(**kwargs)
+        with patch.object(sys, "argv", ["quantum-ai", "audio", "loopback-test",
+                                        "--output-device", "4", "--input-device", "4",
+                                        "--seconds", "0.5"]), \
+             patch("quantum_ai.macos_audio.MacOSAudioHost.inspect_devices", return_value=devices), \
+             patch.dict("sys.modules", {"sounddevice": fake_sd}), \
+             contextlib.redirect_stdout(output):
+            result = main()
+        self.assertEqual(result, 2)
+        self.assertIn("Captured RMS:", output.getvalue())
+        self.assertIn("FAIL: the emitted 440 Hz test tone", output.getvalue())
 
     def test_loopback_test_accepts_emitted_440hz_tone(self):
         import math
@@ -124,7 +160,6 @@ class AudioRouteCliTests(unittest.TestCase):
             result = main()
         self.assertEqual(result, 0)
         self.assertIn("enumeration-only configuration check", output.getvalue())
-
 
 if __name__ == "__main__":
     unittest.main()

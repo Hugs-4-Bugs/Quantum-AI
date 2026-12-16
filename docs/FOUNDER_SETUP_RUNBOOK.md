@@ -354,3 +354,15 @@ The implementation is validated in GitHub Actions on PR #96 exact head `52dcfbfb
 - Foundation run #686 passed 367 deterministic tests.
 - Dedicated Vexa authenticated Compose run #239 passed. It built and inspected the patched bot worker and runtime images, then exercised the patched DockerBackend with a disposable spawned workload. The workload retained the primary Vexa network, joined the extra STT network before start, and received HTTP success from a disposable local-STT health endpoint.
 - This is not proof of the founder Mac's actual `vexa-lite-whisper` attachment, Whisper model transcription, Google Meet admission or live audio. Run the founder-side command sequence above only after the dedicated network and Compose configuration are explicitly set up. Preserve the existing `vexa-lite-net`, containers and volumes.
+
+## One-command local acceptance report
+
+After installing the current code and activating `.venv`, run:
+
+```bash
+quantum-ai acceptance preflight
+```
+
+This read-only command checks authenticated Compose/Google identity, the configured Whisper network and local audio-device enumeration. It separately reports the live gates that remain unproven: spawned-bot-to-Whisper connectivity, live Meet admission, finalized transcript and private report, and two-person Meet audio acceptance. It does not print credentials, start containers, change networks or open audio streams. A non-zero exit means at least one required gate is still blocked or pending; it does not attempt automatic repair.
+
+The command's exit code 0 means local CAPTURE_ONLY preflight checks are configured and the operator may proceed to the separately governed internal acceptance attempt. It does not mark production/client release ready; JSON always reports `release_ready=false` and `release_status=PENDING_LIVE_ACCEPTANCE` until manual live evidence and founder sign-off are recorded.

@@ -234,3 +234,12 @@ Founder Mac blockers confirmed 2026-12-15:
 - Owner-only report directory mode is 0700; exported report files are 0600.
 - Shared or symlinked directories fail closed before the capture callback is invoked.
 - The configured `QUANTUM_REPORTS_DIR` and explicit scheduler directory are both supported.
+
+## Consolidated founder acceptance preflight gates
+- `quantum-ai acceptance preflight` is read-only and must not print secrets or mutate Docker, browser profiles, credentials, networks or audio routes.
+- Authenticated Compose/Google identity, Whisper network configuration and device enumeration are configuration-only checks.
+- Spawned-bot-to-Whisper connectivity, actual Meet admission, finalized transcript, remote leave, report generation and physical Meet audio are separate live acceptance gates.
+- The report must retain CAPTURE_ONLY, state that voiceprints cannot establish identity, and state that participant-triggered autonomous conversation is blocked without official provider authorization.
+- Return non-zero while any required release acceptance gate remains pending or blocked.
+
+- Acceptance preflight must not aggregate manual/unsupported capability checks into a permanently unreachable local-readiness result. `local_preflight_ready` is true only when the four local CAPTURE_ONLY prerequisites pass; exit 0 permits a founder-led internal acceptance attempt, not production/client release. `release_ready` remains false and `release_status=PENDING_LIVE_ACCEPTANCE` while live gates remain pending.

@@ -42,20 +42,29 @@ def main() -> int:
     export.add_argument("--output", default=None, help="Optional output path; defaults to the private dashboard report directory")
     audio = sub.add_parser("audio", help="Inspect and use local audio devices")
     audio_sub = audio.add_subparsers(dest="audio_command", required=True)
-
-    devices = audio_sub.add_parser("devices", help="List local audio device capabilities")
+    audio_sub.add_parser("devices", help="List microphone and speaker devices")
+    devices = audio_sub.choices["devices"]
     devices.add_argument("--json", action="store_true", help="Print machine-readable device capability JSON")
+    devices.set_defaults(json=False)
     speak = audio_sub.add_parser("speak", help="Synthesize offline with macOS speech and play to a local device")
     speak.add_argument("--text", required=True)
     speak.add_argument("--device", type=int, default=None, help="Output device index from 'audio devices'")
     route = audio_sub.add_parser("route-check", help="Validate a candidate virtual audio loopback device")
     route.add_argument("--output-device", type=int, required=True, help="Quantum-AI playback device index")
     route.add_argument("--meet-input-device", type=int, required=True, help="Device index selected as Google Meet microphone")
-    route.add_argument("--json", action="store_true", help="Print machine-readable candidate route diagnostics")
-    loopback = audio_sub.add_parser("loopback-test", help="Send a local test tone through an explicitly selected virtual loopback and read it back")
-    loopback.add_argument("--output-device", type=int, required=True, help="Virtual loopback output device index")
-    loopback.add_argument("--input-device", type=int, required=True, help="Matching virtual loopback input device index")
-    loopback.add_argument("--seconds", type=float, default=2.0, help="Test duration, 0.5 to 5 seconds")
+    route.add_argument("--json", action="store_true", help="Print machine-readable route diagnostics")
+    route.set_defaults(json=False)
+    loopback = audio_sub.add_parser("loopback-test", help="Run a short local virtual-device round-trip diagnostic; does not test Google Meet")
+    loopback.add_argument("--output-device", type=int, required=True)
+    loopback.add_argument("--input-device", type=int, required=True)
+    loopback.add_argument("--seconds", type=float, default=2.0)
+
+    acceptance = sub.add_parser("acceptance", help="Run a read-only founder-side readiness and acceptance preflight")
+    acceptance_sub = acceptance.add_subparsers(dest="acceptance_command", required=True)
+    acceptance_preflight = acceptance_sub.add_parser("preflight", help="Check local Compose, Google identity, Whisper network and audio devices without changing them")
+    acceptance_preflight.add_argument("--vexa-dir", default=str(__import__("pathlib").Path.home() / ".local/share/quantum-ai/vexa-compose-v0.12.28"))
+    acceptance_preflight.add_argument("--stt-container", default="vexa-lite-whisper")
+
     vexa = sub.add_parser("vexa", help="Configure the self-hosted meeting capture service")
     vexa_sub = vexa.add_subparsers(dest="vexa_command", required=True)
     vexa_sub.add_parser("configure-key", help="Save the API key printed by your self-hosted Vexa Docker stack")
@@ -530,6 +539,88 @@ def main() -> int:
             except Exception as exc:
                 print(f"Meeting watcher stopped safely: {type(exc).__name__}: {exc}", file=sys.stderr); return 2
             return 0
+
+    if args.command == "acceptance" and args.acceptance_command == "preflight":
+        import json
+        from datetime import datetime, timezone
+        from pathlib import Path
+        checks = []
+
+        def record(name, status, detail):
+            checks.append({"name": name, "status": status, "detail": detail})
+
+        vexa_dir = Path(args.vexa_dir).expanduser()
+        try:
+            from .vexa_compose_preflight import verify_authenticated_vexa_runtime
+            runtime = verify_authenticated_vexa_runtime(vexa_dir)
+            record("authenticated_vexa_compose", "PASS",
+                   "Pinned Compose services, storage-init and signed Google identity receipt verified.")
+            record("google_identity", "PASS",
+                   "Approved Google identity receipt verified for " + runtime.identity.email + ".")
+        except Exception as exc:
+            record("authenticated_vexa_compose", "BLOCKED",
+                   "Authenticated Compose/identity preflight failed (" + type(exc).__name__ + ").")
+            record("google_identity", "BLOCKED",
+                   "No current same-profile Google identity proof was established.")
+
+        try:
+            from .vexa_compose_stt_preflight import verify_compose_stt_route
+            stt = verify_compose_stt_route(vexa_dir, stt_container=args.stt_container)
+            record("whisper_network_configuration", "PASS",
+                   "Whisper is attached to configured dedicated STT network " + stt["extra_network"] + ".")
+            record("spawned_bot_to_whisper_connectivity", "NOT_PROVEN",
+                   "Configuration is present, but a newly spawned bot's live connectivity is not established.")
+        except Exception as exc:
+            record("whisper_network_configuration", "BLOCKED",
+                   "Compose/Whisper network preflight failed (" + type(exc).__name__ + ").")
+
+        try:
+            from .macos_audio import MacOSAudioHost
+            devices = MacOSAudioHost.list_devices()
+            record("macos_audio_devices", "PASS" if devices else "BLOCKED",
+                   str(len(devices)) + " audio device(s) enumerated without opening streams.")
+        except Exception as exc:
+            record("macos_audio_devices", "BLOCKED",
+                   "Audio device enumeration failed (" + type(exc).__name__ + ").")
+
+        record("live_google_meet_join", "PENDING",
+               "Requires an exact pre-existing meeting, founder delegation, manual host admission, disclosure and participant consent.")
+        record("finalized_transcript_and_private_report", "PENDING",
+               "Requires a real consented Meet session, finalized transcript, confirmed remote leave and report review.")
+        record("mac_audio_loopback_audibility", "PENDING",
+               "Requires a second consenting participant to verify Meet audibility, echo, latency, interruption and cancellation.")
+        record("automatic_voice_to_person_recognition", "NOT_ALLOWED",
+               "Identity must use an authenticated participant resource or explicit founder confirmation; voiceprints are not permitted.")
+        record("participant_facing_autonomous_conversation", "BLOCKED",
+               "CAPTURE_ONLY remains mandatory; participant-triggered ChatGPT Go inference is not authorized by current plan-use constraints.")
+        # Readiness is scoped to the supported CAPTURE_ONLY preflight.
+        # Human-meeting gates remain pending; prohibited/unsupported capabilities
+        # are reported but are not release prerequisites for capture-only mode.
+        required_local = {
+            "authenticated_vexa_compose",
+            "google_identity",
+            "whisper_network_configuration",
+            "macos_audio_devices",
+        }
+        local_checks = {item["name"]: item for item in checks if item["name"] in required_local}
+        local_ready = all(
+            local_checks.get(name, {}).get("status") == "PASS"
+            for name in required_local
+        )
+        result = {
+            "generated_at": datetime.now(timezone.utc).isoformat(),
+            "runtime_mode": "CAPTURE_ONLY",
+            "checks": checks,
+            "local_preflight_ready": local_ready,
+            "release_ready": False,
+            "release_status": "PENDING_LIVE_ACCEPTANCE",
+            "mutations_performed": [],
+        }
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        # Exit 0 means local configuration checks are ready for a founder-led
+        # internal acceptance attempt. It never means production/client release.
+        return 0 if local_ready else 2
+
     if args.command == "vexa" and args.vexa_command == "compose-storage-preflight":
         from .vexa_compose_preflight import VexaComposePreflightError, verify_compose_storage_ready
         try:
