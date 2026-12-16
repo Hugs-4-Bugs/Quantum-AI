@@ -35,8 +35,11 @@ def default_report_output_path(
         if root.is_symlink():
             raise ReportExportError("Report directory must not be a symlink.")
         root.mkdir(mode=0o700, parents=True, exist_ok=True)
-        root = root.resolve(strict=True)
-        if not root.is_dir() or stat.S_IMODE(root.stat().st_mode) & 0o077:
+        # Resolve for validation, but retain the caller's lexical path. On macOS,
+        # temporary directories commonly live under /var while resolve() returns
+        # /private/var; returning the resolved spelling breaks stable configured paths.
+        resolved_root = root.resolve(strict=True)
+        if not resolved_root.is_dir() or stat.S_IMODE(resolved_root.stat().st_mode) & 0o077:
             raise ReportExportError("Report directory must be a private directory with owner-only permissions.")
     except ReportExportError:
         raise
