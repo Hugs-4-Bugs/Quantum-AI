@@ -96,10 +96,8 @@ def _calendar_snapshot(path: Path) -> dict:
             events = db.execute("""SELECT event_id,calendar_uid,recurring_event_id,original_start_time,
                 status,summary,starts_at,ends_at,timezone,organizer_email,attendees_json,
                 meet_url,updated FROM calendar_events
-                WHERE status != 'cancelled' AND starts_at IS NOT NULL
-                  AND julianday(starts_at) >= julianday(?)
-                ORDER BY julianday(starts_at), event_id LIMIT 500""",
-                (datetime.now(timezone.utc).isoformat(),)).fetchall()
+                WHERE starts_at IS NOT NULL
+                ORDER BY julianday(starts_at) DESC, event_id LIMIT 2000""").fetchall()
             state = db.execute(
                 "SELECT updated_at FROM calendar_sync WHERE calendar_id='primary'"
             ).fetchone()
@@ -159,17 +157,31 @@ def build_dashboard_snapshot(*, mailbox="contact@prabhat.online",
         "approval_state": item.approval_state,
     } for item in registry.list()]
     now = datetime.now(timezone.utc)
-    upcoming = []
+    upcoming, ongoing, past, cancelled = [], [], [], []
     for item in calendar["events"]:
-        if item["status"] == "cancelled" or not item["starts_at"]:
+        if not item["starts_at"]:
+            continue
+        if item["status"] == "cancelled":
+            cancelled.append(item)
             continue
         try:
             starts = datetime.fromisoformat(item["starts_at"].replace("Z", "+00:00"))
-            if starts.tzinfo is not None and starts.astimezone(timezone.utc) >= now:
-                upcoming.append(item)
+            ends = datetime.fromisoformat(item["ends_at"].replace("Z", "+00:00")) if item.get("ends_at") else starts
+            if starts.tzinfo is None or ends.tzinfo is None:
+                continue
+            starts, ends = starts.astimezone(timezone.utc), ends.astimezone(timezone.utc)
+            if starts > now:
+                item["lifecycle"] = "upcoming"; upcoming.append(item)
+            elif ends >= now:
+                item["lifecycle"] = "ongoing"; ongoing.append(item)
+            else:
+                item["lifecycle"] = "past"; past.append(item)
         except (TypeError, ValueError):
             continue
     upcoming.sort(key=lambda item: item["starts_at"])
+    ongoing.sort(key=lambda item: item["starts_at"])
+    past.sort(key=lambda item: item["starts_at"], reverse=True)
+    cancelled.sort(key=lambda item: item.get("updated") or "", reverse=True)
     def instant(value):
         if not isinstance(value, str) or not value:
             return None
@@ -248,6 +260,9 @@ def build_dashboard_snapshot(*, mailbox="contact@prabhat.online",
         "calendar": calendar,
         "meetings": meetings,
         "upcoming": upcoming,
+        "ongoing": ongoing,
+        "past": past[:500],
+        "cancelled": cancelled[:200],
         "mail_proposals": mail_proposals,
         "attendance_intents": intents.list(),
         "participant_context": participant_context,
@@ -260,6 +275,9 @@ def build_dashboard_snapshot(*, mailbox="contact@prabhat.online",
             ),
             "calendar_events": calendar.get("event_count", len(calendar["events"])),
             "upcoming_meetings": len(upcoming),
+            "ongoing_meetings": len(ongoing),
+            "past_meetings": len(past),
+            "cancelled_meetings": len(cancelled),
             "mail_proposals": len(mail_proposals),
             "verified_participants": len(participant_context),
         },
@@ -312,18 +330,21 @@ a{color:#175da8;text-decoration:none}a:hover{text-decoration:underline}
 <button data-tab="upcoming">Upcoming Schedule</button><button data-tab="attendance">Attendance Queue</button>
 <button data-tab="reports">Reports</button><button data-tab="health">System Health</button></nav></aside>
 <main><div class="top"><div><h2 id="heading">Overview</h2><div class="sub">Automatically indexed from Hostinger Inbox/Sent and Google Calendar</div></div>
-<span class="pill" id="updated">Loading status…</span></div>
+<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button id="refresh-all">Refresh all</button><button id="voice-toggle">🎙 Voice</button><span class="pill" id="updated">Loading status…</span></div></div>
+<div id="refresh-status" class="muted" aria-live="polite">Refresh status: idle</div>
+<div id="voice-status" class="notice" hidden aria-live="polite">Voice commands control this dashboard only. Meeting audio remains separately consent-gated.</div>
 <div id="overview" class="section active"><div class="cards" id="metrics"></div><div class="grid">
 <div class="panel"><h3>Upcoming from Google Calendar</h3><div id="overview-upcoming"></div></div>
 <div class="panel"><h3>Monitoring summary</h3><div id="monitor-summary"></div></div></div><div class="panel" style="margin-top:16px"><h3>Live Google Meet participants</h3><div class="muted">Platform display labels only — not proof of who spoke.</div><div id="live-roster"><div class="empty">No active consented meeting capture.</div></div></div></div>
-<div id="inbox" class="section panel"><h3>Inbox — received client correspondence</h3><div class="row"><input id="inbox-search" type="search" placeholder="Search sender, recipient or subject"><button id="inbox-search-button">Search</button><button id="inbox-prev">Previous</button><button id="inbox-next">Next</button><span id="inbox-page" class="muted"></span></div><div id="inbox-table"></div></div>
-<div id="sent" class="section panel"><h3>Sent — founder's outgoing correspondence</h3><div class="row"><input id="sent-search" type="search" placeholder="Search recipient, sender or subject"><button id="sent-search-button">Search</button><button id="sent-prev">Previous</button><button id="sent-next">Next</button><span id="sent-page" class="muted"></span></div><div id="sent-table"></div></div>
+<div id="inbox" class="section panel"><div class="row"><h3>Inbox — received client correspondence</h3><button data-refresh-scope="mail">Refresh Inbox</button></div><div class="row"><input id="inbox-search" type="search" placeholder="Search sender, recipient or subject"><button id="inbox-search-button">Search</button><button id="inbox-prev">Previous</button><button id="inbox-next">Next</button><span id="inbox-page" class="muted"></span></div><div id="inbox-table"></div></div>
+<div id="sent" class="section panel"><div class="row"><h3>Sent — founder's outgoing correspondence</h3><button data-refresh-scope="mail">Refresh Sent</button></div><div class="row"><input id="sent-search" type="search" placeholder="Search recipient, sender or subject"><button id="sent-search-button">Search</button><button id="sent-prev">Previous</button><button id="sent-next">Next</button><span id="sent-page" class="muted"></span></div><div id="sent-table"></div></div>
 <div id="message-detail" class="panel" hidden style="margin-top:16px"><div class="row"><h3>Message details</h3><button id="message-close">Close</button></div><div id="message-detail-content"></div></div>
-<div id="pipeline" class="section panel"><h3>Meeting candidates and invitation provenance</h3><div id="pipeline-table"></div></div>
+<div id="pipeline" class="section panel"><div class="row"><h3>Meeting candidates and invitation provenance</h3><button data-refresh-scope="all">Refresh pipeline</button></div><div id="pipeline-table"></div></div>
 <div id="upcoming" class="section panel"><h3>Upcoming meetings</h3><div id="upcoming-table"></div></div>
 <div id="attendance" class="section">
 <div class="notice">Choose one exact upcoming Google Calendar event and an attendance mode. Delegation is recorded locally, but joining remains blocked until authenticated Vexa identity, normal Google access, disclosure and consent gates are verified. Current mode: CAPTURE_ONLY — no speaking, answers, negotiation or commitments.</div>
-<div class="panel"><h3>Delegate an upcoming Calendar event</h3><div id="attendance-events"></div></div>
+<div class="panel"><div class="row"><h3>Delegate an upcoming Calendar event</h3><button data-refresh-scope="calendar">Refresh Calendar</button></div><div id="attendance-events"></div></div>
+<div id="attendance-summary"></div>
 <div class="panel" style="margin-top:14px"><h3>Delegate an Inbox/Sent meeting invitation</h3><div class="muted">Selecting a mail candidate explicitly confirms that exact invitation for attendance. The verified Google account must still be an organizer/attendee or have a separately authorized meeting-space membership. No invitations are sent automatically.</div><div id="attendance-mail-events"></div></div>
 <div class="panel" style="margin-top:14px"><h3>Your attendance instructions</h3><div id="attendance-intents"></div></div></div>
 <div id="reports" class="section panel"><h3>Private meeting reports</h3><div class="notice">Reports are stored locally. Only private DOCX/PDF metadata is listed here. Automatic email delivery or external sharing is disabled.</div><div id="reports-list"><div class="empty">Loading local reports…</div></div></div>
@@ -393,7 +414,12 @@ $("pipeline-table").innerHTML=table(mailMeet.concat(candidateMail),[
  ["meeting_url","Meet link",v=>v?'<a href="'+esc(v)+'" target="_blank" rel="noopener noreferrer">'+esc(v)+'</a>':"Unresolved"],
  ["attendees","Invitees"],["calendar_match","Calendar match"],["status","Mail status"]
 ]);
-$("upcoming-table").innerHTML=table(d.upcoming,[["starts_at","Start",date],["summary","Meeting"],["organizer","Organizer"],["meet_url","Meet link",v=>v?'<a href="'+esc(v)+'" target="_blank" rel="noopener noreferrer">'+esc(v)+'</a>':"Unavailable"],["mail_sources","Mail source",v=>esc((v||[]).map(x=>x.mailbox+" · UID "+x.uid).join(", ")||"No exact email match")],["status","Status"]]);
+const scheduleCols=[["starts_at","Start",date],["summary","Meeting"],["organizer","Organizer"],["meet_url","Meet link",v=>v?'<a href="'+esc(v)+'" target="_blank" rel="noopener noreferrer">'+esc(v)+'</a>':"Unavailable"],["mail_sources","Mail source",v=>esc((v||[]).map(x=>x.mailbox+" · UID "+x.uid).join(", ")||"No exact email match")],["lifecycle","Lifecycle"]];
+$("upcoming-table").innerHTML=table(d.upcoming,scheduleCols);
+$("ongoing-table").innerHTML=table(d.ongoing||[],scheduleCols);
+$("past-table").innerHTML=table(d.past||[],scheduleCols);
+$("cancelled-table").innerHTML=table(d.cancelled||[],scheduleCols);
+$("lifecycle-metrics").innerHTML=[["Upcoming",d.counts.upcoming_meetings],["Ongoing",d.counts.ongoing_meetings||0],["Past",d.counts.past_meetings||0],["Cancelled",d.counts.cancelled_meetings||0]].map(x=>'<div class="card"><div class="muted">'+esc(x[0])+'</div><div class="metric">'+x[1]+'</div></div>').join('');
 
 $("attendance-events").innerHTML=d.upcoming.length?d.upcoming.map(event=>
 '<div class="row" style="align-items:flex-start"><div style="flex:1;min-width:0"><b>'+esc(event.summary||"Meeting")+'</b><div class="muted">'+date(event.starts_at)+' · '+esc(event.timezone||"Calendar timezone")+'</div><div class="muted">Organizer: '+esc(event.organizer||"Unknown")+'</div><div class="muted">Attendees: '+attendeeSummary(event)+'</div><div class="muted">'+(event.meet_url?'<a href="'+esc(event.meet_url)+'" target="_blank" rel="noopener noreferrer">'+esc(event.meet_url)+'</a>':'Meet link unavailable')+'</div></div><div style="display:flex;flex-direction:column;gap:6px"><button data-delegate-mode="WITH_FOUNDER" data-event-id="'+esc(event.event_id)+'">Join alongside me</button><button data-delegate-mode="ON_BEHALF" data-event-id="'+esc(event.event_id)+'">Attend on my behalf</button></div></div>'
@@ -420,8 +446,9 @@ const health=[
 ["Speech", "Disabled — CAPTURE_ONLY"],
 ].map(x=>'<div class="row"><span class="muted">'+esc(x[0])+'</span><b>'+esc(x[1])+'</b></div>').join('');
 $("health-details").innerHTML=health;
-$("attendance").querySelector(".panel").insertAdjacentHTML("beforeend",
-d.mail_proposals.length ? '<div class="notice">There are '+d.mail_proposals.length+' email-derived candidate(s). Confirmed Calendar events are shown in Upcoming Schedule. These instructions are recorded locally only. The join worker remains blocked until authenticated Vexa, normal Google access, disclosure and consent gates are verified.</div>' : '<div class="empty">No email-derived event proposals are awaiting review.</div>');
+$("attendance-summary").innerHTML=d.mail_proposals.length
+ ? '<div class="notice">There are '+d.mail_proposals.length+' email-derived candidate(s). Confirmed Calendar events are shown in Upcoming Schedule. These instructions are recorded locally only. The join worker remains blocked until authenticated Vexa, normal Google access, disclosure and consent gates are verified.</div>'
+ : '<div class="empty">No email-derived event proposals are awaiting review.</div>';
 $("health-cards").innerHTML='<div class="card"><div class="muted">Indexed mailbox items</div><div class="metric">'+d.counts.messages_indexed+'</div></div><div class="card"><div class="muted">Meeting candidates</div><div class="metric">'+d.counts.meeting_candidates+'</div></div><div class="card"><div class="muted">Calendar events</div><div class="metric">'+d.counts.calendar_events+'</div></div><div class="card"><div class="muted">Upcoming meetings</div><div class="metric">'+d.counts.upcoming_meetings+'</div></div>';
 }
 document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll("nav button").forEach(x=>x.classList.remove("active"));document.querySelectorAll(".section").forEach(x=>x.classList.remove("active"));b.classList.add("active");$(b.dataset.tab).classList.add("active");$("heading").textContent=b.textContent;}));
@@ -432,7 +459,12 @@ for(const folder of ["inbox","sent"]){
  $(folder+"-next").addEventListener("click",()=>{mailPages[folder]++;loadMailPage(folder).catch(()=>{});});
 }
 
-async function refresh(){try{const response=await fetch("/api/snapshot",{cache:"no-store"});if(!response.ok)throw Error("snapshot unavailable");render(await response.json());}catch(_error){$("updated").textContent="Dashboard data unavailable";}}
+async function refresh(){try{const response=await fetch("/api/snapshot",{cache:"no-store"});if(!response.ok)throw Error("snapshot unavailable");render(await response.json());$("refresh-status").textContent="Updated "+new Date().toLocaleTimeString();}catch(error){$("updated").textContent="Dashboard data unavailable";$("refresh-status").textContent="Refresh failed: "+esc(error.message);}}
+async function runRefresh(scope="all"){const b=$("refresh-all");if(b)b.disabled=true;$("refresh-status").textContent="Synchronizing "+scope+"…";try{const r=await fetch("/api/refresh",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({scope})});const d=await r.json();if(!r.ok)throw Error(d.error||"Refresh failed");$("refresh-status").textContent=Object.entries(d.sources||{}).map(([k,v])=>k+": "+(v.status==="ok"?"updated":v.message||v.status)).join(" · ");await refresh();}catch(e){$("refresh-status").textContent="Refresh blocked: "+esc(e.message);}finally{if(b)b.disabled=false;}}
+$("refresh-all").addEventListener("click",()=>runRefresh("all"));
+document.addEventListener("click",e=>{const b=e.target.closest("[data-refresh-scope]");if(b){b.disabled=true;runRefresh(b.dataset.refreshScope).finally(()=>b.disabled=false);}});
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let voice=null;
+$("voice-toggle").addEventListener("click",()=>{const out=$("voice-status");out.hidden=false;if(!SR){out.textContent="Browser voice recognition unavailable; use Chrome or Edge.";return;}if(voice){voice.stop();voice=null;return;}voice=new SR();voice.lang=navigator.language||"en-US";voice.onstart=()=>out.textContent="Listening for dashboard commands…";voice.onend=()=>{voice=null;};voice.onerror=e=>out.textContent="Voice error: "+esc(e.error);voice.onresult=e=>{const c=e.results[0][0].transcript.toLowerCase();out.textContent="Heard: "+c;if(/refresh all|refresh dashboard/.test(c))return runRefresh("all");if(/refresh (calendar|schedule|meetings)/.test(c))return runRefresh("calendar");if(/refresh (inbox|sent|mail)/.test(c))return runRefresh("mail");const t=["overview","inbox","sent","pipeline","upcoming","attendance","reports","health"].find(x=>c.includes(x));if(t){document.querySelector('[data-tab="'+t+'"]').click();return;}out.textContent="Try: refresh all, refresh calendar, open inbox, open reports.";};voice.start();});
 async function refreshRoster(){
  const target=$("live-roster");
  if(!target)return;
@@ -450,7 +482,7 @@ async function refreshRoster(){
   target.innerHTML='<div class="row"><b>'+esc(data.meeting_title||"Active meeting")+'</b><span class="muted">Updated '+date(data.observed_at)+'</span></div>'+participants;
  }catch(_error){target.innerHTML='<div class="empty">Live participant roster is unavailable.</div>';}
 }
-refresh();setInterval(refresh,60000);refreshRoster();setInterval(refreshRoster,5000);
+refresh();setInterval(refresh,15000);refreshRoster();setInterval(refreshRoster,5000);
 $("message-close").addEventListener("click",()=>{$("message-detail").hidden=true;});
 document.addEventListener("click",async event=>{
  const view=event.target.closest("[data-view-mail]");
@@ -693,6 +725,36 @@ class LocalDashboardServer:
                     if not isinstance(payload, dict):
                         raise ValueError()
                     path = urlsplit(self.path).path
+                    if path == "/api/refresh" and set(payload) == {"scope"} and payload["scope"] in {"all", "mail", "calendar"}:
+                        sources = {}
+                        if payload["scope"] in {"all", "mail"}:
+                            try:
+                                result = outer.mail_monitor.scan_once(mailbox=outer.mailbox)
+                                sources["mail"] = {"status": "ok", "messages_scanned": result.messages_scanned, "meeting_candidates": result.meeting_candidates, "backlog": result.backlog}
+                            except Exception as exc:
+                                sources["mail"] = {"status": "blocked", "message": type(exc).__name__}
+                        if payload["scope"] in {"all", "calendar"}:
+                            try:
+                                from .google_oauth import GoogleTokenProvider
+                                from .google_calendar import GoogleCalendarSync
+                                client_id = os.environ.get("QUANTUM_GOOGLE_CLIENT_ID", "").strip()
+                                client_secret = os.environ.get("QUANTUM_GOOGLE_CLIENT_SECRET", "")
+                                if not client_id or not client_secret:
+                                    raise RuntimeError("Google OAuth Desktop client ID/secret are not configured.")
+                                provider = GoogleTokenProvider(client_id, client_secret)
+                                provider.verify_identity()
+                                result = GoogleCalendarSync(provider.access_token, database_path=outer.calendar_db_path).sync()
+                                sources["calendar"] = {"status": "ok", "events_seen": result.events_seen, "active_events": result.active_events, "cancelled_events": result.cancelled_events}
+                            except Exception as exc:
+                                sources["calendar"] = {"status": "blocked", "message": str(exc) if isinstance(exc, RuntimeError) else type(exc).__name__}
+                        response = json.dumps({"ok": True, "sources": sources}, ensure_ascii=False).encode("utf-8")
+                        self.send_response(200)
+                        self.send_header("Content-Type", "application/json; charset=utf-8")
+                        self.send_header("Cache-Control", "no-store")
+                        self.send_header("X-Content-Type-Options", "nosniff")
+                        self.end_headers()
+                        self.wfile.write(response)
+                        return
                     if path == "/api/attendance/delegate" and set(payload) == {"event_id", "mode"}:
                         result = outer.attendance_store.delegate(payload["event_id"], payload["mode"])
                     elif path == "/api/attendance/delegate-email" and set(payload) == {"event_key", "mode"}:
