@@ -1,3 +1,18 @@
+# Current release update — 2026-12-18 (review-fix follow-up)
+
+## PR #103/#104 correctness review findings — CODE + REGRESSION TESTS ADDED; EXACT-HEAD CI PENDING
+
+- Transcript chunk splitting now preserves boundary whitespace through an explicit evidence-ingestion option; evidence reports use stable ordering for equal timestamps so source chunk order is retained.
+- Dashboard lifecycle classification now handles Google Calendar all-day events with date-only start/end values, applying the event timezone and Google Calendar's exclusive end-date convention.
+- Regression coverage added: long transcript whitespace preservation, equal-timestamp chunk ordering, and all-day upcoming/past event classification.
+- Implementation commits: `7cdf43d5aea7b99cd83c9f2da5884b60bfb9e3a4`, `cc5c12e897e0d566f72a31520bc5985ac50427ca`, `eb2091b0a620236d60a2b239e815b8bde04c9a27`, `95671eb0a15d4a9d689c8c1238578ba7d3752425`.
+- Regression-test commits: `14b676c06abe0b5fa0bfc8ac48ef64352ac0b548`, `9d21a83285278f1fd5223d1ffb1b47aad5cdc961`, `3f3d89cfa4a5170a763ef535fe47f0c79eab0128`.
+- Latest exact branch head: `3f3d89cfa4a5170a763ef535fe47f0c79eab0128`; Foundation run #778 and Vexa run #322 are IN PROGRESS. No pass is claimed yet.
+- Founder Mac local run previously reported 409 tests passing on the earlier pre-review-fix head. The new regressions have not yet been executed on the original `~/Downloads/Quantum-AI` checkout.
+- Live Google OAuth, calendar refresh, complete Hostinger backfill, live transcript artifact availability, Vexa meeting admission, participant-facing inference/speech and client acceptance remain unverified or blocked under ADR-0026 / CAPTURE_ONLY.
+
+---
+
 # Current release update — 2026-12-18 (authoritative)
 
 ## PR #106 dashboard validation correction — IN PROGRESS
