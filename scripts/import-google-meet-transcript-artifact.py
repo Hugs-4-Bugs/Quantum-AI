@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import stat
 import sqlite3
 import sys
 from datetime import datetime, timezone
@@ -153,13 +154,20 @@ def main() -> int:
         Path.home() / ".local/share/quantum-ai/reports/meet-artifacts" /
         (args.event_id.replace("/", "_")[:100] + ".json")
     )
+    if output.parent.is_symlink():
+        raise MeetArtifactError("Artifact output directory must not be a symlink.")
     output.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    output.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
     try:
-        output.parent.chmod(0o700)
-        output.chmod(0o600)
-    except OSError:
-        pass
+        if not output.parent.is_dir() or stat.S_IMODE(output.parent.stat().st_mode) & 0o077:
+            raise MeetArtifactError("Artifact output directory must have owner-only permissions.")
+        descriptor = os.open(output, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+            handle.write(json.dumps(payload, ensure_ascii=False, indent=2))
+            handle.write("\\n")
+    except FileExistsError:
+        raise MeetArtifactError("An artifact already exists for this event; refusing to overwrite it.") from None
+    except OSError as exc:
+        raise MeetArtifactError(f"Private artifact could not be written ({type(exc).__name__}).") from None
     report_paths = []
     if args.report_format != "none":
         pipeline = MeetingEvidencePipeline(meeting_id)
