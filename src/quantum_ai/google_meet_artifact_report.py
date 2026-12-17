@@ -40,6 +40,7 @@ def build_meet_artifact_report(
                     ended_at=datetime.fromisoformat(entry.end_time),
                     final=True,
                     confidence=None,
+                    preserve_whitespace=True,
                 )
         return build_report_draft(
             pipeline,
