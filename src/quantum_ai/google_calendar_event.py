@@ -30,9 +30,11 @@ def fetch_google_calendar_event(
     token = token_provider()
     if not isinstance(token, str) or not token.strip() or len(token) > 16384:
         raise RuntimeError("Google access token is unavailable.")
+    fields = "id,status,start,end,conferenceData(entryPoints(entryPointType,uri)),hangoutLink,updated"
     url = (
         API_ROOT + "/calendars/" + urllib.parse.quote(calendar_id, safe="")
         + "/events/" + urllib.parse.quote(event_id, safe="")
+        + "?" + urllib.parse.urlencode({"fields": fields})
     )
     request = urllib.request.Request(
         url,
