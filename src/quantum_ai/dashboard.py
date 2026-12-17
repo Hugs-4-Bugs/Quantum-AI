@@ -135,8 +135,25 @@ def build_dashboard_snapshot(*, mailbox="contact@prabhat.online",
     intents = attendance_store or AttendanceIntentStore(calendar_db_path=calendar_db_path)
     try:
         mail = monitor.dashboard_snapshot(mailbox=mailbox, limit=500)
-    except Exception:
-        mail = {"state": None, "folders": [], "messages": []}
+    except Exception as exc:
+        # Preserve a visible, redacted health signal instead of making a failed
+        # mailbox store look like a healthy empty inbox. Adapter errors are
+        # explicitly sanitized; arbitrary connector exception text is not trusted.
+        from .mail_intelligence import MailIntelligenceError
+        error_code = type(exc).__name__[:80]
+        error_message = (
+            str(exc) if isinstance(exc, MailIntelligenceError)
+            else "Mailbox snapshot unavailable; inspect local redacted logs."
+        )
+        mail = {
+            "state": {"status": "failed", "error_code": error_code},
+            "folders": [],
+            "messages": [],
+            "total_counts": {
+                "messages": 0, "inbox": 0, "sent": 0, "meeting_candidates": 0,
+            },
+            "error": {"code": error_code, "message": error_message},
+        }
     calendar = _calendar_snapshot(Path(calendar_db_path or _default_calendar_db()))
     meetings = [{
         "event_key": item.event_key,
