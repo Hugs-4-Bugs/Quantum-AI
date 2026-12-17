@@ -429,3 +429,13 @@ Founder Mac execution baseline — 2026-12-15:
 5. Phase 0 remains IN PROGRESS: finish exact source-line references for every positive/negative test, resolve or formally disposition FR-11, FR-19, FR-20, FR-36 and FR-51 coverage gaps, and reconcile issues #58–#61 plus founder acceptance #27. Green CI does not exit Phase 0.
 6. Phases 1–7 and founder/client release remain subject to their independent live acceptance, security, operational and founder-approval gates. CAPTURE_ONLY remains the only approved mode.
 
+
+## 2026-12-18 — PR #104 dashboard integration defect correction
+- Inspected the actual PR #104 dashboard refresh implementation and its existing Google OAuth/mail adapters.
+- Fixed Calendar refresh to construct `GoogleTokenProvider.from_vault()`, matching the established secure login flow that stores both OAuth client configuration and tokens in the OS keyring. The previous dashboard path incorrectly required `QUANTUM_GOOGLE_CLIENT_ID` and `QUANTUM_GOOGLE_CLIENT_SECRET` to be re-exported in the dashboard process, even when the approved account was already connected in the vault.
+- Fixed mail refresh diagnostics: sanitized `MailIntelligenceError` messages (for example, missing mailbox credentials) are now surfaced with an error code; arbitrary exception text is replaced with a generic safe message to avoid leaking credentials.
+- Added regression tests for vault-backed Calendar refresh without shell secrets, surfaced sanitized mailbox configuration errors, and suppression of arbitrary exception text.
+- Code commits on `feat/quantum-ai-full-operations-voice`: dashboard fix `84056ba8946293dd692374b2d9c45f3f400c75ac`; regression tests `874f73ef9985a256e79a9843d538943ccd91376f`.
+- Automated tests/CI and local Mac verification: PENDING at documentation update time. Do not treat this slice as accepted until exact-head checks pass and the founder verifies the already-configured Google vault + Hostinger IMAP account on the Mac.
+- This is a targeted dashboard integration fix, not completion of Phase 0/2, not live OAuth/IMAP acceptance, and not enablement of conversational participant-facing speech.
+- Next exact dependency: run the Foundation suite on this exact PR head; then execute the read-only live Calendar and Hostinger refresh checks on the founder's existing Mac configuration, recording redacted results only.
