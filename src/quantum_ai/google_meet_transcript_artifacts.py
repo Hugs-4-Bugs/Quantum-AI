@@ -103,6 +103,7 @@ class GoogleMeetTranscriptArtifactImporter:
                 raise MeetArtifactError("Google Meet response exceeded the size limit.")
             value = json.loads(raw)
         except urllib.error.HTTPError as exc:
+            exc.close()
             if exc.code == 401:
                 raise MeetArtifactError("Google authorization expired or was revoked; reconnect the approved account.") from None
             if exc.code == 403:
