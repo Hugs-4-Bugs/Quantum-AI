@@ -353,6 +353,9 @@ class DashboardSnapshotTests(unittest.TestCase):
         self.assertEqual([x["event_id"] for x in snapshot["ongoing"]],["ongoing"])
         self.assertEqual([x["event_id"] for x in snapshot["past"]],["past"])
         self.assertEqual([x["event_id"] for x in snapshot["cancelled"]],["cancelled"])
+        self.assertEqual(snapshot["ongoing"][0]["priority"],"P0")
+        self.assertEqual(snapshot["upcoming"][0]["priority"],"P2")
+        self.assertEqual(snapshot["past"][0]["priority"],"P4")
 
 
 
