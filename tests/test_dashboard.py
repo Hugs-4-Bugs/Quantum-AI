@@ -507,5 +507,39 @@ class DashboardSnapshotTests(unittest.TestCase):
         self.assertEqual(snapshot["mail"]["state"]["error_code"], "MailIntelligenceError")
 
 
+
+    def test_calendar_refresh_exposes_sanitized_oauth_setup_guidance_and_partial_status(self):
+        from unittest.mock import patch
+        from quantum_ai.google_oauth import GoogleOAuthError
+        with tempfile.TemporaryDirectory() as tmp:
+            server = LocalDashboardServer(
+                mail_monitor=FakeMonitor(), calendar_db_path=Path(tmp) / "calendar.sqlite3",
+                reports_dir=Path(tmp) / "reports",
+            )
+            with patch("quantum_ai.google_oauth.GoogleTokenProvider.from_vault",
+                       side_effect=GoogleOAuthError(
+                           "Google account is not connected; run quantum-ai google auth-login."
+                       )):
+                sources = server._sync_sources("calendar")
+        self.assertEqual(sources["calendar"]["status"], "blocked")
+        self.assertEqual(sources["calendar"]["code"], "GoogleOAuthError")
+        self.assertIn("quantum-ai google auth-login", sources["calendar"]["message"])
+        self.assertEqual(server._sync_status["status"], "partial")
+
+    def test_calendar_refresh_redacts_untrusted_exception_text(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as tmp:
+            server = LocalDashboardServer(
+                mail_monitor=FakeMonitor(), calendar_db_path=Path(tmp) / "calendar.sqlite3",
+                reports_dir=Path(tmp) / "reports",
+            )
+            with patch("quantum_ai.google_oauth.GoogleTokenProvider.from_vault",
+                       side_effect=ValueError("client_secret=do-not-leak")):
+                sources = server._sync_sources("calendar")
+        self.assertEqual(sources["calendar"]["status"], "blocked")
+        self.assertNotIn("do-not-leak", sources["calendar"]["message"])
+        self.assertEqual(server._sync_status["status"], "partial")
+
+
 if __name__ == "__main__":
     unittest.main()
