@@ -419,5 +419,56 @@ class DashboardSnapshotTests(unittest.TestCase):
 
 
 
+
+    def test_dashboard_calendar_refresh_uses_keyring_vault_without_shell_secrets(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as tmp:
+            server = LocalDashboardServer(
+                mail_monitor=FakeMonitor(), calendar_db_path=Path(tmp) / "calendar.sqlite3",
+                reports_dir=Path(tmp) / "reports",
+            )
+            provider = SimpleNamespace(verify_identity=lambda: {"email": "mailtoprabhat72@gmail.com"},
+                                       access_token=lambda: "test-access-token")
+            result = SimpleNamespace(events_seen=4, active_events=3, cancelled_events=1)
+            with patch.dict("os.environ", {}, clear=True), \\
+                 patch("quantum_ai.google_oauth.GoogleTokenProvider.from_vault", return_value=provider) as vault, \\
+                 patch("quantum_ai.google_calendar.GoogleCalendarSync") as sync:
+                sync.return_value.sync.return_value = result
+                sources = server._sync_sources("calendar")
+            vault.assert_called_once_with()
+            sync.assert_called_once()
+        self.assertEqual(sources["calendar"], {
+            "status": "ok", "events_seen": 4, "active_events": 3, "cancelled_events": 1,
+        })
+
+    def test_dashboard_mail_refresh_surfaces_sanitized_adapter_error(self):
+        from quantum_ai.mail_intelligence import MailIntelligenceError
+        class BrokenMonitor(FakeMonitor):
+            def scan_once(self, *, mailbox):
+                raise MailIntelligenceError("Mailbox credentials are not configured.")
+        with tempfile.TemporaryDirectory() as tmp:
+            server = LocalDashboardServer(
+                mail_monitor=BrokenMonitor(), calendar_db_path=Path(tmp) / "calendar.sqlite3",
+                reports_dir=Path(tmp) / "reports",
+            )
+            sources = server._sync_sources("mail")
+        self.assertEqual(sources["mail"]["status"], "blocked")
+        self.assertEqual(sources["mail"]["code"], "MailIntelligenceError")
+        self.assertEqual(sources["mail"]["message"], "Mailbox credentials are not configured.")
+
+    def test_dashboard_mail_refresh_does_not_expose_untrusted_exception_text(self):
+        class BrokenMonitor(FakeMonitor):
+            def scan_once(self, *, mailbox):
+                raise RuntimeError("password=do-not-leak")
+        with tempfile.TemporaryDirectory() as tmp:
+            server = LocalDashboardServer(
+                mail_monitor=BrokenMonitor(), calendar_db_path=Path(tmp) / "calendar.sqlite3",
+                reports_dir=Path(tmp) / "reports",
+            )
+            sources = server._sync_sources("mail")
+        self.assertEqual(sources["mail"]["status"], "blocked")
+        self.assertNotIn("do-not-leak", sources["mail"]["message"])
+
 if __name__ == "__main__":
     unittest.main()
