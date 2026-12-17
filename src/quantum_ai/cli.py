@@ -167,14 +167,12 @@ def main() -> int:
         return 0
     if args.command == "google" and args.google_command == "calendar-sync":
         from .google_oauth import GoogleTokenProvider
-        from .google_calendar import GoogleCalendarSync, GoogleCalendarError
-        import os
-        client_id = os.environ.get("QUANTUM_GOOGLE_CLIENT_ID", "").strip()
-        client_secret = os.environ.get("QUANTUM_GOOGLE_CLIENT_SECRET", "")
-        if not client_id or not client_secret:
-            print("Set QUANTUM_GOOGLE_CLIENT_ID and QUANTUM_GOOGLE_CLIENT_SECRET first.", file=sys.stderr); return 2
+        from .google_calendar import GoogleCalendarSync
         try:
-            provider = GoogleTokenProvider(client_id, client_secret)
+            # Reuse the approved client configuration and refresh token stored by
+            # auth-login. Requiring shell variables here made a successful
+            # Keychain login unusable from a fresh Terminal/dashboard process.
+            provider = GoogleTokenProvider.from_vault()
             provider.verify_identity()
             result = GoogleCalendarSync(provider.access_token).sync()
         except Exception as exc:
@@ -185,16 +183,11 @@ def main() -> int:
     if args.command == "google" and args.google_command == "resolve":
         from .google_oauth import GoogleTokenProvider
         from .google_meet_conference import GoogleMeetConferenceDiscovery
-        import os
-        client_id = os.environ.get("QUANTUM_GOOGLE_CLIENT_ID", "").strip()
-        client_secret = os.environ.get("QUANTUM_GOOGLE_CLIENT_SECRET", "")
-        if not client_id or not client_secret:
-            print("Set QUANTUM_GOOGLE_CLIENT_ID and QUANTUM_GOOGLE_CLIENT_SECRET first.", file=sys.stderr); return 2
         try:
-            provider = GoogleTokenProvider(client_id, client_secret)
+            provider = GoogleTokenProvider.from_vault()
             result = GoogleMeetConferenceDiscovery(provider.access_token).discover_active(args.meeting_url)
         except Exception as exc:
-            print(f"Conference discovery failed: {exc}", file=sys.stderr); return 2
+            print(f"Conference discovery failed: {type(exc).__name__}", file=sys.stderr); return 2
         print(f"Space: {result.space_name}")
         print(f"Active conference: {result.conference_record_name}")
         print(f"Started: {result.start_time or 'not supplied'}")
