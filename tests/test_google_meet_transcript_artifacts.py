@@ -151,12 +151,17 @@ class TranscriptArtifactTests(unittest.TestCase):
             self.run_import(importer)
 
     def test_artifact_older_than_thirty_days_is_rejected(self):
-        old = dict(self.details, endTime="2026-11-01T11:00:00Z")
+        old = dict(self.details, startTime="2026-11-01T10:00:00Z",
+                   endTime="2026-11-01T11:00:00Z")
         def opener(request, timeout):
             return Response(old)
         importer = GoogleMeetTranscriptArtifactImporter(lambda: "token", opener=opener, clock=lambda: self.now)
         with self.assertRaisesRegex(MeetArtifactError, "30-day"):
-            self.run_import(importer)
+            importer.import_conference(
+                self.record, expected_space="spaces/abc-defg-hij",
+                expected_start="2026-11-01T10:00:00Z",
+                expected_end="2026-11-01T11:00:00Z",
+            )
 
     def test_wrong_space_and_wrong_participant_are_rejected(self):
         def opener(request, timeout):
