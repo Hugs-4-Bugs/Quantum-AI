@@ -1,5 +1,14 @@
 # Project Status & Capability Ledger
 
+## Google Meet post-meeting transcript artifact importer — IMPLEMENTED / CI PENDING (2026-12-17)
+
+- Added `src/quantum_ai/google_meet_transcript_artifacts.py`: read-only Meet REST v2 conference/transcript/entry retrieval, bounded pagination and payload sizes, 30-day window enforcement, exact space and delegated occurrence matching, timezone-aware timestamps, duplicate-entry idempotency, participant-resource confinement, and distinct unavailable/empty/permission/expired-auth errors.
+- Added `scripts/import-google-meet-transcript-artifact.py`: founder-invoked import requires an exact existing primary Calendar event, retained explicit attendance delegation, unchanged Calendar occurrence/link, and `--consent-confirmed`; output is a private local JSON artifact (directory 0700/file 0600). No meeting join, Calendar mutation, email or external sharing.
+- Added `tests/test_google_meet_transcript_artifacts.py` covering pagination, transcript absence, permission denial, duplicate entries, malformed timestamps, 30-day expiry and resource mismatch.
+- This is artifact retrieval only. It does not yet convert entries into the existing evidence pipeline or generate the existing DOCX/PDF founder report. CI and live Google API acceptance are pending; OAuth currently has the existing `meetings.space.readonly` scope and may require provider-side API enablement/verification.
+- Live Vexa browser profile provisioning remains BLOCKED by Google's automated-browser rejection. Do not rerun it or use evasion. Existing Vexa/Whisper Docker assets remain untouched.
+
+
 ## Release blocker update — 2026-12-17
 
 - PR #102 / ADR-0026 records the founder's actual Google rejection of the Playwright-controlled Chromium sign-in flow. Automated Vexa browser-profile provisioning is BLOCKED; do not rerun the provisioner or alter browser identity/security signals.
