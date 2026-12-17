@@ -47,6 +47,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--event-id", required=True, help="Exact Google Calendar event ID from the local attendance queue")
     parser.add_argument("--calendar-id", default="primary")
+    parser.add_argument("--conference-record", required=True, help="Exact conferenceRecords resource returned by Meet REST API")
     parser.add_argument("--consent-confirmed", action="store_true",
                         help="Confirm required meeting transcript/recording consent was obtained")
     parser.add_argument("--output", default=None, help="Optional private JSON output path")
@@ -61,7 +62,7 @@ def main() -> int:
         provider = GoogleTokenProvider.from_vault()
         identity = provider.verify_identity()
         result = GoogleMeetTranscriptArtifactImporter(provider.access_token).import_conference(
-            args.conference_record if hasattr(args, "conference_record") else "",
+            args.conference_record,
             expected_space="spaces/" + meeting_id,
             expected_start=delegation["starts_at"],
             expected_end=delegation["ends_at"],
