@@ -318,6 +318,9 @@ class DashboardSnapshotTests(unittest.TestCase):
         self.assertIn('Live meeting joining is not enabled in this dashboard', _PAGE)
         self.assertIn('/api/refresh', _PAGE)
         self.assertIn('setInterval(refresh,15000)', _PAGE)
+        self.assertIn('/api/sync-status', _PAGE)
+        import inspect
+        self.assertIn('path == "/api/sync-status"', inspect.getsource(LocalDashboardServer))
         self.assertIn('id="ongoing-table"', _PAGE)
         self.assertIn('id="past-table"', _PAGE)
         self.assertIn('id="cancelled-table"', _PAGE)
