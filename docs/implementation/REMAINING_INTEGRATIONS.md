@@ -287,3 +287,17 @@ PR #96 merged. PR #95 is still open; CLI fixes committed through `f360967f50ad54
 - No Docker or audio mutation is performed by the command. CI pending.
 
 - Acceptance preflight exit 0 is limited to local CAPTURE_ONLY readiness (authenticated Compose + Google identity, Whisper dedicated-network configuration and audio device enumeration). It is not release acceptance. Live Meet admission, consent, finalized transcript, remote leave, private report and physical audio remain independently pending; JSON keeps `release_ready=false` until governed live acceptance and founder approval.
+
+
+## Google Meet post-meeting transcript artifacts — implementation status (2026-12-17)
+
+The first importer implementation is in branch `feat/google-meet-transcript-artifact-import` (PR pending):
+- Read-only Google Meet REST v2 fetch for one exact conference record.
+- Exact primary Calendar event + retained founder delegation required; current Calendar URL and occurrence timestamps are rechecked before fetch.
+- Explicit `--consent-confirmed` required.
+- Transcript list and entry pagination are bounded; duplicate resource names are deduplicated; transcript-entry timestamps and participant resource paths are validated against the conference.
+- Entries older than 30 days are rejected. Missing transcript, empty transcript, HTTP 403, HTTP 401 and malformed responses are distinct failures.
+- Output is a local private JSON artifact; no outbound mail, Calendar changes, live joining or participant-facing inference.
+
+Not yet complete: route normalized entries through the existing evidence pipeline, produce the existing private DOCX/PDF report, add idempotent local import history/retry semantics, run GitHub CI, and perform founder-side Google API acceptance. Do not represent this importer as end-to-end ready until those gates pass.
+
