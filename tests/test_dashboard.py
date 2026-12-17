@@ -431,9 +431,11 @@ class DashboardSnapshotTests(unittest.TestCase):
             provider = SimpleNamespace(verify_identity=lambda: {"email": "mailtoprabhat72@gmail.com"},
                                        access_token=lambda: "test-access-token")
             result = SimpleNamespace(events_seen=4, active_events=3, cancelled_events=1)
-            with patch.dict("os.environ", {}, clear=True),
-                 patch("quantum_ai.google_oauth.GoogleTokenProvider.from_vault", return_value=provider) as vault, \\
-                 patch("quantum_ai.google_calendar.GoogleCalendarSync") as sync:
+            with (
+                patch.dict("os.environ", {}, clear=True),
+                patch("quantum_ai.google_oauth.GoogleTokenProvider.from_vault", return_value=provider) as vault,
+                patch("quantum_ai.google_calendar.GoogleCalendarSync") as sync,
+            ):
                 sync.return_value.sync.return_value = result
                 sources = server._sync_sources("calendar")
             vault.assert_called_once_with()
