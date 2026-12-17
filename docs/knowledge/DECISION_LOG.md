@@ -3,6 +3,11 @@
 | 2026-12-17 | ADR-0026 importer hardening | Exact delegated Calendar event is revalidated live before import — IMPLEMENTED / FOUNDATION CI-PASSED (run #743) | A local Calendar SQLite row can be stale after cancellation or rescheduling; the CLI now GETs the exact primary event from Google Calendar immediately before Meet artifact retrieval and compares status, meeting URL and occurrence times with the retained delegation. | Fail closed on stale/cancelled/deleted/changed events; no Calendar mutation. |
 # Decision Log
 
+| 2026-12-18 | Phase 2 Google CLI credential reuse | Calendar sync and Meet resolution use the saved OAuth vault record — CODE COMMITTED / CI PENDING | The CLI incorrectly required the Desktop OAuth client ID/secret to be re-exported after successful `auth-login`. Updated both commands to use `GoogleTokenProvider.from_vault()` and added regression tests for empty shell credential variables. | Removes a repeated setup failure without exposing secrets; exact-head CI and live Google API acceptance remain pending. |
+
+
+
+
 | Date | ADR | Decision / status | Rationale and evidence | Impact |
 | 2026-12-17 | ADR-0026 implementation follow-on | Meet REST transcript artifact importer + evidence/report bridge — IMPLEMENTED / FOUNDATION CI-PASSED (run #743, 396 tests) / VEXA CI PENDING | Added bounded read-only Meet REST adapter, explicit-consent founder CLI, private non-overwriting JSON and PDF/DOCX export, evidence-pipeline bridge with unverified speakers, and fresh live Calendar event revalidation before retrieval. | Post-meeting artifact import only; live Vexa/browser login remains blocked; Google API and founder Mac acceptance remain unverified. |
 
