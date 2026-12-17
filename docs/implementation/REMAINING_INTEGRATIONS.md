@@ -1,6 +1,6 @@
 # Remaining integrations: current acceptance and release gates
 
-> **2026-12-17 release correction — Vexa live provisioning BLOCKED.** Google's sign-in rejected the automated Chromium browser as insecure. Do not run `scripts/provision-vexa-authenticated-profile.py`, start the authenticated Vexa live-capture sequence, or attempt browser/security workarounds. The steps below describing profile provisioning and live Vexa capture are historical and NOT actionable under ADR-0026. The Meet REST transcript-entry importer is NOT IMPLEMENTED yet; it is planned engineering work, not an available fallback. Live bot attendance and real-meeting capture remain BLOCKED.
+> **2026-12-17 release correction — Vexa live provisioning BLOCKED.** Google's sign-in rejected the automated Chromium browser as insecure. Do not run `scripts/provision-vexa-authenticated-profile.py`, start the authenticated Vexa live-capture sequence, or attempt browser/security workarounds. The steps below describing profile provisioning and live Vexa capture are historical and NOT actionable under ADR-0026. The Meet REST post-meeting transcript-artifact importer is IMPLEMENTED in PR #103; Foundation validation #743 passed 396 tests, while Vexa Compose validation #306 is still running. Live Google API / founder-Mac acceptance remains pending. Live bot attendance and real-meeting capture remain BLOCKED.
 
 Last reconciled: 2026-12-13 against merged PR #62 commit `8b47f76f3a8cb364c0f5b29126ac143b83e048e6`; live acceptance remains separate.
 
@@ -291,13 +291,16 @@ PR #96 merged. PR #95 is still open; CLI fixes committed through `f360967f50ad54
 
 ## Google Meet post-meeting transcript artifacts — implementation status (2026-12-17)
 
-The first importer implementation is in branch `feat/google-meet-transcript-artifact-import` (PR pending):
-- Read-only Google Meet REST v2 fetch for one exact conference record.
-- Exact primary Calendar event + retained founder delegation required; current Calendar URL and occurrence timestamps are rechecked before fetch.
+The founder-invoked importer is implemented in PR #103, branch `feat/google-meet-transcript-artifact-import`:
+- Read-only Google Meet REST v2 conference, transcript and transcript-entry retrieval.
+- Exact primary Calendar event + retained founder delegation required; the exact event is re-fetched from Google immediately before Meet retrieval and current status, Meet URL and occurrence times are compared.
 - Explicit `--consent-confirmed` required.
-- Transcript list and entry pagination are bounded; duplicate resource names are deduplicated; transcript-entry timestamps and participant resource paths are validated against the conference.
-- Entries older than 30 days are rejected. Missing transcript, empty transcript, HTTP 403, HTTP 401 and malformed responses are distinct failures.
-- Output is a local private JSON artifact; no outbound mail, Calendar changes, live joining or participant-facing inference.
+- Conference, transcript and entry pagination are bounded; duplicate resource names are deduplicated; timestamps, 30-day retention and exact participant resource paths are validated.
+- Missing transcript artifact, generated-but-empty transcript, HTTP 401/403, malformed timestamps and repeated pagination tokens fail distinctly and safely.
+- Entries flow into the existing consent-gated evidence pipeline. Participant resource IDs remain unverified grouping keys; decisions/actions are not inferred.
+- Private non-overwriting JSON plus founder-review PDF/DOCX exports are implemented. No outbound mail, Calendar changes, live joining or participant-facing inference.
+- Foundation validation #743 passed on exact PR head `cb712fb07a5b003b0182dc8dbb2686e7f73fd0ff`: 396 tests passed. Vexa authenticated Compose validation #306 is still running.
 
-Not yet complete: route normalized entries through the existing evidence pipeline, produce the existing private DOCX/PDF report, add idempotent local import history/retry semantics, run GitHub CI, and perform founder-side Google API acceptance. Do not represent this importer as end-to-end ready until those gates pass.
+Google API limitation: `conferenceRecords.list` returns only conferences where the authenticated user is the meeting organizer. Invitee-only client/partner meetings are not guaranteed to be discoverable; do not attempt to bypass this restriction.
 
+Remaining: live Google API permission/artifact acceptance on the founder's Mac for an organizer-owned event. This remains post-meeting artifact import, not live attendance or real-time transcription. Do not claim end-to-end readiness until founder acceptance passes.
