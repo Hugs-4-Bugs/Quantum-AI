@@ -57,3 +57,8 @@
 - Google Meet transcript entries list: https://developers.google.com/workspace/meet/api/reference/rest/v2/conferenceRecords.transcripts.entries/list
 - Google Meet Media API overview: https://developers.google.com/workspace/meet/media-api/guides/overview
 - Google Workspace release notes (2026-10-28 Meet Media API deprecation and 2027-01-15 endpoint shutdown): https://developers.google.com/workspace/release-notes
+
+
+## Organizer-access limitation — verified against current Google REST documentation
+
+The `conferenceRecords.list` method returns conference records only for meetings where the authenticated user is the meeting organizer. Therefore, this importer is not guaranteed to work for a founder who merely joined a client- or partner-organized meeting as an invitee. A missing record in that case is an access limitation, not proof that no meeting or transcript exists. Do not broaden OAuth scopes or attempt alternate identity/session access to bypass this boundary. Founder Mac acceptance must include an organizer-owned event; invitee-only access remains unsupported unless Google documents and grants a supported route.
