@@ -120,6 +120,7 @@ class MeetingEvidencePipeline:
         ended_at: datetime,
         final: bool,
         confidence: float | None = None,
+        preserve_whitespace: bool = False,
     ) -> TranscriptEvidence | None:
         self._require_consent()
         if not final:
@@ -128,7 +129,8 @@ class MeetingEvidencePipeline:
             raise EvidencePipelineError("segment and speaker identifiers must contain 1–200 characters")
         if segment_id in self._seen:
             return None
-        if not isinstance(text, str) or not text.strip() or len(text) > 8_000:
+        if (not isinstance(text, str) or len(text) > 8_000
+                or (not text.strip() and not preserve_whitespace)):
             raise EvidencePipelineError("transcript text must contain 1–8000 characters")
         if (not isinstance(started_at, datetime) or not isinstance(ended_at, datetime)
                 or started_at.tzinfo is None or started_at.utcoffset() is None
@@ -150,7 +152,7 @@ class MeetingEvidencePipeline:
             segment_id=segment_id,
             speaker_id=speaker_id,
             speaker_label=mapping[0] if mapping else "Unverified speaker",
-            text=text.strip(),
+            text=text if preserve_whitespace else text.strip(),
             started_at=started_at.astimezone(timezone.utc),
             ended_at=ended_at.astimezone(timezone.utc),
             confidence=confidence,
