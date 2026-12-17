@@ -88,5 +88,16 @@ class FreshCalendarEventTests(unittest.TestCase):
             )
 
 
+    def test_rejects_missing_live_event_status(self):
+        payload = self.event()
+        payload.pop("status")
+        with self.assertRaisesRegex(RuntimeError, "omitted or returned an unsupported event status"):
+            fetch_google_calendar_event(
+                lambda: "token", calendar_id="primary", event_id="event-123",
+                opener=lambda request, timeout: Response(payload),
+            )
+
+
+
 if __name__ == "__main__":
     unittest.main()
