@@ -171,12 +171,10 @@ def main() -> int:
         report = build_meet_artifact_report(
             result, meeting_id=meeting_id, meeting_title=delegation["title"]
         )
-            formats = ("pdf", "docx") if args.report_format == "both" else (args.report_format,)
-            for fmt in formats:
-                destination = default_report_output_path(delegation["title"], fmt)
-                report_paths.append(export_report(report, destination, fmt))
-        finally:
-            pipeline.close()
+        formats = ("pdf", "docx") if args.report_format == "both" else (args.report_format,)
+        for fmt in formats:
+            destination = default_report_output_path(delegation["title"], fmt)
+            report_paths.append(export_report(report, destination, fmt))
 
     print(f"Imported {len(result.entries)} transcript entries.")
     print(f"Private artifact JSON: {output}")
