@@ -1,3 +1,9 @@
+## Google Meet REST organizer-access limitation — verified (2026-12-17)
+
+- Google's current `conferenceRecords.list` documentation states that only meetings where the authenticated user is the meeting organizer are returned.
+- Consequently, the transcript importer is currently limited to organizer-accessible conference records. A founder who is only an invitee to a client/partner-organized meeting may receive no matching record even when a transcript exists.
+- Treat this as an API access limitation, not a missing artifact; do not add scopes or use browser/session workarounds. Live Google API acceptance must verify an organizer-owned meeting; invitee-only import remains unsupported.
+
 ## Importer hardening follow-on — IMPLEMENTED / CI PENDING (2026-12-17)
 
 - Closed the stale-delegation gap: before Meet artifact discovery, the founder-invoked importer now fetches the exact Calendar event directly from the read-only Google Calendar API and fails closed if it is cancelled, missing, inaccessible, or its meeting URL / occurrence times changed.
