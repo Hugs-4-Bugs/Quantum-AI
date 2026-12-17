@@ -1,5 +1,7 @@
 # Remaining integrations: current acceptance and release gates
 
+> **2026-12-17 release correction — Vexa live provisioning BLOCKED.** Google's sign-in rejected the automated Chromium browser as insecure. Do not run `scripts/provision-vexa-authenticated-profile.py`, start the authenticated Vexa live-capture sequence, or attempt browser/security workarounds. The steps below describing profile provisioning and live Vexa capture are historical and NOT actionable under ADR-0026. The Meet REST transcript-entry importer is NOT IMPLEMENTED yet; it is planned engineering work, not an available fallback. Live bot attendance and real-meeting capture remain BLOCKED.
+
 Last reconciled: 2026-12-13 against merged PR #62 commit `8b47f76f3a8cb364c0f5b29126ac143b83e048e6`; live acceptance remains separate.
 
 This document separates implemented code from integration evidence and founder-side
@@ -84,8 +86,7 @@ the exact Mac configuration.
    prepare the separate pinned Compose checkout.
    Configure the separate Compose .env and scoped userdata credentials without
    changing the existing Lite stack. Start only storage + storage-init, then run
-   compose-storage-preflight. Run the human-controlled
-   scripts/provision-vexa-authenticated-profile.py command; verify the signed receipt,
+   compose-storage-preflight. **BLOCKED — do not run** `scripts/provision-vexa-authenticated-profile.py`; the founder's actual Google browser sign-in was rejected. The remaining profile/receipt steps are historical only. Verify the signed receipt,
    profile-generation pin and S3 restore/write-back. Start/recreate the remaining
    Compose services only after provisioning succeeds. Then run
    quantum-ai vexa authenticated-preflight --vexa-dir "$HOME/.local/share/quantum-ai/vexa-compose-v0.12.28"
