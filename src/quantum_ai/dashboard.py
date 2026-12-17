@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import os
+import threading
 from urllib.parse import urlsplit
 
 from .mailbox_monitor import HostingerMailboxMonitor
@@ -551,6 +552,51 @@ class LocalDashboardServer:
         self.attendance_store = attendance_store or AttendanceIntentStore(calendar_db_path=self.calendar_db_path)
         self.mailbox = mailbox
         self.port = port
+        self._sync_lock = threading.Lock()
+        self._sync_stop = threading.Event()
+        try:
+            interval = int(os.environ.get("QUANTUM_DASHBOARD_SYNC_INTERVAL_SECONDS", "300"))
+        except ValueError:
+            interval = 300
+        self.sync_interval_seconds = max(60, min(interval, 3600))
+
+    def _sync_sources(self, scope="all"):
+        if not self._sync_lock.acquire(blocking=False):
+            return {"busy": {"status": "skipped", "message": "A synchronization is already running."}}
+        sources = {}
+        try:
+            if scope in {"all", "mail"}:
+                try:
+                    result = self.mail_monitor.scan_once(mailbox=self.mailbox)
+                    sources["mail"] = {"status": "ok", "messages_scanned": result.messages_scanned,
+                        "meeting_candidates": result.meeting_candidates, "backlog": result.backlog}
+                except Exception as exc:
+                    sources["mail"] = {"status": "blocked", "message": type(exc).__name__}
+            if scope in {"all", "calendar"}:
+                try:
+                    from .google_oauth import GoogleTokenProvider
+                    from .google_calendar import GoogleCalendarSync
+                    client_id = os.environ.get("QUANTUM_GOOGLE_CLIENT_ID", "").strip()
+                    client_secret = os.environ.get("QUANTUM_GOOGLE_CLIENT_SECRET", "")
+                    if not client_id or not client_secret:
+                        raise RuntimeError("Google OAuth Desktop client ID/secret are not configured.")
+                    provider = GoogleTokenProvider(client_id, client_secret)
+                    provider.verify_identity()
+                    result = GoogleCalendarSync(provider.access_token, database_path=self.calendar_db_path).sync()
+                    sources["calendar"] = {"status": "ok", "events_seen": result.events_seen,
+                        "active_events": result.active_events, "cancelled_events": result.cancelled_events}
+                except Exception as exc:
+                    sources["calendar"] = {"status": "blocked",
+                        "message": str(exc) if isinstance(exc, RuntimeError) else type(exc).__name__}
+            return sources
+        finally:
+            self._sync_lock.release()
+
+    def _background_sync_loop(self):
+        while not self._sync_stop.is_set():
+            self._sync_sources("all")
+            if self._sync_stop.wait(self.sync_interval_seconds):
+                break
 
     def serve_forever(self):
         outer = self
@@ -729,27 +775,7 @@ class LocalDashboardServer:
                         raise ValueError()
                     path = urlsplit(self.path).path
                     if path == "/api/refresh" and set(payload) == {"scope"} and payload["scope"] in {"all", "mail", "calendar"}:
-                        sources = {}
-                        if payload["scope"] in {"all", "mail"}:
-                            try:
-                                result = outer.mail_monitor.scan_once(mailbox=outer.mailbox)
-                                sources["mail"] = {"status": "ok", "messages_scanned": result.messages_scanned, "meeting_candidates": result.meeting_candidates, "backlog": result.backlog}
-                            except Exception as exc:
-                                sources["mail"] = {"status": "blocked", "message": type(exc).__name__}
-                        if payload["scope"] in {"all", "calendar"}:
-                            try:
-                                from .google_oauth import GoogleTokenProvider
-                                from .google_calendar import GoogleCalendarSync
-                                client_id = os.environ.get("QUANTUM_GOOGLE_CLIENT_ID", "").strip()
-                                client_secret = os.environ.get("QUANTUM_GOOGLE_CLIENT_SECRET", "")
-                                if not client_id or not client_secret:
-                                    raise RuntimeError("Google OAuth Desktop client ID/secret are not configured.")
-                                provider = GoogleTokenProvider(client_id, client_secret)
-                                provider.verify_identity()
-                                result = GoogleCalendarSync(provider.access_token, database_path=outer.calendar_db_path).sync()
-                                sources["calendar"] = {"status": "ok", "events_seen": result.events_seen, "active_events": result.active_events, "cancelled_events": result.cancelled_events}
-                            except Exception as exc:
-                                sources["calendar"] = {"status": "blocked", "message": str(exc) if isinstance(exc, RuntimeError) else type(exc).__name__}
+                        sources = outer._sync_sources(payload["scope"])
                         response = json.dumps({"ok": True, "sources": sources}, ensure_ascii=False).encode("utf-8")
                         self.send_response(200)
                         self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -791,8 +817,13 @@ class LocalDashboardServer:
 
         server = ThreadingHTTPServer(("127.0.0.1", self.port), Handler)
         print(f"Quantum-AI local dashboard: http://127.0.0.1:{self.port}")
-        print("Loopback only; attendance controls only record/revoke intents and never start a bot. Stop with Ctrl-C.")
+        print("Loopback only; read-only Calendar/mail sync runs every {} seconds while this process is open.".format(outer.sync_interval_seconds))
+        print("Attendance controls only record/revoke intents and never start a bot. Stop with Ctrl-C.")
+        worker = threading.Thread(target=outer._background_sync_loop, name="quantum-ai-dashboard-sync", daemon=True)
+        worker.start()
         try:
             server.serve_forever(poll_interval=0.5)
         finally:
+            outer._sync_stop.set()
+            worker.join(timeout=2)
             server.server_close()
