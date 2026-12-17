@@ -1,5 +1,16 @@
 # Current release update — 2026-12-18 (review-fix follow-up)
 
+## Google CLI credential-vault correction — CODE + REGRESSION TESTS COMMITTED; CI PENDING
+
+- `google calendar-sync` and `google resolve` previously rebuilt `GoogleTokenProvider` from `QUANTUM_GOOGLE_CLIENT_ID` / `QUANTUM_GOOGLE_CLIENT_SECRET` environment variables, despite `auth-login` storing the approved client configuration and refresh token in macOS Keychain.
+- Both commands now use `GoogleTokenProvider.from_vault()`, verify the approved identity where applicable, and no longer require the OAuth client secret to be re-exported in every Terminal session.
+- Added CLI regression tests for Calendar sync and Meet conference resolution with empty shell credential variables.
+- Code commit: `432206b4a14669c211e529a59fe47390ec4fec6f`; test commit: `e5442a54c5f76f401c69202a8a36c09409f76732`.
+- Exact-head CI has not yet returned a workflow run; no test/CI pass is claimed. Live Google OAuth and Calendar synchronization remain founder-Mac acceptance items.
+
+
+
+
 ## PR #103/#104 correctness review findings — CODE + REGRESSION TESTS ADDED; EXACT-HEAD CI PENDING
 
 - Transcript chunk splitting now preserves boundary whitespace through an explicit evidence-ingestion option; evidence reports use stable ordering for equal timestamps so source chunk order is retained.
