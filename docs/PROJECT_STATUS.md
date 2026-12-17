@@ -1,5 +1,14 @@
 # Project Status & Capability Ledger
 
+## Release blocker update — 2026-12-17
+
+- PR #102 / ADR-0026 records the founder's actual Google rejection of the Playwright-controlled Chromium sign-in flow. Automated Vexa browser-profile provisioning is BLOCKED; do not rerun the provisioner or alter browser identity/security signals.
+- Google Meet Media API is deprecated, closed to new signups and scheduled for endpoint shutdown on 2027-01-15. Do not build against it.
+- The generally available Meet REST API supports conference/participant metadata and post-meeting artifacts. Post-meeting transcript import is the next supported engineering path; it is not live bot attendance or live media capture.
+- Existing Vexa Lite/Whisper containers, volumes, networks, profiles, caches and local data remain protected and unchanged.
+- Live Google Meet joining, real-time transcription, speech, participant-triggered inference and client readiness remain BLOCKED / NOT VERIFIED. CAPTURE_ONLY remains the only permitted mode.
+
+
 
 ## Authenticated Vexa runtime implementation milestone — 2026-12-13
 
