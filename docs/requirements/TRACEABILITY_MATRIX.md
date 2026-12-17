@@ -1,5 +1,17 @@
 # PRD Requirement Traceability Matrix
 
+## 2026-12-18 targeted Google Calendar CLI regression
+
+| Requirement | Implementation | Regression evidence | Status |
+|---|---|---|---|
+| FR-41 | `src/quantum_ai/cli.py`: `google calendar-sync` uses `GoogleTokenProvider.from_vault()` and revalidates the approved identity before read-only sync. | `tests/test_cli_google_auth.py::test_calendar_sync_reuses_vault_credentials_without_shell_secrets` | CODE COMMITTED; exact-head CI and live Google sync PENDING |
+| FR-02 / exact meeting resolution prerequisite | `src/quantum_ai/cli.py`: `google resolve` reuses the vault-backed provider. | `tests/test_cli_google_auth.py::test_meet_resolve_reuses_vault_credentials_without_shell_secrets` | CODE COMMITTED; exact-head CI and live Meet API check PENDING |
+
+This targeted addition does not resolve the Phase 0 FR-11, FR-19, FR-20, FR-36 or FR-51 traceability/coverage gaps. Source line ranges and exact CI evidence remain required.
+
+
+
+
 Baseline: `main` at PR #88 merge commit `dbdde169b7952c3cb8d56f2996c5b4a0196ecbd6`.
 PRD source: `docs/PRODUCT_REQUIREMENTS.md` (current main; section-qualified duplicate IDs; see PR #69).
 Audit date: 2026-12-15.
