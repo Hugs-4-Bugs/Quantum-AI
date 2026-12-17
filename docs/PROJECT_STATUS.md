@@ -1,3 +1,15 @@
+# Current release update — 2026-12-17 (authoritative)
+
+## Google Meet post-meeting transcript importer — IMPLEMENTED / EXACT-HEAD CI-PASSED
+
+- PR #103 head: `2090d1d7a7a7cfc10e46f5893cc496e723471246`.
+- Foundation validation #747 / run `50067220410`: PASS; 397 deterministic tests, JSON contracts and mandatory context-file validation all passed.
+- Vexa authenticated Compose and transparent-browser validation #311 / run `50067220650`: PASS; script validation, prohibited-behavior checks, pinned Vexa tests/builds, actual worker/runtime image build and inspection, and spawned-workload-to-local-STT network proof all passed.
+- These exact-head CI results supersede earlier #743/#306 and #396-test / CI-pending entries below. CI does not prove live Google API access or Mac acceptance.
+- Current importer includes exact live read-only Calendar event revalidation, minimal field projection, organizer-scoped conference discovery, bounded Meet transcript pagination, retention and resource validation, private non-overwriting JSON output, and founder-review PDF/DOCX generation through the evidence pipeline.
+- Organizer-only conference discovery is an explicit platform limitation. Invitee-only client meetings are not guaranteed to be discoverable; no scope escalation or workaround is approved.
+- Live Google API acceptance on an organizer-owned founder-delegated event with an available transcript remains PENDING. Vexa automated browser provisioning/live bot joining remains BLOCKED. CAPTURE_ONLY remains mandatory; no participant inference, model calls, speech, email or Calendar mutation.
+
 ## Transcript adapter edge-case hardening — IMPLEMENTED / FOUNDATION CI-PASSED (2026-12-17)
 
 - Participant resources now require the exact `conferenceRecords/{record}/participants/{participant}` shape; malformed or cross-conference participant paths fail closed.
