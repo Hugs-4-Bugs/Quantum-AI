@@ -470,5 +470,42 @@ class DashboardSnapshotTests(unittest.TestCase):
         self.assertEqual(sources["mail"]["status"], "blocked")
         self.assertNotIn("do-not-leak", sources["mail"]["message"])
 
+
+    def test_snapshot_preserves_mail_store_failure_as_redacted_health_error(self):
+        class BrokenMonitor:
+            def dashboard_snapshot(self, *, mailbox, limit):
+                raise RuntimeError("password=must-not-leak")
+        with tempfile.TemporaryDirectory() as tmp:
+            snapshot = build_dashboard_snapshot(
+                mail_monitor=BrokenMonitor(), meeting_registry=FakeRegistry(),
+                attendance_store=AttendanceIntentStore(
+                    calendar_db_path=Path(tmp) / "calendar.sqlite3",
+                    database_path=Path(tmp) / "attendance.sqlite3",
+                ),
+                calendar_db_path=Path(tmp) / "calendar.sqlite3",
+            )
+        self.assertEqual(snapshot["mail"]["state"]["status"], "failed")
+        self.assertEqual(snapshot["mail"]["error"]["code"], "RuntimeError")
+        self.assertIn("redacted logs", snapshot["mail"]["error"]["message"])
+        self.assertNotIn("must-not-leak", json.dumps(snapshot["mail"]))
+
+    def test_snapshot_exposes_only_sanitized_mail_adapter_error(self):
+        from quantum_ai.mail_intelligence import MailIntelligenceError
+        class BrokenMonitor:
+            def dashboard_snapshot(self, *, mailbox, limit):
+                raise MailIntelligenceError("Mailbox credentials are not configured.")
+        with tempfile.TemporaryDirectory() as tmp:
+            snapshot = build_dashboard_snapshot(
+                mail_monitor=BrokenMonitor(), meeting_registry=FakeRegistry(),
+                attendance_store=AttendanceIntentStore(
+                    calendar_db_path=Path(tmp) / "calendar.sqlite3",
+                    database_path=Path(tmp) / "attendance.sqlite3",
+                ),
+                calendar_db_path=Path(tmp) / "calendar.sqlite3",
+            )
+        self.assertEqual(snapshot["mail"]["error"]["message"], "Mailbox credentials are not configured.")
+        self.assertEqual(snapshot["mail"]["state"]["error_code"], "MailIntelligenceError")
+
+
 if __name__ == "__main__":
     unittest.main()
