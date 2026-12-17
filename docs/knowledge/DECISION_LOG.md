@@ -1,7 +1,8 @@
+| 2026-12-17 | ADR-0026 importer hardening | Exact delegated Calendar event is revalidated live before import — IMPLEMENTED / CI PENDING | A local Calendar SQLite row can be stale after cancellation or rescheduling; the CLI now GETs the exact primary event from Google Calendar immediately before Meet artifact retrieval and compares status, meeting URL and occurrence times with the retained delegation. | Fail closed on stale/cancelled/deleted/changed events; no Calendar mutation. |
 # Decision Log
 
 | Date | ADR | Decision / status | Rationale and evidence | Impact |
-| 2026-12-17 | ADR-0026 implementation follow-on | Meet REST transcript artifact importer — IMPLEMENTED / CI PENDING | Added bounded read-only conference/transcript/entry adapter and founder-invoked importer bound to an exact delegated primary Calendar event, unchanged Calendar occurrence and explicit consent confirmation. | Local private JSON artifact only; no live capture, evidence-pipeline integration, report generation or client readiness claim. Vexa browser login remains blocked. |
+| 2026-12-17 | ADR-0026 implementation follow-on | Meet REST transcript artifact importer + evidence/report bridge — IMPLEMENTED / CI PENDING | Added bounded read-only Meet REST adapter, explicit-consent founder CLI, private non-overwriting JSON and PDF/DOCX export, evidence-pipeline bridge with unverified speakers, and fresh live Calendar event revalidation before retrieval. | Post-meeting artifact import only; live Vexa/browser login remains blocked; Google API and founder Mac acceptance remain unverified. |
 
 |---|---|---|---|---|
 | 2026-12-10 | ADR-0001 | Modular monolith + ports/adapters — ACCEPTED | Empty repo; single-founder prototype; integration uncertainty | Low operational footprint, replaceable adapters |
