@@ -3,7 +3,8 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import os
@@ -183,8 +184,32 @@ def build_dashboard_snapshot(*, mailbox="contact@prabhat.online",
         if not item["starts_at"]:
             continue
         try:
-            starts = datetime.fromisoformat(item["starts_at"].replace("Z", "+00:00"))
-            ends = datetime.fromisoformat(item["ends_at"].replace("Z", "+00:00")) if item.get("ends_at") else starts
+            # Google all-day events use date-only values and an exclusive end date.
+            # Classify them against the event's local calendar date, not naive datetimes.
+            start_raw = item["starts_at"]
+            end_raw = item.get("ends_at") or start_raw
+            if (len(start_raw) == 10 and len(end_raw) == 10
+                    and start_raw[4:5] == "-" and end_raw[4:5] == "-"):
+                start_day = date.fromisoformat(start_raw)
+                end_day = date.fromisoformat(end_raw)
+                try:
+                    event_zone = ZoneInfo(item.get("timezone") or "UTC")
+                except (ZoneInfoNotFoundError, ValueError):
+                    event_zone = timezone.utc
+                local_today = now.astimezone(event_zone).date()
+                if start_day > local_today:
+                    item["lifecycle"] = "upcoming"
+                    days_until = (start_day - local_today).days
+                    item["priority"] = "P1" if days_until <= 1 else ("P2" if days_until <= 7 else "P3")
+                    upcoming.append(item)
+                elif start_day <= local_today < end_day:
+                    item["lifecycle"] = "ongoing"; item["priority"] = "P0"; ongoing.append(item)
+                else:
+                    item["lifecycle"] = "past"; item["priority"] = "P4"; past.append(item)
+                item["all_day"] = True
+                continue
+            starts = datetime.fromisoformat(start_raw.replace("Z", "+00:00"))
+            ends = datetime.fromisoformat(end_raw.replace("Z", "+00:00"))
             if starts.tzinfo is None or ends.tzinfo is None:
                 continue
             starts, ends = starts.astimezone(timezone.utc), ends.astimezone(timezone.utc)
