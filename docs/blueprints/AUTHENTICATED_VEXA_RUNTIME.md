@@ -1,8 +1,8 @@
 # Authenticated Vexa Runtime Blueprint
 
-Status: code implementation merged into `main` via PR #62 (merge commit `8b47f76f3a8cb364c0f5b29126ac143b83e048e6`).
-CI state: Foundation and authenticated Compose/transparent-browser workflows passed on the merged commit (runs #49105705625 and #49105705680).
-Release state: BLOCKED until the founder completes live Mac provisioning, identity, storage, Whisper and Meet acceptance.
+Status: HISTORICAL IMPLEMENTATION; automated Google browser provisioning BLOCKED by actual Google security rejection on founder Mac (2026-12-17).
+CI state: Earlier Foundation and authenticated Compose/transparent-browser workflows passed on PR #62. These runs do not prove Google accepts the automated browser.
+Release state: BLOCKED. Do not run the profile provisioner or attempt browser-security workarounds. See ADR-0026; prioritize Meet REST post-meeting artifacts.
 Scope: one local Mac, one Google Meet bot identity, CAPTURE_ONLY, zero incremental spend.
 
 ## 1. Non-negotiable product boundaries
@@ -21,7 +21,7 @@ Scope: one local Mac, one Google Meet bot identity, CAPTURE_ONLY, zero increment
 
 Pinned source: Vexa v0.12.28.
 
-The upstream authenticated-bots guide documents the supported Compose flow:
+The upstream authenticated-bots guide historically documented this Compose flow, but the Google browser sign-in stage was rejected on the founder's Mac. This sequence is NOT currently executable/approved; it is retained as historical architecture context:
 1. Provision a session through a human-operated make login flow.
 2. Store the auth-essential browser profile below a dedicated BOT_USERDATA_S3_PATH.
 3. Configure BOT_AUTHENTICATED=true on meeting-api.
@@ -99,7 +99,7 @@ Required binding flow:
 7. Before each join, refresh/revalidate identity and profile binding. Missing, expired, revoked, stale, changed or mismatched proof blocks the join.
 8. After a consented internal join, independently verify the actual participant identity using a supported Google platform identity signal. If no supported stable signal can correlate the joined participant to the OAuth subject, keep authenticated joining disabled.
 
-Issue #60 uses a same-context Google OIDC provisioning bridge: the Vexa provisioning browser completes PKCE authorization, verifies email_verified + exact email + stable sub, writes a Keychain-HMAC-signed receipt into the same browser profile, and syncs that receipt under the dedicated userdata prefix. At runtime the worker first navigates to the requested Google Meet URL, then opens Google Account in that same persistent context and validates the restored receipt, stable subject, profile generation and visible account email. Only after that check succeeds does it return to the Meet URL and continue the join flow. The ephemeral profile path is passed explicitly from browser launch to the join driver; there is no blank-page identity probe. Quantum-AI independently downloads the S3 receipt and verifies its signature and current Keychain OAuth identity before any bot request. The provisioner applies the identity and transparent-browser patches before make login, builds the patched worker image, and writes that local image tag to BROWSER_IMAGE. CI must build and inspect the actual spawned worker image, not merely the TypeScript packages. This remains code-level implementation only; post-merge CI passed, but live Mac/browser acceptance must pass before it is enabled.
+The following same-context OIDC provisioning bridge is historical code, not an approved runnable workflow after Google's browser rejection: the Vexa provisioning browser completes PKCE authorization, verifies email_verified + exact email + stable sub, writes a Keychain-HMAC-signed receipt into the same browser profile, and syncs that receipt under the dedicated userdata prefix. At runtime the worker first navigates to the requested Google Meet URL, then opens Google Account in that same persistent context and validates the restored receipt, stable subject, profile generation and visible account email. Only after that check succeeds does it return to the Meet URL and continue the join flow. The ephemeral profile path is passed explicitly from browser launch to the join driver; there is no blank-page identity probe. Quantum-AI independently downloads the S3 receipt and verifies its signature and current Keychain OAuth identity before any bot request. The provisioner applies the identity and transparent-browser patches before make login, builds the patched worker image, and writes that local image tag to BROWSER_IMAGE. CI must build and inspect the actual spawned worker image, not merely the TypeScript packages. This remains code-level implementation only; post-merge CI passed, but live Mac/browser acceptance must pass before it is enabled.
 
 ### Implementation boundary and current verification
 
