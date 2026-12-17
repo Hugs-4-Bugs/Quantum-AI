@@ -45,7 +45,8 @@ def build_report_draft(
     except EvidencePipelineError:
         raise EvidenceReportError("Consent is no longer active; report generation stopped.") from None
 
-    ordered = sorted(evidence, key=lambda item: (item.started_at, item.evidence_ref))
+    # Python's sort is stable: equal-time entries retain their ingestion/source order.
+    ordered = sorted(evidence, key=lambda item: item.started_at)
     participants = tuple(dict.fromkeys(item.speaker_label for item in ordered))
     participant_context = pipeline.participant_context()
     transcript_lines = tuple(
