@@ -1,5 +1,18 @@
 # Quantum-AI Master Delivery Roadmap
 
+## 0.1 Google CLI vault-backed sync defect — CODE COMMITTED / CI PENDING (2026-12-18)
+
+- Phase: Phase 2 (Google Calendar integration); this targeted defect fix does not close Phase 0 traceability.
+- Requirement: FR-41 (read-only Calendar sync using the approved connected identity).
+- Defect: `google calendar-sync` and `google resolve` demanded OAuth client ID/secret environment variables again after `google auth-login` had stored them in the OS credential vault.
+- Change: both commands now construct the provider with `GoogleTokenProvider.from_vault()`; regression tests cover both paths with empty shell credential variables.
+- Commits: `432206b4a14669c211e529a59fe47390ec4fec6f` (implementation), `e5442a54c5f76f401c69202a8a36c09409f76732` (tests).
+- Evidence: GitHub Actions exact-head run lookup returned no runs for the test commit at update time. CI and live Google account sync remain PENDING.
+- Next dependency remains Phase 0: resolve FR-11, FR-19, FR-20, FR-36 and FR-51 coverage gaps and complete test-name/source-line traceability.
+
+
+
+
 Status: ACTIVE — mandatory execution control
 Owner: Project engineering
 Last updated: 2026-12-14
