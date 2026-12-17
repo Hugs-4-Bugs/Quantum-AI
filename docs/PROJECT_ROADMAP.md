@@ -439,3 +439,12 @@ Founder Mac execution baseline — 2026-12-15:
 - Automated tests/CI and local Mac verification: PENDING at documentation update time. Do not treat this slice as accepted until exact-head checks pass and the founder verifies the already-configured Google vault + Hostinger IMAP account on the Mac.
 - This is a targeted dashboard integration fix, not completion of Phase 0/2, not live OAuth/IMAP acceptance, and not enablement of conversational participant-facing speech.
 - Next exact dependency: run the Foundation suite on this exact PR head; then execute the read-only live Calendar and Hostinger refresh checks on the founder's existing Mac configuration, recording redacted results only.
+
+
+### 2026-12-18 — PR #104 dashboard mailbox failure visibility
+- Fixed the dashboard snapshot boundary so a mailbox database/adapter exception no longer masquerades as a healthy empty inbox. Snapshot output now includes a failed state, bounded exception class, zeroed counts and a redacted error message; only the adapter's explicitly sanitized `MailIntelligenceError` text is surfaced.
+- Added regression coverage: `test_snapshot_preserves_mail_store_failure_as_redacted_health_error` and `test_snapshot_exposes_only_sanitized_mail_adapter_error`.
+- Also retained the earlier PR #104 corrections for keyring-backed Google Calendar refresh and redacted mail sync diagnostics.
+- Code commits: `197361fb6771c8efe77a5e2491c1ccb5a202a5d5` (dashboard) and `86a81e1c66d04279a61c88039e6a574738ac61f` (tests).
+- Verification: NOT RUN in a local checkout; GitHub Actions runs and commit statuses were not returned for the test commit at inspection time. No CI PASS or live Hostinger/Google acceptance is claimed.
+- Next dependency: run the complete Foundation suite on the exact PR head, then continue Phase 0 FR-11/19/20/36/51 traceability and implementation gaps before advancing to live Phase 2 acceptance.
