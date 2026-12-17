@@ -417,7 +417,7 @@ $("pipeline-table").innerHTML=table(mailMeet.concat(candidateMail),[
  ["meeting_url","Meet link",v=>v?'<a href="'+esc(v)+'" target="_blank" rel="noopener noreferrer">'+esc(v)+'</a>':"Unresolved"],
  ["attendees","Invitees"],["calendar_match","Calendar match"],["status","Mail status"]
 ]);
-const scheduleCols=[["starts_at","Start",date],["summary","Meeting"],["organizer","Organizer"],["meet_url","Meet link",v=>v?'<a href="'+esc(v)+'" target="_blank" rel="noopener noreferrer">'+esc(v)+'</a>':"Unavailable"],["mail_sources","Mail source",v=>esc((v||[]).map(x=>x.mailbox+" · UID "+x.uid).join(", ")||"No exact email match")],["lifecycle","Lifecycle"]];
+const scheduleCols=[["priority","Priority"],["starts_at","Start",date],["summary","Meeting"],["organizer","Organizer"],["meet_url","Meet link",v=>v?'<a href="'+esc(v)+'" target="_blank" rel="noopener noreferrer">'+esc(v)+'</a>':"Unavailable"],["mail_sources","Mail source",v=>esc((v||[]).map(x=>x.mailbox+" · UID "+x.uid).join(", ")||"No exact email match")],["lifecycle","Lifecycle"]];
 $("upcoming-table").innerHTML=table(d.upcoming,scheduleCols);
 $("ongoing-table").innerHTML=table(d.ongoing||[],scheduleCols);
 $("past-table").innerHTML=table(d.past||[],scheduleCols);
