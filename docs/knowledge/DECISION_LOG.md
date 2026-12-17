@@ -74,3 +74,9 @@
 
 
 | 2026-12-17 | ADR-0026 | Retire browser-evasion-dependent Meet capture; prioritize supported post-meeting Meet REST artifacts — PROPOSED | Founder Mac run reached Google's explicit automated-browser rejection. Google Workspace release notes dated 2026-10-28 say Meet Media API is discontinued, closed to new signups and shuts down 2027-01-15; GA Meet REST API supports metadata/events/post-meeting artifacts, not a general live audio bot. | Stop retrying browser provisioning; retain transparent no-evasion policy; implement post-meeting transcript artifact import. Live Vexa remains disabled until an ordinary supported sign-in/admission path is proven. No changes to local containers, volumes or profiles. |
+
+
+## 2026-12-18 — Dashboard source health reporting
+- Decision: source sync status is reported as partial whenever one or more requested sources fail; a mixed success/failure run must not be labelled complete.
+- OAuth and Calendar adapters' sanitized errors may be shown with a bounded exception code. Arbitrary exception text remains redacted.
+- Implementation branch: `testing/quantum-ai-employee`; tests and local/live evidence remain pending.
