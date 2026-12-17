@@ -1,6 +1,7 @@
 import json
 import unittest
 import urllib.error
+from urllib.parse import parse_qs, urlsplit
 
 from quantum_ai.google_calendar_event import fetch_google_calendar_event
 
@@ -48,7 +49,12 @@ class FreshCalendarEventTests(unittest.TestCase):
         self.assertEqual(event["status"], "confirmed")
         self.assertEqual(seen[0].get_method(), "GET")
         self.assertEqual(seen[0].get_header("Authorization"), "Bearer synthetic-token")
-        self.assertTrue(seen[0].full_url.endswith("/calendars/primary/events/event-123"))
+        parsed = urlsplit(seen[0].full_url)
+        self.assertEqual(parsed.path, "/calendar/v3/calendars/primary/events/event-123")
+        fields = parse_qs(parsed.query)["fields"][0]
+        self.assertIn("status", fields)
+        self.assertIn("conferenceData", fields)
+        self.assertNotIn("attendees", fields)
 
     def test_returns_cancellation_from_live_calendar(self):
         event = fetch_google_calendar_event(
