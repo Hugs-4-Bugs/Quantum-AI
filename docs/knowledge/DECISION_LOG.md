@@ -87,3 +87,10 @@
 - Evidence: Foundation validation run #768 failed before dashboard tests imported because of a malformed Python continuation at tests/test_dashboard.py:434. Dependency installation and JSON contract validation passed; 388 other tests ran.
 - Follow-up: corrected the syntax on `testing/quantum-ai-employee`; pending exact-head CI rerun.
 - Impact: no runtime capability or client-readiness status is upgraded.
+
+
+## 2026-12-18 — dashboard authentication documentation correction
+- Status: DOCUMENTED / implementation unchanged.
+- Hostinger dashboard monitor resolves the mailbox password from macOS Keychain through `mailbox_from_environment()`; credentials exported in a different shell do not configure the dashboard process. Runbook now directs use of `quantum-ai mail auth-save`, `mail status`, `mail test`, and `monitor once` before dashboard use.
+- Google dashboard refresh calls `GoogleTokenProvider.from_vault()`; Desktop OAuth client ID/secret are required for initial `quantum-ai google auth-login`, not every dashboard launch. Runbook now distinguishes initial OAuth setup from subsequent vault-backed dashboard startup.
+- Hostinger and Google live connectivity are not verified by this documentation change.
