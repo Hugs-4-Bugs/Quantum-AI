@@ -56,7 +56,7 @@ The adapter uses IMAP EXAMINE and BODY.PEEK. It has no send/reply/delete/move/
 flag API. The brief prints sender, subject, date, attachment names and extraction
 status, not message bodies. PDF/DOCX extraction is local and optional.
 
-## 2. Google OAuth Desktop client
+## 2. Google OAuth Desktop client and dashboard vault
 
 Google Cloud Console:
 https://console.cloud.google.com/
@@ -67,34 +67,22 @@ https://console.cloud.google.com/apis/library/meet.googleapis.com
 Credentials:
 https://console.cloud.google.com/apis/credentials
 
-1. Create/select a dedicated Google Cloud project.
-2. Enable **Google Meet REST API**.
-3. Configure the OAuth consent screen with Quantum-AI as the app name and add
-   the Google account that will authorize it as a test user if the app is in
-   Testing.
-4. Create **OAuth client ID → Desktop app**.
-5. Copy the client ID and secret into the current terminal session only:
+1. Create/select the dedicated Google Cloud project, enable Google Meet REST API and Google Calendar API, configure the OAuth consent screen and add `mailtoprabhat72@gmail.com` as a test user if the application is in Testing.
+2. Create **OAuth client ID → Desktop app**.
+3. In the same terminal where Quantum-AI is installed, export the Desktop client values and complete the approved login:
 
 ```bash
 export QUANTUM_GOOGLE_CLIENT_ID="YOUR_DESKTOP_CLIENT_ID"
 export QUANTUM_GOOGLE_CLIENT_SECRET="YOUR_DESKTOP_CLIENT_SECRET"
 quantum-ai google auth-login
-```
-
-The CLI reads these environment variables and prompts only for values that are
-missing. Complete the Google browser consent flow while signed in as
-   `mailtoprabhat72@gmail.com`. Grant the read-only Meet and Calendar scopes.
-   The app verifies the OIDC subject and exact email before storing credentials.
-   Do not paste tokens or secrets into GitHub or chat.
-7. Verify a known meeting URL:
-
-```bash
 quantum-ai google calendar-sync
-quantum-ai google resolve --meeting-url "https://meet.google.com/xxx-yyyy-zzz"
+unset QUANTUM_GOOGLE_CLIENT_ID QUANTUM_GOOGLE_CLIENT_SECRET
 ```
 
-7. Calendar sync is read-only and stores event metadata/sync cursor locally; it does not delegate or join meetings. Gmail read-only sync is not included in this implementation yet.
-8. After testing, remove shell variables with `unset QUANTUM_GOOGLE_CLIENT_ID QUANTUM_GOOGLE_CLIENT_SECRET`.
+4. Complete the browser consent flow signed in as `mailtoprabhat72@gmail.com`. Grant the requested read-only identity, Calendar and Meet permissions. The application verifies the stable Google identity and exact approved email before storing credentials in macOS Keychain.
+5. Start/restart the dashboard from the same installed Quantum-AI environment. It reads the stored Keychain authorization; it does not need the Desktop client ID/secret in every dashboard shell. If the vault is empty or the stored identity is invalid/mismatched, Calendar refresh remains blocked until the approved account is reconnected.
+
+OAuth client ID/secret are only for the initial authorized desktop flow and are not API keys. Never paste them into GitHub, chat, source code or screenshots. Gmail monitoring is not enabled in this phase.
 
 Google Meet API documentation:
 https://developers.google.com/workspace/meet/api/guides/overview
