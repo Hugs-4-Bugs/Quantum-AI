@@ -1,6 +1,6 @@
 # Google Meet post-meeting transcript artifact import
 
-Status: IMPLEMENTED IN PR #103 / Foundation validation #743 PASSED (396 tests) / Vexa validation #306 RUNNING / live Google acceptance pending.
+Status: IMPLEMENTED IN PR #103 / Foundation validation #747 PASSED (397 tests) / Vexa validation #311 PASSED on exact head `2090d1d7a7a7cfc10e46f5893cc496e723471246` / live Google acceptance pending.
 
 This is a post-meeting, read-only Google Meet REST API workflow. It is not a bot join, live transcript, live media stream or real-time intervention.
 
@@ -39,7 +39,7 @@ By default, the command also builds a founder-review draft through the existing 
 ## Current limitations
 
 - The importer now bridges entries into the existing consent-gated evidence pipeline and can generate private DOCX/PDF founder-review drafts. Decisions, commitments, owners, risks and action items are not inferred.
-- Foundation CI passed 396 tests on PR head `cb712fb07a5b003b0182dc8dbb2686e7f73fd0ff`; Vexa Compose validation #306 is still running. Live Google API permission/artifact availability on the founder account remains pending.
+- Foundation validation #747 passed 397 tests and Vexa authenticated Compose validation #311 passed on exact PR head `2090d1d7a7a7cfc10e46f5893cc496e723471246`. These are code/CI results only; live Google API permission and artifact availability on the founder account remain pending. Live Google API permission/artifact availability on the founder account remains pending.
 - Google documents `conferenceRecords.list` as returning only meetings where the authenticated user is the meeting organizer; invitee-only meetings are not guaranteed to be discoverable.
 - No email is sent, no Calendar event is changed, no meeting is joined and no report is shared.
 - Live Vexa browser authentication remains blocked by Google's automated-browser rejection. Do not rerun the browser profile provisioner or use stealth/security workarounds.
