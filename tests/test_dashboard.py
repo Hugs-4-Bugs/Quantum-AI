@@ -393,6 +393,31 @@ class DashboardSnapshotTests(unittest.TestCase):
             self.assertIn("threading.Thread",inspect.getsource(LocalDashboardServer))
 
 
+    def test_cancelled_calendar_event_without_start_time_is_retained(self):
+        from datetime import datetime, timezone
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/"calendar.sqlite3"
+            db=sqlite3.connect(path)
+            db.execute("""CREATE TABLE calendar_events (
+                event_key TEXT, calendar_id TEXT, event_id TEXT, calendar_uid TEXT, recurring_event_id TEXT,
+                original_start_time TEXT, status TEXT, summary TEXT, starts_at TEXT,
+                ends_at TEXT, timezone TEXT, organizer_email TEXT, attendees_json TEXT,
+                meet_url TEXT, updated TEXT)""")
+            db.execute("""CREATE TABLE calendar_sync (
+                calendar_id TEXT, sync_token TEXT, updated_at TEXT)""")
+            now=datetime.now(timezone.utc).isoformat()
+            db.execute("INSERT INTO calendar_sync VALUES ('primary','token',?)",(now,))
+            db.execute("INSERT INTO calendar_events VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",(
+                "primary:cancelled-1","primary","cancelled-1",None,None,None,"cancelled",
+                "Cancelled without dates",None,None,None,None,"[]",None,now))
+            db.commit();db.close()
+            attendance=AttendanceIntentStore(calendar_db_path=path,database_path=Path(tmp)/"attendance.sqlite3")
+            snapshot=build_dashboard_snapshot(mail_monitor=FakeMonitor(),meeting_registry=FakeRegistry(),
+                attendance_store=attendance,calendar_db_path=path)
+        self.assertEqual(len(snapshot["cancelled"]),1)
+        self.assertEqual(snapshot["cancelled"][0]["lifecycle"],"cancelled")
+
+
 
 if __name__ == "__main__":
     unittest.main()
