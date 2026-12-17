@@ -61,6 +61,26 @@ class MeetArtifactReportTests(unittest.TestCase):
         self.assertEqual(report.decisions, ())
         self.assertTrue(any("No final transcript segments" in item for item in report.transcript_limitations))
 
+    def test_long_google_transcript_entry_is_split_without_text_loss(self):
+        artifact = self.artifact()
+        long_text = 'A' * 18_500
+        long_entry = TranscriptEntry(
+            resource_name='conferenceRecords/conf-1/transcripts/t1/entries/long',
+            text=long_text, start_time='2026-12-17T10:10:00+00:00',
+            end_time='2026-12-17T10:10:20+00:00',
+            participant='conferenceRecords/conf-1/participants/p2', language_code='en-US',
+        )
+        artifact = TranscriptArtifact(
+            conference_record=artifact.conference_record, space=artifact.space,
+            conference_start=artifact.conference_start, conference_end=artifact.conference_end,
+            transcript_resource=artifact.transcript_resource, entries=(long_entry,),
+            imported_at=artifact.imported_at,
+        )
+        report = build_meet_artifact_report(artifact, meeting_id='abc-defg-hij', meeting_title='Long transcript')
+        reconstructed = ''.join(line.split('] ', 1)[1].split(': ', 1)[1].split(' (evidence:', 1)[0] for line in report.summary)
+        self.assertEqual(reconstructed, long_text)
+        self.assertEqual(len(report.summary), 3)
+
     def test_rejects_unvalidated_artifact_input(self):
         with self.assertRaises(TypeError):
             build_meet_artifact_report({}, meeting_id="meeting", meeting_title="Meeting")
