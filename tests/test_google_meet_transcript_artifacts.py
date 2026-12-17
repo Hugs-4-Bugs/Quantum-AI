@@ -173,7 +173,7 @@ class TranscriptArtifactTests(unittest.TestCase):
         pages = self.pages()
         pages["entries"][0]["transcriptEntries"][0]["participant"] = "conferenceRecords/other/participants/p1"
         importer, _ = self.importer(pages)
-        with self.assertRaisesRegex(MeetArtifactError, "not bound"):
+        with self.assertRaisesRegex(MeetArtifactError, "Invalid participant resource"):
             self.run_import(importer)
 
 
