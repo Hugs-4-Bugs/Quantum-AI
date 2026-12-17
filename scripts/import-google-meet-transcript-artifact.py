@@ -161,7 +161,7 @@ def main() -> int:
         descriptor = os.open(output, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
             handle.write(json.dumps(payload, ensure_ascii=False, indent=2))
-            handle.write("\\n")
+            handle.write("\n")
     except FileExistsError:
         raise MeetArtifactError("An artifact already exists for this event; refusing to overwrite it.") from None
     except OSError as exc:
