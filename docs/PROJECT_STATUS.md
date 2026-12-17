@@ -1,3 +1,9 @@
+# Current release update — 2026-12-18 (authoritative)
+
+## PR #106 dashboard validation correction — IN PROGRESS
+
+- Exact PR #106 head `e6f5f59c347600c519a69656aca3b7a90dad7354` failed Foundation run #768 at test import: `tests/test_dashboard.py:434` contained a malformed line continuation. Dependency install and contract JSON validation passed; 388 tests ran but dashboard tests were not imported. The source file is corrected in a follow-up commit. Exact-head CI rerun is required; no passing claim is made.
+
 # Current release update — 2026-12-17 (authoritative)
 
 ## Google Meet post-meeting transcript importer — IMPLEMENTED / EXACT-HEAD CI-PASSED
