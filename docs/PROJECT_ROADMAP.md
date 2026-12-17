@@ -5,6 +5,10 @@ Owner: Project engineering
 Last updated: 2026-12-14
 Source of truth: this roadmap plus the normative product requirements, blueprint, ADRs and quality gates listed below.
 
+## 0. Latest exact-head validation note — 2026-12-18
+
+- PR #106 exact head `e6f5f59c347600c519a69656aca3b7a90dad7354` failed Foundation validation run #768 because a test-file syntax error prevented importing `tests/test_dashboard.py` (line 434). The implementation test assertions did not execute. A follow-up commit corrects the malformed line continuation; exact-head CI must be rerun before any status upgrade.
+
 ## 1. Mandatory project execution rule
 
 This roadmap is the required entry point for every implementation, bug-fix, integration, documentation, testing, release or operational task in Quantum-AI.
