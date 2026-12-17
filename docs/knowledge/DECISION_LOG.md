@@ -1,6 +1,8 @@
 # Decision Log
 
 | Date | ADR | Decision / status | Rationale and evidence | Impact |
+| 2026-12-17 | ADR-0026 implementation follow-on | Meet REST transcript artifact importer — IMPLEMENTED / CI PENDING | Added bounded read-only conference/transcript/entry adapter and founder-invoked importer bound to an exact delegated primary Calendar event, unchanged Calendar occurrence and explicit consent confirmation. | Local private JSON artifact only; no live capture, evidence-pipeline integration, report generation or client readiness claim. Vexa browser login remains blocked. |
+
 |---|---|---|---|---|
 | 2026-12-10 | ADR-0001 | Modular monolith + ports/adapters — ACCEPTED | Empty repo; single-founder prototype; integration uncertainty | Low operational footprint, replaceable adapters |
 | 2026-12-10 | ADR-0002 | ChatGPT Go only, official entitlement only — ACCEPTED / BLOCKED EXTERNALLY | No API billing/other models; identity sign-in is not inference entitlement | Reasoning loop blocked until approval and test |
