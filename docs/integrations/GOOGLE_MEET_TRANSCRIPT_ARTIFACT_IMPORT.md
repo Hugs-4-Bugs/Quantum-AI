@@ -1,6 +1,6 @@
 # Google Meet post-meeting transcript artifact import
 
-Status: IMPLEMENTED IN PR #103 / CI AND LIVE GOOGLE ACCEPTANCE PENDING.
+Status: IMPLEMENTED IN PR #103 / current-head CI and live Google acceptance pending.
 
 This is a post-meeting, read-only Google Meet REST API workflow. It is not a bot join, live transcript, live media stream or real-time intervention.
 
@@ -28,15 +28,17 @@ python3 scripts/import-google-meet-transcript-artifact.py \\
 
 The importer resolves the conference record from the delegated meeting space and occurrence; it does not accept a conference ID from an email or transcript. It rejects missing/ambiguous records, changed Calendar occurrences, unauthorized access, expired credentials, missing transcripts, malformed timestamps and transcript entries outside the 30-day window.
 
-The output is written under:
+The source artifact is written under:
 
 `~/.local/share/quantum-ai/reports/meet-artifacts/`
 
-The directory is owner-only (0700) and the JSON file is owner-only (0600). The JSON preserves Meet resource names, text, timestamps, participant resource references, language and import provenance. Participant resource references are not proof of who spoke and must not be mapped to speaker labels automatically.
+The artifact directory is owner-only (0700) and the JSON file is owner-only (0600); existing artifacts are never overwritten. The JSON preserves Meet resource names, text, timestamps, participant resource references, language and import provenance. Participant resource references are not proof of who spoke and must not be mapped to speaker labels automatically.
+
+By default, the command also builds a founder-review draft through the existing consent-gated evidence pipeline and exports both PDF and DOCX to the configured private reports directory (`QUANTUM_REPORTS_DIR` or `~/.local/share/quantum-ai/reports`). Install the optional writers first with `python -m pip install -e '.[reports]'`. Use `--report-format pdf`, `docx`, `both` (default), or `none` to control exports. Long transcript entries are split at the evidence pipeline's per-segment limit without dropping text.
 
 ## Current limitations
 
-- JSON artifact import only. The next step is to adapt these entries into the existing transcript evidence pipeline and generate the private DOCX/PDF founder report.
+- The importer now bridges entries into the existing consent-gated evidence pipeline and can generate private DOCX/PDF founder-review drafts. Decisions, commitments, owners, risks and action items are not inferred.
 - GitHub CI and live Google API permission/availability on the founder account remain pending.
 - This does not verify that a transcript exists for any specific meeting.
 - No email is sent, no Calendar event is changed, no meeting is joined and no report is shared.
