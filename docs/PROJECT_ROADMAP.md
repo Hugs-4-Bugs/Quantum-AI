@@ -470,3 +470,10 @@ Founder Mac execution baseline — 2026-12-15:
 - Hostinger dashboard monitor resolves the mailbox password from macOS Keychain through `mailbox_from_environment()`; credentials exported in a different shell do not configure the dashboard process. Runbook now directs use of `quantum-ai mail auth-save`, `mail status`, `mail test`, and `monitor once` before dashboard use.
 - Google dashboard refresh calls `GoogleTokenProvider.from_vault()`; Desktop OAuth client ID/secret are required for initial `quantum-ai google auth-login`, not every dashboard launch. Runbook now distinguishes initial OAuth setup from subsequent vault-backed dashboard startup.
 - Hostinger and Google live connectivity are not verified by this documentation change.
+
+
+## 2026-12-18 — PR #106 exact-head CI evidence
+- PR #106 head at time of Foundation validation run #770: `f950c47ff65f7a146ae2da04b3c9fe6236449f3d`.
+- Run #770 (`50144901141`) passed: JSON contract validation, dependency installation, deterministic core tests, and mandatory context-file validation. This is CI evidence only; not local Mac or live Hostinger/Google integration acceptance.
+- Documentation follow-ups on the branch clarify Hostinger Keychain setup (`quantum-ai mail auth-save`) and initial Google Desktop OAuth vs subsequent dashboard vault use. These later docs commits require a fresh exact-head CI run before the PR can be considered green at its latest SHA.
+- Meeting speech remains unavailable: PRD FR-08/09/10 and FR-31–36/55/72, ADR-0024, system architecture and quality gates keep CAPTURE_ONLY. Current Go-plan use is not established as eligible for third-party-triggered inference; local macOS TTS playback is not verified Meet injection. No permission or model-policy bypass was implemented.
