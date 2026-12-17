@@ -408,3 +408,24 @@ Founder Mac execution baseline — 2026-12-15:
 - PR #92 and PR #95 are superseded by their rebased replacements; do not merge stale branches.
 
 - Acceptance preflight readiness is scoped to local CAPTURE_ONLY prerequisites. The CLI returns success only when authenticated Compose/Google identity, dedicated Whisper network configuration and audio enumeration all pass. Manual Meet admission, consent, finalized transcript/report, remote leave and physical audio remain pending live acceptance; JSON never marks production/client release ready.
+
+
+## 2026-12-17 execution update — PR #103 transcript artifact importer
+
+- Implementation branch: `feat/google-meet-transcript-artifact-import`; PR #103; exact head `2090d1d7a7a7cfc10e46f5893cc496e723471246`.
+- Foundation validation #747 (run `50067220410`) PASSED: 397 deterministic tests, JSON contract checks and mandatory context-file validation.
+- Vexa authenticated Compose / transparent-browser validation #311 (run `50067220650`) PASSED: pinned Vexa tests/builds, prohibited-behavior checks, actual patched worker/runtime image build and inspection, and spawned-workload-to-local-STT network proof.
+- Implemented a founder-invoked, read-only Google Meet REST v2 post-meeting transcript importer. It binds to one existing primary Calendar event with explicit retained founder delegation, re-fetches that exact event from Calendar immediately before Meet retrieval, rejects changed/cancelled/deleted events, bounds pagination and payloads, enforces the 30-day transcript-entry window, validates conference/participant resource paths, deduplicates entries, distinguishes missing from generated-empty transcripts, and writes private non-overwriting JSON plus optional founder-review PDF/DOCX.
+- Transcript entries flow through the existing evidence pipeline. Participant resources remain unverified speaker grouping keys; decisions/actions are not fabricated. No meeting join, live media, email, Calendar mutation, external sharing, model inference or speech is enabled.
+- Google API contract limitation: `conferenceRecords.list` exposes only meetings where the authenticated user is organizer. Invitee-only client/partner meetings are not guaranteed to be discoverable. No additional scopes or workaround are authorized.
+- These CI results close the PR #103 code/CI slice only. They do not prove live Google API permissions, transcript existence, local Mac artifact export or end-to-end meeting acceptance.
+
+### Next incomplete dependencies (resume here; do not restart implementation)
+
+1. Complete PR #103 review/merge and reconcile PR #102, whose ADR-0026 decision is already an ancestor of the implementation branch.
+2. On the founder's Mac, run the importer only against an exact existing founder-delegated, organizer-owned Calendar event for which Google has generated a transcript; confirm JSON 0600, report output, source timestamps and manual review. Do not paste tokens or secrets into chat/GitHub.
+3. Keep invitee-only meeting import marked unsupported unless Google changes its documented API contract; do not add scopes or browser/session workarounds.
+4. Keep Vexa automated Google browser provisioning and live bot joining BLOCKED after Google's explicit rejection. Preserve existing Vexa/Whisper containers, volumes, networks, profiles, caches and local files.
+5. Phase 0 remains IN PROGRESS: finish exact source-line references for every positive/negative test, resolve or formally disposition FR-11, FR-19, FR-20, FR-36 and FR-51 coverage gaps, and reconcile issues #58–#61 plus founder acceptance #27. Green CI does not exit Phase 0.
+6. Phases 1–7 and founder/client release remain subject to their independent live acceptance, security, operational and founder-approval gates. CAPTURE_ONLY remains the only approved mode.
+
