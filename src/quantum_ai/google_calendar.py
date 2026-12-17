@@ -144,6 +144,7 @@ class GoogleCalendarSync:
                 raise GoogleCalendarError("Google Calendar response exceeded the size limit.")
             payload = json.loads(raw.decode("utf-8"))
         except urllib.error.HTTPError as exc:
+            exc.close()
             raise GoogleCalendarError("Google Calendar API request failed (HTTP %d)." % exc.code,
                                       status_code=exc.code) from None
         except GoogleCalendarError:
