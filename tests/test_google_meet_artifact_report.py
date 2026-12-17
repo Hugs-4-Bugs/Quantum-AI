@@ -81,6 +81,48 @@ class MeetArtifactReportTests(unittest.TestCase):
         self.assertEqual(reconstructed, long_text)
         self.assertEqual(len(report.summary), 3)
 
+
+    def test_long_transcript_preserves_whitespace_at_chunk_boundaries(self):
+        artifact = self.artifact()
+        text = ("A" * 7999) + " \n" + ("B" * 7999) + "  " + ("C" * 100)
+        entry = TranscriptEntry(
+            resource_name="conferenceRecords/conf-1/transcripts/t1/entries/whitespace",
+            text=text, start_time="2026-12-17T10:10:00+00:00",
+            end_time="2026-12-17T10:10:20+00:00",
+            participant=None, language_code="en-US",
+        )
+        artifact = TranscriptArtifact(
+            conference_record=artifact.conference_record, space=artifact.space,
+            conference_start=artifact.conference_start, conference_end=artifact.conference_end,
+            transcript_resource=artifact.transcript_resource, entries=(entry,),
+            imported_at=artifact.imported_at,
+        )
+        report = build_meet_artifact_report(artifact, meeting_id="abc-defg-hij", meeting_title="Whitespace")
+        reconstructed = "".join(
+            line.split("] ", 1)[1].split(": ", 1)[1].split(" (evidence:", 1)[0]
+            for line in report.summary
+        )
+        self.assertEqual(reconstructed, text)
+
+    def test_equal_timestamp_chunks_keep_source_order(self):
+        artifact = self.artifact()
+        text = "FIRST-" + ("x" * 8000) + "SECOND-" + ("y" * 100)
+        entry = TranscriptEntry(
+            resource_name="conferenceRecords/conf-1/transcripts/t1/entries/order",
+            text=text, start_time="2026-12-17T10:10:00+00:00",
+            end_time="2026-12-17T10:10:00+00:00",
+            participant=None, language_code="en-US",
+        )
+        artifact = TranscriptArtifact(
+            conference_record=artifact.conference_record, space=artifact.space,
+            conference_start=artifact.conference_start, conference_end=artifact.conference_end,
+            transcript_resource=artifact.transcript_resource, entries=(entry,),
+            imported_at=artifact.imported_at,
+        )
+        report = build_meet_artifact_report(artifact, meeting_id="abc-defg-hij", meeting_title="Order")
+        rendered = "\\n".join(report.summary)
+        self.assertLess(rendered.index("FIRST-"), rendered.index("SECOND-"))
+
     def test_rejects_unvalidated_artifact_input(self):
         with self.assertRaises(TypeError):
             build_meet_artifact_report({}, meeting_id="meeting", meeting_title="Meeting")
