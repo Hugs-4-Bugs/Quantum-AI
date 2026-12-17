@@ -260,11 +260,10 @@ class GoogleMeetTranscriptArtifactImporter:
                 if end < start or start < conference_start - timedelta(minutes=1) or end > conference_end + timedelta(minutes=1):
                     raise MeetArtifactError("Transcript entry timestamp is outside the conference bounds.")
                 participant = item.get("participant")
-                if participant is not None and (
-                    not isinstance(participant, str)
-                    or not participant.startswith(record + "/participants/")
-                ):
-                    raise MeetArtifactError("Transcript entry participant is not bound to this conference.")
+                if participant is not None:
+                    participant = _resource(
+                        participant, record + "/participants/", "participant"
+                    )
                 language = item.get("languageCode")
                 entries.append(TranscriptEntry(
                     name, text, start.isoformat(), end.isoformat(), participant,
