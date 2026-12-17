@@ -80,3 +80,10 @@
 - Decision: source sync status is reported as partial whenever one or more requested sources fail; a mixed success/failure run must not be labelled complete.
 - OAuth and Calendar adapters' sanitized errors may be shown with a bounded exception code. Arbitrary exception text remains redacted.
 - Implementation branch: `testing/quantum-ai-employee`; tests and local/live evidence remain pending.
+
+
+## 2026-12-18 — PR #106 validation correction
+- Status: IN PROGRESS.
+- Evidence: Foundation validation run #768 failed before dashboard tests imported because of a malformed Python continuation at tests/test_dashboard.py:434. Dependency installation and JSON contract validation passed; 388 other tests ran.
+- Follow-up: corrected the syntax on `testing/quantum-ai-employee`; pending exact-head CI rerun.
+- Impact: no runtime capability or client-readiness status is upgraded.
