@@ -97,7 +97,6 @@ def _calendar_snapshot(path: Path) -> dict:
             events = db.execute("""SELECT event_id,calendar_uid,recurring_event_id,original_start_time,
                 status,summary,starts_at,ends_at,timezone,organizer_email,attendees_json,
                 meet_url,updated FROM calendar_events
-                WHERE starts_at IS NOT NULL
                 ORDER BY julianday(starts_at) DESC, event_id LIMIT 2000""").fetchall()
             state = db.execute(
                 "SELECT updated_at FROM calendar_sync WHERE calendar_id='primary'"
@@ -160,10 +159,11 @@ def build_dashboard_snapshot(*, mailbox="contact@prabhat.online",
     now = datetime.now(timezone.utc)
     upcoming, ongoing, past, cancelled = [], [], [], []
     for item in calendar["events"]:
-        if not item["starts_at"]:
-            continue
         if item["status"] == "cancelled":
+            item["lifecycle"] = "cancelled"; item["priority"] = "P4"
             cancelled.append(item)
+            continue
+        if not item["starts_at"]:
             continue
         try:
             starts = datetime.fromisoformat(item["starts_at"].replace("Z", "+00:00"))
