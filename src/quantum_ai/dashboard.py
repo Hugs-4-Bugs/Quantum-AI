@@ -463,7 +463,7 @@ for(const folder of ["inbox","sent"]){
  $(folder+"-next").addEventListener("click",()=>{mailPages[folder]++;loadMailPage(folder).catch(()=>{});});
 }
 
-async function refresh(){try{const response=await fetch("/api/snapshot",{cache:"no-store"});if(!response.ok)throw Error("snapshot unavailable");render(await response.json());$("refresh-status").textContent="Updated "+new Date().toLocaleTimeString();}catch(error){$("updated").textContent="Dashboard data unavailable";$("refresh-status").textContent="Refresh failed: "+esc(error.message);}}
+async function refresh(){try{const response=await fetch("/api/snapshot",{cache:"no-store"});if(!response.ok)throw Error("snapshot unavailable");render(await response.json());const sr=await fetch("/api/sync-status",{cache:"no-store"});if(sr.ok){const state=await sr.json();const detail=Object.entries(state.sources||{}).map(([k,v])=>k+": "+(v.status==="ok"?"healthy":v.message||v.status)).join(" · ");$("refresh-status").textContent=(state.status==="complete"?"Last sync "+date(state.updated_at):"Sync "+state.status)+(detail?" — "+detail:"");}else $("refresh-status").textContent="Snapshot updated; sync status unavailable.";}catch(error){$("updated").textContent="Dashboard data unavailable";$("refresh-status").textContent="Refresh failed: "+esc(error.message);}}
 async function runRefresh(scope="all"){const b=$("refresh-all");if(b)b.disabled=true;$("refresh-status").textContent="Synchronizing "+scope+"…";try{const r=await fetch("/api/refresh",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({scope})});const d=await r.json();if(!r.ok)throw Error(d.error||"Refresh failed");$("refresh-status").textContent=Object.entries(d.sources||{}).map(([k,v])=>k+": "+(v.status==="ok"?"updated":v.message||v.status)).join(" · ");await refresh();}catch(e){$("refresh-status").textContent="Refresh blocked: "+esc(e.message);}finally{if(b)b.disabled=false;}}
 $("refresh-all").addEventListener("click",()=>runRefresh("all"));
 document.addEventListener("click",e=>{const b=e.target.closest("[data-refresh-scope]");if(b){b.disabled=true;runRefresh(b.dataset.refreshScope).finally(()=>b.disabled=false);}});
@@ -563,6 +563,7 @@ class LocalDashboardServer:
         self.port = port
         self._sync_lock = threading.Lock()
         self._sync_stop = threading.Event()
+        self._sync_status = {"status": "idle", "updated_at": None, "sources": {}}
         try:
             interval = int(os.environ.get("QUANTUM_DASHBOARD_SYNC_INTERVAL_SECONDS", "300"))
         except ValueError:
@@ -597,6 +598,7 @@ class LocalDashboardServer:
                 except Exception as exc:
                     sources["calendar"] = {"status": "blocked",
                         "message": str(exc) if isinstance(exc, RuntimeError) else type(exc).__name__}
+            self._sync_status = {"status": "complete", "updated_at": datetime.now(timezone.utc).isoformat(), "sources": sources}
             return sources
         finally:
             self._sync_lock.release()
@@ -630,6 +632,10 @@ class LocalDashboardServer:
                 if urlsplit(self.path).path == "/":
                     self._headers("text/html; charset=utf-8")
                     self.wfile.write(_PAGE.encode("utf-8"))
+                    return
+                if urlsplit(self.path).path == "/api/sync-status":
+                    self._headers("application/json; charset=utf-8")
+                    self.wfile.write(json.dumps(outer._sync_status, ensure_ascii=False).encode("utf-8"))
                     return
                 if urlsplit(self.path).path == "/api/participant-roster":
                     try:
