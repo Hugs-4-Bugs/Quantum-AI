@@ -1,0 +1,122 @@
+#!/usr/bin/env python3
+"""Founder-invoked, read-only Google Meet post-meeting transcript artifact import."""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sqlite3
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+from quantum_ai.google_meet_transcript_artifacts import (
+    GoogleMeetTranscriptArtifactImporter, MeetArtifactError,
+)
+from quantum_ai.google_oauth import GoogleTokenProvider
+
+
+def _delegation(event_id: str, calendar_id: str) -> dict:
+    if not event_id or len(event_id) > 512 or calendar_id != "primary":
+        raise MeetArtifactError("Import requires one exact founder-delegated primary Calendar event.")
+    db_path = Path.home() / ".local/share/quantum-ai/attendance.sqlite3"
+    if not db_path.is_file():
+        raise MeetArtifactError("No local founder attendance-delegation record exists.")
+    try:
+        with sqlite3.connect(db_path) as db:
+            db.row_factory = sqlite3.Row
+            row = db.execute(
+                "SELECT * FROM attendance_intents WHERE event_id=? AND calendar_id=?",
+                (event_id, calendar_id),
+            ).fetchone()
+    except sqlite3.Error:
+        raise MeetArtifactError("The local attendance-delegation registry is unavailable.") from None
+    if not row:
+        raise MeetArtifactError("The exact Calendar event has not been explicitly delegated.")
+    record = dict(row)
+    if record["status"] not in {"queued_blocked_preflight", "queued_blocked_access"}:
+        raise MeetArtifactError("The selected event has no valid retained founder delegation.")
+    if not record["meet_url"] or not record["starts_at"] or not record["ends_at"]:
+        raise MeetArtifactError("The delegation is missing its exact meeting URL or occurrence time.")
+    if datetime.fromisoformat(record["delegated_at"].replace("Z", "+00:00")).tzinfo is None:
+        raise MeetArtifactError("The delegation timestamp is invalid.")
+    return record
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--event-id", required=True, help="Exact Google Calendar event ID from the local attendance queue")
+    parser.add_argument("--calendar-id", default="primary")
+    parser.add_argument("--consent-confirmed", action="store_true",
+                        help="Confirm required meeting transcript/recording consent was obtained")
+    parser.add_argument("--output", default=None, help="Optional private JSON output path")
+    args = parser.parse_args()
+    if not args.consent_confirmed:
+        print("Import blocked: explicitly confirm required meeting consent with --consent-confirmed.", file=sys.stderr)
+        return 2
+    try:
+        delegation = _delegation(args.event_id, args.calendar_id)
+        from quantum_ai.vexa import parse_google_meet_url
+        meeting_id = parse_google_meet_url(delegation["meet_url"]).native_meeting_id
+        provider = GoogleTokenProvider.from_vault()
+        identity = provider.verify_identity()
+        result = GoogleMeetTranscriptArtifactImporter(provider.access_token).import_conference(
+            args.conference_record if hasattr(args, "conference_record") else "",
+            expected_space="spaces/" + meeting_id,
+            expected_start=delegation["starts_at"],
+            expected_end=delegation["ends_at"],
+        )
+    except MeetArtifactError as exc:
+        print(f"Transcript import blocked: {exc}", file=sys.stderr)
+        return 2
+    except Exception as exc:
+        print(f"Transcript import failed ({type(exc).__name__}).", file=sys.stderr)
+        return 2
+
+    payload = {
+        "schema_version": 1,
+        "status": "POST_MEETING_ARTIFACT_IMPORTED",
+        "mode": "POST_MEETING_ONLY",
+        "google_identity": identity["email"],
+        "event_id": args.event_id,
+        "calendar_id": args.calendar_id,
+        "meeting_title": delegation["title"],
+        "artifact": {
+            "source": result.source,
+            "conference_record": result.conference_record,
+            "space": result.space,
+            "conference_start": result.conference_start,
+            "conference_end": result.conference_end,
+            "transcript_resource": result.transcript_resource,
+            "imported_at": result.imported_at,
+            "entries": [entry.__dict__ if hasattr(entry, "__dict__") else {
+                "resource_name": entry.resource_name, "text": entry.text,
+                "start_time": entry.start_time, "end_time": entry.end_time,
+                "participant": entry.participant, "language_code": entry.language_code,
+            } for entry in result.entries],
+        },
+        "limitations": [
+            "Post-meeting artifact import; not live capture or real-time transcription.",
+            "Participant resource labels are not speaker attribution.",
+            "Founder review is required; no external sharing or automatic email.",
+        ],
+    }
+    output = Path(args.output).expanduser() if args.output else (
+        Path.home() / ".local/share/quantum-ai/reports/meet-artifacts" /
+        (args.event_id.replace("/", "_")[:100] + ".json")
+    )
+    output.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    output.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    try:
+        output.parent.chmod(0o700)
+        output.chmod(0o600)
+    except OSError:
+        pass
+    print(f"Imported {len(result.entries)} transcript entries.")
+    print(f"Private artifact JSON: {output}")
+    print("No meeting was joined; no email or Calendar mutation was performed.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
