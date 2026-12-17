@@ -10,6 +10,8 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 from quantum_ai.google_meet_transcript_artifacts import (
     GoogleMeetTranscriptArtifactImporter, MeetArtifactError,
 )
@@ -40,6 +42,29 @@ def _delegation(event_id: str, calendar_id: str) -> dict:
         raise MeetArtifactError("The delegation is missing its exact meeting URL or occurrence time.")
     if datetime.fromisoformat(record["delegated_at"].replace("Z", "+00:00")).tzinfo is None:
         raise MeetArtifactError("The delegation timestamp is invalid.")
+    calendar_db = Path.home() / ".local/share/quantum-ai/calendar.sqlite3"
+    if not calendar_db.is_file():
+        raise MeetArtifactError("The synchronized Google Calendar event is unavailable.")
+    try:
+        with sqlite3.connect(calendar_db) as db:
+            db.row_factory = sqlite3.Row
+            event = db.execute(
+                "SELECT * FROM calendar_events WHERE calendar_id=? AND event_id=?",
+                (calendar_id, event_id),
+            ).fetchone()
+    except sqlite3.Error:
+        raise MeetArtifactError("The synchronized Google Calendar registry is unavailable.") from None
+    if not event or event["status"] != "confirmed":
+        raise MeetArtifactError("The exact Calendar occurrence is missing or no longer confirmed.")
+    from quantum_ai.vexa import parse_google_meet_url
+    try:
+        actual_url = "https://meet.google.com/" + parse_google_meet_url(event["meet_url"]).native_meeting_id
+        delegated_url = "https://meet.google.com/" + parse_google_meet_url(record["meet_url"]).native_meeting_id
+    except Exception:
+        raise MeetArtifactError("The delegated Calendar meeting URL is invalid.") from None
+    if actual_url != delegated_url or event["starts_at"] != record["starts_at"] or event["ends_at"] != record["ends_at"]:
+        raise MeetArtifactError("The Calendar occurrence changed after delegation; transcript import is blocked.")
+    record["meeting_id"] = parse_google_meet_url(record["meet_url"]).native_meeting_id
     return record
 
 
@@ -57,8 +82,7 @@ def main() -> int:
         return 2
     try:
         delegation = _delegation(args.event_id, args.calendar_id)
-        from quantum_ai.vexa import parse_google_meet_url
-        meeting_id = parse_google_meet_url(delegation["meet_url"]).native_meeting_id
+        meeting_id = delegation["meeting_id"]
         provider = GoogleTokenProvider.from_vault()
         identity = provider.verify_identity()
         result = GoogleMeetTranscriptArtifactImporter(provider.access_token).import_conference(
