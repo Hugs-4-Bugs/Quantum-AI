@@ -49,6 +49,8 @@ class TranscriptArtifactTests(unittest.TestCase):
             path = request.full_url.split("?", 1)[0].removeprefix(
                 "https://meet.googleapis.com/v2/"
             )
+            if path == "conferenceRecords":
+                return Response(pages["records"].pop(0))
             if path == self.record:
                 return Response(self.details)
             if path == self.record + "/transcripts":
@@ -71,11 +73,34 @@ class TranscriptArtifactTests(unittest.TestCase):
 
     def pages(self):
         return {
+            "records": [{"conferenceRecords": [self.details]}],
             "transcripts": [{"transcripts": [{
                 "name": self.transcript, "state": "FILE_GENERATED"
             }]}],
             "entries": [{"transcriptEntries": [self.entry]}],
         }
+
+
+    def test_discovers_exact_record_for_delegated_occurrence(self):
+        importer, _ = self.importer(self.pages())
+        result = importer.discover_conference_record(
+            expected_space="spaces/abc-defg-hij",
+            expected_start="2026-12-17T10:00:00Z",
+            expected_end="2026-12-17T11:00:00Z",
+        )
+        self.assertEqual(result, self.record)
+
+    def test_discovery_rejects_ambiguous_conference_records(self):
+        pages = self.pages()
+        other = dict(self.details, name="conferenceRecords/record-2")
+        pages["records"] = [{"conferenceRecords": [self.details, other]}]
+        importer, _ = self.importer(pages)
+        with self.assertRaisesRegex(MeetArtifactError, "Multiple conference records"):
+            importer.discover_conference_record(
+                expected_space="spaces/abc-defg-hij",
+                expected_start="2026-12-17T10:00:00Z",
+                expected_end="2026-12-17T11:00:00Z",
+            )
 
     def test_imports_completed_transcript_and_preserves_provenance(self):
         importer, requests = self.importer(self.pages())
