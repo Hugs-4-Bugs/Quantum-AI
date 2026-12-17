@@ -1,3 +1,9 @@
+## Transcript adapter edge-case hardening — IMPLEMENTED / FRESH CI PENDING (2026-12-17)
+
+- Participant resources now require the exact `conferenceRecords/{record}/participants/{participant}` shape; malformed or cross-conference participant paths fail closed.
+- Added coverage for expired Google authorization (401), a generated transcript with zero entries (distinct from no transcript artifact), malformed participant resource names, and repeated entry-page tokens.
+- The first run exposed one stale test expectation after tightening participant validation; the assertion was updated to the new safe error. Fresh-head CI is pending.
+
 ## Google Meet REST organizer-access limitation — verified (2026-12-17)
 
 - Google's current `conferenceRecords.list` documentation states that only meetings where the authenticated user is the meeting organizer are returned.
