@@ -64,6 +64,8 @@ def fetch_google_calendar_event(
         raise RuntimeError("Google Calendar event lookup unavailable (%s)." % type(exc).__name__) from None
     if not isinstance(payload, dict):
         raise RuntimeError("Google Calendar returned an invalid event.")
+    if payload.get("status") not in {"confirmed", "cancelled"}:
+        raise RuntimeError("Google Calendar omitted or returned an unsupported event status.")
     event = _parse_event(payload)
     if not event or event["event_id"] != event_id:
         raise RuntimeError("Google Calendar returned a different or invalid event.")
