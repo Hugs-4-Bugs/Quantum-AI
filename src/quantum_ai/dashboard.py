@@ -480,8 +480,8 @@ for(const folder of ["inbox","sent"]){
  $(folder+"-next").addEventListener("click",()=>{mailPages[folder]++;loadMailPage(folder).catch(()=>{});});
 }
 
-async function refresh(){try{const response=await fetch("/api/snapshot",{cache:"no-store"});if(!response.ok)throw Error("snapshot unavailable");render(await response.json());const sr=await fetch("/api/sync-status",{cache:"no-store"});if(sr.ok){const state=await sr.json();const detail=Object.entries(state.sources||{}).map(([k,v])=>k+": "+(v.status==="ok"?"healthy":v.message||v.status)).join(" · ");$("refresh-status").textContent=(state.status==="complete"?"Last sync "+date(state.updated_at):"Sync "+state.status)+(detail?" — "+detail:"");}else $("refresh-status").textContent="Snapshot updated; sync status unavailable.";}catch(error){$("updated").textContent="Dashboard data unavailable";$("refresh-status").textContent="Refresh failed: "+esc(error.message);}}
-async function runRefresh(scope="all"){const b=$("refresh-all");if(b)b.disabled=true;$("refresh-status").textContent="Synchronizing "+scope+"…";try{const r=await fetch("/api/refresh",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({scope})});const d=await r.json();if(!r.ok)throw Error(d.error||"Refresh failed");$("refresh-status").textContent=Object.entries(d.sources||{}).map(([k,v])=>k+": "+(v.status==="ok"?"updated":v.message||v.status)).join(" · ");await refresh();}catch(e){$("refresh-status").textContent="Refresh blocked: "+esc(e.message);}finally{if(b)b.disabled=false;}}
+async function refresh(){try{const response=await fetch("/api/snapshot",{cache:"no-store"});if(!response.ok)throw Error("snapshot unavailable");render(await response.json());const sr=await fetch("/api/sync-status",{cache:"no-store"});if(sr.ok){const state=await sr.json();const detail=Object.entries(state.sources||{}).map(([k,v])=>k+": "+(v.status==="ok"?"healthy":(v.code?v.code+": ":"")+(v.message||v.status))).join(" · ");$("refresh-status").textContent=(state.status==="complete"?"Last sync "+date(state.updated_at):"Sync "+state.status)+(detail?" — "+detail:"");}else $("refresh-status").textContent="Snapshot updated; sync status unavailable.";}catch(error){$("updated").textContent="Dashboard data unavailable";$("refresh-status").textContent="Refresh failed: "+esc(error.message);}}
+async function runRefresh(scope="all"){const b=$("refresh-all");if(b)b.disabled=true;$("refresh-status").textContent="Synchronizing "+scope+"…";try{const r=await fetch("/api/refresh",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({scope})});const d=await r.json();if(!r.ok)throw Error(d.error||"Refresh failed");$("refresh-status").textContent=Object.entries(d.sources||{}).map(([k,v])=>k+": "+(v.status==="ok"?"updated":(v.code?v.code+": ":"")+(v.message||v.status))).join(" · ");await refresh();}catch(e){$("refresh-status").textContent="Refresh blocked: "+esc(e.message);}finally{if(b)b.disabled=false;}}
 $("refresh-all").addEventListener("click",()=>runRefresh("all"));
 document.addEventListener("click",e=>{const b=e.target.closest("[data-refresh-scope]");if(b){b.disabled=true;runRefresh(b.dataset.refreshScope).finally(()=>b.disabled=false);}});
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let voice=null;
@@ -621,9 +621,23 @@ class LocalDashboardServer:
                     sources["calendar"] = {"status": "ok", "events_seen": result.events_seen,
                         "active_events": result.active_events, "cancelled_events": result.cancelled_events}
                 except Exception as exc:
-                    sources["calendar"] = {"status": "blocked",
-                        "message": str(exc) if isinstance(exc, RuntimeError) else type(exc).__name__}
-            self._sync_status = {"status": "complete", "updated_at": datetime.now(timezone.utc).isoformat(), "sources": sources}
+                    from .google_oauth import GoogleOAuthError
+                    from .google_calendar import GoogleCalendarError
+                    # Only the OAuth and Calendar adapters expose deliberately
+                    # sanitized RuntimeError subclasses. Never echo arbitrary errors.
+                    safe_error = isinstance(exc, (GoogleOAuthError, GoogleCalendarError))
+                    sources["calendar"] = {
+                        "status": "blocked",
+                        "code": type(exc).__name__[:80],
+                        "message": str(exc) if safe_error
+                                   else "Google Calendar synchronization failed; inspect local redacted logs.",
+                    }
+            failed = any(item.get("status") not in {"ok"} for item in sources.values())
+            self._sync_status = {
+                "status": "partial" if failed else "complete",
+                "updated_at": datetime.now(timezone.utc).isoformat(),
+                "sources": sources,
+            }
             return sources
         finally:
             self._sync_lock.release()
