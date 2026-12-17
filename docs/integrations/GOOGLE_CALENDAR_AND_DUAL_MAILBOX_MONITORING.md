@@ -16,7 +16,9 @@ Gmail and Hostinger messages, calendar descriptions, ICS files, attachments, and
 
 ## Google account identity
 
-The selected Google account is `mailtoprabhat72@gmail.com`. Google OAuth must request the minimum scopes required for:
+The selected Google account is `mailtoprabhat72@gmail.com`. The dashboard reads the stored authorization using `GoogleTokenProvider.from_vault()`; it does not require the Desktop client ID/secret to be exported every time the dashboard starts. The initial connection still requires an approved Google Desktop OAuth client ID/secret in the terminal that runs `quantum-ai google auth-login`, followed by the browser consent flow and identity verification. After successful authorization, the credentials are stored in macOS Keychain. If the vault has never been populated, the dashboard correctly reports the account as not connected; it cannot manufacture OAuth credentials or sign in without the founder's approval.
+
+Google OAuth must request the minimum scopes required for:
 - OpenID/email identity verification.
 - Read-only Calendar event discovery.
 - Read-only Gmail context, only if the founder explicitly enables that connector.
