@@ -20,7 +20,7 @@ def build_meet_artifact_report(
         raise TypeError("A validated Google Meet TranscriptArtifact is required.")
     if not isinstance(meeting_id, str) or not meeting_id or len(meeting_id) > 200:
         raise ValueError("meeting_id must contain 1–200 characters.")
-    pipeline = MeetingEvidencePipeline(meeting_id)
+    pipeline = MeetingEvidencePipeline(meeting_id, max_segments=30_000)
     pipeline.grant_consent()
     try:
         for entry in artifact.entries:
@@ -28,15 +28,19 @@ def build_meet_artifact_report(
             speaker_id = "meet:" + hashlib.sha256(
                 participant_resource.encode("utf-8")
             ).hexdigest()[:24]
-            pipeline.ingest(
-                segment_id=entry.resource_name,
-                speaker_id=speaker_id,
-                text=entry.text,
-                started_at=datetime.fromisoformat(entry.start_time),
-                ended_at=datetime.fromisoformat(entry.end_time),
-                final=True,
-                confidence=None,
-            )
+            # The shared evidence port caps each segment at 8,000 characters.
+            # Split long Meet entries without dropping any transcript text.
+            chunks = [entry.text[index:index + 8_000] for index in range(0, len(entry.text), 8_000)]
+            for index, chunk in enumerate(chunks):
+                pipeline.ingest(
+                    segment_id=entry.resource_name + ':part:' + str(index),
+                    speaker_id=speaker_id,
+                    text=chunk,
+                    started_at=datetime.fromisoformat(entry.start_time),
+                    ended_at=datetime.fromisoformat(entry.end_time),
+                    final=True,
+                    confidence=None,
+                )
         return build_report_draft(
             pipeline,
             meeting_title=meeting_title,
