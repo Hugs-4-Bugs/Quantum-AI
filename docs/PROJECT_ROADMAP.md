@@ -463,3 +463,10 @@ Founder Mac execution baseline — 2026-12-15:
 - Commits: `049f12b2dfa4b94b3e18b41fe09bcdb32a355196` (implementation), `af4c92852e21414713b18647362e8c11aa35a8e0` (tests).
 - Verification: exact-branch unit suite and live OAuth/mailbox integration not yet run. CI pending PR creation.
 - Existing Mac checkout/local testing is not accessible from this remote repository operation; no claim that local testing was performed.
+
+
+## 2026-12-18 — dashboard authentication documentation correction
+- Status: DOCUMENTED / implementation unchanged.
+- Hostinger dashboard monitor resolves the mailbox password from macOS Keychain through `mailbox_from_environment()`; credentials exported in a different shell do not configure the dashboard process. Runbook now directs use of `quantum-ai mail auth-save`, `mail status`, `mail test`, and `monitor once` before dashboard use.
+- Google dashboard refresh calls `GoogleTokenProvider.from_vault()`; Desktop OAuth client ID/secret are required for initial `quantum-ai google auth-login`, not every dashboard launch. Runbook now distinguishes initial OAuth setup from subsequent vault-backed dashboard startup.
+- Hostinger and Google live connectivity are not verified by this documentation change.
