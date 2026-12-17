@@ -171,11 +171,14 @@ def build_dashboard_snapshot(*, mailbox="contact@prabhat.online",
                 continue
             starts, ends = starts.astimezone(timezone.utc), ends.astimezone(timezone.utc)
             if starts > now:
-                item["lifecycle"] = "upcoming"; upcoming.append(item)
+                item["lifecycle"] = "upcoming"
+                hours_until = (starts - now).total_seconds() / 3600
+                item["priority"] = "P1" if hours_until <= 24 else ("P2" if hours_until <= 168 else "P3")
+                upcoming.append(item)
             elif ends >= now:
-                item["lifecycle"] = "ongoing"; ongoing.append(item)
+                item["lifecycle"] = "ongoing"; item["priority"] = "P0"; ongoing.append(item)
             else:
-                item["lifecycle"] = "past"; past.append(item)
+                item["lifecycle"] = "past"; item["priority"] = "P4"; past.append(item)
         except (TypeError, ValueError):
             continue
     upcoming.sort(key=lambda item: item["starts_at"])
