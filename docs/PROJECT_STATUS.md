@@ -668,3 +668,12 @@ Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the P
 - Regression tests added: `test_snapshot_preserves_mail_store_failure_as_redacted_health_error`, `test_snapshot_exposes_only_sanitized_mail_adapter_error`.
 - Commits: dashboard `197361fb6771c8efe77a5e2491c1ccb5a202a5d5`; tests `86a81e1c66d04279a61c88039e6a574738ac61f`.
 - Local execution and exact-head CI remain PENDING; no live mailbox acceptance is claimed.
+
+
+## 2026-12-18 — Dashboard sync diagnostics on testing branch
+- Branch: `testing/quantum-ai-employee` (based on PR #104 head; no separate worktree).
+- Calendar source errors now expose sanitized adapter guidance + bounded error code; arbitrary exception text is redacted.
+- Aggregate sync status is partial if any selected source fails, and the dashboard refresh message includes the code and safe diagnostic.
+- Tests: `test_calendar_refresh_exposes_sanitized_oauth_setup_guidance_and_partial_status`; `test_calendar_refresh_redacts_untrusted_exception_text`.
+- Commits: `049f12b2dfa4b94b3e18b41fe09bcdb32a355196`, `af4c92852e21414713b18647362e8c11aa35a8e0`.
+- Test execution, CI and live Google/Hostinger acceptance: PENDING.
