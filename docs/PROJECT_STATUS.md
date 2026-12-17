@@ -1,3 +1,10 @@
+## Importer hardening follow-on — IMPLEMENTED / CI PENDING (2026-12-17)
+
+- Closed the stale-delegation gap: before Meet artifact discovery, the founder-invoked importer now fetches the exact Calendar event directly from the read-only Google Calendar API and fails closed if it is cancelled, missing, inaccessible, or its meeting URL / occurrence times changed.
+- Added `src/quantum_ai/google_calendar_event.py` and `tests/test_google_calendar_event.py` for exact-event GET, cancellation, mismatch, deleted-event and missing-token cases.
+- The importer writes its JSON artifact using exclusive create with mode 0600; the caller's parent directory is not chmodded. The earlier P1 review finding is therefore addressed in the current implementation.
+- The earlier P2 stale local Calendar-cache finding is addressed by live event revalidation. Fresh-head CI is required after these commits; no live Google account acceptance is claimed.
+
 # Project Status & Capability Ledger
 
 ## Google Meet post-meeting transcript artifact importer — IMPLEMENTED / CI PENDING (2026-12-17)
