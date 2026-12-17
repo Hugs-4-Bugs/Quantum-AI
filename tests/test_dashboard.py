@@ -314,6 +314,8 @@ class DashboardSnapshotTests(unittest.TestCase):
         self.assertIn('data-refresh-scope="calendar"', _PAGE)
         self.assertIn('id="voice-toggle"', _PAGE)
         self.assertIn('window.SpeechRecognition||window.webkitSpeechRecognition', _PAGE)
+        self.assertIn('speechSynthesis.speak(utterance)', _PAGE)
+        self.assertIn('Live meeting joining is not enabled in this dashboard', _PAGE)
         self.assertIn('/api/refresh', _PAGE)
         self.assertIn('setInterval(refresh,15000)', _PAGE)
         self.assertIn('id="ongoing-table"', _PAGE)
