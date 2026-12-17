@@ -16,6 +16,10 @@ from quantum_ai.google_meet_transcript_artifacts import (
     GoogleMeetTranscriptArtifactImporter, MeetArtifactError,
 )
 from quantum_ai.google_oauth import GoogleTokenProvider
+from quantum_ai.evidence_pipeline import MeetingEvidencePipeline
+from quantum_ai.evidence_report import build_report_draft
+from quantum_ai.report_export import default_report_output_path, export_report
+import hashlib
 
 
 def _delegation(event_id: str, calendar_id: str) -> dict:
@@ -87,6 +91,7 @@ def main() -> int:
     parser.add_argument("--consent-confirmed", action="store_true",
                         help="Confirm required meeting transcript/recording consent was obtained")
     parser.add_argument("--output", default=None, help="Optional private JSON output path")
+    parser.add_argument("--report-format", choices=("pdf", "docx", "both", "none"), default="both", help="Founder-only report export format(s)")
     args = parser.parse_args()
     if not args.consent_confirmed:
         print("Import blocked: explicitly confirm required meeting consent with --consent-confirmed.", file=sys.stderr)
@@ -155,8 +160,47 @@ def main() -> int:
         output.chmod(0o600)
     except OSError:
         pass
+    report_paths = []
+    if args.report_format != "none":
+        pipeline = MeetingEvidencePipeline(meeting_id)
+        pipeline.grant_consent()
+        try:
+            for entry in result.entries:
+                participant_resource = entry.participant or "unattributed"
+                speaker_id = "meet:" + hashlib.sha256(participant_resource.encode("utf-8")).hexdigest()[:24]
+                pipeline.ingest(
+                    segment_id=entry.resource_name,
+                    speaker_id=speaker_id,
+                    text=entry.text,
+                    started_at=datetime.fromisoformat(entry.start_time),
+                    ended_at=datetime.fromisoformat(entry.end_time),
+                    final=True,
+                    confidence=None,
+                )
+            report = build_report_draft(
+                pipeline,
+                meeting_title=delegation["title"],
+                platform="google_meet_post_meeting_artifact",
+                started_at=datetime.fromisoformat(result.conference_start),
+                ended_at=datetime.fromisoformat(result.conference_end),
+                ai_disclosure=(
+                    "Quantum-AI did not join or record this meeting live. "
+                    "This founder-invoked report was generated after the meeting "
+                    "from a Google Meet transcript artifact."
+                ),
+            )
+            formats = ("pdf", "docx") if args.report_format == "both" else (args.report_format,)
+            for fmt in formats:
+                destination = default_report_output_path(delegation["title"], fmt)
+                report_paths.append(export_report(report, destination, fmt))
+        finally:
+            pipeline.close()
+
     print(f"Imported {len(result.entries)} transcript entries.")
     print(f"Private artifact JSON: {output}")
+    for report_path in report_paths:
+        print(f"Founder-review report ({report_path.suffix[1:].upper()}): {report_path}")
+    print("All transcript speakers remain unverified; no decisions or action items were inferred.")
     print("No meeting was joined; no email or Calendar mutation was performed.")
     return 0
 
