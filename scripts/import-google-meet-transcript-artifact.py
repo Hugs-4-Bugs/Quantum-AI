@@ -17,10 +17,8 @@ from quantum_ai.google_meet_transcript_artifacts import (
     GoogleMeetTranscriptArtifactImporter, MeetArtifactError,
 )
 from quantum_ai.google_oauth import GoogleTokenProvider
-from quantum_ai.evidence_pipeline import MeetingEvidencePipeline
-from quantum_ai.evidence_report import build_report_draft
+from quantum_ai.google_meet_artifact_report import build_meet_artifact_report
 from quantum_ai.report_export import default_report_output_path, export_report
-import hashlib
 
 
 def _delegation(event_id: str, calendar_id: str) -> dict:
@@ -170,33 +168,9 @@ def main() -> int:
         raise MeetArtifactError(f"Private artifact could not be written ({type(exc).__name__}).") from None
     report_paths = []
     if args.report_format != "none":
-        pipeline = MeetingEvidencePipeline(meeting_id)
-        pipeline.grant_consent()
-        try:
-            for entry in result.entries:
-                participant_resource = entry.participant or "unattributed"
-                speaker_id = "meet:" + hashlib.sha256(participant_resource.encode("utf-8")).hexdigest()[:24]
-                pipeline.ingest(
-                    segment_id=entry.resource_name,
-                    speaker_id=speaker_id,
-                    text=entry.text,
-                    started_at=datetime.fromisoformat(entry.start_time),
-                    ended_at=datetime.fromisoformat(entry.end_time),
-                    final=True,
-                    confidence=None,
-                )
-            report = build_report_draft(
-                pipeline,
-                meeting_title=delegation["title"],
-                platform="google_meet_post_meeting_artifact",
-                started_at=datetime.fromisoformat(result.conference_start),
-                ended_at=datetime.fromisoformat(result.conference_end),
-                ai_disclosure=(
-                    "Quantum-AI did not join or record this meeting live. "
-                    "This founder-invoked report was generated after the meeting "
-                    "from a Google Meet transcript artifact."
-                ),
-            )
+        report = build_meet_artifact_report(
+            result, meeting_id=meeting_id, meeting_title=delegation["title"]
+        )
             formats = ("pdf", "docx") if args.report_format == "both" else (args.report_format,)
             for fmt in formats:
                 destination = default_report_output_path(delegation["title"], fmt)
