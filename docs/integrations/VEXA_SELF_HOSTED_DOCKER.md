@@ -1,6 +1,8 @@
 # Vexa self-hosted deployment for Quantum-AI
 
-## Current decision: authenticated Compose only — code merged; live acceptance pending
+## Current decision: authenticated Vexa browser provisioning BLOCKED — do not run
+
+**2026-12-17 correction:** The founder's actual provisioning attempt reached Google's sign-in page and Google rejected the automated Chromium browser as insecure. Per ADR-0026, stop the automated browser-profile provisioning workflow. Do not rerun `scripts/provision-vexa-authenticated-profile.py`, change browser fingerprints/flags/timeouts, copy Chrome cookies, or attempt security workarounds. This is a platform rejection, not a missing Docker/Chromium installation. The old steps below are retained only as historical implementation notes and are NOT an approved operator runbook. Live Vexa joining remains BLOCKED. Use the supported post-meeting Meet REST artifact path instead.
 
 Quantum-AI requires the Google browser profile to join as the founder-approved account. The pinned upstream Vexa v0.12.28 documentation states that authenticated-bot provisioning is supported on the Compose deployment surface and is not available on Lite.
 
@@ -66,11 +68,12 @@ Before opening the provisioning browser, run the read-only storage gate:
 
     quantum-ai vexa compose-storage-preflight --vexa-dir "$HOME/.local/share/quantum-ai/vexa-compose-v0.12.28"
 
-The same-context Google identity provisioner is implemented in `main` through PR #62. After the storage gate passes, the human-controlled command is:
+The following provisioning command is HISTORICAL and BLOCKED by ADR-0026. **Do not execute it** until a new, supported, non-evasive Google sign-in route is independently approved and tested:
 
-    python3 scripts/provision-vexa-authenticated-profile.py --vexa-dir "$HOME/.local/share/quantum-ai/vexa-compose-v0.12.28"
+    # BLOCKED — DO NOT RUN:
+    # python3 scripts/provision-vexa-authenticated-profile.py --vexa-dir "$HOME/.local/share/quantum-ai/vexa-compose-v0.12.28"
 
-It loads the approved Google Desktop OAuth client from macOS Keychain, temporarily uses the host-published S3 endpoint only for make login, opens the dedicated Vexa browser, performs Google OIDC in that exact browser context, signs the receipt using a Keychain-held HMAC key, and uploads QuantumAI/identity.json to the dedicated userdata prefix. It then verifies the stored S3 receipt against the existing Keychain Google OAuth subject. It does not start or restart Compose services.
+Historical implementation behavior only: this path launches Playwright-controlled Chromium for Google sign-in and was rejected by Google on the founder's Mac. Its code/CI tests do not prove a supported browser session or live meeting access. Do not run it.
 
 The helper writes the expected verified email and stable Google subject into the protected Compose .env. Start/recreate meeting-api only after profile provisioning succeeds so its bot-spawn contract can pass those expected identity values to the bot container. Do not print or share the .env or identity receipt.
  The browser session is tied to the exact Google OAuth identity through the same-context OIDC proof implemented for issue #60. A separate system-browser OAuth login, a visible display name, or Vexa /auth/me alone does not prove the bot profile identity.
