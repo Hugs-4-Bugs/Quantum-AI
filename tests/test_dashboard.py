@@ -83,8 +83,9 @@ class DashboardSnapshotTests(unittest.TestCase):
 
 
     def test_snapshot_classifies_all_day_calendar_events(self):
-        from datetime import date, timedelta, datetime, timezone
-        today = datetime.now(timezone.utc).date()
+        from datetime import timedelta, datetime, timezone
+        from zoneinfo import ZoneInfo
+        today = datetime.now(ZoneInfo("Asia/Kolkata")).date()
         upcoming_day = today + timedelta(days=2)
         past_day = today - timedelta(days=3)
         rows = [
