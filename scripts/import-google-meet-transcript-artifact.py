@@ -62,7 +62,19 @@ def _delegation(event_id: str, calendar_id: str) -> dict:
         delegated_url = "https://meet.google.com/" + parse_google_meet_url(record["meet_url"]).native_meeting_id
     except Exception:
         raise MeetArtifactError("The delegated Calendar meeting URL is invalid.") from None
-    if actual_url != delegated_url or event["starts_at"] != record["starts_at"] or event["ends_at"] != record["ends_at"]:
+    def instant(value):
+        parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        if parsed.tzinfo is None or parsed.utcoffset() is None:
+            raise ValueError("timezone required")
+        return parsed.astimezone(timezone.utc)
+    try:
+        same_occurrence = (
+            instant(event["starts_at"]) == instant(record["starts_at"])
+            and instant(event["ends_at"]) == instant(record["ends_at"])
+        )
+    except (TypeError, ValueError):
+        same_occurrence = False
+    if actual_url != delegated_url or not same_occurrence:
         raise MeetArtifactError("The Calendar occurrence changed after delegation; transcript import is blocked.")
     record["meeting_id"] = parse_google_meet_url(record["meet_url"]).native_meeting_id
     return record
