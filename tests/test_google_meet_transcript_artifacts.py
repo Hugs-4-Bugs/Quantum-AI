@@ -177,5 +177,42 @@ class TranscriptArtifactTests(unittest.TestCase):
             self.run_import(importer)
 
 
+    def test_expired_google_authorization_is_distinct(self):
+        def opener(request, timeout):
+            raise urllib.error.HTTPError(request.full_url, 401, "expired", {}, None)
+        importer = GoogleMeetTranscriptArtifactImporter(
+            lambda: "synthetic-token", opener=opener, clock=lambda: self.now
+        )
+        with self.assertRaisesRegex(MeetArtifactError, "authorization expired"):
+            self.run_import(importer)
+
+    def test_generated_but_empty_transcript_is_distinct_from_missing_artifact(self):
+        pages = self.pages()
+        pages["entries"] = [{"transcriptEntries": []}]
+        importer, _ = self.importer(pages)
+        with self.assertRaisesRegex(MeetArtifactError, "artifact exists but contains no entries"):
+            self.run_import(importer)
+
+    def test_malformed_participant_resource_is_rejected(self):
+        pages = self.pages()
+        pages["entries"][0]["transcriptEntries"][0]["participant"] = (
+            self.record + "/participants/"
+        )
+        importer, _ = self.importer(pages)
+        with self.assertRaisesRegex(MeetArtifactError, "Invalid participant resource"):
+            self.run_import(importer)
+
+    def test_repeated_entry_page_token_fails_closed(self):
+        pages = self.pages()
+        pages["entries"] = [
+            {"transcriptEntries": [], "nextPageToken": "repeat"},
+            {"transcriptEntries": [], "nextPageToken": "repeat"},
+        ]
+        importer, _ = self.importer(pages)
+        with self.assertRaisesRegex(MeetArtifactError, "repeated entry page token"):
+            self.run_import(importer)
+
+
+
 if __name__ == "__main__":
     unittest.main()
