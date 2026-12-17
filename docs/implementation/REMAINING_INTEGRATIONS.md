@@ -1,3 +1,14 @@
+# Current integration evidence — 2026-12-17 (PR #103)
+
+- Post-meeting Google Meet transcript artifact importer: IMPLEMENTED in PR #103; exact head before documentation reconciliation `2090d1d7a7a7cfc10e46f5893cc496e723471246` passed Foundation validation #747 (397 tests) and Vexa authenticated Compose / transparent-browser validation #311. The PR's latest documentation-only commits are undergoing fresh CI.
+- The importer revalidates the exact delegated primary Calendar event against the live read-only Calendar API, then retrieves only matching organizer-accessible Meet conference/transcript artifacts. It is post-meeting only, not bot attendance or live media.
+- Google documents conference-record discovery as organizer-only. Invitee-only client/partner meetings are not guaranteed to be discoverable. Do not add scopes or attempt browser/session workarounds.
+- Founder Mac live Google API permission and transcript availability test for an organizer-owned delegated event remains PENDING. Local report permissions and review remain PENDING until founder evidence exists.
+- Authenticated Vexa browser provisioning/live joining remains BLOCKED by Google's explicit automated-browser rejection. Preserve all existing Vexa/Whisper assets; no local infrastructure changes are authorized by this PR.
+- CAPTURE_ONLY, ₹0 incremental spend, read-only Calendar/Meet access, explicit consent and founder review remain mandatory.
+
+---
+
 # Remaining integrations: current acceptance and release gates
 
 > **2026-12-17 release correction — Vexa live provisioning BLOCKED.** Google's sign-in rejected the automated Chromium browser as insecure. Do not run `scripts/provision-vexa-authenticated-profile.py`, start the authenticated Vexa live-capture sequence, or attempt browser/security workarounds. The steps below describing profile provisioning and live Vexa capture are historical and NOT actionable under ADR-0026. The Meet REST post-meeting transcript-artifact importer is IMPLEMENTED in PR #103; Foundation validation #743 passed 396 tests, while Vexa Compose validation #306 is still running. Live Google API / founder-Mac acceptance remains pending. Live bot attendance and real-meeting capture remain BLOCKED.
