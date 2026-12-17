@@ -660,3 +660,11 @@ Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the P
 - Added regression tests: `test_dashboard_calendar_refresh_uses_keyring_vault_without_shell_secrets`, `test_dashboard_mail_refresh_surfaces_sanitized_adapter_error`, and `test_dashboard_mail_refresh_does_not_expose_untrusted_exception_text`.
 - Commits: `84056ba8946293dd692374b2d9c45f3f400c75ac` (implementation), `874f73ef9985a256e79a9843d538943ccd91376f` (tests).
 - Verification: CI and local Mac live refresh are PENDING; no live mailbox/Calendar success is claimed. CAPTURE_ONLY remains unchanged.
+
+
+## Dashboard mailbox failure visibility — 2026-12-18
+- PR #104 now preserves mailbox snapshot failures in the dashboard payload instead of silently rendering an empty mailbox as if it were healthy.
+- Adapter-defined `MailIntelligenceError` messages are surfaced because they are explicitly sanitized; arbitrary exception text is replaced with a generic redacted-log instruction. Error class is bounded and exposed separately.
+- Regression tests added: `test_snapshot_preserves_mail_store_failure_as_redacted_health_error`, `test_snapshot_exposes_only_sanitized_mail_adapter_error`.
+- Commits: dashboard `197361fb6771c8efe77a5e2491c1ccb5a202a5d5`; tests `86a81e1c66d04279a61c88039e6a574738ac61f`.
+- Local execution and exact-head CI remain PENDING; no live mailbox acceptance is claimed.
