@@ -652,3 +652,11 @@ Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the P
 - Legacy PR #92 is superseded by merged PR #99. PR #95 is superseded by the reconciled acceptance PR.
 
 - Corrected `quantum-ai acceptance preflight`: local preflight success now means only that the four local CAPTURE_ONLY prerequisites pass. It retains manual Meet admission, consent, transcript/report, remote leave and physical audio as PENDING; `release_ready` remains false and `release_status=PENDING_LIVE_ACCEPTANCE`. It no longer has an unreachable success state caused by intentionally prohibited or manual checks.
+
+
+## PR #104 dashboard OAuth/mail refresh correction — 2026-12-18
+- Calendar dashboard refresh now loads the approved Google OAuth client configuration and refresh token through `GoogleTokenProvider.from_vault()`; it no longer requires client ID/secret environment variables to be re-exported in the dashboard shell after successful `quantum-ai google auth-login`.
+- Mail dashboard refresh now exposes only the mail adapter's deliberately sanitized `MailIntelligenceError` message and error class. Arbitrary exception messages are not returned to the dashboard.
+- Added regression tests: `test_dashboard_calendar_refresh_uses_keyring_vault_without_shell_secrets`, `test_dashboard_mail_refresh_surfaces_sanitized_adapter_error`, and `test_dashboard_mail_refresh_does_not_expose_untrusted_exception_text`.
+- Commits: `84056ba8946293dd692374b2d9c45f3f400c75ac` (implementation), `874f73ef9985a256e79a9843d538943ccd91376f` (tests).
+- Verification: CI and local Mac live refresh are PENDING; no live mailbox/Calendar success is claimed. CAPTURE_ONLY remains unchanged.
