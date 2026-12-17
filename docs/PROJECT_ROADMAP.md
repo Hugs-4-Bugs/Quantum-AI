@@ -448,3 +448,14 @@ Founder Mac execution baseline — 2026-12-15:
 - Code commits: `197361fb6771c8efe77a5e2491c1ccb5a202a5d5` (dashboard) and `86a81e1c66d04279a61c88039e6a574738ac61f` (tests).
 - Verification: NOT RUN in a local checkout; GitHub Actions runs and commit statuses were not returned for the test commit at inspection time. No CI PASS or live Hostinger/Google acceptance is claimed.
 - Next dependency: run the complete Foundation suite on the exact PR head, then continue Phase 0 FR-11/19/20/36/51 traceability and implementation gaps before advancing to live Phase 2 acceptance.
+
+
+### 2026-12-18 — Testing branch: dashboard sync diagnostics
+- Created branch `testing/quantum-ai-employee` from PR #104's existing head; no worktree was created.
+- Calendar sync failures now carry a bounded error code and only adapter-sanitized OAuth/Calendar messages. Untrusted exception strings are redacted.
+- Overall sync status is `partial` when any selected source fails; it is no longer incorrectly reported as `complete`.
+- Dashboard refresh status displays the error code alongside actionable safe guidance.
+- Tests added: `test_calendar_refresh_exposes_sanitized_oauth_setup_guidance_and_partial_status`; `test_calendar_refresh_redacts_untrusted_exception_text`.
+- Commits: `049f12b2dfa4b94b3e18b41fe09bcdb32a355196` (implementation), `af4c92852e21414713b18647362e8c11aa35a8e0` (tests).
+- Verification: exact-branch unit suite and live OAuth/mailbox integration not yet run. CI pending PR creation.
+- Existing Mac checkout/local testing is not accessible from this remote repository operation; no claim that local testing was performed.
