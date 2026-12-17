@@ -120,6 +120,55 @@ class GoogleMeetTranscriptArtifactImporter:
             raise MeetArtifactError("Google Meet returned an invalid response.")
         return value
 
+    def discover_conference_record(
+        self, *, expected_space: str, expected_start: str, expected_end: str,
+    ) -> str:
+        """Resolve exactly one completed record matching the delegated Calendar occurrence."""
+        space = _resource(expected_space, "spaces/", "space")
+        delegated_start = _parse_time(expected_start, "delegated event start")
+        delegated_end = _parse_time(expected_end, "delegated event end")
+        escaped = space.replace("\\\\", "\\\\\\\\").replace('"', '\\"')
+        page_token = None
+        matches: list[str] = []
+        seen_tokens: set[str] = set()
+        for _ in range(MAX_PAGES):
+            params = {"pageSize": "100", "filter": f'space.name = "{escaped}"'}
+            if page_token:
+                params["pageToken"] = page_token
+            page = self._get("conferenceRecords", params)
+            records = page.get("conferenceRecords", [])
+            if not isinstance(records, list):
+                raise MeetArtifactError("Google returned an invalid conference-record list.")
+            for item in records:
+                if not isinstance(item, dict) or item.get("space") != space:
+                    continue
+                name = item.get("name")
+                if not isinstance(name, str):
+                    continue
+                try:
+                    start = _parse_time(item.get("startTime"), "conference start time")
+                    end = _parse_time(item.get("endTime"), "conference end time")
+                except MeetArtifactError:
+                    continue
+                if (end > start and start >= delegated_start - timedelta(minutes=15)
+                        and start <= delegated_end and end <= delegated_end + timedelta(hours=4)):
+                    matches.append(_resource(name, "conferenceRecords/", "conference"))
+            next_token = page.get("nextPageToken")
+            if not next_token:
+                break
+            if not isinstance(next_token, str) or not next_token or next_token in seen_tokens:
+                raise MeetArtifactError("Google returned an invalid or repeated conference page token.")
+            seen_tokens.add(next_token)
+            page_token = next_token
+        else:
+            raise MeetArtifactError("Conference-record pagination exceeded the safety limit.")
+        unique = tuple(dict.fromkeys(matches))
+        if not unique:
+            raise MeetArtifactError("No completed conference record matches the delegated Calendar occurrence.")
+        if len(unique) != 1:
+            raise MeetArtifactError("Multiple conference records match this event; import is blocked as ambiguous.")
+        return unique[0]
+
     def import_conference(
         self,
         conference_record: str,
