@@ -81,6 +81,47 @@ class DashboardSnapshotTests(unittest.TestCase):
         self.assertNotIn("body_text", snapshot["mail"]["messages"][0])
 
 
+
+    def test_snapshot_classifies_all_day_calendar_events(self):
+        from datetime import date, timedelta, datetime, timezone
+        today = datetime.now(timezone.utc).date()
+        upcoming_day = today + timedelta(days=2)
+        past_day = today - timedelta(days=3)
+        rows = [
+            ("primary:all-day-future", "primary", "all-day-future", None, None, None,
+             "confirmed", "All-day future", upcoming_day.isoformat(),
+             (upcoming_day + timedelta(days=1)).isoformat(), "Asia/Kolkata",
+             "client@example.com", "[]", None, datetime.now(timezone.utc).isoformat()),
+            ("primary:all-day-past", "primary", "all-day-past", None, None, None,
+             "confirmed", "All-day past", past_day.isoformat(),
+             (past_day + timedelta(days=1)).isoformat(), "Asia/Kolkata",
+             "client@example.com", "[]", None, datetime.now(timezone.utc).isoformat()),
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "calendar.sqlite3"
+            db = sqlite3.connect(path)
+            db.execute("""CREATE TABLE calendar_events (
+                event_key TEXT, calendar_id TEXT, event_id TEXT, calendar_uid TEXT, recurring_event_id TEXT,
+                original_start_time TEXT, status TEXT, summary TEXT, starts_at TEXT,
+                ends_at TEXT, timezone TEXT, organizer_email TEXT, attendees_json TEXT,
+                meet_url TEXT, updated TEXT)""")
+            db.execute("""CREATE TABLE calendar_sync (
+                calendar_id TEXT, sync_token TEXT, updated_at TEXT)""")
+            db.execute("INSERT INTO calendar_sync VALUES ('primary','sync-token',?)",
+                       (datetime.now(timezone.utc).isoformat(),))
+            db.executemany("INSERT INTO calendar_events VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", rows)
+            db.commit(); db.close()
+            attendance = AttendanceIntentStore(
+                calendar_db_path=path, database_path=Path(tmp) / "attendance.sqlite3",
+            )
+            snapshot = build_dashboard_snapshot(
+                mail_monitor=FakeMonitor(), meeting_registry=FakeRegistry(),
+                attendance_store=attendance, calendar_db_path=path,
+            )
+        self.assertEqual([event["event_id"] for event in snapshot["upcoming"]], ["all-day-future"])
+        self.assertEqual([event["event_id"] for event in snapshot["past"]], ["all-day-past"])
+        self.assertTrue(snapshot["upcoming"][0]["all_day"])
+
     def test_dashboard_filters_calendar_history_before_future_event_limit(self):
         from datetime import datetime, timedelta, timezone
         with tempfile.TemporaryDirectory() as tmp:
