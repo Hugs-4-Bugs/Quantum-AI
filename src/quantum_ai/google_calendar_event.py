@@ -48,6 +48,7 @@ def fetch_google_calendar_event(
             raise RuntimeError("Google Calendar response exceeded the size limit.")
         payload = json.loads(raw.decode("utf-8"))
     except urllib.error.HTTPError as exc:
+        exc.close()
         if exc.code == 401:
             raise RuntimeError("Google authorization expired or was revoked.") from None
         if exc.code == 403:
