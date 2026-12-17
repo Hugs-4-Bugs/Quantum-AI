@@ -581,16 +581,24 @@ class LocalDashboardServer:
                     sources["mail"] = {"status": "ok", "messages_scanned": result.messages_scanned,
                         "meeting_candidates": result.meeting_candidates, "backlog": result.backlog}
                 except Exception as exc:
-                    sources["mail"] = {"status": "blocked", "message": type(exc).__name__}
+                    from .mail_intelligence import MailIntelligenceError
+                    # MailIntelligenceError messages are deliberately sanitized by
+                    # the adapter. Preserve actionable configuration/IMAP feedback;
+                    # never expose arbitrary connector exception text or credentials.
+                    sources["mail"] = {
+                        "status": "blocked",
+                        "code": type(exc).__name__,
+                        "message": str(exc) if isinstance(exc, MailIntelligenceError)
+                                   else "Mailbox synchronization failed; inspect the local redacted logs.",
+                    }
             if scope in {"all", "calendar"}:
                 try:
                     from .google_oauth import GoogleTokenProvider
                     from .google_calendar import GoogleCalendarSync
-                    client_id = os.environ.get("QUANTUM_GOOGLE_CLIENT_ID", "").strip()
-                    client_secret = os.environ.get("QUANTUM_GOOGLE_CLIENT_SECRET", "")
-                    if not client_id or not client_secret:
-                        raise RuntimeError("Google OAuth Desktop client ID/secret are not configured.")
-                    provider = GoogleTokenProvider(client_id, client_secret)
+                    # OAuth client configuration and refresh credentials are stored
+                    # together in the OS keyring by the supported login flow. Do not
+                    # require operators to re-export secrets into the dashboard shell.
+                    provider = GoogleTokenProvider.from_vault()
                     provider.verify_identity()
                     result = GoogleCalendarSync(provider.access_token, database_path=self.calendar_db_path).sync()
                     sources["calendar"] = {"status": "ok", "events_seen": result.events_seen,
