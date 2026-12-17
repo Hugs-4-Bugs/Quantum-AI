@@ -358,6 +358,36 @@ class DashboardSnapshotTests(unittest.TestCase):
         self.assertEqual(snapshot["past"][0]["priority"],"P4")
 
 
+    def test_dashboard_sync_service_runs_selected_sources_and_serializes_refresh(self):
+        from types import SimpleNamespace
+        class SyncMonitor(FakeMonitor):
+            def scan_once(self, *, mailbox):
+                return SimpleNamespace(messages_scanned=7, meeting_candidates=2, backlog=False)
+        with tempfile.TemporaryDirectory() as tmp:
+            server=LocalDashboardServer(mail_monitor=SyncMonitor(),calendar_db_path=Path(tmp)/"calendar.sqlite3",
+                reports_dir=Path(tmp)/"reports",mailbox="contact@prabhat.online")
+            result=server._sync_sources("mail")
+            self.assertEqual(result["mail"]["status"],"ok")
+            self.assertEqual(result["mail"]["messages_scanned"],7)
+            self.assertNotIn("calendar",result)
+            server._sync_lock.acquire()
+            try:
+                busy=server._sync_sources("mail")
+            finally:
+                server._sync_lock.release()
+        self.assertIn("busy",busy)
+
+    def test_dashboard_background_sync_interval_is_bounded(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            server=LocalDashboardServer(mail_monitor=FakeMonitor(),calendar_db_path=Path(tmp)/"calendar.sqlite3",
+                reports_dir=Path(tmp)/"reports",port=8766)
+            self.assertGreaterEqual(server.sync_interval_seconds,60)
+            self.assertLessEqual(server.sync_interval_seconds,3600)
+            import inspect
+            self.assertIn("_background_sync_loop",inspect.getsource(LocalDashboardServer))
+            self.assertIn("threading.Thread",inspect.getsource(LocalDashboardServer))
+
+
 
 if __name__ == "__main__":
     unittest.main()
