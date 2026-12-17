@@ -477,3 +477,11 @@ Founder Mac execution baseline — 2026-12-15:
 - Run #770 (`50144901141`) passed: JSON contract validation, dependency installation, deterministic core tests, and mandatory context-file validation. This is CI evidence only; not local Mac or live Hostinger/Google integration acceptance.
 - Documentation follow-ups on the branch clarify Hostinger Keychain setup (`quantum-ai mail auth-save`) and initial Google Desktop OAuth vs subsequent dashboard vault use. These later docs commits require a fresh exact-head CI run before the PR can be considered green at its latest SHA.
 - Meeting speech remains unavailable: PRD FR-08/09/10 and FR-31–36/55/72, ADR-0024, system architecture and quality gates keep CAPTURE_ONLY. Current Go-plan use is not established as eligible for third-party-triggered inference; local macOS TTS playback is not verified Meet injection. No permission or model-policy bypass was implemented.
+
+
+## 2026-12-18 — PR review correctness follow-up
+
+- Fixed date-only Google Calendar lifecycle classification in the dashboard, including event-timezone handling and exclusive all-day end dates.
+- Fixed transcript report chunk preservation: ingestion can retain exact chunk whitespace for the artifact adapter, and stable sorting preserves ingestion order for equal timestamps.
+- Added regression tests for future/past all-day events, whitespace across 8,000-character chunk boundaries, and source order across equal-time chunks.
+- Exact branch head `3f3d89cfa4a5170a763ef535fe47f0c79eab0128`; Foundation #778 / Vexa #322 pending at documentation time. No local run on the canonical checkout or live integration acceptance is claimed.
