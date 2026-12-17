@@ -17,11 +17,12 @@ from quantum_ai.google_meet_transcript_artifacts import (
     GoogleMeetTranscriptArtifactImporter, MeetArtifactError,
 )
 from quantum_ai.google_oauth import GoogleTokenProvider
+from quantum_ai.google_calendar_event import fetch_google_calendar_event
 from quantum_ai.google_meet_artifact_report import build_meet_artifact_report
 from quantum_ai.report_export import default_report_output_path, export_report
 
 
-def _delegation(event_id: str, calendar_id: str) -> dict:
+def _delegation(event_id: str, calendar_id: str, token_provider) -> dict:
     if not event_id or len(event_id) > 512 or calendar_id != "primary":
         raise MeetArtifactError("Import requires one exact founder-delegated primary Calendar event.")
     db_path = Path.home() / ".local/share/quantum-ai/attendance.sqlite3"
@@ -79,6 +80,27 @@ def _delegation(event_id: str, calendar_id: str) -> dict:
         same_occurrence = False
     if actual_url != delegated_url or not same_occurrence:
         raise MeetArtifactError("The Calendar occurrence changed after delegation; transcript import is blocked.")
+    # The local Calendar database is only a cache. Re-fetch the exact event from
+    # Google immediately before artifact retrieval so a later cancellation,
+    # time change or Meet-link change cannot pass on stale local state.
+    try:
+        fresh = fetch_google_calendar_event(
+            token_provider, calendar_id=calendar_id, event_id=event_id
+        )
+    except RuntimeError as exc:
+        raise MeetArtifactError("Fresh Calendar verification failed: " + str(exc)) from None
+    if fresh["status"] != "confirmed":
+        raise MeetArtifactError("The delegated Calendar event is no longer confirmed.")
+    try:
+        fresh_url = "https://meet.google.com/" + parse_google_meet_url(fresh["meet_url"]).native_meeting_id
+        fresh_same_occurrence = (
+            instant(fresh["starts_at"]) == instant(record["starts_at"])
+            and instant(fresh["ends_at"]) == instant(record["ends_at"])
+        )
+    except Exception:
+        fresh_url, fresh_same_occurrence = None, False
+    if fresh_url != delegated_url or not fresh_same_occurrence:
+        raise MeetArtifactError("The live Calendar event changed after delegation; transcript import is blocked.")
     record["meeting_id"] = parse_google_meet_url(record["meet_url"]).native_meeting_id
     return record
 
@@ -96,10 +118,10 @@ def main() -> int:
         print("Import blocked: explicitly confirm required meeting consent with --consent-confirmed.", file=sys.stderr)
         return 2
     try:
-        delegation = _delegation(args.event_id, args.calendar_id)
-        meeting_id = delegation["meeting_id"]
         provider = GoogleTokenProvider.from_vault()
         identity = provider.verify_identity()
+        delegation = _delegation(args.event_id, args.calendar_id, provider.access_token)
+        meeting_id = delegation["meeting_id"]
         importer = GoogleMeetTranscriptArtifactImporter(provider.access_token)
         expected_space = "spaces/" + meeting_id
         conference_record = importer.discover_conference_record(
