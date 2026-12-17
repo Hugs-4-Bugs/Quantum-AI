@@ -23,41 +23,28 @@ Quantum-AI connects to `contact@prabhat.online` through Hostinger IMAPS
 - Use a dedicated mailbox app password. Never paste it into GitHub, issue comments,
   shell history, screenshots, or chat.
 
-## Hostinger setup
+## Hostinger setup and dashboard credential path
 
-1. Sign in: https://hpanel.hostinger.com/
-2. Open **Emails → Manage** for `prabhat.online`.
-3. Open **Connect Apps & Devices** / **Configuration settings**.
-4. Confirm incoming server `imap.hostinger.com`, port `993`, SSL/TLS.
-5. Ensure IMAP access is enabled for `contact@prabhat.online`.
-6. Create or use a mailbox-specific app password if the mailbox plan exposes it.
-   Do not use the Hostinger account password if an app password is available.
-7. On the Mac, set credentials only in the current terminal session:
+1. In Hostinger hPanel, open **Emails → Manage** for `prabhat.online`, then **Connect Apps & Devices**. Confirm incoming server `imap.hostinger.com`, SSL/TLS, port `993`, and that IMAP access is enabled for `contact@prabhat.online`.
+2. Use the mailbox's own password (or mailbox-specific app password where available), not the hPanel login password.
+3. On the Mac, install the current branch into the existing checkout's Python environment and store the credential in macOS Keychain:
 
 ```bash
-export QUANTUM_MAIL_ADDRESS="contact@prabhat.online"
-export QUANTUM_MAIL_IMAP_USERNAME="contact@prabhat.online"
-read -s QUANTUM_MAIL_IMAP_PASSWORD
-export QUANTUM_MAIL_IMAP_PASSWORD
-```
-
-8. Install optional extraction dependencies if PDF/DOCX parsing is needed:
-
-```bash
-python -m pip install -e '.[mail]'
-```
-
-9. Run the read-only mailbox check and create a meeting brief:
-
-```bash
+cd ~/Downloads/Quantum-AI-full-operations-voice
+git status --short --branch
+git switch testing/quantum-ai-employee
+git pull --ff-only origin testing/quantum-ai-employee
+python3 -m pip install -e '.[reports,mail]'
+quantum-ai mail auth-save
 quantum-ai mail status
-quantum-ai mail brief --since 01-Dec-2026 --limit 25 --meeting-title "Client discovery" --query "client company"
-quantum-ai mail brief --since 01-Dec-2026 --limit 25 --meeting-title "Client discovery" --query "client company" --include-excerpts
+quantum-ai mail test --limit 1
+quantum-ai monitor once
 ```
 
-The CLI must not print message bodies or attachment contents by default. Review
-only the generated local brief and decide which information is relevant to a
-specific meeting. Remove the shell variables when finished with `unset`.
+`quantum-ai mail auth-save` stores the password in the secure local credential store. The dashboard's default monitor resolves the mailbox password from that store; it does not inherit secrets from a different Terminal tab or an unrelated interactive shell. Do not put the password on a command line or paste it into GitHub/chat. The environment-variable path remains available for one-process diagnostics only and must be unset afterward.
+
+For normal dashboard use, start `quantum-ai dashboard` after the successful mailbox test. Use **Refresh all** to run the read-only Inbox/Sent scan and Calendar synchronization, then confirm the source status, last scan, indexed count and backlog in System Health. Initial historical backfill is bounded and may require multiple runs. The index stores metadata only; open a selected message to fetch its body on demand.
+
 
 ## Current boundary
 
