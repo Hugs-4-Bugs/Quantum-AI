@@ -1,8 +1,8 @@
-## Transcript adapter edge-case hardening — IMPLEMENTED / FRESH CI PENDING (2026-12-17)
+## Transcript adapter edge-case hardening — IMPLEMENTED / FOUNDATION CI-PASSED (2026-12-17)
 
 - Participant resources now require the exact `conferenceRecords/{record}/participants/{participant}` shape; malformed or cross-conference participant paths fail closed.
 - Added coverage for expired Google authorization (401), a generated transcript with zero entries (distinct from no transcript artifact), malformed participant resource names, and repeated entry-page tokens.
-- The first run exposed one stale test expectation after tightening participant validation; the assertion was updated to the new safe error. Fresh-head CI is pending.
+- The first run exposed one stale test expectation after tightening participant validation; the assertion was updated to the new safe error. Foundation validation #743 passed with 396 tests on the executable-code head; Vexa Compose validation remains in progress.
 
 ## Google Meet REST organizer-access limitation — verified (2026-12-17)
 
@@ -10,12 +10,12 @@
 - Consequently, the transcript importer is currently limited to organizer-accessible conference records. A founder who is only an invitee to a client/partner-organized meeting may receive no matching record even when a transcript exists.
 - Treat this as an API access limitation, not a missing artifact; do not add scopes or use browser/session workarounds. Live Google API acceptance must verify an organizer-owned meeting; invitee-only import remains unsupported.
 
-## Importer hardening follow-on — IMPLEMENTED / CI PENDING (2026-12-17)
+## Importer hardening follow-on — FOUNDATION CI-PASSED / VEXA CI PENDING (2026-12-17)
 
 - Closed the stale-delegation gap: before Meet artifact discovery, the founder-invoked importer now fetches the exact Calendar event directly from the read-only Google Calendar API and fails closed if it is cancelled, missing, inaccessible, or its meeting URL / occurrence times changed.
 - Added `src/quantum_ai/google_calendar_event.py` and `tests/test_google_calendar_event.py` for exact-event GET, cancellation, mismatch, deleted-event and missing-token cases.
 - The importer writes its JSON artifact using exclusive create with mode 0600; the caller's parent directory is not chmodded. The earlier P1 review finding is therefore addressed in the current implementation.
-- The earlier P2 stale local Calendar-cache finding is addressed by live event revalidation. Fresh-head CI is required after these commits; no live Google account acceptance is claimed.
+- The earlier P2 stale local Calendar-cache finding is addressed by live event revalidation. Foundation validation #743 passed on exact executable-code head `cb712fb07a5b003b0182dc8dbb2686e7f73fd0ff` (396 tests); Vexa authenticated Compose validation #306 is still running. No live Google account acceptance is claimed.
 
 # Project Status & Capability Ledger
 
