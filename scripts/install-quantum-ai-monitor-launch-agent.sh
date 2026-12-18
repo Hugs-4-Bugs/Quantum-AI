@@ -19,6 +19,12 @@ if [ -e "$MONITOR_PLIST" ] || [ -e "$DASHBOARD_PLIST" ]; then
   exit 2
 fi
 
+case "$QUANTUM_AI_BIN" in
+  /*) ;;
+  *) echo "quantum-ai must resolve to an absolute executable path." >&2; exit 2 ;;
+esac
+fi
+
 python3 - "$QUANTUM_AI_BIN" "$MONITOR_PLIST" "$DASHBOARD_PLIST" "$LOG_DIR" <<'PY'
 import plistlib
 import sys
