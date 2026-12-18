@@ -1,11 +1,24 @@
 #!/bin/sh
 set -eu
 
-QUANTUM_AI_BIN="$(command -v quantum-ai || true)"
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+QUANTUM_AI_BIN="${QUANTUM_AI_BIN:-}"
 if [ -z "$QUANTUM_AI_BIN" ]; then
-  echo "quantum-ai is not on PATH. Activate the project virtualenv first." >&2
+  QUANTUM_AI_BIN="$(command -v quantum-ai || true)"
+fi
+if [ -z "$QUANTUM_AI_BIN" ] && [ -x "$REPO_ROOT/.venv/bin/quantum-ai" ]; then
+  QUANTUM_AI_BIN="$REPO_ROOT/.venv/bin/quantum-ai"
+fi
+if [ -z "$QUANTUM_AI_BIN" ] || [ ! -x "$QUANTUM_AI_BIN" ]; then
+  echo "quantum-ai executable not found. Run: bash scripts/bootstrap-macos.sh" >&2
   exit 2
 fi
+case "$QUANTUM_AI_BIN" in
+  /*) ;;
+  *) echo "quantum-ai must resolve to an absolute executable path." >&2; exit 2 ;;
+esac
+QUANTUM_AI_BIN="$(cd "$(dirname "$QUANTUM_AI_BIN")" && pwd)/$(basename "$QUANTUM_AI_BIN")"
 
 LAUNCH_AGENTS="$HOME/Library/LaunchAgents"
 LOG_DIR="$HOME/Library/Logs/Quantum-AI"
@@ -18,11 +31,6 @@ if [ -e "$MONITOR_PLIST" ] || [ -e "$DASHBOARD_PLIST" ]; then
   echo "Review the existing files in $LAUNCH_AGENTS and back them up before changing them." >&2
   exit 2
 fi
-
-case "$QUANTUM_AI_BIN" in
-  /*) ;;
-  *) echo "quantum-ai must resolve to an absolute executable path." >&2; exit 2 ;;
-esac
 
 python3 - "$QUANTUM_AI_BIN" "$MONITOR_PLIST" "$DASHBOARD_PLIST" "$LOG_DIR" <<'PY'
 import plistlib
