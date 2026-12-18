@@ -111,6 +111,30 @@ class SIWCTests(unittest.TestCase):
             self.assertEqual(reference.read_text(encoding="utf-8"), "oaiapp_test-issued-id\n")
             self.assertEqual(stat.S_IMODE(reference.stat().st_mode), 0o600)
 
+    def test_save_credentials_rolls_back_vault_entry_if_pointer_write_fails(self):
+        result = OAuthResult(
+            client_id="oaiapp_rollback-id",
+            subject="subject",
+            email="founder@example.invalid",
+            scopes=(REQUIRED_SCOPE,),
+            access_token="access",
+            refresh_token="refresh",
+            id_token="id",
+            expires_at=1234567890,
+        )
+        from quantum_ai import siwc
+        with (
+            patch("quantum_ai.siwc._assert_secure_keyring"),
+            patch("quantum_ai.siwc._client_id_path", return_value=Path("/private/reference")),
+            patch("quantum_ai.siwc.keyring.set_password") as set_password,
+            patch("quantum_ai.siwc._write_private_metadata", side_effect=OSError("disk failure")),
+            patch("quantum_ai.siwc.keyring.delete_password") as delete_password,
+        ):
+            with self.assertRaisesRegex(SIWCError, "rolled back where possible"):
+                _save_credentials(result, "urn:uuid:test")
+        set_password.assert_called_once()
+        delete_password.assert_called_once_with(siwc.SERVICE_NAME, result.client_id)
+
     def test_authorization_url_requests_explicit_plan_scope(self):
         url = build_authorization_url(
             "http://127.0.0.1:1455/auth/callback",
