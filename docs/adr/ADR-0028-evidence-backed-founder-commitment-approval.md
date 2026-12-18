@@ -36,7 +36,7 @@ The previous commitment policy used a negative list: listed high-impact categori
 
 ## Acceptance evidence
 
-The code-level policy tests cover missing/false/true injected verifier, wrong meeting/action, stale/naive timestamp, unknown action type and refusal to authorize conversation labels. Runtime tests cover caller-asserted boolean rejection, no-consent/stopped-state denial and verifier integration. Exact-head Foundation/CodeQL runs remain the merge gate for this implementation slice. Live founder approval and production verifier acceptance are still **PENDING**.
+The code-level policy tests cover missing/false/true injected verifier, wrong meeting/action, stale/naive timestamp, unknown action type, replay rejection through a single-use test verifier and refusal to authorize conversation labels. Runtime tests cover caller-asserted boolean rejection, no-consent/stopped-state denial and verifier integration. Exact-head Foundation/CodeQL runs remain the merge gate for this implementation slice. Live founder approval and production verifier acceptance are still **PENDING**.
 
 ## Rollback
 
