@@ -107,3 +107,7 @@ PR #114 removes the independent runtime mode argument. MeetingRuntime now derive
 Exact PR-head Foundation #939 passed 498 deterministic tests and traceability validation (69 normative FR IDs, 72 crosswalk rows, 221 test references). CodeQL Advanced #58 passed on the same SHA across Python, JavaScript/TypeScript and Actions.
 
 This does not provide a production delegation verifier or founder approval UI. Consequential commitments remain blocked in production. Issue #110 remains open; ADR-0029 remains proposed; live Mac/Meet acceptance is not inferred from CI.
+
+
+
+PR #115 follow-up hardens the runtime object itself: its delegation and meeting ID are read-only properties backed by the frozen Delegation. Callers cannot reassign runtime authority/identity independently after construction. Exact-head CI is required for this additional regression.
