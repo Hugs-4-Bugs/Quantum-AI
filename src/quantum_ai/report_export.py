@@ -199,6 +199,45 @@ def correct_report_json_dict(
     return result
 
 
+def save_corrected_report_json(data: dict[str, Any], output_path: str | Path) -> Path:
+    """Write a validated corrected report to a new owner-private JSON file; never overwrite."""
+    import stat
+
+    report_from_dict(data)
+    output = Path(output_path).expanduser()
+    parent = output.parent
+    try:
+        if parent.is_symlink() or not parent.exists() or not parent.is_dir():
+            raise ReportExportError("Correction output directory must exist and must not be a symlink.")
+        resolved_parent = parent.resolve(strict=True)
+        mode = stat.S_IMODE(resolved_parent.stat().st_mode)
+        if mode & 0o077:
+            raise ReportExportError("Correction output directory must have owner-only permissions.")
+        if output.is_symlink():
+            raise ReportExportError("Correction output must not be a symlink.")
+        payload = json.dumps(data, ensure_ascii=False, indent=2).encode("utf-8")
+        if len(payload) > 1_000_000:
+            raise ReportExportError("Corrected report JSON exceeds the 1 MB safety limit.")
+        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+        fd = os.open(output, flags, 0o600)
+        try:
+            with os.fdopen(fd, "wb") as stream:
+                stream.write(payload)
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.chmod(output, 0o600)
+        except Exception:
+            output.unlink(missing_ok=True)
+            raise
+        return output
+    except FileExistsError:
+        raise ReportExportError("Correction output already exists; choose a new filename. Nothing was overwritten.") from None
+    except ReportExportError:
+        raise
+    except OSError as exc:
+        raise ReportExportError(f"Corrected report could not be saved ({type(exc).__name__}).") from None
+
+
 def load_report_json(path: str | Path) -> MeetingReport:
     source = Path(path)
     try:
