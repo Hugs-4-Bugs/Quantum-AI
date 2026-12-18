@@ -1,3 +1,13 @@
+# 2026-12-18 — Dashboard audit activity and meeting task-state notes
+
+Overview now reads the local audit ledger at `QUANTUM_AUDIT_PATH` (default `~/.local/share/quantum-ai/audit.jsonl`) through a read-only, complete-chain verification path. Only event type, timestamp and reason code are returned. If the ledger is absent, it shows "not started"; if corrupt, unsafe, symlinked or shared, the dashboard surfaces an unavailable/failed state rather than inventing activity.
+
+Meeting task states are sourced from the local `MeetingRegistry` and explicit attendance-intent store. A past Google Calendar event is not counted as a completed meeting. Only a registry terminal status of `completed` counts as completed; failed/running/approval-needed records remain distinct. This is not a general background task runner and does not authorize joins, mail sends, Calendar changes, speech or external actions.
+
+Live Mac validation must confirm the dashboard is reading the configured audit path and that a completed capture generates the expected audit events/report state. No existing log is rewritten or migrated by this dashboard view.
+
+---
+
 # 2026-12-18 — Hostinger initial-backfill execution note
 
 The Hostinger monitor now provides a bounded, cursor-resumable multi-pass path. Dashboard refresh performs up to 3 passes; quantum-ai monitor once performs up to 5; quantum-ai mail catch-up --max-scans 25 can continue the initial Inbox/Sent backfill in one bounded invocation. Exit code 3 means a backlog remains after the selected pass limit; rerun safely because folder/UIDVALIDITY/last-UID cursors persist.
