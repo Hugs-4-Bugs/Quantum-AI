@@ -104,6 +104,7 @@ class SIWCTests(unittest.TestCase):
             with (
                 patch("quantum_ai.siwc._assert_secure_keyring"),
                 patch("quantum_ai.siwc._client_id_path", return_value=reference),
+                patch("quantum_ai.siwc.keyring.get_password", return_value=None),
                 patch("quantum_ai.siwc.keyring.set_password") as set_password,
             ):
                 _save_credentials(result, "urn:uuid:test")
