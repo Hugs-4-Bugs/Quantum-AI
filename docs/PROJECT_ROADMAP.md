@@ -672,3 +672,9 @@ Founder Mac execution baseline — 2026-12-15:
 - Corrected credential saving to snapshot the old Keychain value before writing. On pointer failure it restores an existing item or deletes only a newly created item. If reading the old value fails, no overwrite occurs.
 - Login now reads the client-ID reference through the hardened no-follow helper rather than direct Path.exists/read_text.
 - New tests cover existing-value restoration and fail-closed behavior when the vault cannot be inspected.
+
+
+## 2026-12-19 — Reauthorization rollback and listener-order hardening
+- Existing Keychain record is preserved during reauthorization rollback; a failed Keychain read prevents overwrite, and a newly created entry is deleted only when no previous entry existed.
+- The SIWC login flow validates the stored client-ID metadata before opening the local callback server.
+- Exact-head Foundation and CodeQL on d67032ea441cd4a49abee88ff7aa2aa5b5c08af6 are pending. Do not carry forward the previous head's green status.
