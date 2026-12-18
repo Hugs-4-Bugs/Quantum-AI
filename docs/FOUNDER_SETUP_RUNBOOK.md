@@ -361,3 +361,10 @@ quantum-ai acceptance preflight
 This read-only command checks authenticated Compose/Google identity, the configured Whisper network and local audio-device enumeration. It separately reports the live gates that remain unproven: spawned-bot-to-Whisper connectivity, live Meet admission, finalized transcript and private report, and two-person Meet audio acceptance. It does not print credentials, start containers, change networks or open audio streams. A non-zero exit means at least one required gate is still blocked or pending; it does not attempt automatic repair.
 
 The command's exit code 0 means local CAPTURE_ONLY preflight checks are configured and the operator may proceed to the separately governed internal acceptance attempt. It does not mark production/client release ready; JSON always reports `release_ready=false` and `release_status=PENDING_LIVE_ACCEPTANCE` until manual live evidence and founder sign-off are recorded.
+
+
+## Dashboard-first integration setup (2026-12-18)
+
+Run quantum-ai dashboard on the founder Mac and open the Integrations tab. Add the selected Hostinger mailbox and its dedicated IMAP password; the dashboard stores it in macOS Keychain and performs a read-only Inbox/Sent connection test and bounded backfill. Enter the approved Google OAuth Desktop Client ID/secret to launch the PKCE browser consent flow; verify the displayed account is mailtoprabhat72@gmail.com, then confirm that Calendar read-only sync succeeds.
+
+Do not paste passwords, client secrets or OAuth tokens into .env, source files, shell command arguments or GitHub. The app's connection status API returns only non-secret metadata. A successful form submission means the credential was stored and a test was started; it does not mean a provider is connected until the live connector test finishes successfully. Disconnect removes only the local Keychain credential and does not revoke Google's remote consent.

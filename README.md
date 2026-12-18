@@ -227,3 +227,10 @@ capture path. Its current browser source also contains anti-detection/fingerprin
 spoofing behavior, which must be removed before company use. See
 [`ADR-0025`](docs/adr/ADR-0025-authenticated-vexa-join-compliance-gate.md).
 Do not enable authenticated join or use the client pilot until this gate passes.
+
+
+## Dashboard integration setup
+
+Open the local dashboard and select **Integrations**. Enter the Hostinger mailbox address, IMAP username and mailbox-specific password to save the credential in macOS Keychain and immediately test read-only Inbox/Sent synchronization. Enter the approved Google OAuth Desktop Client ID/secret to start the browser consent flow; after verifying mailtoprabhat72@gmail.com and the required read-only scopes, the app stores OAuth credentials in Keychain and performs Calendar sync.
+
+Secrets are never written to .env, echoed to the browser or logged. Use environment variables only for non-secret runtime overrides (or one-process diagnostics). The UI reports connection/authentication/sync status separately; a saved credential is not considered a successful integration until the actual connector test passes. Gmail message-content sync remains disabled in this phase. Disconnect removes the local app credential but does not revoke Google's remote grant.

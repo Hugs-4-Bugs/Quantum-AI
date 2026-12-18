@@ -14,6 +14,7 @@ from urllib.parse import urlsplit
 
 from .mailbox_monitor import HostingerMailboxMonitor
 from .meeting_invitations import MeetingRegistry
+from .mail_intelligence import mailbox_settings_from_vault
 from .attendance_intents import AttendanceIntentStore, AttendanceIntentError
 
 
@@ -499,7 +500,7 @@ a{color:#175da8;text-decoration:none}a:hover{text-decoration:underline}
 <button class="active" data-tab="overview">Overview</button><button data-tab="inbox">Inbox</button>
 <button data-tab="sent">Sent</button><button data-tab="pipeline">Meeting Pipeline</button>
 <button data-tab="upcoming">Upcoming Schedule</button><button data-tab="attendance">Attendance Queue</button>
-<button data-tab="reports">Reports</button><button data-tab="health">System Health</button></nav></aside>
+<button data-tab="reports">Reports</button><button data-tab="integrations">Integrations</button><button data-tab="health">System Health</button></nav></aside>
 <main><div class="top"><div><h2 id="heading">Overview</h2><div class="sub">Automatically indexed from Hostinger Inbox/Sent and Google Calendar</div></div>
 <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button id="refresh-all">Refresh all</button><button id="voice-toggle">🎙 Voice</button><span class="pill" id="updated">Loading status…</span></div></div>
 <div id="refresh-status" class="muted" aria-live="polite">Refresh status: idle</div>
@@ -523,6 +524,35 @@ a{color:#175da8;text-decoration:none}a:hover{text-decoration:underline}
 <div class="panel" style="margin-top:14px"><h3>Delegate an Inbox/Sent meeting invitation</h3><div class="muted">Selecting a mail candidate explicitly confirms that exact invitation for attendance. The verified Google account must still be an organizer/attendee or have a separately authorized meeting-space membership. No invitations are sent automatically.</div><div id="attendance-mail-events"></div></div>
 <div class="panel" style="margin-top:14px"><h3>Your attendance instructions</h3><div id="attendance-intents"></div></div></div>
 <div id="reports" class="section panel"><h3>Private meeting reports</h3><div class="notice">Reports are stored locally. Only private DOCX/PDF metadata is listed here. Automatic email delivery or external sharing is disabled.</div><div id="reports-list"><div class="empty">Loading local reports…</div></div></div>
+<div id="integrations" class="section">
+  <div class="notice">Credentials are saved only in the macOS Keychain. Passwords, OAuth client secrets and tokens are never written to .env, returned to this browser, or logged. Open this dashboard only on this Mac.</div>
+  <div class="grid">
+   <div class="panel">
+    <div class="row"><h3>Hostinger Mail — read-only</h3><span class="tag" id="hostinger-state">Checking…</span></div>
+    <p class="muted">Connect the mailbox Quantum-AI should monitor. Saving tests IMAPS and starts Inbox/Sent synchronization using read-only access.</p>
+    <form id="hostinger-form">
+     <div class="row"><label for="hostinger-mailbox">Mailbox address</label><input id="hostinger-mailbox" type="email" autocomplete="username" required maxlength="254" value="contact@prabhat.online"></div>
+     <div class="row"><label for="hostinger-username">IMAP username</label><input id="hostinger-username" type="text" autocomplete="username" required maxlength="254" value="contact@prabhat.online"></div>
+     <div class="row"><label for="hostinger-password">Mailbox password</label><input id="hostinger-password" type="password" autocomplete="new-password" required maxlength="4096"></div>
+     <button type="submit" id="hostinger-connect">Save securely &amp; test connection</button>
+     <button type="button" id="hostinger-disconnect">Disconnect locally</button>
+    </form>
+    <div id="hostinger-message" class="muted" aria-live="polite"></div>
+   </div>
+   <div class="panel">
+    <div class="row"><h3>Google Calendar — read-only</h3><span class="tag" id="google-state">Checking…</span></div>
+    <p class="muted">Connect the approved account <b>mailtoprabhat72@gmail.com</b> with your Google OAuth Desktop client. The browser consent flow verifies identity and read-only Calendar/Meet scopes.</p>
+    <form id="google-form">
+     <div class="row"><label for="google-client-id">Desktop OAuth Client ID</label><input id="google-client-id" type="text" autocomplete="off" required maxlength="512"></div>
+     <div class="row"><label for="google-client-secret">Desktop OAuth Client Secret</label><input id="google-client-secret" type="password" autocomplete="new-password" required maxlength="2048"></div>
+     <button type="submit" id="google-connect">Save securely &amp; connect Google</button>
+     <button type="button" id="google-disconnect">Disconnect locally</button>
+    </form>
+    <div id="google-message" class="muted" aria-live="polite"></div>
+   </div>
+  </div>
+  <div class="panel" style="margin-top:14px"><h3>Connection policy</h3><div class="muted">Hostinger: read-only Inbox/Sent. Google: read-only Calendar and Meet identity scopes. Gmail message monitoring is not enabled in this phase. Disconnecting removes this app's local Keychain credential only; it does not revoke Google's remote grant.</div></div>
+ </div>
 <div id="health" class="section"><div class="cards" id="health-cards"></div><div class="panel"><h3>System details</h3><div id="health-details"></div></div></div>
 </main></div>
 <script>
@@ -649,6 +679,54 @@ $("attendance-summary").innerHTML=d.mail_proposals.length
  : '<div class="empty">No email-derived event proposals are awaiting review.</div>';
 $("health-cards").innerHTML='<div class="card"><div class="muted">Indexed mailbox items</div><div class="metric">'+d.counts.messages_indexed+'</div></div><div class="card"><div class="muted">Meeting candidates</div><div class="metric">'+d.counts.meeting_candidates+'</div></div><div class="card"><div class="muted">Calendar events</div><div class="metric">'+d.counts.calendar_events+'</div></div><div class="card"><div class="muted">Upcoming meetings</div><div class="metric">'+d.counts.upcoming_meetings+'</div></div>';
 }
+
+async function loadIntegrations(){
+ try{
+  const r=await fetch("/api/integrations/status",{cache:"no-store"});
+  if(!r.ok)throw Error("integration status unavailable");
+  const d=await r.json(),mail=d.mail||{},google=d.google_calendar||{};
+  $("hostinger-state").textContent=mail.status||(mail.credential_saved?"credential saved":"not connected");
+  $("hostinger-mailbox").value=mail.mailbox||"contact@prabhat.online";
+  $("hostinger-username").value=mail.username||mail.mailbox||"contact@prabhat.online";
+  $("hostinger-message").textContent=mail.message||(mail.credential_saved?"Keychain credential saved; use Refresh Inbox to synchronize.":"No saved Hostinger credential.");
+  $("google-state").textContent=google.status||(google.connected?"connected":"not connected");
+  $("google-message").textContent=google.message||(google.connected?"Verified identity in local Keychain: "+(google.email||"approved account"):"Connect the approved Google OAuth Desktop client.");
+ }catch(_){$("hostinger-state").textContent="unavailable";$("google-state").textContent="unavailable";}
+}
+async function postIntegration(path,payload){
+ const r=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+ const d=await r.json().catch(()=>({}));
+ if(!r.ok)throw Error(d.error||"Integration request failed");
+ return d;
+}
+$("hostinger-form").addEventListener("submit",async e=>{
+ e.preventDefault();const b=$("hostinger-connect");b.disabled=true;
+ $("hostinger-message").textContent="Saving to Keychain and testing Hostinger IMAPS…";
+ const payload={mailbox:$("hostinger-mailbox").value.trim(),username:$("hostinger-username").value.trim(),password:$("hostinger-password").value};
+ try{await postIntegration("/api/integrations/hostinger/connect",payload);$("hostinger-password").value="";$("hostinger-message").textContent="Credential saved locally. Inbox/Sent connection test and backfill started.";}
+ catch(err){$("hostinger-message").textContent="Hostinger connection failed: "+esc(err.message);}
+ finally{payload.password="";b.disabled=false;await loadIntegrations();}
+});
+$("hostinger-disconnect").addEventListener("click",async()=>{
+ $("hostinger-disconnect").disabled=true;
+ try{await postIntegration("/api/integrations/hostinger/disconnect",{});$("hostinger-message").textContent="Local Hostinger credential removed.";}
+ catch(err){$("hostinger-message").textContent="Disconnect failed: "+esc(err.message);}
+ finally{$("hostinger-disconnect").disabled=false;await loadIntegrations();}
+});
+$("google-form").addEventListener("submit",async e=>{
+ e.preventDefault();const b=$("google-connect");b.disabled=true;
+ $("google-message").textContent="Starting Google OAuth. Complete the consent in the browser window that opens…";
+ const payload={client_id:$("google-client-id").value.trim(),client_secret:$("google-client-secret").value};
+ try{await postIntegration("/api/integrations/google/connect",payload);$("google-client-secret").value="";$("google-client-id").value="";$("google-message").textContent="OAuth started. Finish Google consent; this panel will update automatically.";}
+ catch(err){$("google-message").textContent="Google connection failed: "+esc(err.message);}
+ finally{payload.client_secret="";b.disabled=false;await loadIntegrations();}
+});
+$("google-disconnect").addEventListener("click",async()=>{
+ $("google-disconnect").disabled=true;
+ try{await postIntegration("/api/integrations/google/disconnect",{});$("google-message").textContent="Local Google credential removed. Remote Google grant was not revoked.";}
+ catch(err){$("google-message").textContent="Disconnect failed: "+esc(err.message);}
+ finally{$("google-disconnect").disabled=false;await loadIntegrations();}
+});
 document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll("nav button").forEach(x=>x.classList.remove("active"));document.querySelectorAll(".section").forEach(x=>x.classList.remove("active"));b.classList.add("active");$(b.dataset.tab).classList.add("active");$("heading").textContent=b.textContent;}));
 for(const folder of ["inbox","sent"]){
  $(folder+"-search-button").addEventListener("click",()=>{mailPages[folder]=1;loadMailPage(folder).catch(()=>{});});
@@ -669,7 +747,7 @@ $("voice-toggle").addEventListener("click",()=>{const out=$("voice-status");out.
  if(/refresh (inbox|sent|mail)/.test(c)){speak("Refreshing the mailbox.");return runRefresh("mail");}
  if(/what meetings|show meetings|today.s schedule/.test(c)){const count=document.querySelectorAll("#upcoming-table tbody tr").length;const message=count?("There are "+count+" upcoming meetings in the loaded schedule."): "There are no upcoming meetings in the loaded schedule.";out.textContent=message;speak(message);document.querySelector('[data-tab="upcoming"]').click();return;}
  if(/join meeting|attend meeting|start meeting/.test(c)){const message="Live meeting joining is not enabled in this dashboard. The authenticated Vexa and Google admission acceptance gates must pass first.";out.textContent=message;speak(message);return;}
- const t=["overview","inbox","sent","pipeline","upcoming","attendance","reports","health"].find(x=>c.includes(x));
+ const t=["overview","inbox","sent","pipeline","upcoming","attendance","reports","integrations","health"].find(x=>c.includes(x));
  if(t){document.querySelector('[data-tab="'+t+'"]').click();const message="Opening "+t+".";out.textContent=message;speak(message);return;}
  out.textContent="Try: refresh all, refresh calendar, open inbox, show meetings, open reports.";speak("I did not recognize that command.");};voice.start();});
 async function refreshRoster(){
@@ -689,7 +767,7 @@ async function refreshRoster(){
   target.innerHTML='<div class="row"><b>'+esc(data.meeting_title||"Active meeting")+'</b><span class="muted">Updated '+date(data.observed_at)+'</span></div>'+participants;
  }catch(_error){target.innerHTML='<div class="empty">Live participant roster is unavailable.</div>';}
 }
-refresh();setInterval(refresh,15000);refreshRoster();setInterval(refreshRoster,5000);
+refresh();setInterval(refresh,15000);refreshRoster();setInterval(refreshRoster,5000);loadIntegrations();setInterval(loadIntegrations,5000);
 $("message-close").addEventListener("click",()=>{$("message-detail").hidden=true;});
 document.addEventListener("click",async event=>{
  const view=event.target.closest("[data-view-mail]");
@@ -745,7 +823,7 @@ document.addEventListener("click",async event=>{
 
 class LocalDashboardServer:
     def __init__(self, *, mail_monitor=None, meeting_registry=None, attendance_store=None,
-                 calendar_db_path=None, reports_dir=None, mailbox="contact@prabhat.online", port=8765):
+                 calendar_db_path=None, reports_dir=None, mailbox=None, port=8765):
         if isinstance(port, bool) or not 1024 <= port <= 65535:
             raise ValueError("Dashboard port must be between 1024 and 65535.")
         self.mail_monitor = mail_monitor or HostingerMailboxMonitor()
@@ -753,16 +831,111 @@ class LocalDashboardServer:
         self.calendar_db_path = Path(calendar_db_path or _default_calendar_db())
         self.reports_dir = Path(reports_dir or _default_reports_dir()).expanduser()
         self.attendance_store = attendance_store or AttendanceIntentStore(calendar_db_path=self.calendar_db_path)
-        self.mailbox = mailbox
+        try:
+            saved_mail_settings = mailbox_settings_from_vault()
+        except Exception:
+            saved_mail_settings = {"mailbox": "contact@prabhat.online", "username": "contact@prabhat.online"}
+        self.mailbox = mailbox or os.environ.get("QUANTUM_MAIL_ADDRESS", "").strip() or saved_mail_settings["mailbox"]
         self.port = port
         self._sync_lock = threading.Lock()
         self._sync_stop = threading.Event()
+        self._integration_connect_lock = threading.Lock()
+        self._google_connect_lock = threading.Lock()
+        self._mail_connect_status = {"status": "not_checked"}
+        self._google_connect_status = {"status": "not_checked"}
         self._sync_status = {"status": "idle", "updated_at": None, "sources": {}}
         try:
             interval = int(os.environ.get("QUANTUM_DASHBOARD_SYNC_INTERVAL_SECONDS", "300"))
         except ValueError:
             interval = 300
         self.sync_interval_seconds = max(60, min(interval, 3600))
+
+
+    def _integration_status(self):
+        from .mail_intelligence import mailbox_credential_is_configured, mailbox_settings_from_vault
+        from .google_oauth import google_connection_status
+        try:
+            settings = mailbox_settings_from_vault()
+        except Exception:
+            settings = {"mailbox": self.mailbox, "username": self.mailbox}
+        mail_saved = mailbox_credential_is_configured(self.mailbox)
+        mail_connect_status = dict(self._mail_connect_status)
+        if mail_connect_status.get("status") == "not_checked":
+            mail_connect_status["status"] = "credential_saved" if mail_saved else "not_connected"
+        mail = {
+            "provider": "Hostinger IMAP",
+            "mailbox": self.mailbox,
+            "username": settings.get("username", self.mailbox) if settings.get("mailbox") == self.mailbox else self.mailbox,
+            "credential_saved": mail_saved,
+            **mail_connect_status,
+        }
+        google = {**google_connection_status(), **self._google_connect_status}
+        if google.get("connected") and google.get("status") == "not_checked":
+            google["status"] = "connected"
+        if not google.get("connected") and google.get("status") == "not_checked":
+            google["status"] = "not_connected"
+        google.setdefault("provider", "Google Calendar")
+        return {"mail": mail, "google_calendar": google}
+
+    def _run_hostinger_connection_check(self):
+        try:
+            sources = self._sync_sources("mail")
+            result = sources.get("mail", {})
+            state = result.get("status")
+            if state == "ok":
+                self._mail_connect_status = {
+                    "status": "connected",
+                    "message": "Hostinger IMAPS authentication and read-only synchronization succeeded.",
+                    "messages_scanned": result.get("messages_scanned", 0),
+                    "backlog": bool(result.get("backlog")),
+                }
+            elif state == "partial":
+                self._mail_connect_status = {
+                    "status": "backfill_pending",
+                    "message": "Hostinger is connected; initial mailbox backfill remains.",
+                    "messages_scanned": result.get("messages_scanned", 0),
+                    "backlog": True,
+                }
+            else:
+                self._mail_connect_status = {
+                    "status": "failed", "code": result.get("code", "mail_sync_failed"),
+                    "message": result.get("message", "Hostinger synchronization failed."),
+                }
+        except Exception as exc:
+            self._mail_connect_status = {
+                "status": "failed", "code": type(exc).__name__[:80],
+                "message": "Hostinger connection test failed; inspect local redacted logs.",
+            }
+        finally:
+            self._integration_connect_lock.release()
+
+    def _run_google_connection(self, client_id, client_secret):
+        try:
+            from .google_oauth import GoogleTokenProvider
+            provider = GoogleTokenProvider(client_id, client_secret)
+            provider.login(timeout_seconds=180)
+            identity = provider.verify_identity()
+            sources = self._sync_sources("calendar")
+            result = sources.get("calendar", {})
+            if result.get("status") == "ok":
+                self._google_connect_status = {
+                    "status": "connected", "connected": True, "email": identity["email"],
+                    "events_seen": result.get("events_seen", 0),
+                    "message": "Google identity verified and read-only Calendar sync succeeded.",
+                }
+            else:
+                self._google_connect_status = {
+                    "status": "authorized_sync_blocked", "connected": True, "email": identity["email"],
+                    "code": result.get("code", "calendar_sync_failed"),
+                    "message": result.get("message", "OAuth succeeded but Calendar synchronization failed."),
+                }
+        except Exception as exc:
+            self._google_connect_status = {
+                "status": "failed", "connected": False, "code": type(exc).__name__[:80],
+                "message": "Google authorization did not complete; inspect local application status.",
+            }
+        finally:
+            self._google_connect_lock.release()
 
     def _sync_sources(self, scope="all"):
         if not self._sync_lock.acquire(blocking=False):
@@ -850,6 +1023,17 @@ class LocalDashboardServer:
                                  "script-src 'unsafe-inline'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'")
                 self.end_headers()
 
+            def _json_response(self, status, value):
+                body = json.dumps(value, ensure_ascii=False).encode("utf-8")
+                self.send_response(status)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.send_header("Referrer-Policy", "no-referrer")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
             def do_GET(self):
                 host = self.headers.get("Host", "")
                 if host not in {f"127.0.0.1:{outer.port}", f"localhost:{outer.port}"}:
@@ -862,6 +1046,10 @@ class LocalDashboardServer:
                 if urlsplit(self.path).path == "/api/sync-status":
                     self._headers("application/json; charset=utf-8")
                     self.wfile.write(json.dumps(outer._sync_status, ensure_ascii=False).encode("utf-8"))
+                    return
+                if urlsplit(self.path).path == "/api/integrations/status":
+                    self._headers("application/json; charset=utf-8")
+                    self.wfile.write(json.dumps(outer._integration_status(), ensure_ascii=False).encode("utf-8"))
                     return
                 if urlsplit(self.path).path == "/api/participant-roster":
                     try:
@@ -1007,7 +1195,7 @@ class LocalDashboardServer:
                     self.send_error(415)
                     return
                 raw_length = self.headers.get("Content-Length", "")
-                if not raw_length.isdigit() or int(raw_length) > 4096:
+                if not raw_length.isdigit() or int(raw_length) > 16384:
                     self.send_error(413)
                     return
                 try:
@@ -1015,6 +1203,89 @@ class LocalDashboardServer:
                     if not isinstance(payload, dict):
                         raise ValueError()
                     path = urlsplit(self.path).path
+
+                    if path == "/api/integrations/hostinger/connect":
+                        if set(payload) != {"mailbox", "username", "password"}:
+                            self.send_error(400); return
+                        from .mail_intelligence import save_mailbox_connection
+                        mailbox = payload.get("mailbox")
+                        username = payload.get("username")
+                        password = payload.get("password")
+                        try:
+                            save_mailbox_connection(mailbox, username, password)
+                        except (ValueError, TypeError) as exc:
+                            self._json_response(400, {"ok": False, "error": str(exc)})
+                            return
+                        except Exception as exc:
+                            self._json_response(503, {
+                                "ok": False, "error": "Secure credential storage is unavailable ("+type(exc).__name__+")."
+                            })
+                            return
+                        outer.mailbox = mailbox.strip()
+                        outer._mail_connect_status = {"status": "connecting", "message": "Read-only IMAPS test and initial backfill started."}
+                        if not outer._integration_connect_lock.acquire(blocking=False):
+                            outer._mail_connect_status = {"status": "saved", "message": "Credential saved; another mailbox sync is already running."}
+                            self._json_response(202, {"ok": True, "status": "saved"})
+                            return
+                        threading.Thread(
+                            target=outer._run_hostinger_connection_check,
+                            name="quantum-ai-hostinger-connect", daemon=True,
+                        ).start()
+                        self._json_response(202, {"ok": True, "status": "connecting"})
+                        return
+                    if path == "/api/integrations/hostinger/disconnect":
+                        if payload:
+                            self.send_error(400); return
+                        if outer._integration_connect_lock.locked():
+                            self._json_response(409, {"ok": False, "error": "Hostinger synchronization is still running."})
+                            return
+                        from .mail_intelligence import remove_mailbox_password
+                        try:
+                            remove_mailbox_password(outer.mailbox)
+                        except Exception as exc:
+                            self._json_response(503, {"ok": False, "error": "Could not remove local mailbox credential ("+type(exc).__name__+")."})
+                            return
+                        outer._mail_connect_status = {"status": "disconnected", "credential_saved": False}
+                        self._json_response(200, {"ok": True, "status": "disconnected"})
+                        return
+                    if path == "/api/integrations/google/connect":
+                        if set(payload) != {"client_id", "client_secret"}:
+                            self.send_error(400); return
+                        client_id, client_secret = payload.get("client_id"), payload.get("client_secret")
+                        try:
+                            from .google_oauth import GoogleTokenProvider
+                            GoogleTokenProvider(client_id, client_secret)
+                        except (ValueError, TypeError) as exc:
+                            self._json_response(400, {"ok": False, "error": str(exc)})
+                            return
+                        except Exception as exc:
+                            self._json_response(503, {"ok": False, "error": "Secure credential storage is unavailable ("+type(exc).__name__+")."})
+                            return
+                        if not outer._google_connect_lock.acquire(blocking=False):
+                            self._json_response(409, {"ok": False, "error": "A Google authorization attempt is already running."})
+                            return
+                        outer._google_connect_status = {"status": "connecting", "connected": False, "message": "Complete Google consent in the browser window."}
+                        threading.Thread(
+                            target=outer._run_google_connection, args=(client_id, client_secret),
+                            name="quantum-ai-google-connect", daemon=True,
+                        ).start()
+                        self._json_response(202, {"ok": True, "status": "connecting"})
+                        return
+                    if path == "/api/integrations/google/disconnect":
+                        if payload:
+                            self.send_error(400); return
+                        if outer._google_connect_lock.locked():
+                            self._json_response(409, {"ok": False, "error": "Google authorization is still running."})
+                            return
+                        from .google_oauth import remove_google_credentials
+                        try:
+                            remove_google_credentials()
+                        except Exception as exc:
+                            self._json_response(503, {"ok": False, "error": "Could not remove local Google credential ("+type(exc).__name__+")."})
+                            return
+                        outer._google_connect_status = {"status": "disconnected", "connected": False}
+                        self._json_response(200, {"ok": True, "status": "disconnected"})
+                        return
                     if path == "/api/refresh" and set(payload) == {"scope"} and payload["scope"] in {"all", "mail", "calendar"}:
                         sources = outer._sync_sources(payload["scope"])
                         response = json.dumps({"ok": True, "sources": sources}, ensure_ascii=False).encode("utf-8")

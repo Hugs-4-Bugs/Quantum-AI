@@ -359,5 +359,47 @@ END:VCALENDAR""",
 
 
 
+    def test_dashboard_mailbox_connection_saves_password_and_selection_in_keyring(self):
+        import json
+        from unittest.mock import patch
+        from quantum_ai.mail_intelligence import (
+            MAIL_KEYRING_SERVICE, MAIL_SETTINGS_SERVICE, MAIL_SETTINGS_ACCOUNT,
+            save_mailbox_connection, mailbox_settings_from_vault,
+            mailbox_credential_is_configured, mailbox_from_environment,
+        )
+        with patch("quantum_ai.siwc._assert_secure_keyring"):
+            with patch("keyring.set_password") as save:
+                save_mailbox_connection("ops@example.com", "ops-user", "mail-secret")
+        self.assertEqual(save.call_count, 2)
+        self.assertEqual(save.call_args_list[0].args, (MAIL_KEYRING_SERVICE, "ops@example.com", "mail-secret"))
+        self.assertEqual(save.call_args_list[1].args[0:2], (MAIL_SETTINGS_SERVICE, MAIL_SETTINGS_ACCOUNT))
+        saved_settings = json.loads(save.call_args_list[1].args[2])
+        self.assertEqual(saved_settings, {"mailbox": "ops@example.com", "username": "ops-user"})
+        self.assertNotIn("mail-secret", save.call_args_list[1].args[2])
+
+        with patch("quantum_ai.siwc._assert_secure_keyring"):
+            with patch("keyring.get_password", return_value=json.dumps(saved_settings)):
+                self.assertEqual(mailbox_settings_from_vault(), saved_settings)
+            with patch("keyring.get_password", return_value="mail-secret"):
+                self.assertTrue(mailbox_credential_is_configured("ops@example.com"))
+            with patch("keyring.get_password", side_effect=[json.dumps(saved_settings), "mail-secret"]):
+                with patch.dict("os.environ", {}, clear=True):
+                    self.assertEqual(
+                        mailbox_from_environment(),
+                        ("ops@example.com", "ops-user", "mail-secret"),
+                    )
+
+    def test_dashboard_mailbox_connection_rejects_invalid_or_unbounded_values(self):
+        from quantum_ai.mail_intelligence import save_mailbox_connection
+        for values in (
+            ("bad-address", "user", "secret"),
+            ("ops@example.com", "", "secret"),
+            ("ops@example.com", "user", ""),
+            ("ops@example.com", "user", "s" * 4097),
+        ):
+            with self.subTest(values=values), self.assertRaises(ValueError):
+                save_mailbox_connection(*values)
+
+
 if __name__ == "__main__":
     unittest.main()

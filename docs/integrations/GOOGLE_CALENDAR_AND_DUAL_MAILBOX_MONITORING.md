@@ -16,7 +16,7 @@ Gmail and Hostinger messages, calendar descriptions, ICS files, attachments, and
 
 ## Google account identity
 
-The selected Google account is `mailtoprabhat72@gmail.com`. The dashboard reads the stored authorization using `GoogleTokenProvider.from_vault()`; it does not require the Desktop client ID/secret to be exported every time the dashboard starts. The initial connection still requires an approved Google Desktop OAuth client ID/secret in the terminal that runs `quantum-ai google auth-login`, followed by the browser consent flow and identity verification. After successful authorization, the credentials are stored in macOS Keychain. If the vault has never been populated, the dashboard correctly reports the account as not connected; it cannot manufacture OAuth credentials or sign in without the founder's approval.
+The selected Google account is `mailtoprabhat72@gmail.com`. The dashboard reads the stored authorization using `GoogleTokenProvider.from_vault()`; it does not require the Desktop client ID/secret to be exported every time the dashboard starts. The initial connection can be started from Dashboard → Integrations by entering the approved Google Desktop OAuth client ID/secret. The dashboard launches the existing PKCE browser consent flow, verifies the exact approved identity and required read-only scopes, then stores credentials in macOS Keychain. The CLI quantum-ai google auth-login remains available as an alternative. If the vault has never been populated, the dashboard correctly reports the account as not connected; it cannot manufacture OAuth credentials or sign in without the founder's approval.
 
 Google OAuth must request the minimum scopes required for:
 - OpenID/email identity verification.
@@ -97,3 +97,10 @@ Outbound email, reply, forwarding, event creation/update/cancellation and invita
 - Local sync, deduplication, reschedule/cancellation, recurrence, expired-cursor recovery, account mismatch, token revocation, attachment limits and injection tests must pass. Email-to-Calendar reconciliation is exact iCalUID plus occurrence start/end; all other candidates remain visibly unconfirmed.
 - A consented internal live meeting must prove authenticated identity, access, lobby behavior, consent stop, local transcription, report export and clean shutdown.
 - CI success is not proof of live Google/Vexa/browser behavior.
+
+
+## Dashboard credential workflow
+
+The loopback Integrations tab accepts the Hostinger mailbox address, IMAP username and password and writes them to macOS Keychain. The selected mailbox and username are saved as protected connection metadata so subsequent dashboard starts use the same selection. A successful save triggers a real read-only Inbox/Sent synchronization and reports complete versus remaining backfill.
+
+Google OAuth Client ID/secret are submitted only to the loopback server to begin the existing state/PKCE-protected browser flow. The client credentials and tokens are persisted in Keychain only after the approved Google identity and scopes are verified. Status APIs expose only non-secret provider/account/mailbox and connection/sync state. No secret is stored in .env or returned to the browser. Gmail content sync remains disabled in this phase.

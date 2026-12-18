@@ -13,3 +13,4 @@ Accepted ADRs are immutable historical decisions. Supersede with a new numbered 
 - [ADR-0026 Supported Google Meet artifact path; retire browser-evasion-dependent capture](ADR-0026-google-meet-supported-artifact-path.md)
 
 Current implementation blueprint: [Authenticated Vexa Runtime](../blueprints/AUTHENTICATED_VEXA_RUNTIME.md).
+- [ADR-0027 Dashboard-driven integration setup with OS credential storage](ADR-0027-dashboard-integration-setup.md)

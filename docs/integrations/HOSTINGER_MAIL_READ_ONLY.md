@@ -27,7 +27,7 @@ Quantum-AI connects to `contact@prabhat.online` through Hostinger IMAPS
 
 1. In Hostinger hPanel, open **Emails → Manage** for `prabhat.online`, then **Connect Apps & Devices**. Confirm incoming server `imap.hostinger.com`, SSL/TLS, port `993`, and that IMAP access is enabled for `contact@prabhat.online`.
 2. Use the mailbox's own password (or mailbox-specific app password where available), not the hPanel login password.
-3. On the Mac, install the current branch into the existing checkout's Python environment and store the credential in macOS Keychain:
+3. On the Mac, run the local dashboard and open Integrations to save the mailbox and password directly into macOS Keychain. The CLI credential flow below remains a fallback for local diagnostics:
 
 ```bash
 cd ~/Downloads/Quantum-AI-full-operations-voice
@@ -72,3 +72,8 @@ checks RFC822.SIZE before body fetch and uses BODY.PEEK. The persistent mailbox
 index contains only sender/recipient/subject/date, attachment metadata, folder
 and UID provenance, and whether a meeting candidate was detected. It does not
 persist full message bodies or extracted attachment text.
+
+
+## Dashboard credential setup
+
+The Integrations tab accepts a mailbox address, IMAP username and mailbox-specific password. The password is stored in macOS Keychain; selected mailbox metadata is stored in the protected credential vault. The dashboard then tests the real IMAPS connection and starts the bounded Inbox/Sent backfill. A successful save alone is not a successful connection: confirm status becomes connected or backfill_pending after the IMAP test. The browser never receives the stored password. Disconnect removes the local app credential only.

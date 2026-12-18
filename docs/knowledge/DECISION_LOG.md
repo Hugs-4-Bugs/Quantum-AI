@@ -143,3 +143,6 @@
 - Status semantics: elapsed Calendar events remain "past schedule"; only meeting registry status "completed" contributes to completed-meeting/task counts. Pending attendance intents retain their explicit blocked/event-changed states.
 - Verification: regression tests added; exact-head CI and live dashboard/ledger acceptance are PENDING.
 
+
+
+| 2026-12-18 | ADR-0027 | Dashboard-driven integration setup with OS credential storage — IMPLEMENTED / EXACT-HEAD CI PENDING | Added loopback Integrations UI, Hostinger Keychain connection setup with read-only sync test, Google PKCE browser OAuth setup with identity/scope verification and Calendar sync, non-secret status and local disconnect endpoints. | Secrets remain in macOS Keychain, not plaintext .env; actual Mac credential and live provider acceptance pending. |
