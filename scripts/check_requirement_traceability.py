@@ -119,7 +119,14 @@ def main() -> None:
         for node in ast.walk(tree):
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith("test_"):
                 defined_tests.add(node.name)
-    cited_tests = set(re.findall(r"\btest_[A-Za-z0-9_]+\b", matrix))
+    cited_tests: set[str] = set()
+    for code_span in re.findall(r"`([^`]+)`", matrix):
+        exact = re.fullmatch(r"(test_[A-Za-z0-9_]+)", code_span)
+        qualified = re.search(r"::(test_[A-Za-z0-9_]+)$", code_span)
+        if exact:
+            cited_tests.add(exact.group(1))
+        elif qualified:
+            cited_tests.add(qualified.group(1))
     missing_tests = sorted(cited_tests - defined_tests)
     for name in missing_tests:
         errors.append(f"matrix cites undefined test function: {name}")
