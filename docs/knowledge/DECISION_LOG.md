@@ -164,3 +164,11 @@
 - Founder-approved direction: preserve the transparent browser changes and existing Vexa/Docker state; stop trying to force automated Chromium sign-in after Google's explicit rejection; prioritize the supported Meet REST post-meeting transcript-artifact adapter.
 - ADR-0025's no-evasion, no-guest-fallback, identity, exact delegation, consent and fail-closed controls remain binding. Only its browser provisioning execution assumption is superseded.
 - The Meet REST artifact capability is post-meeting only and cannot be called live meeting attendance or real-time conversation. Implementation, organizer/access constraints, artifact availability and founder-Mac acceptance remain separately pending.
+
+
+## 2026-12-18 — Phase 1 SIWC local metadata path hardening
+
+- Decision: local SIWC host/client identifier files are pointers/metadata only; all OAuth credentials remain in the OS Keychain.
+- Reject symlinked/non-directory config paths, non-owner paths, shared metadata file modes, non-regular files and oversized metadata. Read through O_NOFOLLOW and verify opened inode/device against the lstat result.
+- Save client-ID pointer atomically using unique exclusive no-follow temporary files, owner-only mode, fsync and atomic replace. Never use a predictable truncating temp path.
+- This does not solve the same-user malware threat or prove the actual founder Mac Keychain backend. Live ACL/revocation checks remain pending.
