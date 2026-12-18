@@ -868,3 +868,10 @@ Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the P
 - CodeQL #34 PASS: Python, JavaScript/TypeScript and Actions.
 - Three prior Codex findings fixed; threads resolved. Fresh adversarial review requested and in progress.
 - Phase 1 is still IN PROGRESS: production founder approval verifier/UI, proposed ADR-0029 threat decision, CodeQL alert-level triage #110, full data-flow/ADR review and real Mac Keychain ACL checks remain open.
+
+
+## 2026-12-19 — Phase 1 reauthorization data-preservation fix
+
+- Fixed independent-review finding: SIWC reauthorization rollback now preserves/restores a pre-existing Keychain item. It deletes only an item proven new; failure to inspect the old value blocks the write.
+- Login uses the hardened no-follow metadata reader for the saved client-ID.
+- Fresh Foundation/CodeQL is required on the newest code head. Previously green #916/#35 ran on the preceding docs-inclusive head and do not cover this correction.
