@@ -5,7 +5,11 @@
 - Supersedes: the browser-profile provisioning execution plan in ADR-0025 where it assumes browser login can be made reliable through the current Vexa automation path
 - Retains: ADR-0025's no-evasion, no-guest-fallback, explicit delegation, disclosure, consent, CAPTURE_ONLY and fail-closed requirements
 
-## Acceptance record\n\nThe founder accepted this direction in the 2026-12-15 project conversation: stop forcing Google's rejected automated sign-in, preserve existing Vexa/Docker state, and prioritize the supported Meet transcript-artifact workflow. This acceptance covers the architecture direction only; it does not mark the artifact adapter, live capture, meeting join or product acceptance as complete.\n\n## Context and evidence
+## Acceptance record
+
+The founder accepted this direction in the 2026-12-15 project conversation: stop forcing Google's rejected automated sign-in, preserve existing Vexa/Docker state, and prioritize the supported Meet transcript-artifact workflow. This acceptance covers the architecture direction only; it does not mark the artifact adapter, live capture, meeting join or product acceptance as complete.
+
+## Context and evidence
 
 1. The founder's real Vexa provisioning attempt reached Google's sign-in page in Chromium controlled by automated test software. Google rejected the sign-in with "This browser or app may not be secure." The user-visible browser error is evidence that this route is rejected, not evidence of a missing executable, bad cache, Docker failure or network timeout.
 2. The Quantum-AI README and ADR-0025 already identify upstream Vexa v0.12.28 browser anti-detection/fingerprint-spoofing behavior as incompatible with company use. The transparent patch correctly removes those behaviors and must remain in place. Do not restore stealth, spoofing, automation masking, fake media, permission bypasses, cookie copying or CAPTCHA/security workarounds.
