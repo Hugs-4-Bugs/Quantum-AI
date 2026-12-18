@@ -901,3 +901,16 @@ Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the P
 - Earlier Foundation #925/#926 failures were two strict symlink diagnostic assertions; the OS-specific errno assumption was corrected via no-follow stat, with tests retained. #929 passed the full suite.
 - Automated current-head Codex review was unavailable due review usage limit; this was not treated as a pass.
 - Phase 1 remains IN PROGRESS and product release remains NOT READY. Merge is blocked by Issue #110's untriaged historical high-severity CodeQL alert. Other gates: proposed ADR-0029 founder decision, mode binding to validated per-event delegation, production founder approval verifier/UI, full data-flow review, and live macOS Keychain/lifecycle validation.
+
+
+
+## Superseding Phase 1 current-head record — 2026-12-19
+
+The earlier `0a6ee8c` / Foundation #929 / CodeQL #48 entries above are historical, not the current PR head.
+
+- Keychain post-replace pointer/fsync rollback remediation and regression tests are present through code commit `2929e39dddb4cbd1924a1d3f30369008c6cc7cf5`.
+- The Phase 1 review reconciliation commit is `58cd6f7541138d6db31ef8628dbbae96f4758263`.
+- Foundation #932 passed on `58cd6f7541138d6db31ef8628dbbae96f4758263`: 494 deterministic tests; traceability validation passed (69 normative FR IDs, 72 crosswalk rows, 217 cited test names resolved).
+- CodeQL Advanced #51 was still running when this status note was prepared. Do not treat it as passed until all configured language jobs complete successfully.
+- This status/roadmap documentation update itself changes the PR head; fresh exact-head Foundation and CodeQL checks are required after this commit.
+- Issue #110 remains open pending alert-level rule ID, file/range and source-to-sink evidence. A successful CodeQL workflow does not establish an empty alert inventory.
