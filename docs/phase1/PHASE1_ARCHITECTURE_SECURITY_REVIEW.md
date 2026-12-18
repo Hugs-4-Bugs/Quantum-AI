@@ -22,14 +22,19 @@ The policy is formalized in [ADR-0028](../adr/ADR-0028-evidence-backed-founder-c
 - Restricted approvals expire after five minutes; future timestamps beyond a small clock-skew allowance, naive timestamps, wrong meeting/action, missing verifier, verifier exception or verification failure all block.
 - A restricted commitment is allowed only when an injected trusted verifier explicitly returns `True`.
 - Unknown/unregistered action types and non-binding conversation labels now block. The commitment gate authorizes only registered consequential commitments after verified approval; future conversation requires a separate Phase 4 policy.
-- Runtime-level commitment requests also require active consent and active AI control. Requests after stop, before consent or during founder handover block.
+- Runtime-level commitment requests require FULL_DELEGATION or LATE_ARRIVAL_COVER mode, active consent and active AI control. CAPTURE_ONLY/NOTES_ONLY, pre-consent, stopped and founder-handover states block before approval verification.
 - The runtime emits a privacy-minimized authorization/denial event.
 
 **Current limitation, intentionally fail-closed:** no production founder-authentication/approval verifier is wired into the application yet. Therefore restricted commitments remain blocked in production by default. Unit tests inject a test verifier only to exercise the policy contract; that is not live founder authorization, UI approval or end-to-end evidence.
 
 **Tests added/updated:** `tests/test_policy.py` covers missing proof, verifier rejection/acceptance/exception, wrong meeting/action, stale/naive timestamps, unknown actions, replay rejection through a single-use verifier contract, and refusal to authorize conversation labels. `tests/test_meeting_runtime.py` covers boolean rejection, inactive/withdrawn/stopped runtime blocking and meeting-scoped verifier integration. Exact-head Foundation CI is pending for this branch.
 
-## 3. Architecture and security observations\n\n### P1 — Reconcile ADR-0025 / ADR-0026: browser join vs supported post-meeting artifacts\n\nADR-0026 is now recorded as ACCEPTED for the architecture direction the founder approved: stop retrying the Google-rejected automated Chromium sign-in path, preserve the transparent/no-evasion patch, and prioritize the supported Meet REST post-meeting transcript-artifact adapter. ADR-0025's no-evasion, no-guest-fallback, one-event delegation, disclosure, consent and fail-closed constraints remain binding; its browser-profile provisioning path is superseded where it assumes that the current automation route can be made reliable. The Meet REST API artifact path is post-meeting only and does not satisfy live join, live intervention, live audio, host handover or participant-facing conversation requirements. Live Vexa remains BLOCKED until an ordinary, supported, non-evasive sign-in/admission path is proven on the founder's exact Mac. This is an explicit capability boundary, not a replacement claim.\n
+## 3. Architecture and security observations
+
+### P1 — Reconcile ADR-0025 / ADR-0026: browser join vs supported post-meeting artifacts
+
+ADR-0026 is now recorded as ACCEPTED for the architecture direction the founder approved: stop retrying the Google-rejected automated Chromium sign-in path, preserve the transparent/no-evasion patch, and prioritize the supported Meet REST post-meeting transcript-artifact adapter. ADR-0025's no-evasion, no-guest-fallback, one-event delegation, disclosure, consent and fail-closed constraints remain binding; its browser-profile provisioning path is superseded where it assumes that the current automation route can be made reliable. The Meet REST API artifact path is post-meeting only and does not satisfy live join, live intervention, live audio, host handover or participant-facing conversation requirements. Live Vexa remains BLOCKED until an ordinary, supported, non-evasive sign-in/admission path is proven on the founder's exact Mac. This is an explicit capability boundary, not a replacement claim.
+
 
 ### P1/P2 — Local dashboard trust boundary
 
