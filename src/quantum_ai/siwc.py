@@ -332,8 +332,13 @@ def _save_credentials(result: OAuthResult, host_id: str) -> None:
         "expires_at": result.expires_at,
         "host_id": host_id,
     }
-    # Credentials are stored in the OS vault first. If the pointer cannot be
-    # committed atomically, remove the new vault entry so no orphan is left.
+    # Snapshot the prior Keychain value before reauthorization. If the metadata
+    # pointer cannot be committed, restore an existing value rather than deleting
+    # a valid connection that the founder already had.
+    try:
+        previous_raw = keyring.get_password(SERVICE_NAME, result.client_id)
+    except Exception:
+        raise SIWCError("Could not inspect the existing OS credential-vault entry safely.") from None
     try:
         keyring.set_password(SERVICE_NAME, result.client_id, json.dumps(record))
     except Exception:
@@ -342,11 +347,14 @@ def _save_credentials(result: OAuthResult, host_id: str) -> None:
         _write_private_metadata(_client_id_path(), result.client_id)
     except Exception:
         try:
-            keyring.delete_password(SERVICE_NAME, result.client_id)
+            if previous_raw is None:
+                keyring.delete_password(SERVICE_NAME, result.client_id)
+            else:
+                keyring.set_password(SERVICE_NAME, result.client_id, previous_raw)
         except Exception:
             pass
         raise SIWCError(
-            "Could not safely save the local credential reference; the vault entry was rolled back where possible."
+            "Could not safely save the local credential reference; the previous vault entry was restored where possible."
         ) from None
 
 
@@ -534,15 +542,8 @@ def login(timeout_seconds: int = 300) -> OAuthResult:
     server.timeout = 1
     port = server.server_address[1]
     redirect_uri = f"http://127.0.0.1:{port}/auth/callback"
-    saved_client_id = None
-    previous = None
-    client_id_file = _client_id_path()
-    if client_id_file.exists():
-        saved_client_id = client_id_file.read_text(encoding="utf-8").strip()
-        if not saved_client_id.startswith("oaiapp_"):
-            server.server_close()
-            raise SIWCError("Saved OAuth client ID is invalid. Refusing automatic re-registration.")
-        previous = load_credentials(saved_client_id)
+    saved_client_id = _read_saved_client_id()
+    previous = load_credentials(saved_client_id) if saved_client_id else None
     selected_client_id = saved_client_id or "dynamic_agent_client"
     url = build_authorization_url(
         redirect_uri, state, nonce, verifier, get_host_id(), selected_client_id,
