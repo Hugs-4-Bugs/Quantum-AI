@@ -48,3 +48,10 @@ On suspected token/media/context leak: stop affected session, revoke/rotate cred
 
 ## Local audit ledger
 The foreground capture CLI writes metadata-only events to the local append-only hash-chained JSONL ledger at `~/.local/share/quantum-ai/audit.jsonl` by default. Override with `QUANTUM_AUDIT_PATH`. Files are created with owner-only permissions; each append verifies the existing chain, locks the file, appends and fsyncs. A malformed or modified ledger blocks the next append and blocks a new remote join. The chain detects local edits/deletions but is not remote immutable storage, a digital signature or a substitute for backups and access control. Never include transcript text, audio, participant PII, prompts or secrets in audit events.
+
+
+## Local loopback dashboard trust boundary — Phase 1 review (2026-12-18)
+
+The dashboard binds to IPv4 loopback and validates an exact loopback Host on GET. POST routes require one of the exact loopback Host/Origin pairs, JSON content type, a bounded body and no-store response headers. Report downloads additionally check Fetch Metadata/Origin/Referer and resolve a single private report basename with symlink and file-mode checks.
+
+**These controls protect against remote network access and ordinary cross-origin browser/CSRF requests; they do not authenticate an arbitrary local process running as the same macOS user.** A same-user process can forge HTTP headers and call loopback endpoints. The design must not claim to defend against same-user malware or a compromised local account. Whether same-user processes are in scope requires an explicit founder/security-owner decision; until that decision and any required mitigation/tests exist, this remains an OPEN Phase 1 risk. Do not treat this review note as acceptance of the residual risk.
