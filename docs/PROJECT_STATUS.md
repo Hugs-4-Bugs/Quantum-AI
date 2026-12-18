@@ -887,3 +887,8 @@ Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the P
 - Implemented home/.config ownership and group/world-write checks using directory descriptors; opened child directories relative to validated parents with O_NOFOLLOW; app directory set to 0700.
 - Added tests for group/world-writable home, group/world-writable .config, and successful private app directory creation.
 - Latest completed CI before this patch: Foundation #922 (488 tests) and CodeQL #41 passed on head 806dd7e. These results do not cover the new parent-directory hardening; current exact-head checks are pending.
+
+
+## 2026-12-19 — SIWC parent-directory regression correction
+- Foundation #925 / #926 exposed two symlink error-message assertions (the operation correctly refused the symlink; errno-specific diagnosis was wrong). The code now inspects the entry with follow_symlinks=False and maps only actual symlinks to the explicit error. Added symlinked-home regression coverage.
+- This new source/test update is not yet validated by Foundation or CodeQL. Previous green #922/#41 is prior-head evidence only.
