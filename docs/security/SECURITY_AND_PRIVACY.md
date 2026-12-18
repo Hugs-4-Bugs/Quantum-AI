@@ -70,3 +70,8 @@ Credential save first writes OAuth material to the OS vault, then commits the me
 ## Proposed local dashboard threat boundary — ADR-0029 (not accepted)
 
 The current single-founder deployment is proposed to trust the macOS user account as its host security principal. Loopback + Host/Origin controls do not authenticate a malicious process under the same UID. This is a documented limitation, not a claim of protection against local malware and not founder acceptance. ADR-0029 remains PROPOSED; shared-host, multi-user and remote dashboard deployments remain out of scope. If same-user processes are within scope, require an OS-backed caller isolation design before treating dashboard endpoints as an authorization boundary.
+
+
+## SIWC reauthorization rollback preservation — 2026-12-19
+
+Before overwriting an existing Keychain item during reauthorization, Quantum-AI snapshots the old opaque Keychain value. If writing the local client-ID pointer fails, it restores that previous value; it deletes the Keychain item only if there was no previous value. If reading the existing value fails, it refuses to overwrite. The OAuth client-ID pointer is read through the no-follow owner/mode/size-checked helper. Tests cover preservation, new-item deletion, and refusal to overwrite when the old Keychain record cannot be read. Rollback is still best-effort if the Keychain itself rejects the restore operation.
