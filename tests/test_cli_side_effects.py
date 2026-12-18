@@ -52,5 +52,29 @@ class ProhibitedSideEffectCliTests(unittest.TestCase):
         self.assertEqual(caught.exception.code, 2)
 
 
+    def test_mail_and_calendar_connectors_expose_no_write_operations(self):
+        from quantum_ai.mail_intelligence import HostingerReadOnlyMailbox
+        from quantum_ai.google_calendar import GoogleCalendarSync
+        forbidden_mail = {
+            "send", "reply", "forward", "append", "store", "copy",
+            "move", "delete", "set_flags", "mark_seen",
+        }
+        forbidden_calendar = {
+            "insert_event", "create_event", "update_event", "patch_event",
+            "delete_event", "send_invitation", "create", "update", "delete",
+        }
+        mail_methods = {
+            name for name in dir(HostingerReadOnlyMailbox)
+            if callable(getattr(HostingerReadOnlyMailbox, name, None))
+        }
+        calendar_methods = {
+            name for name in dir(GoogleCalendarSync)
+            if callable(getattr(GoogleCalendarSync, name, None))
+        }
+        self.assertTrue(forbidden_mail.isdisjoint(mail_methods))
+        self.assertTrue(forbidden_calendar.isdisjoint(calendar_methods))
+
+
+
 if __name__ == "__main__":
     unittest.main()
