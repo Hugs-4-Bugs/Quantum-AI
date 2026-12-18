@@ -214,3 +214,10 @@
 - Do not rely on one errno for O_NOFOLLOW directory-open failures; Linux/macOS may report different errors.
 - Inspect the path component with no-follow stat and report the symlink-specific error only when the entry is actually a symlink. Preserve generic sanitized errors for other failures.
 - Keep the tests strict; do not weaken assertions to accommodate a generic error message.
+
+
+## 2026-12-19 — Final Phase 1 validation and merge boundary
+- Current PR #112 head `0a6ee8c32445f3912e273d62b6d89e2585e4c805` passed Foundation #929 (492 tests; 217 traceability test refs) and CodeQL #48 (Python, JavaScript/TypeScript, Actions).
+- Strict symlink tests were kept. Two intermediate runs failed only diagnostic-message assertions due to OS-specific errno behavior; no-follow stat classification fixed this and the complete suite passed.
+- Do not merge PR #112 while Issue #110's historical high-severity CodeQL alert is untriaged at alert/rule/file/dataflow level, in accordance with AGENTS.md.
+- No merge, deployment, local Mac acceptance or product release is claimed.
