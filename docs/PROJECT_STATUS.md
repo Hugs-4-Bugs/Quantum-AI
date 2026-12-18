@@ -21,6 +21,17 @@
 
 
 
+## Exact-head verification — Foundation PASS (2026-12-18)
+
+- Branch head `956798f11a4c5b8965aa5bd656d2115ed311a562`.
+- Foundation run `50212355387`: PASS.
+- JSON contract validation, dependency installation, deterministic tests and mandatory context-file checks all passed.
+- Deterministic suite: **435 tests passed**.
+- Covered in this head: conservative report evidence classification; founder report correction CLI with source/output privacy and no-overwrite checks; CAPTURE_ONLY/no-inference/no-speech assertions; prohibited email/Calendar method-surface tests; LaunchAgent plist tests; metadata-only mailbox index; Calendar GET-only sync contract.
+- This is CI evidence only. It does not validate actual macOS launchctl behavior, live Hostinger/Google account access, real Meet admission/transcript, participant consent, audio/echo/latency, operational egress/deletion/retention or client pilot approval.
+- Vexa authenticated Compose workflow run `50212355923` remains IN PROGRESS; its later Vexa tests/builds/STT spawned-network checks have not completed yet.
+
+
 # Current release update — 2026-12-18 (review-fix follow-up)
 
 ## Phase 0 requirement remediation — CODE COMMITTED / EXACT-HEAD CI PENDING (2026-12-18)
