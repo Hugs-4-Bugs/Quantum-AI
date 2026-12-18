@@ -1,3 +1,16 @@
+## 2026-12-18 — Phase 0 FR-11/19/20/36/51 remediation (CODE COMMITTED; CI PENDING)
+
+- FR-11: introduced a typed evidence taxonomy. Raw transcript segments are recorded as participant assertions with stable evidence references, speaker labels and confidence; the system does not infer facts, decisions or commitments.
+- FR-19: added an immutable founder correction API. It requires a unique existing evidence reference and founder note, marks the row founder-confirmed, appends correction history and derives decisions/open questions from the corrected classification. A dedicated dashboard editor remains unimplemented.
+- FR-20: added CLI negative-surface tests rejecting mail send/reply/forward/invite and Calendar create/update/delete/invite command names. Mail remains read-only IMAP; Calendar remains read-only GET/list.
+- FR-36: added capture/report side-effect coverage. Full explicit call-graph spies for no model, no speech, no external send/share remain incomplete.
+- FR-51: added LaunchAgent installer tests covering RunAtLoad + 3600-second monitor, dashboard port 8765, owner-only plist permissions, PATH requirement and refusal to overwrite existing plists. Mac launchctl/login/sleep-wake validation remains founder-side.
+- Added tests: `test_monitor_launch_agent.py` and `test_cli_side_effects.py`; extended evidence/report tests.
+- Installer hardening: now refuses a non-absolute executable path before writing LaunchAgents.
+- No current-head CI pass is claimed yet. Live Hostinger/Calendar, launchctl and Meet acceptance remain PENDING/BLOCKED.
+- Phase 0 remains IN PROGRESS for exact source-line crosswalk, remaining FR-36 side-effect spies, PRD identifier integrity and issue/live-acceptance reconciliation.
+
+
 # Current release update — 2026-12-18 (review-fix follow-up)
 
 ## Google CLI credential-vault correction — CODE + REGRESSION TESTS COMMITTED; CI PENDING
