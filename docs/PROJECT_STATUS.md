@@ -859,3 +859,12 @@ Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the P
 - Added best-effort rollback of the newly written Keychain item when the hardened client-ID metadata pointer cannot be committed.
 - App directory permissions are now applied via a no-follow directory descriptor.
 - Exact regression test added to SIWC suite; latest exact-head Foundation/CodeQL are pending.
+
+
+## Phase 1 latest exact-head validation — 2026-12-18
+
+- Current PR #112 branch head: `e3dc0bf1cdc868e2422afbe27f922ac726108e39`.
+- Foundation #915 PASS: 486 tests; traceability validator passed (69 normative FR IDs, 72 rows, 213 test references).
+- CodeQL #34 PASS: Python, JavaScript/TypeScript and Actions.
+- Three prior Codex findings fixed; threads resolved. Fresh adversarial review requested and in progress.
+- Phase 1 is still IN PROGRESS: production founder approval verifier/UI, proposed ADR-0029 threat decision, CodeQL alert-level triage #110, full data-flow/ADR review and real Mac Keychain ACL checks remain open.
