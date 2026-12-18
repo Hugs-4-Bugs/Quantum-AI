@@ -181,5 +181,24 @@ class MailboxMonitorTests(unittest.TestCase):
 
 
 
+    def test_persistent_mail_index_schema_contains_metadata_only_columns(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            monitor = HostingerMailboxMonitor(
+                mailbox_client=FakeMailbox(), meeting_registry=FakeRegistry(),
+                database_path=Path(tmp) / "monitor.sqlite3",
+            )
+            with monitor._connect() as db:
+                columns = {
+                    row["name"] for row in db.execute("PRAGMA table_info(mailbox_messages)")
+                }
+            self.assertEqual(columns, {
+                "mailbox", "folder", "uidvalidity", "uid", "role", "sender",
+                "recipients_json", "subject", "message_date", "attachments_json",
+                "meeting_candidate", "scanned_at",
+            })
+            self.assertNotIn("body_text", columns)
+            self.assertNotIn("extracted_text", columns)
+
+
 if __name__ == "__main__":
     unittest.main()
