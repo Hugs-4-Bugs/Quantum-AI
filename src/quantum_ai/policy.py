@@ -192,8 +192,3 @@ def may_make_commitment(
     if not verified:
         return PolicyResult(GateDecision.BLOCK, "founder approval evidence could not be authenticated")
     return PolicyResult(GateDecision.ALLOW, "authenticated founder approval matches this meeting and action")
-
-
-def may_make_commitment_legacy_removed(*_args, **_kwargs) -> PolicyResult:
-    """Explicit compatibility trap to prevent callers silently relying on the old bool API."""
-    return PolicyResult(GateDecision.BLOCK, "legacy boolean founder-approval API is not supported")
