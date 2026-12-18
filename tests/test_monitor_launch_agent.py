@@ -1,6 +1,7 @@
 import os
 import plistlib
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -11,13 +12,22 @@ INSTALLER = REPO_ROOT / "scripts" / "install-quantum-ai-monitor-launch-agent.sh"
 
 
 class LaunchAgentInstallerTests(unittest.TestCase):
+    @staticmethod
+    def _write_cli(path):
+        path.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+        path.chmod(0o755)
+
+    @staticmethod
+    def _link_python(path):
+        path.symlink_to(sys.executable)
+
     def run_installer(self, directory, *, existing=()):
         home = Path(directory)
         bin_dir = home / "bin"
         bin_dir.mkdir()
         fake_binary = bin_dir / "quantum-ai"
-        fake_binary.write_text("#!/usr/bin/env python3\nimport runpy, sys\nif sys.argv[1:] == [\"-\"]:\n    runpy.run_path(\"/dev/stdin\", run_name=\"__main__\")\nelse:\n    raise SystemExit(0)\n", encoding="utf-8")
-        fake_binary.chmod(0o755)
+        self._write_cli(fake_binary)
+        self._link_python(bin_dir / "python")
         fake_launchctl = bin_dir / "launchctl"
         fake_launchctl.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
         fake_launchctl.chmod(0o755)
@@ -53,7 +63,7 @@ class LaunchAgentInstallerTests(unittest.TestCase):
             self.assertTrue(dashboard["RunAtLoad"])
             self.assertEqual(monitor_path.stat().st_mode & 0o777, 0o600)
             self.assertEqual(dashboard_path.stat().st_mode & 0o777, 0o600)
-            self.assertEqual((home / "Library" / "Logs" / "Quantum-AI").is_dir(), True)
+            self.assertTrue((home / "Library" / "Logs" / "Quantum-AI").is_dir())
 
     def test_installer_refuses_to_overwrite_existing_launchagent_and_preserves_it(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -69,19 +79,21 @@ class LaunchAgentInstallerTests(unittest.TestCase):
             bin_dir = home / "bin"
             bin_dir.mkdir()
             fake_binary = bin_dir / "quantum-ai"
-            fake_binary.write_text(
-                "#!/usr/bin/env python3\\n"
-                "import os, runpy, sys\\n"
-                "if sys.argv[1:] == ['-']:\\n"
-                "    path = os.environ['QUANTUM_DASHBOARD_PLIST']\\n"
-                "    open(path, 'x').close()\\n"
-                "    runpy.run_path('/dev/stdin', run_name='__main__')\\n"
-                "else: raise SystemExit(0)\\n",
+            self._write_cli(fake_binary)
+            fake_python = bin_dir / "python"
+            fake_python.write_text(
+                "#!/usr/bin/env python3\n"
+                "import os, sys\n"
+                "if sys.argv[1:] == ['-']:\n"
+                "    os.mkdir(os.environ['QUANTUM_DASHBOARD_PLIST'])\n"
+                "    exec(compile(sys.stdin.read(), '<plist-generator>', 'exec'), {'__name__': '__main__'})\n"
+                "else:\n"
+                "    os.execv(sys.executable, [sys.executable, *sys.argv[1:]])\n",
                 encoding="utf-8",
             )
-            fake_binary.chmod(0o755)
+            fake_python.chmod(0o755)
             fake_launchctl = bin_dir / "launchctl"
-            fake_launchctl.write_text("#!/bin/sh\\nexit 0\\n", encoding="utf-8")
+            fake_launchctl.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
             fake_launchctl.chmod(0o755)
             env = {
                 **os.environ,
@@ -97,7 +109,9 @@ class LaunchAgentInstallerTests(unittest.TestCase):
             monitor = agents / "com.paragonel.quantum-ai.monitor.plist"
             dashboard = agents / "com.paragonel.quantum-ai.dashboard.plist"
             self.assertFalse(monitor.exists())
-            self.assertFalse(dashboard.exists())
+            # The directory simulates a file created by another process after
+            # the installer's initial existence check. It must not be deleted.
+            self.assertTrue(dashboard.is_dir())
 
     def test_installer_finds_repo_virtualenv_without_activated_path(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -108,15 +122,15 @@ class LaunchAgentInstallerTests(unittest.TestCase):
             installer = repo / "scripts" / "install-quantum-ai-monitor-launch-agent.sh"
             installer.write_text(INSTALLER.read_text(encoding="utf-8"), encoding="utf-8")
             fake_binary = repo / ".venv" / "bin" / "quantum-ai"
-            fake_binary.write_text("#!/usr/bin/env python3\nimport runpy, sys\nif sys.argv[1:] == [\"-\"]:\n    runpy.run_path(\"/dev/stdin\", run_name=\"__main__\")\nelse:\n    raise SystemExit(0)\n", encoding="utf-8")
-            fake_binary.chmod(0o755)
+            self._write_cli(fake_binary)
+            self._link_python(repo / ".venv" / "bin" / "python")
             bin_dir = home / "bin"
             bin_dir.mkdir()
             fake_launchctl = bin_dir / "launchctl"
             fake_launchctl.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
             fake_launchctl.chmod(0o755)
             env = {**os.environ, "HOME": str(home), "PATH": str(bin_dir) + os.pathsep + "/usr/bin:/bin"}
-            result = subprocess.run(["sh", str(installer)], env=env, text=True, capture_output=True, check=False)
+            result = subprocess.run([ "sh", str(installer) ], env=env, text=True, capture_output=True, check=False)
             self.assertEqual(result.returncode, 0, result.stderr)
             monitor = plistlib.loads((home / "Library/LaunchAgents/com.paragonel.quantum-ai.monitor.plist").read_bytes())
             self.assertEqual(monitor["ProgramArguments"][0], str(fake_binary))
