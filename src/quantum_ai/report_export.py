@@ -8,7 +8,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from .report import ActionItem, Evidence, MeetingReport
+from .report import ActionItem, Evidence, EvidenceKind, MeetingReport
 
 
 class ReportExportError(RuntimeError):
@@ -56,7 +56,8 @@ def report_from_dict(data: dict[str, Any]) -> MeetingReport:
     allowed = {
         "meeting_title", "platform", "started_at", "ended_at", "ai_disclosure",
         "consent_status", "participants", "summary", "decisions", "action_items",
-        "risks", "open_questions", "transcript_limitations",
+        "risks", "open_questions", "transcript_limitations", "evidence_register",
+        "review_status", "review_history",
     }
     required = {"meeting_title", "platform", "started_at", "ended_at", "ai_disclosure", "consent_status"}
     if not isinstance(data, dict) or required - set(data) or set(data) - allowed:
@@ -87,13 +88,54 @@ def report_from_dict(data: dict[str, Any]) -> MeetingReport:
         raise ReportExportError("action_items must be a list with at most 500 entries.")
     decisions = []
     for item in decisions_raw:
-        if not isinstance(item, dict) or set(item) - {"source_ref", "statement", "confidence"} or not {"source_ref", "statement"}.issubset(item):
-            raise ReportExportError("Each decision must contain source_ref and statement only with optional confidence.")
+        if not isinstance(item, dict) or set(item) - {"source_ref", "statement", "confidence", "kind", "speaker", "verified_by_founder"} or not {"source_ref", "statement"}.issubset(item):
+            raise ReportExportError("Each decision must contain source_ref and statement with bounded optional evidence fields.")
+        try:
+            kind = EvidenceKind(item.get("kind", "decision"))
+        except (TypeError, ValueError):
+            raise ReportExportError("Decision evidence kind is invalid.") from None
+        verified = item.get("verified_by_founder", False)
+        if not isinstance(verified, bool):
+            raise ReportExportError("verified_by_founder must be boolean.")
         decisions.append(Evidence(
             source_ref=text_field(item["source_ref"], "decision.source_ref", max_length=500),
             statement=text_field(item["statement"], "decision.statement"),
             confidence=text_field(item.get("confidence", "unverified"), "decision.confidence", max_length=100),
+            kind=kind,
+            speaker=text_field(item.get("speaker", "Unverified speaker"), "decision.speaker", max_length=120),
+            verified_by_founder=verified,
         ))
+    register_raw = data.get("evidence_register", [])
+    if not isinstance(register_raw, list) or len(register_raw) > 5000:
+        raise ReportExportError("evidence_register must be a list with at most 5000 entries.")
+    register = []
+    seen_refs = set()
+    for item in register_raw:
+        if not isinstance(item, dict) or set(item) - {"source_ref", "statement", "confidence", "kind", "speaker", "verified_by_founder"} or not {"source_ref", "statement", "kind"}.issubset(item):
+            raise ReportExportError("Each evidence register item requires source_ref, statement and kind.")
+        source_ref = text_field(item["source_ref"], "evidence.source_ref", max_length=500)
+        if source_ref in seen_refs:
+            raise ReportExportError("Evidence source references must be unique.")
+        seen_refs.add(source_ref)
+        try:
+            kind = EvidenceKind(item["kind"])
+        except (TypeError, ValueError):
+            raise ReportExportError("Evidence kind is invalid.") from None
+        verified = item.get("verified_by_founder", False)
+        if not isinstance(verified, bool):
+            raise ReportExportError("verified_by_founder must be boolean.")
+        register.append(Evidence(
+            source_ref=source_ref,
+            statement=text_field(item["statement"], "evidence.statement"),
+            confidence=text_field(item.get("confidence", "unverified"), "evidence.confidence", max_length=100),
+            kind=kind,
+            speaker=text_field(item.get("speaker", "Unverified speaker"), "evidence.speaker", max_length=120),
+            verified_by_founder=verified,
+        ))
+    review_status = text_field(data.get("review_status", "PENDING_FOUNDER_REVIEW"), "review_status", max_length=64)
+    if review_status not in {"PENDING_FOUNDER_REVIEW", "FOUNDER_REVIEWED"}:
+        raise ReportExportError("review_status is invalid.")
+    review_history = text_list(data.get("review_history", []), "review_history")
     actions = []
     for item in actions_raw:
         if not isinstance(item, dict) or set(item) - {"description", "owner", "due_date", "status"} or "description" not in item:
@@ -122,7 +164,36 @@ def report_from_dict(data: dict[str, Any]) -> MeetingReport:
         risks=text_list(data.get("risks", []), "risks"),
         open_questions=text_list(data.get("open_questions", []), "open_questions"),
         transcript_limitations=text_list(data.get("transcript_limitations", []), "transcript_limitations"),
+        evidence_register=tuple(register),
+        review_status=review_status,
+        review_history=review_history,
     )
+
+
+def correct_report_json_dict(
+    data: dict[str, Any], *, source_ref: str, replacement: str | None,
+    kind: str | None, founder_note: str,
+) -> dict[str, Any]:
+    """Validate and return a founder-corrected JSON payload without altering the input."""
+    report = report_from_dict(data)
+    from .report import correct_report_evidence
+    corrected = correct_report_evidence(
+        report, source_ref=source_ref, replacement=replacement, kind=kind,
+        founder_note=founder_note,
+    )
+    def evidence_dict(item):
+        return {
+            "source_ref": item.source_ref, "statement": item.statement,
+            "confidence": item.confidence, "kind": item.kind.value,
+            "speaker": item.speaker, "verified_by_founder": item.verified_by_founder,
+        }
+    result = dict(data)
+    result["evidence_register"] = [evidence_dict(item) for item in corrected.evidence_register]
+    result["decisions"] = [evidence_dict(item) for item in corrected.decisions]
+    result["open_questions"] = list(corrected.open_questions)
+    result["review_status"] = corrected.review_status
+    result["review_history"] = list(corrected.review_history)
+    return result
 
 
 def load_report_json(path: str | Path) -> MeetingReport:
