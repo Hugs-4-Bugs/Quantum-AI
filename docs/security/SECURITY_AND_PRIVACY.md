@@ -65,3 +65,8 @@ OpenAI SIWC access, refresh and ID tokens are stored in the OS Keychain/credenti
 ## SIWC Keychain/pointer write failure handling — 2026-12-18
 
 Credential save first writes OAuth material to the OS vault, then commits the metadata client-ID pointer through the hardened atomic writer. If the pointer write fails, the code attempts to delete the just-created vault record and returns a sanitized error; failure of the rollback itself is suppressed to avoid exposing backend details. The app directory's 0700 mode is applied using an opened O_DIRECTORY|O_NOFOLLOW descriptor and fchmod rather than a path-based chmod. Automated tests cover the rollback attempt; actual Keychain ACL, file-system race and cleanup behavior still need the founder's Mac acceptance.
+
+
+## Proposed local dashboard threat boundary — ADR-0029 (not accepted)
+
+The current single-founder deployment is proposed to trust the macOS user account as its host security principal. Loopback + Host/Origin controls do not authenticate a malicious process under the same UID. This is a documented limitation, not a claim of protection against local malware and not founder acceptance. ADR-0029 remains PROPOSED; shared-host, multi-user and remote dashboard deployments remain out of scope. If same-user processes are within scope, require an OS-backed caller isolation design before treating dashboard endpoints as an authorization boundary.
