@@ -19,7 +19,7 @@ class LaunchAgentInstallerTests(unittest.TestCase):
         fake_binary.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
         fake_binary.chmod(0o755)
         fake_launchctl = bin_dir / "launchctl"
-        fake_launchctl.write_text("#!/bin/sh\\nexit 0\\n", encoding="utf-8")
+        fake_launchctl.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
         fake_launchctl.chmod(0o755)
         for relative in existing:
             target = home / "Library" / "LaunchAgents" / relative
