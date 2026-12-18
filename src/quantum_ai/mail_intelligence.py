@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import email
 import imaplib
+import json
 import os
 import re
 import ssl
@@ -22,6 +23,9 @@ from typing import Iterable
 DEFAULT_HOST = "imap.hostinger.com"
 DEFAULT_PORT = 993
 MAIL_KEYRING_SERVICE = "quantum-ai-hostinger-mail"
+MAIL_SETTINGS_SERVICE = "quantum-ai-hostinger-mail-settings"
+MAIL_SETTINGS_ACCOUNT = "selected-mailbox"
+DEFAULT_MAILBOX = "contact@prabhat.online"
 MAX_MESSAGE_BYTES = 8 * 1024 * 1024
 MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024
 MAX_TEXT_CHARS = 40_000
@@ -590,13 +594,72 @@ def build_meeting_brief(mailbox: str, messages: Iterable[MailMessage], *, query:
     return MailBrief(mailbox, rows, len(attachments), resumes, tuple(signals), tuple(highlights))
 
 
+def mailbox_settings_from_vault() -> dict[str, str]:
+    """Return non-secret mailbox selection metadata from the protected keyring."""
+    default = {"mailbox": DEFAULT_MAILBOX, "username": DEFAULT_MAILBOX}
+    try:
+        from .siwc import _assert_secure_keyring
+        import keyring
+        _assert_secure_keyring()
+        raw = keyring.get_password(MAIL_SETTINGS_SERVICE, MAIL_SETTINGS_ACCOUNT)
+    except Exception:
+        return default
+    if not raw:
+        return default
+    try:
+        value = json.loads(raw)
+        mailbox = value.get("mailbox")
+        username = value.get("username")
+    except Exception:
+        raise MailIntelligenceError("Saved mailbox connection settings are invalid.") from None
+    if (
+        not isinstance(mailbox, str) or not mailbox or len(mailbox) > 254 or "@" not in mailbox
+        or not isinstance(username, str) or not username or len(username) > 254
+    ):
+        raise MailIntelligenceError("Saved mailbox connection settings are invalid.")
+    return {"mailbox": mailbox, "username": username}
+
+
 def save_mailbox_password(mailbox: str, password: str) -> None:
-    if not mailbox or len(mailbox) > 254 or "@" not in mailbox or not password:
+    if not mailbox or len(mailbox) > 254 or "@" not in mailbox or not password or len(password) > 4096:
         raise ValueError("A valid mailbox address and non-empty password are required.")
     from .siwc import _assert_secure_keyring
     import keyring
     _assert_secure_keyring()
     keyring.set_password(MAIL_KEYRING_SERVICE, mailbox.casefold(), password)
+
+
+def save_mailbox_connection(mailbox: str, username: str, password: str) -> None:
+    """Save Hostinger connection metadata and password only in the OS credential vault."""
+    if (
+        not isinstance(mailbox, str) or not mailbox.strip() or len(mailbox) > 254
+        or "@" not in mailbox or any(ord(char) < 32 for char in mailbox)
+        or not isinstance(username, str) or not username.strip() or len(username) > 254
+        or any(ord(char) < 32 for char in username)
+        or not isinstance(password, str) or not password or len(password) > 4096
+    ):
+        raise ValueError("Mailbox address, IMAP username and password are required within the supported limits.")
+    from .siwc import _assert_secure_keyring
+    import keyring
+    _assert_secure_keyring()
+    normalized_mailbox = mailbox.strip()
+    keyring.set_password(MAIL_KEYRING_SERVICE, normalized_mailbox.casefold(), password)
+    keyring.set_password(
+        MAIL_SETTINGS_SERVICE, MAIL_SETTINGS_ACCOUNT,
+        json.dumps({"mailbox": normalized_mailbox, "username": username.strip()}, separators=(",", ":")),
+    )
+
+
+def mailbox_credential_is_configured(mailbox: str) -> bool:
+    if os.environ.get("QUANTUM_MAIL_IMAP_PASSWORD", ""):
+        return True
+    try:
+        from .siwc import _assert_secure_keyring
+        import keyring
+        _assert_secure_keyring()
+        return bool(keyring.get_password(MAIL_KEYRING_SERVICE, mailbox.casefold()))
+    except Exception:
+        return False
 
 
 def remove_mailbox_password(mailbox: str) -> bool:
@@ -611,8 +674,9 @@ def remove_mailbox_password(mailbox: str) -> bool:
 
 
 def mailbox_from_environment() -> tuple[str, str, str]:
-    mailbox = os.environ.get("QUANTUM_MAIL_ADDRESS", "contact@prabhat.online").strip()
-    username = os.environ.get("QUANTUM_MAIL_IMAP_USERNAME", mailbox).strip()
+    saved = mailbox_settings_from_vault()
+    mailbox = os.environ.get("QUANTUM_MAIL_ADDRESS", saved["mailbox"]).strip()
+    username = os.environ.get("QUANTUM_MAIL_IMAP_USERNAME", saved["username"]).strip()
     password = os.environ.get("QUANTUM_MAIL_IMAP_PASSWORD", "")
     if not password:
         try:
@@ -624,7 +688,6 @@ def mailbox_from_environment() -> tuple[str, str, str]:
             password = ""
     if not password:
         raise MailIntelligenceError(
-            "Store the Hostinger mailbox password with quantum-ai mail auth-save, "
-            "or set QUANTUM_MAIL_IMAP_PASSWORD for this process."
+            "Connect the Hostinger mailbox from Dashboard → Integrations or run quantum-ai mail auth-save."
         )
     return mailbox, username, password
