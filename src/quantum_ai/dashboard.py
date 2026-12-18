@@ -500,7 +500,7 @@ a{color:#175da8;text-decoration:none}a:hover{text-decoration:underline}
 <button class="active" data-tab="overview">Overview</button><button data-tab="inbox">Inbox</button>
 <button data-tab="sent">Sent</button><button data-tab="pipeline">Meeting Pipeline</button>
 <button data-tab="upcoming">Upcoming Schedule</button><button data-tab="attendance">Attendance Queue</button>
-<button data-tab="reports">Reports</button><button data-tab="health">System Health</button></nav></aside>
+<button data-tab="reports">Reports</button><button data-tab="integrations">Integrations</button><button data-tab="health">System Health</button></nav></aside>
 <main><div class="top"><div><h2 id="heading">Overview</h2><div class="sub">Automatically indexed from Hostinger Inbox/Sent and Google Calendar</div></div>
 <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button id="refresh-all">Refresh all</button><button id="voice-toggle">🎙 Voice</button><span class="pill" id="updated">Loading status…</span></div></div>
 <div id="refresh-status" class="muted" aria-live="polite">Refresh status: idle</div>
@@ -524,6 +524,35 @@ a{color:#175da8;text-decoration:none}a:hover{text-decoration:underline}
 <div class="panel" style="margin-top:14px"><h3>Delegate an Inbox/Sent meeting invitation</h3><div class="muted">Selecting a mail candidate explicitly confirms that exact invitation for attendance. The verified Google account must still be an organizer/attendee or have a separately authorized meeting-space membership. No invitations are sent automatically.</div><div id="attendance-mail-events"></div></div>
 <div class="panel" style="margin-top:14px"><h3>Your attendance instructions</h3><div id="attendance-intents"></div></div></div>
 <div id="reports" class="section panel"><h3>Private meeting reports</h3><div class="notice">Reports are stored locally. Only private DOCX/PDF metadata is listed here. Automatic email delivery or external sharing is disabled.</div><div id="reports-list"><div class="empty">Loading local reports…</div></div></div>
+<div id="integrations" class="section">
+  <div class="notice">Credentials are saved only in the macOS Keychain. Passwords, OAuth client secrets and tokens are never written to .env, returned to this browser, or logged. Open this dashboard only on this Mac.</div>
+  <div class="grid">
+   <div class="panel">
+    <div class="row"><h3>Hostinger Mail — read-only</h3><span class="tag" id="hostinger-state">Checking…</span></div>
+    <p class="muted">Connect the mailbox Quantum-AI should monitor. Saving tests IMAPS and starts Inbox/Sent synchronization using read-only access.</p>
+    <form id="hostinger-form">
+     <div class="row"><label for="hostinger-mailbox">Mailbox address</label><input id="hostinger-mailbox" type="email" autocomplete="username" required maxlength="254" value="contact@prabhat.online"></div>
+     <div class="row"><label for="hostinger-username">IMAP username</label><input id="hostinger-username" type="text" autocomplete="username" required maxlength="254" value="contact@prabhat.online"></div>
+     <div class="row"><label for="hostinger-password">Mailbox password</label><input id="hostinger-password" type="password" autocomplete="new-password" required maxlength="4096"></div>
+     <button type="submit" id="hostinger-connect">Save securely &amp; test connection</button>
+     <button type="button" id="hostinger-disconnect">Disconnect locally</button>
+    </form>
+    <div id="hostinger-message" class="muted" aria-live="polite"></div>
+   </div>
+   <div class="panel">
+    <div class="row"><h3>Google Calendar — read-only</h3><span class="tag" id="google-state">Checking…</span></div>
+    <p class="muted">Connect the approved account <b>mailtoprabhat72@gmail.com</b> with your Google OAuth Desktop client. The browser consent flow verifies identity and read-only Calendar/Meet scopes.</p>
+    <form id="google-form">
+     <div class="row"><label for="google-client-id">Desktop OAuth Client ID</label><input id="google-client-id" type="text" autocomplete="off" required maxlength="512"></div>
+     <div class="row"><label for="google-client-secret">Desktop OAuth Client Secret</label><input id="google-client-secret" type="password" autocomplete="new-password" required maxlength="2048"></div>
+     <button type="submit" id="google-connect">Save securely &amp; connect Google</button>
+     <button type="button" id="google-disconnect">Disconnect locally</button>
+    </form>
+    <div id="google-message" class="muted" aria-live="polite"></div>
+   </div>
+  </div>
+  <div class="panel" style="margin-top:14px"><h3>Connection policy</h3><div class="muted">Hostinger: read-only Inbox/Sent. Google: read-only Calendar and Meet identity scopes. Gmail message monitoring is not enabled in this phase. Disconnecting removes this app's local Keychain credential only; it does not revoke Google's remote grant.</div></div>
+ </div>
 <div id="health" class="section"><div class="cards" id="health-cards"></div><div class="panel"><h3>System details</h3><div id="health-details"></div></div></div>
 </main></div>
 <script>
