@@ -13,7 +13,7 @@
 ## 0.2 Phase 0 requirement remediation — CODE COMMITTED / EXACT-HEAD CI PENDING (2026-12-18)
 
 - FR-11: added `EvidenceKind` taxonomy (fact, participant assertion, hypothesis, inference, request, decision, commitment, open question). Raw transcript material is conservatively classified as participant assertion with evidence reference, speaker and confidence. No decision/commitment is inferred.
-- FR-19: added immutable founder correction operations requiring one unique evidence reference and a founder note. Corrections append history and derive decision/open-question projections. A dedicated dashboard editor is not implemented yet.
+- FR-19: added immutable founder correction operations requiring one unique evidence reference and a founder note. Corrections append history and derive decision/open-question projections. The `quantum-ai report correct` CLI workflow is implemented; dashboard editing remains a separate UX item.
 - FR-20: added CLI parser regression tests that reject mail send/reply/forward/invite and Calendar create/update/delete/invite command surfaces.
 - FR-36: added capture/report and prohibited-command regression coverage. Full explicit no-model/no-speech/no-send call-graph spies remain a Phase 0 gap.
 - FR-51: added deterministic LaunchAgent installer tests for RunAtLoad + 3600-second monitor, loopback dashboard plist, owner-only modes, PATH guard and refusal to overwrite existing LaunchAgents. Mac launchctl/login/sleep-wake acceptance remains pending.
