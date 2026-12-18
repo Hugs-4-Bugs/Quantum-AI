@@ -32,6 +32,21 @@
 - Vexa authenticated Compose workflow run `50212355923` remains IN PROGRESS; its later Vexa tests/builds/STT spawned-network checks have not completed yet.
 
 
+## Current capability and release boundary — 2026-12-18 (authoritative)
+
+| Phase | Code / CI status | Live acceptance |
+|---|---|---|
+| Phase 0 — governance and traceability | FR-11/19/20/36/51 implementation and targeted regression coverage added. Foundation exact-head run `50212355387` passed 435 tests, JSON contracts and mandatory context checks on `956798f11a4c5b8965aa5bd656d2115ed311a562`. | Phase 0 remains IN PROGRESS for exhaustive source-line crosswalk, duplicate FR-42–FR-48 section normalization and explicit FR-28–FR-30 reserved-ID decision; CI does not close the governance phase. |
+| Phase 1 — authenticated Vexa Compose | Script/policy checks, Vexa join/browser tests and module build pass in the current run. | Run `50212355923` remains IN PROGRESS: actual worker/runtime image builds, spawned local-STT network proof and authenticated-storage contract pending. Live Google automated-browser provisioning/join is BLOCKED after explicit rejection. |
+| Phase 2 — Hostinger + Calendar | Read-only Inbox/Sent scan, bounded cursor/UIDVALIDITY recovery, metadata-only index, Google Calendar GET-only sync and sync-token recovery are covered by code/tests. LaunchAgent plist is tested. | Live Hostinger IMAPS scan/backfill, live Google OAuth/Calendar sync, macOS launchctl bootstrap/login/sleep-wake pending. |
+| Phase 3 — delegation + consent | Exact-event delegation, identity checks, CAPTURE_ONLY, disclosure/consent/refusal/withdrawal and stop/purge logic have tests. | Real consenting internal Meet, manual host admission, exact authenticated access and remote leave are not accepted; dependent on supported authenticated Vexa path. |
+| Phase 4 — transcript + report | Post-meeting Meet artifact importer, evidence report, conservative assertion classification, founder correction CLI, private DOCX/PDF/JSON export have code/CI tests. | Actual organizer-owned transcript artifact retrieval and live capture-to-report acceptance pending. Invitee-only conference discovery remains limited by Google API contract. |
+| Phase 5 — audio + handover | PCM/VAD/AEC/audio-host primitives and unit/contract tests exist. | Physical device, loopback, Meet audibility, echo/latency/barge-in and founder handover acceptance pending. |
+| Phase 6 — security + operations | Keychain/secret boundaries, redaction, private reports, hash-chained audit and adversarial/negative tests are partially implemented. | Full egress, cross-client isolation, retention/deletion across cache/backup, crash/restart, CPU/RAM/disk and operational zero-cost evidence pending. |
+
+**Release:** CAPTURE_ONLY only. No participant-facing inference or speech, outbound mail, Calendar mutations, external report sharing, client deployment or pilot approval is enabled.
+
+
 # Current release update — 2026-12-18 (review-fix follow-up)
 
 ## Phase 0 requirement remediation — CODE COMMITTED / EXACT-HEAD CI PENDING (2026-12-18)
