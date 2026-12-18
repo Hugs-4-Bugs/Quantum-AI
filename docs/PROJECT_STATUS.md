@@ -827,3 +827,13 @@ Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the P
 - Run #770 (`50144901141`) passed: JSON contract validation, dependency installation, deterministic core tests, and mandatory context-file validation. This is CI evidence only; not local Mac or live Hostinger/Google integration acceptance.
 - Documentation follow-ups on the branch clarify Hostinger Keychain setup (`quantum-ai mail auth-save`) and initial Google Desktop OAuth vs subsequent dashboard vault use. These later docs commits require a fresh exact-head CI run before the PR can be considered green at its latest SHA.
 - Meeting speech remains unavailable: PRD FR-08/09/10 and FR-31–36/55/72, ADR-0024, system architecture and quality gates keep CAPTURE_ONLY. Current Go-plan use is not established as eligible for third-party-triggered inference; local macOS TTS playback is not verified Meet injection. No permission or model-policy bypass was implemented.
+
+
+## Phase 0 closure / Phase 1 execution — 2026-12-18
+
+- **Phase 0: COMPLETE.** PR #111 merged to main at `16f43d0d34bd57dc4be72bdebc16a82fae67ac7f`. Foundation #891 (468 tests + traceability validator) and CodeQL #10 passed on the exact PR head; post-merge Foundation #892 and CodeQL #11 passed on the merge commit.
+- **Phase 1: IN PROGRESS.** Started branch `phase1/commitment-authorization-hardening` from the verified main merge commit.
+- Targeted policy hardening: unknown commitment/action type now blocks; a boolean caller claim no longer authorizes restricted commitments; approvals require recent meeting/action-scoped evidence and a trusted verifier; runtime also requires active consent and AI control.
+- **Restricted commitments remain blocked in production** because the application does not yet provide a trusted founder approval verifier or authenticated approval UI. Test-only injected verifiers are not production authorization.
+- Remaining Phase 1 work: local dashboard same-user process trust boundary, full ADR/threat/data-flow reconciliation, secret lifecycle review, active CodeQL alert inventory (#110). #110 stays open until alert-level evidence is retrieved.
+- No Mac/live provider acceptance, Vexa profile provisioning, Meet admission, external messages, Calendar mutations, paid services or deployment was performed.
