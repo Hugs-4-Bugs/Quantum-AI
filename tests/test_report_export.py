@@ -136,6 +136,11 @@ class ReportExportTests(unittest.TestCase):
         with self.assertRaises(ReportExportError):
             report_from_dict(invalid)
 
+    def test_pending_review_status_is_included_in_docx_and_pdf_sections(self):
+        report = report_from_dict(SAMPLE)
+        sections = dict(_sections(report))
+        self.assertEqual(sections["Founder review status"], ["PENDING_FOUNDER_REVIEW"])
+
     def test_exports_docx_without_overwriting(self):
         report = report_from_dict(SAMPLE)
         with tempfile.TemporaryDirectory() as directory:
@@ -303,6 +308,7 @@ class ReportExportTests(unittest.TestCase):
             review_history=("transcript:ref-1: founder correction",),
         )
         sections = dict(_sections(report))
+        self.assertEqual(sections["Founder review status"], ["FOUNDER_REVIEWED"])
         self.assertEqual(
             sections["Classified evidence register"],
             ["[request] Client requested a follow-up. (source: transcript:ref-1; speaker: Client; confidence: 0.9; founder-confirmed: yes)"],

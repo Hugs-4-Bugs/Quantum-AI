@@ -122,6 +122,7 @@ class DashboardSnapshotTests(unittest.TestCase):
         self.assertEqual([event["event_id"] for event in snapshot["upcoming"]], ["all-day-future"])
         self.assertEqual([event["event_id"] for event in snapshot["past"]], ["all-day-past"])
         self.assertTrue(snapshot["upcoming"][0]["all_day"])
+        self.assertFalse(snapshot["upcoming"][0]["delegation_allowed"])
 
     def test_all_day_events_require_event_or_explicit_calendar_timezone(self):
         import os
@@ -408,6 +409,7 @@ class DashboardSnapshotTests(unittest.TestCase):
         self.assertIn('fetch("/api/message?"', _PAGE)
         self.assertIn('data-view-mail="1"', _PAGE)
         self.assertIn('data-delegate-email-mode="WITH_FOUNDER"', _PAGE)
+        self.assertIn("d.upcoming.filter(event=>!event.all_day&&event.delegation_allowed!==false)", _PAGE)
         self.assertIn('"/api/attendance/delegate-email"', _PAGE)
         self.assertIn('delegateEmail=event.target.closest("[data-delegate-email-mode]")', _PAGE)
         import inspect
@@ -467,6 +469,7 @@ class DashboardSnapshotTests(unittest.TestCase):
             snapshot=build_dashboard_snapshot(mail_monitor=FakeMonitor(),meeting_registry=FakeRegistry(),
                 attendance_store=attendance,calendar_db_path=path)
         self.assertEqual([x["event_id"] for x in snapshot["upcoming"]],["upcoming"])
+        self.assertTrue(snapshot["upcoming"][0]["delegation_allowed"])
         self.assertEqual([x["event_id"] for x in snapshot["ongoing"]],["ongoing"])
         self.assertEqual([x["event_id"] for x in snapshot["past"]],["past"])
         self.assertEqual([x["event_id"] for x in snapshot["cancelled"]],["cancelled"])

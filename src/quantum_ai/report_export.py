@@ -297,6 +297,7 @@ def _sections(report: MeetingReport) -> list[tuple[str, list[str]]]:
     ]
     review_history = list(report.review_history)
     return [
+        ("Founder review status", [report.review_status]),
         ("Participants", list(report.participants)),
         ("Verified participant context", verified_participants),
         ("Google Meet participant roster (platform display labels; not speaker attribution)", platform_roster),
