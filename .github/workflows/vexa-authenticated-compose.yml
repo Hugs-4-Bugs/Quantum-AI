@@ -85,7 +85,7 @@ jobs:
           bash -n scripts/manage-vexa-whisper-network.sh
           bash -n scripts/test-vexa-docker-backend-live-network.sh
           test -r scripts/test-vexa-docker-backend-live-network.py
-          echo "PASS: founder-side spawned Whisper connectivity test is present and shell syntax is valid."
+          echo "PASS: founder-side spawned STT health-endpoint connectivity test is present and shell syntax is valid."
 
       - name: Checkout pinned upstream Vexa
         uses: actions/checkout@v4
@@ -207,7 +207,7 @@ jobs:
           done
           docker exec "$SERVER" python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health',timeout=3)"
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "${PWD}/scripts/test-vexa-docker-backend-live-network.py:/tmp/test-live-network.py:ro" -e DOCKER_NETWORK="$PRIMARY" -e DOCKER_EXTRA_NETWORK="$EXTRA" --entrypoint python "$IMAGE" /tmp/test-live-network.py
-          echo "PASS: a real DockerBackend-spawned workload retained the primary network and reached the local STT HTTP endpoint over the extra network."
+          echo "PASS: a real DockerBackend-spawned workload retained the primary network and reached the disposable local STT HTTP probe over the extra network; no Whisper model was run."
 
       - name: Validate upstream Compose authenticated-storage contract
         run: |

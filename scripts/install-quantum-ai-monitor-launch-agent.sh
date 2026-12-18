@@ -98,10 +98,33 @@ except Exception:
 PY
 
 DOMAIN="gui/$(id -u)"
+MONITOR_BOOTSTRAPPED=0
+DASHBOARD_BOOTSTRAPPED=0
+
+rollback_launch_agents() {
+  result=$?
+  if [ "$result" -ne 0 ]; then
+    if [ "$DASHBOARD_BOOTSTRAPPED" -eq 1 ]; then
+      if ! launchctl bootout "$DOMAIN" "$DASHBOARD_PLIST" >/dev/null 2>&1; then
+        echo "WARNING: dashboard LaunchAgent rollback failed; inspect $DASHBOARD_PLIST." >&2
+      fi
+    fi
+    if [ "$MONITOR_BOOTSTRAPPED" -eq 1 ]; then
+      if ! launchctl bootout "$DOMAIN" "$MONITOR_PLIST" >/dev/null 2>&1; then
+        echo "WARNING: monitor LaunchAgent rollback failed; inspect $MONITOR_PLIST." >&2
+      fi
+    fi
+  fi
+}
+trap rollback_launch_agents EXIT
+
 launchctl bootstrap "$DOMAIN" "$MONITOR_PLIST"
+MONITOR_BOOTSTRAPPED=1
 launchctl bootstrap "$DOMAIN" "$DASHBOARD_PLIST"
+DASHBOARD_BOOTSTRAPPED=1
 launchctl kickstart -k "$DOMAIN/com.paragonel.quantum-ai.monitor"
 launchctl kickstart -k "$DOMAIN/com.paragonel.quantum-ai.dashboard"
+trap - EXIT
 
 echo "Installed Quantum-AI local services."
 echo "Mailbox/Calendar monitor: once at login and every 60 minutes while the Mac is awake."

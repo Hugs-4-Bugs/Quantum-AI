@@ -186,5 +186,46 @@ class LaunchAgentInstallerTests(unittest.TestCase):
             self.assertIn("bootstrap-macos.sh", result.stderr)
 
 
+    def test_installer_rolls_back_monitor_when_dashboard_bootstrap_fails(self):
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            bin_dir = home / "bin"
+            bin_dir.mkdir()
+            fake_binary = bin_dir / "quantum-ai"
+            self._write_cli(fake_binary)
+            self._link_python(bin_dir / "python")
+            fake_launchctl = bin_dir / "launchctl"
+            fake_launchctl.write_text(
+                "#!/bin/sh\\n"
+                "echo \\"$*\\" >> \\"$HOME/launchctl.calls\\"\\n"
+                "if [ \\"$1\\" = bootstrap ]; then\\n"
+                "  count=0\\n"
+                "  [ ! -f \\"$HOME/bootstrap.count\\" ] || count=\\$(cat \\"$HOME/bootstrap.count\\")\\n"
+                "  count=\\$((count + 1))\\n"
+                "  echo \\"$count\\" > \\"$HOME/bootstrap.count\\"\\n"
+                "  [ \\"$count\\" -ne 2 ] || exit 1\\n"
+                "fi\\n"
+                "exit 0\\n",
+                encoding="utf-8",
+            )
+            fake_launchctl.chmod(0o755)
+            env = {
+                **os.environ,
+                "HOME": str(home),
+                "PATH": str(bin_dir) + os.pathsep + os.environ.get("PATH", ""),
+            }
+            result = subprocess.run(
+                ["sh", str(INSTALLER)], env=env, text=True,
+                capture_output=True, check=False,
+            )
+            self.assertNotEqual(result.returncode, 0)
+            calls = (home / "launchctl.calls").read_text(encoding="utf-8")
+            monitor = home / "Library/LaunchAgents/com.paragonel.quantum-ai.monitor.plist"
+            dashboard = home / "Library/LaunchAgents/com.paragonel.quantum-ai.dashboard.plist"
+            self.assertIn(f"bootstrap gui/{os.getuid()} {monitor}", calls)
+            self.assertIn(f"bootstrap gui/{os.getuid()} {dashboard}", calls)
+            self.assertIn(f"bootout gui/{os.getuid()} {monitor}", calls)
+            self.assertNotIn(f"bootout gui/{os.getuid()} {dashboard}", calls)
+
 if __name__ == "__main__":
     unittest.main()
