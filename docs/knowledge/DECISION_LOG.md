@@ -7,6 +7,8 @@
 
 # Decision Log
 
+| 2026-12-18 | Phase 0/2/4 hardening follow-up | Evidence correction CLI, read-only source contracts and current Foundation verification — IMPLEMENTED / CI-PASSED | Added a source-driven private `quantum-ai report correct` command with immutable source, unique evidence reference, founder note, 0600 output and symlink/overwrite/owner checks. Added CAPTURE_ONLY no-inference/no-speech assertions, no-write connector surface tests, LaunchAgent plist tests, metadata-only mailbox-index schema assertion and Calendar GET-only request assertions. | Foundation run `50212355387` passed 435 deterministic tests on exact head `956798f11a4c5b8965aa5bd656d2115ed311a562`. Live Mac/Hostinger/Google/Meet/audio/egress acceptance pending or blocked. Vexa run `50212355923` still building actual worker/runtime images and local-STT spawned-network validation. |
+
 | 2026-12-18 | Phase 2 Google CLI credential reuse | Calendar sync and Meet resolution use the saved OAuth vault record — CODE COMMITTED / CI PENDING | The CLI incorrectly required the Desktop OAuth client ID/secret to be re-exported after successful `auth-login`. Updated both commands to use `GoogleTokenProvider.from_vault()` and added regression tests for empty shell credential variables. | Removes a repeated setup failure without exposing secrets; exact-head CI and live Google API acceptance remain pending. |
 
 
