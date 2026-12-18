@@ -677,4 +677,4 @@ Founder Mac execution baseline — 2026-12-15:
 ## 2026-12-19 — Reauthorization rollback and listener-order hardening
 - Existing Keychain record is preserved during reauthorization rollback; a failed Keychain read prevents overwrite, and a newly created entry is deleted only when no previous entry existed.
 - The SIWC login flow validates the stored client-ID metadata before opening the local callback server.
-- Exact-head Foundation and CodeQL on d67032ea441cd4a49abee88ff7aa2aa5b5c08af6 are pending. Do not carry forward the previous head's green status.
+- PR #112 head `806dd7e61c6292cea212b104134efcd8db05036e` passed Foundation #922 (488 tests; traceability validator 69 normative FR IDs, 72 rows, 213 named tests) and CodeQL #41 (Python, JavaScript/TypeScript and Actions). The following status-reconciliation documentation commit requires its own exact-head CI.
