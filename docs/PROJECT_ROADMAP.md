@@ -648,3 +648,10 @@ Founder Mac execution baseline — 2026-12-15:
 - Replaced predictable truncating temp-file writes with random exclusive no-follow temporary creation, owner-only mode, fsync and atomic replace.
 - Regression tests cover symlinked directories/files, shared file modes, malicious temp-name collision and the actual SIWC _save_credentials integration.
 - This does not validate the founder Mac's Keychain ACLs or protect against malware running as the same OS user.
+
+
+## Phase 1 SIWC credential-save failure handling
+
+- SIWC metadata directory permissions now use an opened O_DIRECTORY|O_NOFOLLOW descriptor plus fchmod.
+- If Keychain credential creation succeeds but the client-ID pointer cannot be atomically committed, the app attempts to delete the just-created Keychain item; it returns a sanitized failure either way.
+- Regression test: tests/test_siwc.py::test_save_credentials_rolls_back_vault_entry_if_pointer_write_fails. The Keychain rollback remains best-effort if the OS vault itself errors; Mac ACL acceptance is still pending.
