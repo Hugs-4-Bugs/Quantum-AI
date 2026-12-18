@@ -123,3 +123,13 @@
 - Implementation: HostingerMailboxMonitor.scan_until_caught_up; dashboard maximum 3 passes; monitor once maximum 5 passes; mail catch-up --max-scans maximum 25 passes. Cursor tuple (folder, UIDVALIDITY, last UID) determines progress; message count alone is insufficient because oversized messages can be skipped while the UID cursor advances.
 - Safety: read-only IMAP and metadata-only persistence remain unchanged. Repeated/no-progress cursor state terminates the loop and keeps backlog visible instead of hanging.
 - Verification: focused regression tests added; exact-head CI and founder-Mac live Hostinger backfill are PENDING.
+
+
+## 2026-12-18 — Exact-head verification for Hostinger bounded catch-up
+
+- Commit: `df8033a2eb8438db68343a546ecd36437bc882a8`; PR #107.
+- Foundation #874 passed: 454 deterministic tests, JSON contracts, dependency setup, bootstrap validation and mandatory context checks.
+- GitGuardian check passed with no secrets detected.
+- Vexa #417 passed script/policy checks, upstream Vexa tests/builds and the patched worker image. Runtime image, spawned STT network and storage contract remained pending at the time of this entry.
+- Founder-Mac live integration evidence remains separate and has not been inferred from CI.
+
