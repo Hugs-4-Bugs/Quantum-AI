@@ -97,7 +97,7 @@ class MeetingRuntimeTests(unittest.TestCase):
         active.stop()
         self.assertEqual(active.request_commitment("pricing").decision, GateDecision.BLOCK)
 
-    def test_capture_only_blocks_commitment_even_when_both_verifiers_accept(self):
+    def test_capture_only_blocks_commitment_even_when_verifier_accepts(self):
         now = datetime.now(timezone.utc)
         delegation = self.delegation(MeetingMode.CAPTURE_ONLY, now=now)
         runtime = MeetingRuntime(
@@ -116,7 +116,7 @@ class MeetingRuntimeTests(unittest.TestCase):
         self.assertEqual(result.decision, GateDecision.BLOCK)
         self.assertIn("CAPTURE_ONLY", result.reason)
 
-    def test_notes_only_blocks_commitment_even_when_both_verifiers_accept(self):
+    def test_notes_only_blocks_commitment_even_when_verifier_accepts(self):
         now = datetime.now(timezone.utc)
         delegation = self.delegation(MeetingMode.NOTES_ONLY, now=now)
         runtime = MeetingRuntime(
