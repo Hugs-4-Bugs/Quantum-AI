@@ -1,5 +1,13 @@
 # PRD Requirement Traceability Matrix
 
+## 2026-12-18 Mac bootstrap and local installation remediation
+
+| Requirement | Implementation | Regression / live evidence | Status |
+|---|---|---|---|
+| Local CLI bootstrap prerequisite for FR-49–FR-53 monitoring workflow | `scripts/bootstrap-macos.sh` detects Python 3.11+, checks at least 1 GiB free disk, creates .venv only if absent, refuses to replace incomplete .venv, installs `.[reports,mail]`, verifies .venv/bin/quantum-ai. | `scripts/test-bootstrap-macos.sh`; Foundation workflow shell checks and smoke test. Founder Mac run still required. | IMPLEMENTED / CI PENDING on new head; live Mac install pending. |
+| FR-51 — LaunchAgent uses exact project CLI executable without relying on interactive PATH | `scripts/install-quantum-ai-monitor-launch-agent.sh` resolves explicit QUANTUM_AI_BIN, PATH, then checkout .venv/bin/quantum-ai; plists are generated through the selected CLI interpreter. It checks existing plists before creating directories and refuses overwrite. | `tests/test_monitor_launch_agent.py::test_installer_finds_repo_virtualenv_without_activated_path`; existing plist generation, no-overwrite, missing CLI tests. | IMPLEMENTED / CI PENDING on new head; macOS launchctl acceptance pending. |
+| Local operator setup / secrets hygiene | `docs/FOUNDER_LOCAL_SETUP.md` documents bootstrap, exact venv commands, test, Keychain, Google OAuth, monitor/dashboard, LaunchAgent, report/cache preservation and live release boundary. | Runbook review; real credentials and account validation only on founder Mac. | DOCUMENTED; live setup pending. |
+
 ## 2026-12-18 targeted Google Calendar CLI regression
 
 | Requirement | Implementation | Regression evidence | Status |
