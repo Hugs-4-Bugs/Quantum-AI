@@ -26,6 +26,7 @@ class MailMonitorResult:
     skipped_size_unavailable: int
     backlog: bool
     completed_at: str
+    scans: int = 1
 
 
 class HostingerMailboxMonitor:
@@ -212,6 +213,62 @@ class HostingerMailboxMonitor:
                  skipped_oversize, skipped_size_unavailable, int(backlog), ""))
         return MailMonitorResult(mailbox, len(folders), scanned, candidates,
                                  skipped_oversize, skipped_size_unavailable, backlog, completed_at)
+
+
+    def scan_until_caught_up(
+        self, *, mailbox: str | None = None, username: str | None = None,
+        password: str | None = None, max_scans: int = 10,
+    ) -> MailMonitorResult:
+        """Resume bounded Inbox/Sent scans until caught up or a safety limit is reached."""
+        if isinstance(max_scans, bool) or not isinstance(max_scans, int) or not 1 <= max_scans <= 25:
+            raise ValueError("max_scans must be an integer between 1 and 25.")
+        if mailbox is None or username is None or password is None:
+            env_mailbox, env_username, env_password = mailbox_from_environment()
+            mailbox = mailbox or env_mailbox
+            username = username or env_username
+            password = password or env_password
+        if not mailbox or not username or not password:
+            raise MailIntelligenceError("Mailbox credentials are not configured.")
+
+        def cursor_state() -> tuple[tuple[str, str, int], ...]:
+            with self._connect() as db:
+                rows = db.execute(
+                    "SELECT folder,uidvalidity,last_uid FROM mailbox_cursors "
+                    "WHERE mailbox=? ORDER BY folder", (mailbox.casefold(),),
+                ).fetchall()
+            return tuple((row["folder"], row["uidvalidity"], row["last_uid"]) for row in rows)
+
+        scans = folders_scanned = messages_scanned = meeting_candidates = 0
+        skipped_oversize = skipped_size_unavailable = 0
+        backlog = True
+        completed_at = self.clock().astimezone(timezone.utc).isoformat()
+        for _ in range(max_scans):
+            before = cursor_state()
+            result = self.scan_once(mailbox=mailbox, username=username, password=password)
+            scans += 1
+            folders_scanned += result.folders_scanned
+            messages_scanned += result.messages_scanned
+            meeting_candidates += result.meeting_candidates
+            skipped_oversize += result.skipped_oversize
+            skipped_size_unavailable += result.skipped_size_unavailable
+            backlog = result.backlog
+            completed_at = result.completed_at
+            after = cursor_state()
+            if not backlog or after == before:
+                break
+
+        with self._connect() as db:
+            db.execute(
+                """UPDATE mailbox_monitor_state SET messages_scanned=?,
+                meeting_candidates=?,skipped_oversize=?,skipped_size_unavailable=?,backlog=?
+                WHERE mailbox=?""",
+                (messages_scanned, meeting_candidates, skipped_oversize,
+                 skipped_size_unavailable, int(backlog), mailbox.casefold()),
+            )
+        return MailMonitorResult(
+            mailbox, folders_scanned, messages_scanned, meeting_candidates,
+            skipped_oversize, skipped_size_unavailable, backlog, completed_at, scans,
+        )
 
     def fetch_message(self, *, mailbox: str = "contact@prabhat.online",
                       folder: str, uid: str) -> dict:
