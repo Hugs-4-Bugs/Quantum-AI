@@ -804,5 +804,67 @@ class DashboardSnapshotTests(unittest.TestCase):
         self.assertNotIn("refresh-value", json.dumps(status))
 
 
+    def test_hostinger_dashboard_connection_check_reports_successful_read_only_sync(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            server = LocalDashboardServer(
+                mail_monitor=FakeMonitor(), calendar_db_path=Path(tmp) / "calendar.sqlite3",
+                reports_dir=Path(tmp) / "reports", mailbox="contact@prabhat.online",
+            )
+            self.assertTrue(server._integration_connect_lock.acquire(blocking=False))
+            server._run_hostinger_connection_check()
+        self.assertEqual(server._mail_connect_status["status"], "connected")
+        self.assertNotIn("password", json.dumps(server._mail_connect_status))
+
+    def test_hostinger_dashboard_connection_check_exposes_partial_backfill(self):
+        from types import SimpleNamespace
+        class PartialMonitor(FakeMonitor):
+            def scan_until_caught_up(self, *, mailbox, max_scans):
+                return SimpleNamespace(scans=max_scans, messages_scanned=3000,
+                    meeting_candidates=2, backlog=True)
+        with tempfile.TemporaryDirectory() as tmp:
+            server = LocalDashboardServer(
+                mail_monitor=PartialMonitor(), calendar_db_path=Path(tmp) / "calendar.sqlite3",
+                reports_dir=Path(tmp) / "reports",
+            )
+            self.assertTrue(server._integration_connect_lock.acquire(blocking=False))
+            server._run_hostinger_connection_check()
+        self.assertEqual(server._mail_connect_status["status"], "backfill_pending")
+        self.assertTrue(server._mail_connect_status["backlog"])
+
+    def test_google_dashboard_connection_runs_identity_and_calendar_sync(self):
+        from unittest.mock import patch
+        from types import SimpleNamespace
+        with tempfile.TemporaryDirectory() as tmp:
+            server = LocalDashboardServer(
+                mail_monitor=FakeMonitor(), calendar_db_path=Path(tmp) / "calendar.sqlite3",
+                reports_dir=Path(tmp) / "reports",
+            )
+            server._sync_sources = lambda scope: {"calendar": {"status": "ok", "events_seen": 4}}
+            provider = SimpleNamespace(
+                login=lambda timeout_seconds: "verified",
+                verify_identity=lambda: {"email": "mailtoprabhat72@gmail.com"},
+            )
+            self.assertTrue(server._google_connect_lock.acquire(blocking=False))
+            with patch("quantum_ai.google_oauth.GoogleTokenProvider", return_value=provider):
+                server._run_google_connection("desktop-client-id.apps.googleusercontent.com", "client-secret")
+        self.assertEqual(server._google_connect_status["status"], "connected")
+        self.assertEqual(server._google_connect_status["events_seen"], 4)
+        self.assertNotIn("client-secret", json.dumps(server._google_connect_status))
+
+    def test_google_dashboard_connection_fails_closed_on_oauth_error(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as tmp:
+            server = LocalDashboardServer(
+                mail_monitor=FakeMonitor(), calendar_db_path=Path(tmp) / "calendar.sqlite3",
+                reports_dir=Path(tmp) / "reports",
+            )
+            self.assertTrue(server._google_connect_lock.acquire(blocking=False))
+            with patch("quantum_ai.google_oauth.GoogleTokenProvider", side_effect=RuntimeError("client_secret=private")):
+                server._run_google_connection("desktop-client-id.apps.googleusercontent.com", "client-secret")
+        self.assertEqual(server._google_connect_status["status"], "failed")
+        self.assertNotIn("private", json.dumps(server._google_connect_status))
+
+
+
 if __name__ == "__main__":
     unittest.main()
