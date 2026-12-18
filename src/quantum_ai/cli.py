@@ -228,7 +228,17 @@ def main() -> int:
         from .report_export import correct_report_json_dict, save_corrected_report_json
         import json
         try:
-            with open(args.input, "rb") as stream:
+            from pathlib import Path
+            import stat
+            source_path = Path(args.input).expanduser()
+            if source_path.is_symlink() or not source_path.is_file():
+                raise ReportExportError("Source report must be a regular, non-symlink file.")
+            source_info = source_path.stat()
+            if stat.S_IMODE(source_info.st_mode) & 0o077:
+                raise ReportExportError("Source report JSON must have owner-only permissions.")
+            if hasattr(os, "getuid") and source_info.st_uid != os.getuid():
+                raise ReportExportError("Source report JSON must be owned by the current user.")
+            with source_path.open("rb") as stream:
                 raw = stream.read(1_000_001)
             if len(raw) > 1_000_000:
                 raise ReportExportError("Source report JSON exceeds the 1 MB safety limit.")
