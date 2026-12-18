@@ -207,12 +207,18 @@ def save_corrected_report_json(data: dict[str, Any], output_path: str | Path) ->
     output = Path(output_path).expanduser()
     parent = output.parent
     try:
-        if parent.is_symlink() or not parent.exists() or not parent.is_dir():
-            raise ReportExportError("Correction output directory must exist and must not be a symlink.")
+        if not parent.exists() or not parent.is_dir():
+            raise ReportExportError("Correction output directory must exist.")
+        for ancestor in (parent, *parent.parents):
+            if ancestor.is_symlink():
+                raise ReportExportError("Correction output path must not contain symlinked directories.")
         resolved_parent = parent.resolve(strict=True)
-        mode = stat.S_IMODE(resolved_parent.stat().st_mode)
+        parent_info = resolved_parent.stat()
+        mode = stat.S_IMODE(parent_info.st_mode)
         if mode & 0o077:
             raise ReportExportError("Correction output directory must have owner-only permissions.")
+        if hasattr(os, "getuid") and parent_info.st_uid != os.getuid():
+            raise ReportExportError("Correction output directory must be owned by the current user.")
         if output.is_symlink():
             raise ReportExportError("Correction output must not be a symlink.")
         payload = json.dumps(data, ensure_ascii=False, indent=2).encode("utf-8")
