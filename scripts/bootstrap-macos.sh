@@ -24,6 +24,11 @@ if [[ -z "$PYTHON_BIN" ]]; then
   exit 2
 fi
 
+if ! "$PYTHON_BIN" -c 'import sys; raise SystemExit(sys.version_info < (3,11))'; then
+  echo "The selected Python interpreter must be Python 3.11 or newer. Nothing was installed." >&2
+  exit 2
+fi
+
 "$PYTHON_BIN" - <<'PY'
 import shutil
 import sys

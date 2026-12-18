@@ -52,3 +52,26 @@ test "$code" -eq 2
 test "$(cat .venv/marker)" = "$before"
 
 echo "PASS: bootstrap creates the CLI and preserves an incomplete pre-existing venv."
+
+# An explicit interpreter override must not bypass the Python 3.11 minimum.
+mkdir -p "$TMP/old-project/scripts"
+cp "$ROOT/scripts/bootstrap-macos.sh" "$TMP/old-project/scripts/"
+cp "$ROOT/pyproject.toml" "$TMP/old-project/"
+cat > "$TMP/bin/fake-python-310" <<'SH'
+#!/bin/sh
+if [ "${1:-}" = "-c" ]; then
+  exit 1
+fi
+exit 0
+SH
+chmod +x "$TMP/bin/fake-python-310"
+(
+  cd "$TMP/old-project"
+  set +e
+  PYTHON_BIN="$TMP/bin/fake-python-310" bash scripts/bootstrap-macos.sh >/dev/null 2>&1
+  code=$?
+  set -e
+  test "$code" -eq 2
+  test ! -e .venv
+)
+echo "PASS: explicit Python overrides below 3.11 are rejected before creating .venv."

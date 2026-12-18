@@ -210,10 +210,20 @@ def build_dashboard_snapshot(*, mailbox="contact@prabhat.online",
                     and start_raw[4:5] == "-" and end_raw[4:5] == "-"):
                 start_day = date.fromisoformat(start_raw)
                 end_day = date.fromisoformat(end_raw)
+                # Date-only events have no intrinsic instant. Use the
+                # event's timezone or an explicitly configured primary-Calendar
+                # timezone; never silently reinterpret the date as UTC.
+                zone_name = item.get("timezone") or os.environ.get("QUANTUM_CALENDAR_TIMEZONE", "").strip()
+                if not zone_name:
+                    item["lifecycle"] = "timezone_unknown"
+                    item["priority"] = "P4"
+                    continue
                 try:
-                    event_zone = ZoneInfo(item.get("timezone") or "UTC")
+                    event_zone = ZoneInfo(zone_name)
                 except (ZoneInfoNotFoundError, ValueError):
-                    event_zone = timezone.utc
+                    item["lifecycle"] = "timezone_unknown"
+                    item["priority"] = "P4"
+                    continue
                 local_today = now.astimezone(event_zone).date()
                 if start_day > local_today:
                     item["lifecycle"] = "upcoming"

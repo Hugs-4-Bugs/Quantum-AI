@@ -123,6 +123,55 @@ class DashboardSnapshotTests(unittest.TestCase):
         self.assertEqual([event["event_id"] for event in snapshot["past"]], ["all-day-past"])
         self.assertTrue(snapshot["upcoming"][0]["all_day"])
 
+    def test_all_day_events_require_event_or_explicit_calendar_timezone(self):
+        import os
+        from datetime import timedelta, datetime, timezone
+        from tempfile import TemporaryDirectory
+        from zoneinfo import ZoneInfo
+
+        today = datetime.now(ZoneInfo("Asia/Kolkata")).date()
+        event_day = today + timedelta(days=2)
+        row = (
+            "primary:all-day-no-zone", "primary", "all-day-no-zone", None, None, None,
+            "confirmed", "All-day without timezone", event_day.isoformat(),
+            (event_day + timedelta(days=1)).isoformat(), None,
+            "client@example.com", "[]", None, datetime.now(timezone.utc).isoformat(),
+        )
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "calendar.sqlite3"
+            db = sqlite3.connect(path)
+            db.execute("""CREATE TABLE calendar_events (
+                event_key TEXT, calendar_id TEXT, event_id TEXT, calendar_uid TEXT,
+                recurring_event_id TEXT, original_start_time TEXT, status TEXT, summary TEXT,
+                starts_at TEXT, ends_at TEXT, timezone TEXT, organizer_email TEXT,
+                attendees_json TEXT, meet_url TEXT, updated TEXT)""")
+            db.execute("""CREATE TABLE calendar_sync (
+                calendar_id TEXT, sync_token TEXT, updated_at TEXT)""")
+            db.execute("INSERT INTO calendar_sync VALUES ('primary','sync-token',?)",
+                       (datetime.now(timezone.utc).isoformat(),))
+            db.execute("INSERT INTO calendar_events VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", row)
+            db.commit()
+            db.close()
+            attendance = AttendanceIntentStore(
+                calendar_db_path=path, database_path=Path(tmp) / "attendance.sqlite3",
+            )
+            with __import__("unittest.mock").mock.patch.dict(os.environ, {"QUANTUM_CALENDAR_TIMEZONE": ""}):
+                unknown = build_dashboard_snapshot(
+                    mail_monitor=FakeMonitor(), meeting_registry=FakeRegistry(),
+                    attendance_store=attendance, calendar_db_path=path,
+                )
+            with __import__("unittest.mock").mock.patch.dict(os.environ, {"QUANTUM_CALENDAR_TIMEZONE": "Asia/Kolkata"}):
+                configured = build_dashboard_snapshot(
+                    mail_monitor=FakeMonitor(), meeting_registry=FakeRegistry(),
+                    attendance_store=attendance, calendar_db_path=path,
+                )
+
+        self.assertEqual(unknown["calendar"]["events"][0]["lifecycle"], "timezone_unknown")
+        self.assertEqual(unknown["upcoming"], [])
+        self.assertEqual(unknown["ongoing"], [])
+        self.assertEqual(unknown["past"], [])
+        self.assertEqual([item["event_id"] for item in configured["upcoming"]], ["all-day-no-zone"])
+
     def test_dashboard_filters_calendar_history_before_future_event_limit(self):
         from datetime import datetime, timedelta, timezone
         with tempfile.TemporaryDirectory() as tmp:

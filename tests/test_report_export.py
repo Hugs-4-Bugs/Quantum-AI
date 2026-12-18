@@ -30,6 +30,20 @@ class ReportExportTests(unittest.TestCase):
         self.assertEqual(len(report.decisions), 1)
         self.assertEqual(len(report.action_items), 1)
 
+    def test_decisions_reject_non_decision_evidence_kinds(self):
+        for kind in ("participant_assertion", "commitment", "fact", "request"):
+            with self.subTest(kind=kind):
+                invalid = {
+                    **SAMPLE,
+                    "decisions": [{
+                        "source_ref": "transcript:1",
+                        "statement": "A participant said this.",
+                        "kind": kind,
+                    }],
+                }
+                with self.assertRaisesRegex(ReportExportError, "kind 'decision'"):
+                    report_from_dict(invalid)
+
     def test_verified_participant_provenance_is_in_shared_export_sections(self):
         from dataclasses import replace
         report = replace(

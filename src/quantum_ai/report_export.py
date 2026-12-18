@@ -94,6 +94,8 @@ def report_from_dict(data: dict[str, Any]) -> MeetingReport:
             kind = EvidenceKind(item.get("kind", "decision"))
         except (TypeError, ValueError):
             raise ReportExportError("Decision evidence kind is invalid.") from None
+        if kind is not EvidenceKind.DECISION:
+            raise ReportExportError("Each item in decisions must have kind 'decision'.")
         verified = item.get("verified_by_founder", False)
         if not isinstance(verified, bool):
             raise ReportExportError("verified_by_founder must be boolean.")
