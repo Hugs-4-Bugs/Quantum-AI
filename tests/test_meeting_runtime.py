@@ -57,6 +57,13 @@ class MeetingRuntimeTests(unittest.TestCase):
         result = runtime.request_commitment("pricing", True)
         self.assertEqual(result.decision, GateDecision.BLOCK)
 
+    def test_commitment_gate_blocks_outside_active_consented_ai_session(self):
+        runtime = MeetingRuntime("meet-123")
+        self.assertEqual(runtime.request_commitment("follow_up_question").decision, GateDecision.BLOCK)
+        active = self.active()
+        active.stop()
+        self.assertEqual(active.request_commitment("follow_up_question").decision, GateDecision.BLOCK)
+
     def test_commitment_gate_requires_matching_verified_approval(self):
         from datetime import datetime, timezone
         now = datetime.now(timezone.utc)
