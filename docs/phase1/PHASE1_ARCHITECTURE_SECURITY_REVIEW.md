@@ -155,3 +155,7 @@ The validation entries above are historical evidence for the exact commits named
 - Exact-head CodeQL Advanced #58 PASS on the same SHA for Python, JavaScript/TypeScript and Actions.
 - This fixes the runtime-mode/delegation mismatch seam but does not provide a production authenticated delegation verifier or founder approval UI. Consequential commitments remain blocked in production.
 - Phase 1 remains IN PROGRESS. Issue #110 remains OPEN; ADR-0029 remains PROPOSED. Mac Keychain and live consented Meet acceptance remain outstanding.
+
+
+
+Additional hardening in the current PR #115 branch: the runtime's Delegation and meeting ID are read-only properties backed by the frozen Delegation. This prevents reassignment of the authority object or meeting identity after construction. Regression: `test_runtime_delegation_and_meeting_identity_are_read_only`.
