@@ -12,16 +12,17 @@ cat > "$TMP/bin/fake-python" <<'PY'
 #!/usr/bin/env python3
 import pathlib
 import sys
+
 args = sys.argv[1:]
 root = pathlib.Path.cwd()
 if args == ["-m", "venv", str(root / ".venv")]:
     bindir = root / ".venv" / "bin"
     bindir.mkdir(parents=True, exist_ok=True)
-    fake = bindir / "python"
-    fake.write_text("#!/bin/sh\\nexit 0\\n")
-    fake.chmod(0o755)
+    python = bindir / "python"
+    python.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+    python.chmod(0o755)
     cli = bindir / "quantum-ai"
-    cli.write_text("#!/bin/sh\\nexit 0\\n")
+    cli.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
     cli.chmod(0o755)
     raise SystemExit(0)
 if args == ["-"]:
@@ -39,9 +40,8 @@ PYTHON_BIN="$TMP/bin/fake-python" bash scripts/bootstrap-macos.sh
 test -x .venv/bin/python
 test -x .venv/bin/quantum-ai
 
-# Incomplete existing environments must be preserved, never replaced.
+# Incomplete environments must remain untouched.
 rm -f .venv/bin/python
-mkdir -p .venv/bin
 printf 'founder-data\n' > .venv/marker
 before="$(cat .venv/marker)"
 set +e
@@ -51,4 +51,4 @@ set -e
 test "$code" -eq 2
 test "$(cat .venv/marker)" = "$before"
 
-echo "PASS: bootstrap creates CLI, and refuses to replace an incomplete virtualenv."
+echo "PASS: bootstrap creates the CLI and preserves an incomplete pre-existing venv."
