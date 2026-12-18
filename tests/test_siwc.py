@@ -21,6 +21,17 @@ from quantum_ai.siwc import (
 
 
 class SIWCTests(unittest.TestCase):
+    def test_secure_config_dir_rejects_symlinked_home_directory(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            real_home = Path(tmp) / "real-home"
+            real_home.mkdir(mode=0o700)
+            linked_home = Path(tmp) / "linked-home"
+            linked_home.symlink_to(real_home, target_is_directory=True)
+            with patch("quantum_ai.siwc.Path.home", return_value=linked_home):
+                with self.assertRaisesRegex(SIWCError, "symlink"):
+                    _secure_config_dir()
+            self.assertFalse((real_home / ".config").exists())
+
     def test_secure_config_dir_rejects_group_world_writable_config_parent(self):
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp) / "home"
