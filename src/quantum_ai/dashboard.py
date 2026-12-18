@@ -651,9 +651,19 @@ class LocalDashboardServer:
         try:
             if scope in {"all", "mail"}:
                 try:
-                    result = self.mail_monitor.scan_once(mailbox=self.mailbox)
-                    sources["mail"] = {"status": "ok", "messages_scanned": result.messages_scanned,
-                        "meeting_candidates": result.meeting_candidates, "backlog": result.backlog}
+                    result = self.mail_monitor.scan_until_caught_up(mailbox=self.mailbox, max_scans=3)
+                    backlog_message = (
+                        "Mailbox backfill remains; refresh again or run quantum-ai mail catch-up."
+                        if result.backlog else None
+                    )
+                    sources["mail"] = {
+                        "status": "partial" if result.backlog else "ok",
+                        "messages_scanned": result.messages_scanned,
+                        "meeting_candidates": result.meeting_candidates,
+                        "scans": result.scans,
+                        "backlog": result.backlog,
+                        **({"message": backlog_message} if backlog_message else {}),
+                    }
                 except Exception as exc:
                     from .mail_intelligence import MailIntelligenceError
                     # MailIntelligenceError messages are deliberately sanitized by
