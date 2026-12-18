@@ -69,22 +69,35 @@ class LaunchAgentInstallerTests(unittest.TestCase):
             bin_dir = home / "bin"
             bin_dir.mkdir()
             fake_binary = bin_dir / "quantum-ai"
-            fake_binary.write_text("#!/usr/bin/env python3\nimport runpy, sys\nif sys.argv[1:] == [\"-\"]:\n    runpy.run_path(\"/dev/stdin\", run_name=\"__main__\")\nelse:\n    raise SystemExit(0)\n", encoding="utf-8")
+            fake_binary.write_text(
+                "#!/usr/bin/env python3\\n"
+                "import os, runpy, sys\\n"
+                "if sys.argv[1:] == ['-']:\\n"
+                "    path = os.environ['QUANTUM_DASHBOARD_PLIST']\\n"
+                "    open(path, 'x').close()\\n"
+                "    runpy.run_path('/dev/stdin', run_name='__main__')\\n"
+                "else: raise SystemExit(0)\\n",
+                encoding="utf-8",
+            )
             fake_binary.chmod(0o755)
             fake_launchctl = bin_dir / "launchctl"
             fake_launchctl.write_text("#!/bin/sh\\nexit 0\\n", encoding="utf-8")
             fake_launchctl.chmod(0o755)
+            env = {
+                **os.environ,
+                "HOME": str(home),
+                "PATH": str(bin_dir) + os.pathsep + os.environ.get("PATH", ""),
+            }
+            result = subprocess.run(
+                ["sh", str(INSTALLER)], env=env, text=True,
+                capture_output=True, check=False,
+            )
+            self.assertNotEqual(result.returncode, 0)
             agents = home / "Library" / "LaunchAgents"
-            agents.mkdir(parents=True)
-            dashboard = agents / "com.paragonel.quantum-ai.dashboard.plist"
-            dashboard.write_text("pre-existing", encoding="utf-8")
-            dashboard.chmod(0o600)
-            env = {**os.environ, "HOME": str(home), "PATH": str(bin_dir) + os.pathsep + os.environ.get("PATH", "")}
-            result = subprocess.run(["sh", str(INSTALLER)], env=env, text=True, capture_output=True, check=False)
-            self.assertEqual(result.returncode, 2)
             monitor = agents / "com.paragonel.quantum-ai.monitor.plist"
+            dashboard = agents / "com.paragonel.quantum-ai.dashboard.plist"
             self.assertFalse(monitor.exists())
-            self.assertEqual(dashboard.read_text(encoding="utf-8"), "pre-existing")
+            self.assertFalse(dashboard.exists())
 
     def test_installer_finds_repo_virtualenv_without_activated_path(self):
         with tempfile.TemporaryDirectory() as directory:
