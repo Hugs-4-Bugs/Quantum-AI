@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from enum import StrEnum
 from typing import Callable
 
-from .policy import GateDecision, PolicyResult, may_make_commitment
+from .policy import GateDecision, FounderApprovalEvidence, PolicyResult, may_make_commitment
 
 
 class SessionState(StrEnum):
@@ -56,11 +56,13 @@ class MeetingRuntime:
         meeting_id: str,
         *,
         now: Callable[[], datetime] | None = None,
+        founder_approval_verifier: Callable[[FounderApprovalEvidence], bool] | None = None,
     ) -> None:
         if not meeting_id.strip():
             raise ValueError("meeting_id is required")
         self.meeting_id = meeting_id
         self._now = now or (lambda: datetime.now(timezone.utc))
+        self._founder_approval_verifier = founder_approval_verifier
         self._state = SessionState.CREATED
         self._consent = ConsentState.UNKNOWN
         self._capture = False
@@ -159,10 +161,20 @@ class MeetingRuntime:
         self._handover_reason = None
         self._event("ai_control_resumed", "Founder explicitly returned control.")
 
-    def request_commitment(self, kind: str, founder_approved: bool = False) -> PolicyResult:
-        result = may_make_commitment(kind, founder_approved)
+    def request_commitment(
+        self, kind: str, approval: FounderApprovalEvidence | None = None,
+    ) -> PolicyResult:
+        result = may_make_commitment(
+            kind,
+            meeting_id=self.meeting_id,
+            founder_approval=approval,
+            approval_verifier=self._founder_approval_verifier,
+            now=self._now(),
+        )
         if result.decision is GateDecision.BLOCK:
             self._event("commitment_blocked", result.reason)
+        else:
+            self._event("commitment_authorized", "non-binding action or verified founder approval accepted")
         return result
 
     def stop(self) -> None:
