@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import os
+import stat
 import threading
 from urllib.parse import urlsplit
 
@@ -146,9 +147,42 @@ def _calendar_snapshot(path: Path) -> dict:
         return {"connected": False, "events": [], "last_sync": None, "error": "calendar_store_unavailable"}
 
 
+def _default_audit_path() -> Path:
+    configured = os.environ.get("QUANTUM_AUDIT_PATH", "").strip()
+    return Path(configured).expanduser() if configured else (
+        Path.home() / ".local/share/quantum-ai/audit.jsonl"
+    )
+
+
+def _audit_snapshot(path: str | Path | None = None, *, limit: int = 50) -> dict:
+    target = Path(path or _default_audit_path()).expanduser()
+    try:
+        if target.is_symlink():
+            return {"status": "unavailable", "event_count": 0, "events": [], "error": "audit_path_symlink"}
+        if not target.exists():
+            return {"status": "not_started", "event_count": 0, "events": [], "last_hash": None}
+        info = target.stat()
+        if (
+            not stat.S_ISREG(info.st_mode)
+            or stat.S_IMODE(info.st_mode) & 0o077
+            or (hasattr(os, "getuid") and info.st_uid != os.getuid())
+        ):
+            return {"status": "unavailable", "event_count": 0, "events": [], "error": "audit_file_not_private"}
+        from .audit_ledger import AppendOnlyAuditLedger
+        count, last_hash, events = AppendOnlyAuditLedger(target).read_recent(limit=limit)
+        return {"status": "verified", "event_count": count, "last_hash": last_hash, "events": list(events)}
+    except ValueError:
+        return {"status": "unavailable", "event_count": 0, "events": [], "error": "audit_limit_invalid"}
+    except Exception as exc:
+        from .audit_ledger import AuditLedgerError
+        if isinstance(exc, AuditLedgerError):
+            return {"status": "failed", "event_count": 0, "events": [], "error": "audit_integrity_failed"}
+        return {"status": "unavailable", "event_count": 0, "events": [], "error": "audit_file_unavailable"}
+
+
 def build_dashboard_snapshot(*, mailbox="contact@prabhat.online",
                              mail_monitor=None, meeting_registry=None, attendance_store=None,
-                             calendar_db_path=None) -> dict:
+                             calendar_db_path=None, audit_path=None) -> dict:
     monitor = mail_monitor or HostingerMailboxMonitor()
     registry = meeting_registry or MeetingRegistry()
     intents = attendance_store or AttendanceIntentStore(calendar_db_path=calendar_db_path)
@@ -192,6 +226,51 @@ def build_dashboard_snapshot(*, mailbox="contact@prabhat.online",
         "status": item.status,
         "approval_state": item.approval_state,
     } for item in registry.list()]
+    attendance_intents = intents.list()
+    audit = _audit_snapshot(audit_path, limit=50)
+    pending_meeting_states = {"pending_approval", "needs_review", "approved", "running"}
+    pending_attendance_states = {
+        "queued_blocked_preflight", "queued_blocked_access", "event_changed", "event_unavailable",
+    }
+    pending_tasks = [{
+        "task_type": "meeting",
+        "event_key": item["event_key"],
+        "title": item["title"] or item["meeting_id"] or "Untitled meeting",
+        "status": item["status"],
+        "starts_at": item["starts_at"],
+        "blocker": (
+            "Meeting is approved and awaiting its scheduled capture window."
+            if item["status"] == "approved" else
+            "Meeting capture is marked running."
+            if item["status"] == "running" else
+            "Founder review or approval is still required."
+        ),
+    } for item in meetings if item["status"] in pending_meeting_states]
+    for item in attendance_intents:
+        if item["status"] in pending_attendance_states:
+            pending_tasks.append({
+                "task_type": "attendance_intent",
+                "event_key": item["event_id"],
+                "title": item["title"],
+                "status": item["status"],
+                "starts_at": item["starts_at"],
+                "blocker": item.get("blocker") or "Attendance preflight is pending.",
+            })
+    completed_tasks = [{
+        "task_type": "meeting", "event_key": item["event_key"],
+        "title": item["title"] or item["meeting_id"] or "Untitled meeting",
+        "status": "completed", "starts_at": item["starts_at"], "blocker": "",
+    } for item in meetings if item["status"] == "completed"]
+    failed_tasks = [{
+        "task_type": "meeting", "event_key": item["event_key"],
+        "title": item["title"] or item["meeting_id"] or "Untitled meeting",
+        "status": "failed", "starts_at": item["starts_at"],
+        "blocker": "Meeting operation was recorded as failed.",
+    } for item in meetings if item["status"] == "failed"]
+    meeting_status_counts = {
+        status: sum(1 for item in meetings if item["status"] == status)
+        for status in {"pending_approval", "needs_review", "approved", "running", "completed", "failed", "cancelled"}
+    }
     now = datetime.now(timezone.utc)
     upcoming, ongoing, past, cancelled = [], [], [], []
     for item in calendar["events"]:
@@ -341,7 +420,14 @@ def build_dashboard_snapshot(*, mailbox="contact@prabhat.online",
         "past": past[:500],
         "cancelled": cancelled[:200],
         "mail_proposals": mail_proposals,
-        "attendance_intents": intents.list(),
+        "attendance_intents": attendance_intents,
+        "audit": audit,
+        "tasks": {
+            "pending": pending_tasks[:200],
+            "completed": completed_tasks[:100],
+            "failed": failed_tasks[:100],
+            "scope": "meeting operations and explicit attendance instructions only",
+        },
         "participant_context": participant_context,
         "counts": {
             "inbox": mail.get("total_counts", {}).get("inbox", len(inbox)),
@@ -355,6 +441,14 @@ def build_dashboard_snapshot(*, mailbox="contact@prabhat.online",
             "ongoing_meetings": len(ongoing),
             "past_meetings": len(past),
             "cancelled_meetings": len(cancelled),
+            "completed_meetings": meeting_status_counts["completed"],
+            "failed_meetings": meeting_status_counts["failed"],
+            "running_meetings": meeting_status_counts["running"],
+            "pending_meeting_approvals": meeting_status_counts["pending_approval"] + meeting_status_counts["needs_review"],
+            "pending_attendance_intents": sum(1 for item in attendance_intents if item["status"] in pending_attendance_states),
+            "pending_tasks": len(pending_tasks),
+            "completed_tasks": len(completed_tasks),
+            "failed_tasks": len(failed_tasks),
             "mail_proposals": len(mail_proposals),
             "verified_participants": len(participant_context),
         },
@@ -412,7 +506,11 @@ a{color:#175da8;text-decoration:none}a:hover{text-decoration:underline}
 <div id="voice-status" class="notice" hidden aria-live="polite">Voice commands control this dashboard only. Meeting audio remains separately consent-gated.</div>
 <div id="overview" class="section active"><div class="cards" id="metrics"></div><div class="grid">
 <div class="panel"><h3>Upcoming from Google Calendar</h3><div id="overview-upcoming"></div></div>
-<div class="panel"><h3>Monitoring summary</h3><div id="monitor-summary"></div></div></div><div class="panel" style="margin-top:16px"><h3>Live Google Meet participants</h3><div class="muted">Platform display labels only — not proof of who spoke.</div><div id="live-roster"><div class="empty">No active consented meeting capture.</div></div></div></div>
+<div class="panel"><h3>Monitoring summary</h3><div id="monitor-summary"></div></div></div><div class="panel" style="margin-top:16px"><h3>Live Google Meet participants</h3><div class="muted">Platform display labels only — not proof of who spoke.</div><div id="live-roster"><div class="empty">No active consented meeting capture.</div></div></div>
+<div class="grid" style="margin-top:16px">
+<div class="panel"><h3>Meeting operations — pending / completed / failed</h3><div class="cards" id="task-metrics"></div><div id="task-register"></div></div>
+<div class="panel"><h3>Verified AI activity</h3><div class="muted" id="audit-health"></div><div id="activity-feed"></div></div>
+</div></div>
 <div id="inbox" class="section panel"><div class="row"><h3>Inbox — received client correspondence</h3><button data-refresh-scope="mail">Refresh Inbox</button></div><div class="row"><input id="inbox-search" type="search" placeholder="Search sender, recipient or subject"><button id="inbox-search-button">Search</button><button id="inbox-prev">Previous</button><button id="inbox-next">Next</button><span id="inbox-page" class="muted"></span></div><div id="inbox-table"></div></div>
 <div id="sent" class="section panel"><div class="row"><h3>Sent — founder's outgoing correspondence</h3><button data-refresh-scope="mail">Refresh Sent</button></div><div class="row"><input id="sent-search" type="search" placeholder="Search recipient, sender or subject"><button id="sent-search-button">Search</button><button id="sent-prev">Previous</button><button id="sent-next">Next</button><span id="sent-page" class="muted"></span></div><div id="sent-table"></div></div>
 <div id="message-detail" class="panel" hidden style="margin-top:16px"><div class="row"><h3>Message details</h3><button id="message-close">Close</button></div><div id="message-detail-content"></div></div>
@@ -463,6 +561,25 @@ $("updated").textContent="Updated "+date(d.generated_at);
 const metrics=[["Inbox messages",d.counts.inbox],["Sent messages",d.counts.sent],["Indexed messages",d.counts.messages_indexed],["Calendar events",d.counts.calendar_events]];
 $("metrics").innerHTML=metrics.map(x=>'<div class="card"><div class="muted">'+esc(x[0])+'</div><div class="metric">'+x[1]+'</div></div>').join('');
 const state=d.mail.state;
+const tasks=d.tasks||{pending:[],completed:[],failed:[]};
+$("task-metrics").innerHTML=[
+ ["Pending",d.counts.pending_tasks||0],["Completed",d.counts.completed_tasks||0],["Failed",d.counts.failed_tasks||0]
+].map(x=>'<div class="card"><div class="muted">'+esc(x[0])+'</div><div class="metric">'+x[1]+'</div></div>').join('');
+const taskRows=[...(tasks.pending||[]).map(x=>({...x,group:"Pending"})),
+                ...(tasks.completed||[]).map(x=>({...x,group:"Completed"})),
+                ...(tasks.failed||[]).map(x=>({...x,group:"Failed"}))];
+$("task-register").innerHTML=taskRows.length?table(taskRows,[
+ ["group","Queue"],["title","Meeting / operation"],["starts_at","Start",date],
+ ["status","Status"],["blocker","Next action / detail"]
+]):'<div class="empty">No pending, completed or failed meeting operations are recorded.</div>';
+const audit=d.audit||{status:"not_started",event_count:0,events:[]};
+$("audit-health").textContent=audit.status==="verified"
+ ? "Hash chain verified · "+audit.event_count+" event(s) recorded"
+ : audit.status==="not_started" ? "No audit activity has been recorded yet."
+ : "Audit unavailable: "+(audit.error||audit.status);
+$("activity-feed").innerHTML=(audit.events||[]).length?audit.events.map(x=>
+ '<div class="row"><div><b>'+esc(x.event_type)+'</b><div class="muted">'+esc(x.reason_code)+'</div></div><span class="muted">'+date(x.occurred_at)+'</span></div>'
+).join(''):'<div class="empty">No verified audit events yet.</div>';
 $("monitor-summary").innerHTML=[
 ["Mailbox",d.mailbox],["Last mailbox scan",state?date(state.last_scan_at):"Not scanned"],
 ["Scan status",state?.status||"Not configured"],["Last scan error",state?.error_code||"None"],
@@ -520,6 +637,9 @@ const health=[
 ["Google Calendar",d.calendar.connected?"Local sync database found":"Not synced"],
 ["Calendar last sync",d.calendar.last_sync||"Unknown"],
 ["Google account",d.google_account],
+["Audit ledger",d.audit?.status==="verified"?"Integrity verified":(d.audit?.status||"Not started")],
+["Completed meetings",d.counts.completed_meetings||0],
+["Failed meeting operations",d.counts.failed_meetings||0],
 ["Attendance", "Explicit event delegation required"],
 ["Speech", "Disabled — CAPTURE_ONLY"],
 ].map(x=>'<div class="row"><span class="muted">'+esc(x[0])+'</span><b>'+esc(x[1])+'</b></div>').join('');
