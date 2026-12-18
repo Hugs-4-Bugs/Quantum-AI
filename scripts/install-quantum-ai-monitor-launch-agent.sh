@@ -103,9 +103,30 @@ except Exception:
     raise
 PY
 
+# Record filesystem identities so rollback removes only the plist files
+# created by this installer invocation, never a file replaced by another actor.
+plist_identity() {
+  "$QUANTUM_AI_PYTHON" -c 'import os,sys; s=os.stat(sys.argv[1], follow_symlinks=False); print(f"{s.st_dev}:{s.st_ino}")' "$1"
+}
+MONITOR_PLIST_IDENTITY="$(plist_identity "$MONITOR_PLIST")"
+DASHBOARD_PLIST_IDENTITY="$(plist_identity "$DASHBOARD_PLIST")"
+
 DOMAIN="gui/$(id -u)"
 MONITOR_BOOTSTRAPPED=0
 DASHBOARD_BOOTSTRAPPED=0
+
+remove_created_plist() {
+  path="$1"
+  expected_identity="$2"
+  if [ -f "$path" ] && [ ! -L "$path" ]; then
+    current_identity="$(plist_identity "$path" 2>/dev/null || true)"
+    if [ -n "$current_identity" ] && [ "$current_identity" = "$expected_identity" ]; then
+      rm -f "$path"
+    else
+      echo "WARNING: preserving changed LaunchAgent path during rollback: $path" >&2
+    fi
+  fi
+}
 
 rollback_launch_agents() {
   result=$?
@@ -121,6 +142,8 @@ rollback_launch_agents() {
         echo "WARNING: monitor LaunchAgent rollback failed; inspect $MONITOR_PLIST." >&2
       fi
     fi
+    remove_created_plist "$DASHBOARD_PLIST" "$DASHBOARD_PLIST_IDENTITY"
+    remove_created_plist "$MONITOR_PLIST" "$MONITOR_PLIST_IDENTITY"
   fi
   return "$result"
 }
