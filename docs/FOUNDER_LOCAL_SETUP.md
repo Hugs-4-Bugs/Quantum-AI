@@ -40,10 +40,12 @@ command -v quantum-ai
 quantum-ai --help
 ```
 
-The bootstrap requires Python 3.11+ and at least 1 GiB free disk. It creates
-`.venv` only when absent, refuses to replace an incomplete existing virtualenv,
-and installs only the project plus its declared `reports` and `mail` extras.
-It does not install audio drivers, Docker, Vexa, Whisper, models or paid services.
+The bootstrap requires Python 3.11+ and at least 1 GiB free disk for the
+Python environment. It creates `.venv` only when absent, refuses to replace an
+incomplete existing virtualenv, and installs only the project plus its declared
+`reports` and `mail` extras. It does not provision Docker, Vexa, Whisper, audio
+drivers, model assets or paid services; the 1 GiB check is not a Docker/storage
+capacity check and does not establish Vexa readiness.
 
 The explicit non-activation alternative is:
 
