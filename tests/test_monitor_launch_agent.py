@@ -17,7 +17,7 @@ class LaunchAgentInstallerTests(unittest.TestCase):
         bin_dir = home / "bin"
         bin_dir.mkdir()
         fake_binary = bin_dir / "quantum-ai"
-        fake_binary.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+        fake_binary.write_text("#!/bin/sh\\nexit 0\\n", encoding="utf-8")
         fake_binary.chmod(0o755)
         for relative in existing:
             target = home / "Library" / "LaunchAgents" / relative
@@ -28,17 +28,15 @@ class LaunchAgentInstallerTests(unittest.TestCase):
             "HOME": str(home),
             "PATH": str(bin_dir) + os.pathsep + os.environ.get("PATH", ""),
         }
-        with patch("subprocess.run") as run:
-            run.return_value = subprocess.CompletedProcess([], 0, "", "")
-            result = subprocess.run(
-                ["sh", str(INSTALLER)], env=env, text=True,
-                capture_output=True, check=False,
-            )
-        return result, run, home, fake_binary
+        result = subprocess.run(
+            ["sh", str(INSTALLER)], env=env, text=True,
+            capture_output=True, check=False,
+        )
+        return result, home, fake_binary
 
     def test_installer_generates_read_only_hourly_monitor_and_loopback_dashboard_plists(self):
         with tempfile.TemporaryDirectory() as directory:
-            result, run, home, binary = self.run_installer(directory)
+            result, home, binary = self.run_installer(directory)
             self.assertEqual(result.returncode, 0, result.stderr)
             agents = home / "Library" / "LaunchAgents"
             monitor_path = agents / "com.paragonel.quantum-ai.monitor.plist"
@@ -57,11 +55,10 @@ class LaunchAgentInstallerTests(unittest.TestCase):
     def test_installer_refuses_to_overwrite_existing_launchagent_and_preserves_it(self):
         with tempfile.TemporaryDirectory() as directory:
             existing = "com.paragonel.quantum-ai.monitor.plist"
-            result, run, home, _ = self.run_installer(directory, existing=(existing,))
+            result, home, _ = self.run_installer(directory, existing=(existing,))
             preserved = home / "Library" / "LaunchAgents" / existing
             self.assertEqual(result.returncode, 2)
             self.assertEqual(preserved.read_text(encoding="utf-8"), "founder-owned-existing-content")
-            run.assert_not_called()
 
     def test_installer_requires_quantum_ai_on_path(self):
         with tempfile.TemporaryDirectory() as directory:
