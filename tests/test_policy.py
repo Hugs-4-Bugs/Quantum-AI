@@ -161,9 +161,12 @@ class PolicyTests(unittest.TestCase):
         result = may_make_commitment("arbitrary_tool_action", meeting_id="meet-abc")
         self.assertEqual(result.decision, GateDecision.BLOCK)
 
-    def test_explicit_non_binding_discovery_action_is_allowed(self):
-        result = may_make_commitment("follow_up_question", meeting_id="meet-abc")
-        self.assertEqual(result.decision, GateDecision.ALLOW)
+    def test_non_binding_conversation_action_is_not_authorized_by_commitment_gate(self):
+        # CAPTURE_ONLY is silent. A commitment gate cannot double as a conversation gate.
+        for action in ("follow_up_question", "question", "meeting_summary"):
+            with self.subTest(action=action):
+                result = may_make_commitment(action, meeting_id="meet-abc")
+                self.assertEqual(result.decision, GateDecision.BLOCK)
 
 
 if __name__ == "__main__":
