@@ -852,3 +852,10 @@ Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the P
 - Implemented on phase1/commitment-authorization-hardening: SIWC config directory and metadata files reject symlinks/non-owner paths, validate owner-only permissions and bounded regular-file contents, and use no-follow reads plus exclusive atomic pointer writes.
 - Added tests for app/config-directory symlinks, host-ID symlink, shared metadata permissions, hostile temporary-file symlink and _save_credentials integration.
 - OAuth tokens remain in Keychain; this patch only hardens local metadata references. Real macOS Keychain ACL/revocation acceptance remains pending.
+
+
+## Phase 1 SIWC save rollback
+
+- Added best-effort rollback of the newly written Keychain item when the hardened client-ID metadata pointer cannot be committed.
+- App directory permissions are now applied via a no-follow directory descriptor.
+- Exact regression test added to SIWC suite; latest exact-head Foundation/CodeQL are pending.
