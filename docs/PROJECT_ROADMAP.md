@@ -1,3 +1,11 @@
+## 0.8 Dashboard activity and task-state truthfulness — CODE COMMITTED / EXACT-HEAD CI PENDING (2026-12-18)
+
+- Read the existing privacy-minimized hash-chained audit ledger through a bounded read API that verifies the complete chain before exposing recent event type/time/reason only.
+- Exposed audit integrity state in the local dashboard; symlink/shared/wrong-owner files are not read and corrupt ledgers do not produce an apparently healthy feed.
+- Separated Calendar history (scheduled end time elapsed) from real completed meeting operations (`MeetingRegistry.status='completed'`). Dashboard task counts now derive from actual meeting registry and attendance-intent states.
+- Added Overview panels for the actual meeting-operation queue and verified audit activity; no generic AI task executor or external action capability is claimed.
+- Added ledger and dashboard regression tests. Exact-head CI and founder-Mac acceptance remain pending.
+
 ## 0.7 Exact-head validation — Foundation PASS / Vexa validation IN PROGRESS (2026-12-18)
 
 - PR #107 branch head `df8033a2eb8438db68343a546ecd36437bc882a8`.
