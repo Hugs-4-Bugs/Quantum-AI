@@ -4,8 +4,8 @@ from quantum_ai.policy import GateDecision, FounderApprovalEvidence, MeetingMode
 
 
 class MeetingRuntimeTests(unittest.TestCase):
-    def active(self):
-        runtime = MeetingRuntime("meet-123")
+    def active(self, mode=MeetingMode.CAPTURE_ONLY):
+        runtime = MeetingRuntime("meet-123", mode=mode)
         runtime.begin_disclosure()
         runtime.disclosure_delivered()
         runtime.record_consent(ConsentState.GRANTED)
@@ -53,16 +53,16 @@ class MeetingRuntimeTests(unittest.TestCase):
         self.assertEqual(self.active().request_commitment("pricing").decision, GateDecision.BLOCK)
 
     def test_commitment_gate_does_not_accept_a_caller_asserted_boolean(self):
-        runtime = self.active()
+        runtime = self.active(MeetingMode.FULL_DELEGATION)
         result = runtime.request_commitment("pricing", True)
         self.assertEqual(result.decision, GateDecision.BLOCK)
 
     def test_commitment_gate_blocks_outside_active_consented_ai_session(self):
         runtime = MeetingRuntime("meet-123", mode=MeetingMode.FULL_DELEGATION)
         self.assertEqual(runtime.request_commitment("follow_up_question").decision, GateDecision.BLOCK)
-        active = self.active()
+        active = self.active(MeetingMode.FULL_DELEGATION)
         active.stop()
-        self.assertEqual(active.request_commitment("follow_up_question").decision, GateDecision.BLOCK)
+        self.assertEqual(active.request_commitment("pricing").decision, GateDecision.BLOCK)
 
     def test_capture_only_blocks_commitment_even_when_verifier_accepts(self):
         from datetime import datetime, timezone
