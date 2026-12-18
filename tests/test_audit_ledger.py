@@ -29,6 +29,29 @@ class AppendOnlyAuditLedgerTests(unittest.TestCase):
         self.assertEqual(records[0]["previous_hash"], GENESIS)
         self.assertEqual(records[1]["previous_hash"], first)
 
+    def test_read_recent_verifies_chain_and_returns_bounded_minimal_rows(self):
+        self.ledger.append(self.event("consent_granted"))
+        self.ledger.append(self.event("report_created"))
+        count, digest, events = self.ledger.read_recent(limit=1)
+        self.assertEqual(count, 2)
+        self.assertEqual(digest, self.ledger.verify()[1])
+        self.assertEqual(len(events), 1)
+        self.assertEqual(events[0]["reason_code"], "report_created")
+        self.assertEqual(set(events[0]), {"event_type", "occurred_at", "reason_code"})
+
+    def test_read_recent_detects_corrupt_chain(self):
+        self.ledger.append(self.event("consent_granted"))
+        self.path.write_text(self.path.read_text().replace("consent_granted", "tampered"))
+        with self.assertRaises(AuditLedgerError):
+            self.ledger.read_recent(limit=5)
+
+    def test_read_recent_validates_limit_and_handles_missing_file(self):
+        self.assertEqual(self.ledger.read_recent(limit=5), (0, GENESIS, ()))
+        for invalid in (0, 501, True, 1.5):
+            with self.subTest(invalid=invalid):
+                with self.assertRaises(ValueError):
+                    self.ledger.read_recent(limit=invalid)
+
     def test_tampering_is_detected(self):
         self.ledger.append(self.event("consent_granted"))
         self.path.write_text(self.path.read_text().replace("consent_granted", "consent_denied"))
