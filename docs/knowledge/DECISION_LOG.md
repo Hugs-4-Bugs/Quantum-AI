@@ -149,7 +149,7 @@
 | 2026-12-18 | Founder-approved execution governance | Seven-phase canonical delivery order — ACCEPTED | Phase 0 repository audit; Phase 1 architecture/security; Phase 2 core integrations; Phase 3 meeting runtime; Phase 4 intelligence/conversation; Phase 5 reports/governance; Phase 6 full acceptance. | This sequence is authoritative; execute from the first incomplete dependency, preserve all product requirements and existing zero-cost/security/privacy constraints, and require exact evidence before completion. |
 
 
-## 2026-12-18 — Phase 1: restricted commitment authorization must be evidence-backed
+## 2026-12-18 — ADR-0028: restricted commitment authorization must be evidence-backed
 
 - Decision: a caller-supplied boolean is not founder approval. Unknown commitment/action types fail closed; only explicitly enumerated non-binding discovery labels are allowed without approval.
 - A restricted commitment requires a recent approval receipt bound to one meeting and one exact commitment type, plus an injected trusted verifier that authenticates the founder approval record.
