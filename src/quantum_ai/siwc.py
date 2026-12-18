@@ -129,7 +129,7 @@ def _read_private_metadata(path: Path, *, label: str, max_bytes: int = 512) -> s
 
 def _write_private_metadata(path: Path, value: str) -> None:
     """Atomically replace one owner-only metadata file using exclusive no-follow creation."""
-    payload = (value + "\\n").encode("utf-8")
+    payload = (value + "\n").encode("utf-8")
     try:
         existing = path.lstat()
     except FileNotFoundError:
@@ -206,7 +206,7 @@ def get_host_id() -> str:
     except OSError:
         raise SIWCError("Could not create the private local host ID safely.") from None
     with os.fdopen(fd, "w", encoding="utf-8") as handle:
-        handle.write(value + "\\n")
+        handle.write(value + "\n")
         handle.flush()
         os.fsync(handle.fileno())
         os.fchmod(handle.fileno(), 0o600)
