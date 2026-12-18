@@ -157,3 +157,10 @@
 - Runtime commitment requests also require active participant consent and active AI control; they block before consent, after stop or during founder handover.
 - Implementation/tests are on `phase1/commitment-authorization-hardening`; exact-head CI and review are pending.
 - Related findings: local dashboard has no separate local-process authentication boundary; same-user processes can invoke loopback endpoints. CodeQL alert inventory #110 remains open because alert-level annotations were not retrievable through the connected GitHub path. Do not equate green CodeQL workflow with zero open alerts.
+
+
+## 2026-12-18 — ADR-0026 accepted: stop retrying rejected browser sign-in
+
+- Founder-approved direction: preserve the transparent browser changes and existing Vexa/Docker state; stop trying to force automated Chromium sign-in after Google's explicit rejection; prioritize the supported Meet REST post-meeting transcript-artifact adapter.
+- ADR-0025's no-evasion, no-guest-fallback, identity, exact delegation, consent and fail-closed controls remain binding. Only its browser provisioning execution assumption is superseded.
+- The Meet REST artifact capability is post-meeting only and cannot be called live meeting attendance or real-time conversation. Implementation, organizer/access constraints, artifact availability and founder-Mac acceptance remain separately pending.
