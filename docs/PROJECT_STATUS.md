@@ -881,3 +881,9 @@ Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the P
 - Keychain reauthorization now snapshots the existing opaque item before overwrite; pointer-write failure restores the old item, or deletes only if no old item existed. Failure to inspect the old item aborts without overwriting.
 - Login validates the saved client-ID reference before opening the localhost callback listener.
 - Exact-head validation on d67032ea441cd4a49abee88ff7aa2aa5b5c08af6 is pending; earlier Foundation #916 / CodeQL #35 ran on 9b8fe56 and do not validate this code change.
+
+
+## 2026-12-19 — SIWC parent-directory hardening
+- Implemented home/.config ownership and group/world-write checks using directory descriptors; opened child directories relative to validated parents with O_NOFOLLOW; app directory set to 0700.
+- Added tests for group/world-writable home, group/world-writable .config, and successful private app directory creation.
+- Latest completed CI before this patch: Foundation #922 (488 tests) and CodeQL #41 passed on head 806dd7e. These results do not cover the new parent-directory hardening; current exact-head checks are pending.
