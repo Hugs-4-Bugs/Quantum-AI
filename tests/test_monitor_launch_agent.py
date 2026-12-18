@@ -135,11 +135,51 @@ class LaunchAgentInstallerTests(unittest.TestCase):
             monitor = plistlib.loads((home / "Library/LaunchAgents/com.paragonel.quantum-ai.monitor.plist").read_bytes())
             self.assertEqual(monitor["ProgramArguments"][0], str(fake_binary))
 
-    def test_installer_requires_quantum_ai_on_path(self):
+    def test_installer_uses_repo_virtualenv_when_quantum_ai_is_not_on_path(self):
         with tempfile.TemporaryDirectory() as directory:
-            env = {**os.environ, "HOME": directory, "PATH": "/usr/bin:/bin"}
+            home = Path(directory)
+            repo = home / "checkout"
+            (repo / "scripts").mkdir(parents=True)
+            (repo / ".venv" / "bin").mkdir(parents=True)
+            installer = repo / "scripts" / "install-quantum-ai-monitor-launch-agent.sh"
+            installer.write_text(INSTALLER.read_text(encoding="utf-8"), encoding="utf-8")
+            fake_binary = repo / ".venv" / "bin" / "quantum-ai"
+            self._write_cli(fake_binary)
+            self._link_python(repo / ".venv" / "bin" / "python")
+            bin_dir = home / "bin"
+            bin_dir.mkdir()
+            fake_launchctl = bin_dir / "launchctl"
+            fake_launchctl.write_text("#!/bin/sh\\nexit 0\\n", encoding="utf-8")
+            fake_launchctl.chmod(0o755)
+            env = {
+                **os.environ,
+                "HOME": str(home),
+                "PATH": str(bin_dir) + os.pathsep + "/usr/bin:/bin",
+            }
             result = subprocess.run(
-                ["sh", str(INSTALLER)], env=env, text=True,
+                ["sh", str(installer)], env=env, text=True,
+                capture_output=True, check=False,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            monitor = plistlib.loads(
+                (home / "Library/LaunchAgents/com.paragonel.quantum-ai.monitor.plist").read_bytes()
+            )
+            dashboard = plistlib.loads(
+                (home / "Library/LaunchAgents/com.paragonel.quantum-ai.dashboard.plist").read_bytes()
+            )
+            self.assertEqual(monitor["ProgramArguments"][0], str(fake_binary))
+            self.assertEqual(dashboard["ProgramArguments"][0], str(fake_binary))
+
+    def test_installer_fails_clearly_when_cli_and_repo_virtualenv_are_missing(self):
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            repo = home / "checkout"
+            (repo / "scripts").mkdir(parents=True)
+            installer = repo / "scripts" / "install-quantum-ai-monitor-launch-agent.sh"
+            installer.write_text(INSTALLER.read_text(encoding="utf-8"), encoding="utf-8")
+            env = {**os.environ, "HOME": str(home), "PATH": "/usr/bin:/bin"}
+            result = subprocess.run(
+                ["sh", str(installer)], env=env, text=True,
                 capture_output=True, check=False,
             )
             self.assertEqual(result.returncode, 2)
