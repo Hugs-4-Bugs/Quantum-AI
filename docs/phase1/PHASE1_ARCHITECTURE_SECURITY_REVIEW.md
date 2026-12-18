@@ -1,0 +1,68 @@
+# Phase 1 — Architecture and security review
+
+**Baseline:** main merge commit `16f43d0d34bd57dc4be72bdebc16a82fae67ac7f` (PR #111).  
+**Status:** IN PROGRESS — one targeted authorization hardening change implemented; broader architecture/security acceptance remains open.
+
+## 1. Scope and rules
+
+Phase 1 follows the founder-approved sequence and covers architecture/ADR reconciliation, identity and authority boundaries, consent, data compartments, credential lifecycle, injection resistance, auditability, security findings and explicit external platform constraints. No Phase 2+ work is being pulled forward or marked complete by this review.
+
+The existing single-founder modular-monolith boundary remains appropriate; a microservice split or multi-tenant SaaS tenancy model is not justified by the current operating mode. Do not introduce paid services, alternate inference providers, public tunnels, or browser/platform policy bypasses.
+
+## 2. Confirmed finding and code remediation
+
+### P1 — Caller-asserted founder approval and open-ended action allowlist
+
+**Before:** `may_make_commitment()` treated every action string outside a hard-coded restricted set as allowed. It also accepted `explicit_founder_approval=True`, a boolean supplied by the caller rather than proof of founder identity, action, meeting or approval time. `MeetingRuntime.request_commitment()` forwarded that boolean.
+
+**Change on this branch:**
+- Added typed `FounderApprovalEvidence` bound to an approval ID, exact meeting ID, exact commitment type and timezone-aware approval timestamp.
+- Restricted approvals expire after five minutes; future timestamps beyond a small clock-skew allowance, naive timestamps, wrong meeting/action, missing verifier, verifier exception or verification failure all block.
+- A restricted commitment is allowed only when an injected trusted verifier explicitly returns `True`.
+- Unknown/unregistered action types now block. Only a narrow explicit set of non-binding discovery labels is allowed without a receipt.
+- Runtime-level commitment requests also require active consent and active AI control. Requests after stop, before consent or during founder handover block.
+- The runtime emits a privacy-minimized authorization/denial event.
+
+**Current limitation, intentionally fail-closed:** no production founder-authentication/approval verifier is wired into the application yet. Therefore restricted commitments remain blocked in production by default. Unit tests inject a test verifier only to exercise the policy contract; that is not live founder authorization, UI approval or end-to-end evidence.
+
+**Tests added/updated:** `tests/test_policy.py` covers missing proof, verifier rejection/acceptance, wrong meeting, stale/naive timestamps, unknown actions and the explicit non-binding allowlist. `tests/test_meeting_runtime.py` covers boolean rejection, inactive/withdrawn/stopped runtime blocking and meeting-scoped verifier integration. Exact-head Foundation CI is pending for this branch.
+
+## 3. Architecture and security observations
+
+### P1/P2 — Local dashboard trust boundary
+
+The dashboard binds to IPv4 loopback (`127.0.0.1`), validates Host on GET/POST, validates exact Origin on POST, requires JSON, limits request bodies to 16 KiB, and uses no-store/nosniff/frame/referrer/CSP headers. Report downloads add same-origin/fetch-metadata, basename, symlink, owner and private-file checks.
+
+**Residual boundary:** it has no independent per-request local-user authentication or session capability. A same-user local process can construct the accepted Host/Origin headers and call loopback APIs, including data-bearing message/snapshot endpoints and local integration/delegation operations. Browser-origin checks protect against ordinary cross-site browser requests, not malicious processes already running as the local user. The threat model must state whether all same-user local processes are trusted; otherwise add an ephemeral authenticated local session/capability before treating the dashboard as an authorization boundary. No such change is claimed in this patch.
+
+### P1 — CodeQL issue #110
+
+PR #111's exact-head CodeQL run #10 passed all configured JavaScript/TypeScript, Python and Actions analyses; post-merge CodeQL #11 also passed on the merge commit. Earlier PR #109 SARIF upload/configuration failure was documented as the default-setup/advanced-configuration conflict and subsequently corrected.
+
+Issue #110 remains open because the available GitHub connection did not expose the active CodeQL alert inventory/alert-level annotations. A green analysis workflow is not proof of zero open high/critical alerts. Do not close #110 until rule IDs, affected files/ranges, dataflows and current alert states are inspected.
+
+### P2 — Identity and secret trust
+
+- Google OAuth uses the approved account identity and read-only Calendar/Meet scopes; dashboard refresh reads credentials from the OS vault and returns non-secret status metadata.
+- Vexa browser identity receipts are HMAC-verified with a key in the OS keychain and revalidated against the current Google OAuth subject/email. This does not prove the browser profile is live, accepted by Google or usable for a real Meet join.
+- Hostinger remains read-only IMAPS; no outbound mail/calendar mutation or public report sharing is enabled.
+- Static tests and CodeQL do not prove live keychain permissions, account revocation, profile restore/write-back, real provider behavior or network egress.
+
+## 4. Phase 1 exit checklist
+
+- [ ] Reconcile all architecture/ADR contradictions with explicit decisions and source links.
+- [ ] Complete trust-boundary/data-flow and threat-model review for browser, local dashboard, mail, Calendar, Vexa/STT, reports, audit store and developer/telemetry paths.
+- [ ] Decide and implement the local dashboard same-user process trust model; add adversarial tests if the boundary is to resist local processes.
+- [ ] Implement a genuine authenticated founder approval verifier and explicit founder approval flow before enabling restricted commitment types. Until then, those actions remain blocked.
+- [ ] Inspect current CodeQL alert inventory, resolve or narrowly disposition every finding, and close #110 only with rule/file/dataflow evidence.
+- [ ] Complete secret lifecycle review: Keychain backend validation, OAuth refresh/revocation/error handling, file permissions, redacted logs and credential deletion behavior.
+- [ ] Reconcile PRD/ADR requirements and add positive/negative tests where architecture/security claims lack exact references.
+- [ ] Pass exact-head Foundation, CodeQL and relevant Vexa checks for the reviewed code changes; keep real Mac/provider acceptance separate.
+
+## 5. Current disposition
+
+**Phase 0:** COMPLETE — PR #111 merged as `16f43d0d34bd57dc4be72bdebc16a82fae67ac7f`; pre-merge Foundation #891 and CodeQL #10 passed; post-merge Foundation #892 and CodeQL #11 passed.
+
+**Phase 1:** IN PROGRESS — commitment authorization is hardened in this branch but has not yet passed branch CI or review. Local dashboard process trust, production approval verification, complete ADR/threat-model reconciliation and CodeQL alert inventory remain open.
+
+**Product/release:** NOT READY. CAPTURE_ONLY, consent, manual host admission, ₹0 incremental spend, no external mail/calendar mutations, no model substitution and no bypass constraints remain unchanged.
