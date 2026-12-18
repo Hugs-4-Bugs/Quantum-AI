@@ -32,6 +32,8 @@ jobs:
         env:
           PYTHONPATH: src
         run: python -m unittest discover -s tests -v
+      - name: Validate PRD requirement traceability
+        run: python scripts/check_requirement_traceability.py
       - name: Validate mandatory context files
         run: |
           test -s AGENTS.md
