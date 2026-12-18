@@ -1,3 +1,11 @@
+## 0.6 Phase 2 Hostinger backfill operability — CODE COMMITTED / EXACT-HEAD CI PENDING (2026-12-18)
+
+- Defect: bounded scan_once could leave a large Inbox/Sent backfill with backlog=true, while dashboard refresh and monitor once only executed one pass.
+- Change: cursor-resumable scan_until_caught_up with 1–25 bounded passes, cumulative counters, UIDVALIDITY-aware cursor progress detection and a no-progress stop.
+- Dashboard: up to 3 passes and explicit partial status/instruction when backlog remains. CLI: monitor once up to 5 passes; mail catch-up --max-scans N up to 25 passes.
+- Tests added for resumed cursor scans, no-progress handling, maximum limits, dashboard partial-state visibility and CLI exit status.
+- Live Hostinger catch-up and Google Calendar sync remain founder-Mac acceptance items; no live result is inferred from code or CI.
+
 # Quantum-AI Master Delivery Roadmap
 
 ## 0.3 Exact-head Foundation verification — PASS / Vexa validation pending (2026-12-18)
