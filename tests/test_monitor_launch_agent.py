@@ -17,7 +17,7 @@ class LaunchAgentInstallerTests(unittest.TestCase):
         bin_dir = home / "bin"
         bin_dir.mkdir()
         fake_binary = bin_dir / "quantum-ai"
-        fake_binary.write_text("#!/bin/sh\\nexit 0\\n", encoding="utf-8")
+        fake_binary.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
         fake_binary.chmod(0o755)
         for relative in existing:
             target = home / "Library" / "LaunchAgents" / relative
