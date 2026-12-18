@@ -66,6 +66,7 @@ class ReportReviewCliTests(unittest.TestCase):
             root = Path(tmp)
             source = root / "source.json"
             source.write_text(json.dumps(self.sample()), encoding="utf-8")
+            source.chmod(0o600)
             original = source.read_bytes()
             output = root / "corrected.json"
             code, stdout, stderr = self.invoke(source, output)
@@ -84,6 +85,7 @@ class ReportReviewCliTests(unittest.TestCase):
             root = Path(tmp)
             source = root / "source.json"
             source.write_text(json.dumps(self.sample()), encoding="utf-8")
+            source.chmod(0o600)
             output = root / "corrected.json"
             output.write_text("do not overwrite", encoding="utf-8")
             code, stdout, stderr = self.invoke(source, output)
@@ -96,6 +98,7 @@ class ReportReviewCliTests(unittest.TestCase):
             root = Path(tmp)
             source = root / "source.json"
             source.write_text(json.dumps(self.sample()), encoding="utf-8")
+            source.chmod(0o600)
             public_dir = root / "public"
             public_dir.mkdir()
             public_dir.chmod(0o755)
@@ -110,11 +113,40 @@ class ReportReviewCliTests(unittest.TestCase):
             root = Path(tmp)
             source = root / "source.json"
             source.write_text(json.dumps(self.sample()), encoding="utf-8")
+            source.chmod(0o600)
             output = root / "corrected.json"
             code, stdout, stderr = self.invoke(source, output, source_ref="transcript:missing")
             self.assertEqual(code, 2)
             self.assertIn("exactly one", stderr)
             self.assertFalse(output.exists())
+
+
+    def test_cli_rejects_symlinked_source_report(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "source.json"
+            source.write_text(json.dumps(self.sample()), encoding="utf-8")
+            source.chmod(0o600)
+            link = root / "source-link.json"
+            link.symlink_to(source)
+            output = root / "corrected.json"
+            code, stdout, stderr = self.invoke(link, output)
+            self.assertEqual(code, 2)
+            self.assertIn("regular, non-symlink", stderr)
+            self.assertFalse(output.exists())
+
+    def test_cli_rejects_group_or_world_readable_source_report(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "source.json"
+            source.write_text(json.dumps(self.sample()), encoding="utf-8")
+            source.chmod(0o644)
+            output = root / "corrected.json"
+            code, stdout, stderr = self.invoke(source, output)
+            self.assertEqual(code, 2)
+            self.assertIn("owner-only permissions", stderr)
+            self.assertFalse(output.exists())
+
 
 
 if __name__ == "__main__":
