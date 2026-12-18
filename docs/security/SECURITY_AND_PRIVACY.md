@@ -97,3 +97,13 @@ The SIWC metadata-directory opener validates the home and `.config` directories 
 - PR #112's merge while #110 remained open was a founder-directed one-time exception recorded in the merge commit and issue #110. No alert was suppressed or closed.
 - ADR-0029 remains PROPOSED; same-user local process access is not authenticated by loopback Host/Origin checks. This is not accepted residual risk.
 - No live Mac Keychain, provider, browser profile, Meet, audio, retention or deletion acceptance is inferred from CI.
+
+
+
+## Runtime authority binding — 2026-12-19
+
+PR #114 removes the independent runtime mode argument. MeetingRuntime now derives mode and meeting ID from the exact immutable Delegation object; MeetingCaptureSupervisor rejects a mismatch before remote join. Consequential commitments also require an active, unexpired, timezone-valid delegation and a trusted injected verifier returning literal True.
+
+Exact PR-head Foundation #939 passed 498 deterministic tests and traceability validation (69 normative FR IDs, 72 crosswalk rows, 221 test references). CodeQL Advanced #58 passed on the same SHA across Python, JavaScript/TypeScript and Actions.
+
+This does not provide a production delegation verifier or founder approval UI. Consequential commitments remain blocked in production. Issue #110 remains open; ADR-0029 remains proposed; live Mac/Meet acceptance is not inferred from CI.
