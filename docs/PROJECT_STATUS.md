@@ -937,3 +937,7 @@ The earlier `0a6ee8c` / Foundation #929 / CodeQL #48 entries above are historica
 - Exact-head CodeQL Advanced #58 PASS: Python, JavaScript/TypeScript and Actions.
 - This resolves the independent runtime-mode constructor seam. It does not complete production delegation authentication, founder approval UI/verifier, #110 alert triage, ADR-0029 founder decision, full trust/data-flow review or Mac Keychain acceptance.
 - Phase 1 remains IN PROGRESS; product release remains NOT READY.
+
+
+
+PR #115 branch follow-up: runtime delegation and meeting identity are now read-only properties backed by the frozen Delegation object. A regression proves callers cannot reassign either field. Fresh exact-head CI is required.
