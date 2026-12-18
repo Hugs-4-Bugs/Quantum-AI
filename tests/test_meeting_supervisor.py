@@ -12,7 +12,13 @@ from quantum_ai.meeting_supervisor import MeetingCaptureSupervisor, MeetingCaptu
 class SupervisorTests(unittest.TestCase):
     def setUp(self):
         self.now = datetime(2026,12,10,10,tzinfo=timezone.utc)
-        self.runtime = MeetingRuntime("abc-defg-hij", now=lambda:self.now)
+        self.delegation = Delegation(
+            delegation_id="delegation-test", meeting_id="abc-defg-hij",
+            platform="google_meet", mode=MeetingMode.CAPTURE_ONLY,
+            issued_at=self.now, expires_at=self.now.replace(hour=11),
+            founder_principal="founder", authority_profile="capture-only",
+        )
+        self.runtime = MeetingRuntime(self.delegation, now=lambda:self.now)
         self.runtime.begin_disclosure()
         self.runtime.disclosure_delivered()
         self.runtime.record_consent(ConsentState.GRANTED)
@@ -27,12 +33,6 @@ class SupervisorTests(unittest.TestCase):
         self.supervisor = MeetingCaptureSupervisor(
             client=self.client,runtime=self.runtime,pipeline=self.pipeline,
             meeting_url="https://meet.google.com/abc-defg-hij",meeting_started_at=self.now)
-        self.delegation = Delegation(
-            delegation_id="delegation-test", meeting_id="abc-defg-hij",
-            platform="google_meet", mode=MeetingMode.CAPTURE_ONLY,
-            issued_at=self.now, expires_at=self.now.replace(hour=11),
-            founder_principal="founder", authority_profile="capture-only",
-        )
         self.readiness = RuntimeReadiness(True, True, True, True, False, False, True)
 
     def test_audit_ledger_records_join_leave(self):
@@ -86,6 +86,13 @@ class SupervisorTests(unittest.TestCase):
         self.assertIn("Hi", report.summary[0])
         self.assertEqual(exporter.call_args.args[1:], ("/private/report.pdf", "pdf"))
 
+    def test_runtime_rejects_a_different_delegation_mode_before_join(self):
+        from dataclasses import replace
+        mismatched = replace(self.delegation, mode=MeetingMode.FULL_DELEGATION)
+        with self.assertRaisesRegex(MeetingCaptureError, "exact delegation"):
+            self.supervisor.start(mismatched, self.readiness)
+        self.client.join_google_meet.assert_not_called()
+
     def test_mismatched_pipeline_meeting_blocks_before_join(self):
         other_pipeline = MeetingEvidencePipeline("different-meeting")
         other_pipeline.grant_consent()
@@ -113,7 +120,7 @@ class SupervisorTests(unittest.TestCase):
         self.client.join_google_meet.assert_not_called()
 
     def test_requires_consent_before_join(self):
-        runtime=MeetingRuntime("no-consent")
+        runtime=MeetingRuntime(self.delegation)
         sup=MeetingCaptureSupervisor(client=self.client,runtime=runtime,
             pipeline=self.pipeline,meeting_url="https://meet.google.com/abc-defg-hij",
             meeting_started_at=self.now)
