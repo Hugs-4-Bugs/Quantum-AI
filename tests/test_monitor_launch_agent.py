@@ -63,6 +63,29 @@ class LaunchAgentInstallerTests(unittest.TestCase):
             self.assertEqual(result.returncode, 2)
             self.assertEqual(preserved.read_text(encoding="utf-8"), "founder-owned-existing-content")
 
+    def test_installer_rolls_back_first_plist_if_second_creation_fails(self):
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            bin_dir = home / "bin"
+            bin_dir.mkdir()
+            fake_binary = bin_dir / "quantum-ai"
+            fake_binary.write_text("#!/bin/sh\\nexec python3 -\\n", encoding="utf-8")
+            fake_binary.chmod(0o755)
+            fake_launchctl = bin_dir / "launchctl"
+            fake_launchctl.write_text("#!/bin/sh\\nexit 0\\n", encoding="utf-8")
+            fake_launchctl.chmod(0o755)
+            agents = home / "Library" / "LaunchAgents"
+            agents.mkdir(parents=True)
+            dashboard = agents / "com.paragonel.quantum-ai.dashboard.plist"
+            dashboard.write_text("pre-existing", encoding="utf-8")
+            dashboard.chmod(0o600)
+            env = {**os.environ, "HOME": str(home), "PATH": str(bin_dir) + os.pathsep + os.environ.get("PATH", "")}
+            result = subprocess.run(["sh", str(INSTALLER)], env=env, text=True, capture_output=True, check=False)
+            self.assertEqual(result.returncode, 2)
+            monitor = agents / "com.paragonel.quantum-ai.monitor.plist"
+            self.assertFalse(monitor.exists())
+            self.assertEqual(dashboard.read_text(encoding="utf-8"), "pre-existing")
+
     def test_installer_finds_repo_virtualenv_without_activated_path(self):
         with tempfile.TemporaryDirectory() as directory:
             home = Path(directory)
