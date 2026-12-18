@@ -11,6 +11,7 @@ import html
 import json
 import os
 import secrets
+import stat
 import threading
 import time
 import urllib.parse
@@ -57,23 +58,158 @@ def _b64url(data: bytes) -> str:
 
 
 def _secure_config_dir() -> Path:
-    path = Path.home() / ".config" / "quantum-ai"
-    path.mkdir(mode=0o700, parents=True, exist_ok=True)
-    os.chmod(path, 0o700)
-    return path
+    """Create a private app directory without following untrusted path symlinks."""
+    config_root = Path.home() / ".config"
+    app_dir = config_root / "quantum-ai"
+    for directory in (config_root, app_dir):
+        try:
+            directory.mkdir(mode=0o700)
+        except FileExistsError:
+            pass
+        except OSError:
+            raise SIWCError("Could not create the local credential metadata directory safely.") from None
+        try:
+            info = directory.lstat()
+        except OSError:
+            raise SIWCError("Could not inspect the local credential metadata directory safely.") from None
+        if stat.S_ISLNK(info.st_mode) or not stat.S_ISDIR(info.st_mode):
+            raise SIWCError("Local credential metadata directory must not be a symlink or non-directory.")
+        if hasattr(os, "getuid") and info.st_uid != os.getuid():
+            raise SIWCError("Local credential metadata directory is not owned by the current user.")
+    try:
+        os.chmod(app_dir, 0o700, follow_symlinks=False)
+        final_info = app_dir.lstat()
+    except OSError:
+        raise SIWCError("Could not make the local credential metadata directory private.") from None
+    if stat.S_ISLNK(final_info.st_mode) or not stat.S_ISDIR(final_info.st_mode) or (final_info.st_mode & 0o077):
+        raise SIWCError("Local credential metadata directory permissions are not private.")
+    return app_dir
+
+
+def _read_private_metadata(path: Path, *, label: str, max_bytes: int = 512) -> str | None:
+    """Read one owner-only regular metadata file without following symlinks."""
+    try:
+        before = path.lstat()
+    except FileNotFoundError:
+        return None
+    except OSError:
+        raise SIWCError(f"Could not inspect the local {label} file safely.") from None
+    if stat.S_ISLNK(before.st_mode) or not stat.S_ISREG(before.st_mode):
+        raise SIWCError(f"Local {label} must be a regular file, not a symlink.")
+    if hasattr(os, "getuid") and before.st_uid != os.getuid():
+        raise SIWCError(f"Local {label} is not owned by the current user.")
+    if before.st_mode & 0o077:
+        raise SIWCError(f"Local {label} file permissions must be owner-only.")
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        fd = os.open(path, flags)
+        with os.fdopen(fd, "rb") as handle:
+            current = os.fstat(handle.fileno())
+            if (
+                not stat.S_ISREG(current.st_mode)
+                or (hasattr(os, "getuid") and current.st_uid != os.getuid())
+                or (current.st_mode & 0o077)
+                or current.st_dev != before.st_dev
+                or current.st_ino != before.st_ino
+                or current.st_size > max_bytes
+            ):
+                raise SIWCError(f"Local {label} changed or failed its private-file checks.")
+            raw = handle.read(max_bytes + 1)
+    except SIWCError:
+        raise
+    except OSError:
+        raise SIWCError(f"Could not read the local {label} file safely.") from None
+    if len(raw) > max_bytes:
+        raise SIWCError(f"Local {label} file exceeds its size limit.")
+    try:
+        return raw.decode("utf-8").strip()
+    except UnicodeDecodeError:
+        raise SIWCError(f"Local {label} file is not valid UTF-8.") from None
+
+
+def _write_private_metadata(path: Path, value: str) -> None:
+    """Atomically replace one owner-only metadata file using exclusive no-follow creation."""
+    payload = (value + "\\n").encode("utf-8")
+    try:
+        existing = path.lstat()
+    except FileNotFoundError:
+        existing = None
+    except OSError:
+        raise SIWCError("Could not inspect the local credential reference safely.") from None
+    if existing is not None:
+        if stat.S_ISLNK(existing.st_mode) or not stat.S_ISREG(existing.st_mode):
+            raise SIWCError("Local credential reference must not be a symlink or non-file.")
+        if hasattr(os, "getuid") and existing.st_uid != os.getuid():
+            raise SIWCError("Local credential reference is not owned by the current user.")
+        if existing.st_mode & 0o077:
+            raise SIWCError("Local credential reference permissions must be owner-only.")
+
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+    temp_path: Path | None = None
+    fd: int | None = None
+    for _ in range(5):
+        candidate = path.with_name(f".{path.name}.{secrets.token_hex(16)}.tmp")
+        try:
+            fd = os.open(candidate, flags, 0o600)
+            temp_path = candidate
+            break
+        except FileExistsError:
+            continue
+        except OSError:
+            raise SIWCError("Could not create the credential reference without following a path.") from None
+    if fd is None or temp_path is None:
+        raise SIWCError("Could not allocate a unique credential-reference temporary file.")
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(payload)
+            handle.flush()
+            os.fsync(handle.fileno())
+            os.fchmod(handle.fileno(), 0o600)
+        os.replace(temp_path, path)
+        directory_flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
+        directory_fd = os.open(path.parent, directory_flags)
+        try:
+            os.fsync(directory_fd)
+        finally:
+            os.close(directory_fd)
+    except OSError:
+        raise SIWCError("Could not atomically save the private credential reference.") from None
+    finally:
+        try:
+            if temp_path.exists():
+                temp_path.unlink()
+        except OSError:
+            pass
 
 
 def get_host_id() -> str:
     path = _secure_config_dir() / "host-id"
-    if path.exists():
-        value = path.read_text(encoding="utf-8").strip()
+    value = _read_private_metadata(path, label="host ID", max_bytes=128)
+    if value is not None:
         if value.startswith("urn:uuid:"):
             return value
         raise SIWCError("Invalid local host ID. Refusing to replace it automatically.")
     value = "urn:uuid:" + str(uuid4())
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        fd = os.open(
+            path,
+            os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0),
+            0o600,
+        )
+    except FileExistsError:
+        # Another local process may have won the first-create race. Read the
+        # resulting file through the same owner/mode/no-follow checks.
+        raced = _read_private_metadata(path, label="host ID", max_bytes=128)
+        if raced and raced.startswith("urn:uuid:"):
+            return raced
+        raise SIWCError("Host ID was concurrently created with invalid contents.") from None
+    except OSError:
+        raise SIWCError("Could not create the private local host ID safely.") from None
     with os.fdopen(fd, "w", encoding="utf-8") as handle:
-        handle.write(value + "\n")
+        handle.write(value + "\\n")
+        handle.flush()
+        os.fsync(handle.fileno())
+        os.fchmod(handle.fileno(), 0o600)
     return value
 
 
@@ -192,12 +328,9 @@ def _save_credentials(result: OAuthResult, host_id: str) -> None:
 
 def _read_saved_client_id() -> str | None:
     path = _client_id_path()
-    if not path.exists():
+    client_id = _read_private_metadata(path, label="ChatGPT connection reference", max_bytes=512)
+    if client_id is None:
         return None
-    try:
-        client_id = path.read_text(encoding="utf-8").strip()
-    except OSError:
-        raise SIWCError("Could not read the local ChatGPT connection reference.") from None
     if not client_id.startswith("oaiapp_"):
         raise SIWCError("Saved OAuth client ID is invalid.")
     return client_id
