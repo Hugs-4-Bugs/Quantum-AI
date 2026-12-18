@@ -655,3 +655,12 @@ Founder Mac execution baseline — 2026-12-15:
 - SIWC metadata directory permissions now use an opened O_DIRECTORY|O_NOFOLLOW descriptor plus fchmod.
 - If Keychain credential creation succeeds but the client-ID pointer cannot be atomically committed, the app attempts to delete the just-created Keychain item; it returns a sanitized failure either way.
 - Regression test: tests/test_siwc.py::test_save_credentials_rolls_back_vault_entry_if_pointer_write_fails. The Keychain rollback remains best-effort if the OS vault itself errors; Mac ACL acceptance is still pending.
+
+
+## Phase 1 execution evidence update — 2026-12-18
+
+- Current PR #112 head at recorded update: `e3dc0bf1cdc868e2422afbe27f922ac726108e39`.
+- Foundation #915: PASS — 486 deterministic tests; traceability validator passed with 69 normative FR IDs, 72 rows and 213 cited test names resolved.
+- CodeQL Advanced #34: PASS — Python, JavaScript/TypeScript and Actions.
+- Three prior Codex findings (meeting-mode authorization, stale non-binding claim and Markdown line breaks) fixed and review threads resolved; fresh adversarial review of the final head still running.
+- Phase 1 remains IN PROGRESS. See `docs/phase1/PHASE1_ARCHITECTURE_SECURITY_REVIEW.md` and proposed ADR-0029 for unclosed threat model / approval / CodeQL alert / Keychain gates.
