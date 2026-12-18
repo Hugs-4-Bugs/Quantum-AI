@@ -180,3 +180,10 @@
 - Return a sanitized error; do not leak OS Keychain or filesystem exception details.
 - Apply the private app-directory mode through an O_DIRECTORY|O_NOFOLLOW descriptor with fchmod.
 - Rollback is best-effort only; actual Keychain ACL and filesystem behavior still requires founder-Mac acceptance.
+
+
+## 2026-12-18 — Phase 1 trust boundary must be explicit
+
+- Proposed ADR-0029 records that loopback Host/Origin defenses protect against ordinary cross-origin browser/network threats, not a malicious process running as the same macOS user.
+- Proposed current single-founder boundary treats the macOS user account as the host security principal; this is not founder-accepted until explicit decision. If same-user processes are in scope, require OS-backed caller isolation and keep the dashboard from acting as an authorization boundary until implemented.
+- Phase 1 remains open pending this decision, the real approval verifier/UI and CodeQL alert-level triage.
