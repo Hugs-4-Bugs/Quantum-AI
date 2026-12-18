@@ -1,10 +1,81 @@
+import os
+import stat
+import tempfile
 import unittest
+from pathlib import Path
+from unittest.mock import patch
 from urllib.parse import parse_qs, urlparse
 
-from quantum_ai.siwc import build_authorization_url, parse_callback_query, REQUIRED_SCOPE, SIWCError
+from quantum_ai.siwc import (build_authorization_url, parse_callback_query, REQUIRED_SCOPE, SIWCError, _secure_config_dir, get_host_id, _write_private_metadata, _read_private_metadata)
 
 
 class SIWCTests(unittest.TestCase):
+    def test_secure_config_dir_rejects_symlinked_app_directory_without_chmodding_target(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp) / "home"
+            config = home / ".config"
+            config.mkdir(parents=True)
+            target = Path(tmp) / "target"
+            target.mkdir(mode=0o755)
+            target.chmod(0o755)
+            (config / "quantum-ai").symlink_to(target, target_is_directory=True)
+            with patch("quantum_ai.siwc.Path.home", return_value=home):
+                with self.assertRaisesRegex(SIWCError, "symlink"):
+                    _secure_config_dir()
+            self.assertEqual(stat.S_IMODE(target.stat().st_mode), 0o755)
+
+    def test_secure_config_dir_rejects_symlinked_config_parent(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp) / "home"
+            home.mkdir()
+            target = Path(tmp) / "external-config"
+            target.mkdir()
+            (home / ".config").symlink_to(target, target_is_directory=True)
+            with patch("quantum_ai.siwc.Path.home", return_value=home):
+                with self.assertRaisesRegex(SIWCError, "symlink"):
+                    _secure_config_dir()
+
+    def test_host_id_reader_rejects_symlink_without_reading_target(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp) / "home"
+            config = home / ".config" / "quantum-ai"
+            config.mkdir(parents=True, mode=0o700)
+            outside = Path(tmp) / "outside"
+            outside.write_text("urn:uuid:attacker-controlled\\n", encoding="utf-8")
+            (config / "host-id").symlink_to(outside)
+            with patch("quantum_ai.siwc.Path.home", return_value=home):
+                with self.assertRaisesRegex(SIWCError, "symlink"):
+                    get_host_id()
+
+    def test_private_metadata_writer_uses_unique_exclusive_temp_and_never_follows_symlink(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            target = root / "outside"
+            target.write_text("preserve-me\\n", encoding="utf-8")
+            reference = root / "chatgpt-client-id"
+            attack_temp = root / ".chatgpt-client-id.attack.tmp"
+            attack_temp.symlink_to(target)
+            from quantum_ai import siwc
+            with patch.object(siwc.secrets, "token_hex", side_effect=["attack", "safe"]):
+                _write_private_metadata(reference, "oaiapp_example")
+            self.assertEqual(target.read_text(encoding="utf-8"), "preserve-me\\n")
+            self.assertEqual(reference.read_text(encoding="utf-8"), "oaiapp_example\\n")
+            self.assertEqual(stat.S_IMODE(reference.stat().st_mode), 0o600)
+            self.assertFalse(attack_temp.exists())
+
+    def test_private_metadata_reader_rejects_symlink_and_shared_permissions(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            target = root / "target"
+            target.write_text("oaiapp_example\\n", encoding="utf-8")
+            link = root / "link"
+            link.symlink_to(target)
+            with self.assertRaisesRegex(SIWCError, "symlink"):
+                _read_private_metadata(link, label="test reference")
+            target.chmod(0o644)
+            with self.assertRaisesRegex(SIWCError, "owner-only"):
+                _read_private_metadata(target, label="test reference")
+
     def test_authorization_url_requests_explicit_plan_scope(self):
         url = build_authorization_url(
             "http://127.0.0.1:1455/auth/callback",
