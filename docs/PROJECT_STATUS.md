@@ -892,3 +892,12 @@ Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the P
 ## 2026-12-19 — SIWC parent-directory regression correction
 - Foundation #925 / #926 exposed two symlink error-message assertions (the operation correctly refused the symlink; errno-specific diagnosis was wrong). The code now inspects the entry with follow_symlinks=False and maps only actual symlinks to the explicit error. Added symlinked-home regression coverage.
 - This new source/test update is not yet validated by Foundation or CodeQL. Previous green #922/#41 is prior-head evidence only.
+
+
+## 2026-12-19 — Final Phase 1 verification record
+- Exact current PR #112 head: `0a6ee8c32445f3912e273d62b6d89e2585e4c805`.
+- Foundation #929 PASS: 492 tests. Traceability validator PASS: 69 normative FR IDs, 72 crosswalk rows, 217 named test functions resolved.
+- CodeQL Advanced #48 PASS: Python, JavaScript/TypeScript, Actions.
+- Earlier Foundation #925/#926 failures were two strict symlink diagnostic assertions; the OS-specific errno assumption was corrected via no-follow stat, with tests retained. #929 passed the full suite.
+- Automated current-head Codex review was unavailable due review usage limit; this was not treated as a pass.
+- Phase 1 remains IN PROGRESS and product release remains NOT READY. Merge is blocked by Issue #110's untriaged historical high-severity CodeQL alert. Other gates: proposed ADR-0029 founder decision, mode binding to validated per-event delegation, production founder approval verifier/UI, full data-flow review, and live macOS Keychain/lifecycle validation.
