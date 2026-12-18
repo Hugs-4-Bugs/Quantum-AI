@@ -115,3 +115,43 @@ The validation entries above are historical evidence for the exact commits named
 - This documentation update itself changes the PR head and requires fresh exact-head CI. No older green run is being represented as evidence for it.
 - Issue #110 remains open: no alert-level rule/file/dataflow evidence has been retrieved. A successful CodeQL workflow is not a substitute for alert triage.
 
+
+
+
+## Current-main Phase 1 reconciliation — 2026-12-19
+
+**Current main:** `3fa2e7b318b1c9406d488fbd998b28e1f84855cb` (PR #112 squash merge; includes PR #111 Phase 0 audit).
+
+**Current exact-main CI evidence:**
+- Foundation #934: PASS on the exact main commit; 494 deterministic tests passed. Traceability validation passed: 69 normative FR IDs, 70 source identifiers including duplicates, 72 crosswalk rows and 217 cited test names resolved.
+- CodeQL Advanced #53: PASS on the exact same main commit for Python, JavaScript/TypeScript and Actions.
+- PR #112 exact head Foundation #933 and CodeQL #52 also passed before merge.
+- These scans prove workflow completion, not an empty code-scanning alert inventory.
+
+**Phase 0:** COMPLETE — PR #111 merged; exact-head Foundation #891 / CodeQL #10 and post-merge Foundation #892 / CodeQL #11 passed.
+
+**Phase 1:** IN PROGRESS — PR #112 merged its scoped commitment-policy and SIWC Keychain fixes. The following acceptance gates remain open:
+1. Issue #110: alert-level rule ID, alert number/state, file/range and source-to-sink evidence have not been retrieved. The GitHub connector exposes workflow results but not the code-scanning alert annotations endpoint in this session. No alert is classified or suppressed.
+2. ADR-0029: proposed local dashboard trust boundary remains unaccepted; the same-user local-process threat decision is a founder/security-owner decision.
+3. Bind MeetingRuntime mode to a validated, current, exact-event delegation in the production attendance path; a constructor enum alone is not authority.
+4. Implement a genuine authenticated founder approval UI/verifier and durable, single-use, meeting/action-bound approval receipt before enabling consequential commitments. Production remains fail-closed.
+5. Complete trust-boundary/data-flow review across browser/dashboard, Google OAuth/Calendar, Hostinger IMAPS, Vexa/browser identity, STT/audio, report storage, audit persistence, logs/telemetry and developer tooling.
+6. Complete Google/Hostinger Keychain lifecycle and revocation review plus actual macOS Keychain ACL, restart, reauthorization and deletion acceptance on the founder's Mac.
+7. Reconcile remaining ADR/PRD contradictions and map each security requirement to exact source, test, ADR, CI and live acceptance evidence.
+
+**Founder-directed merge exception:** PR #112 was merged at the founder's explicit direction while #110 remained open. This is a recorded one-time risk exception, not a security finding disposition and not a change to the standing rule against treating green CI as alert triage. Issue #110 remains OPEN.
+
+**Release status:** NOT READY. No live Google OAuth, Hostinger account, macOS Keychain, authenticated Vexa join, real consented Meet, audio, remote leave, retention/deletion or founder pilot acceptance is claimed by GitHub CI.
+
+
+
+## PR #114 — exact-event runtime authority binding — 2026-12-19
+
+- Code change: `MeetingRuntime` now requires the exact immutable `Delegation` object and derives its meeting ID/mode from it; no independent mode parameter exists.
+- `MeetingCaptureSupervisor.start` rejects a delegation differing from the runtime-bound object before remote join.
+- Consequential commitments require active/unexpired timezone-aware delegation plus an injected trusted verifier returning literal `True`; missing, false, throwing, expired or revoked delegation blocks.
+- Regression coverage added for mode override, supervisor/runtime delegation mismatch, missing delegation verifier, expiry and revocation. CAPTURE_ONLY/NOTES_ONLY blocks remain unconditional.
+- Exact-head Foundation #939 PASS on `8534f03a4becd8a2bf70316d721d5804181a4443`: 498 deterministic tests; traceability 69 normative FR IDs, 72 crosswalk rows, 221 test references resolved.
+- Exact-head CodeQL Advanced #58 PASS on the same SHA for Python, JavaScript/TypeScript and Actions.
+- This fixes the runtime-mode/delegation mismatch seam but does not provide a production authenticated delegation verifier or founder approval UI. Consequential commitments remain blocked in production.
+- Phase 1 remains IN PROGRESS. Issue #110 remains OPEN; ADR-0029 remains PROPOSED. Mac Keychain and live consented Meet acceptance remain outstanding.
