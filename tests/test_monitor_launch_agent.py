@@ -25,6 +25,7 @@ class LaunchAgentInstallerTests(unittest.TestCase):
             target = home / "Library" / "LaunchAgents" / relative
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text("founder-owned-existing-content", encoding="utf-8")
+            target.chmod(0o600)
         env = {
             **os.environ,
             "HOME": str(home),
@@ -71,12 +72,12 @@ class LaunchAgentInstallerTests(unittest.TestCase):
             installer = repo / "scripts" / "install-quantum-ai-monitor-launch-agent.sh"
             installer.write_text(INSTALLER.read_text(encoding="utf-8"), encoding="utf-8")
             fake_binary = repo / ".venv" / "bin" / "quantum-ai"
-            fake_binary.write_text("#!/bin/sh\\nexit 0\\n", encoding="utf-8")
+            fake_binary.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
             fake_binary.chmod(0o755)
             bin_dir = home / "bin"
             bin_dir.mkdir()
             fake_launchctl = bin_dir / "launchctl"
-            fake_launchctl.write_text("#!/bin/sh\\nexit 0\\n", encoding="utf-8")
+            fake_launchctl.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
             fake_launchctl.chmod(0o755)
             env = {**os.environ, "HOME": str(home), "PATH": str(bin_dir) + os.pathsep + "/usr/bin:/bin"}
             result = subprocess.run(["sh", str(installer)], env=env, text=True, capture_output=True, check=False)
