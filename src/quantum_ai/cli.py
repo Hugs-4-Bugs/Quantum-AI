@@ -229,6 +229,7 @@ def main() -> int:
         import json
         try:
             from pathlib import Path
+            import os
             import stat
             source_path = Path(args.input).expanduser()
             if source_path.is_symlink() or not source_path.is_file():
