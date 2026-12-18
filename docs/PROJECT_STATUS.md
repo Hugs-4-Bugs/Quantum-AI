@@ -49,7 +49,7 @@
 
 # Current release update — 2026-12-18 (review-fix follow-up)
 
-## Phase 0 requirement remediation — CODE COMMITTED / EXACT-HEAD CI PENDING (2026-12-18)
+## Phase 0 requirement remediation — CODE COMMITTED / FOUNDATION CI VERIFIED (2026-12-18)
 
 - FR-11: added typed evidence kinds and conservative participant-assertion classification for transcript text. Source refs, speaker and confidence are retained; facts, decisions and commitments are not inferred.
 - FR-19: added unique-source founder correction with a required note, immutable result, verified flag and append-only correction history. The source-driven `quantum-ai report correct` CLI workflow is implemented; dashboard editing remains absent.
@@ -65,7 +65,7 @@
 - Both commands now use `GoogleTokenProvider.from_vault()`, verify the approved identity where applicable, and no longer require the OAuth client secret to be re-exported in every Terminal session.
 - Added CLI regression tests for Calendar sync and Meet conference resolution with empty shell credential variables.
 - Code commit: `432206b4a14669c211e529a59fe47390ec4fec6f`; test commit: `e5442a54c5f76f401c69202a8a36c09409f76732`.
-- Exact-head CI has not yet returned a workflow run; no test/CI pass is claimed. Live Google OAuth and Calendar synchronization remain founder-Mac acceptance items.
+- Exact-head Foundation run `50212355387` passed on `956798f11a4c5b8965aa5bd656d2115ed311a562`; live Google OAuth and Calendar synchronization remain founder-Mac acceptance items.
 
 
 
