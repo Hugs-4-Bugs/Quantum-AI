@@ -75,3 +75,8 @@ The current single-founder deployment is proposed to trust the macOS user accoun
 ## SIWC reauthorization rollback preservation — 2026-12-19
 
 Before overwriting an existing Keychain item during reauthorization, Quantum-AI snapshots the old opaque Keychain value. If writing the local client-ID pointer fails, it restores that previous value; it deletes the Keychain item only if there was no previous value. If reading the existing value fails, it refuses to overwrite. The OAuth client-ID pointer is read through the no-follow owner/mode/size-checked helper. Tests cover preservation, new-item deletion, and refusal to overwrite when the old Keychain record cannot be read. Rollback is still best-effort if the Keychain itself rejects the restore operation.
+
+
+## SIWC parent-directory trust checks — 2026-12-19
+
+The SIWC metadata-directory opener now validates the home directory and `.config` directory through file descriptors. Both must be owned by the current user and not group/world-writable. It creates/opens `.config` and `quantum-ai` relative to the validated parent descriptors using `O_NOFOLLOW`; the app directory is set to `0700` through its opened descriptor. This closes the cross-user parent-directory replacement gap. It does not defend against a hostile process running under the same user; ADR-0029 remains proposed and unaccepted.
