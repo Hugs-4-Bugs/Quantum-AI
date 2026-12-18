@@ -27,11 +27,21 @@ def _default_reports_dir() -> Path:
 
 def list_report_metadata(directory: str | Path) -> list[dict]:
     """List private report metadata only; never read or serve report contents."""
+    import os
+    import stat
+
     root = Path(directory).expanduser()
     try:
+        if root.is_symlink():
+            return []
         root.mkdir(mode=0o700, parents=True, exist_ok=True)
         root = root.resolve(strict=True)
-        if not root.is_dir():
+        root_info = root.stat()
+        if (
+            not stat.S_ISDIR(root_info.st_mode)
+            or stat.S_IMODE(root_info.st_mode) & 0o077
+            or (hasattr(os, "getuid") and root_info.st_uid != os.getuid())
+        ):
             return []
         records = []
         for item in root.iterdir():
@@ -62,6 +72,7 @@ def list_report_metadata(directory: str | Path) -> list[dict]:
 
 def resolve_private_report(directory: str | Path, name: str) -> Path | None:
     """Resolve one owner-private DOCX/PDF by basename; reject traversal and symlinks."""
+    import os
     import stat
 
     if not isinstance(name, str) or not name or Path(name).name != name or name in {".", ".."}:
@@ -73,6 +84,13 @@ def resolve_private_report(directory: str | Path, name: str) -> Path | None:
         if root.is_symlink():
             return None
         root = root.resolve(strict=True)
+        root_info = root.stat()
+        if (
+            not stat.S_ISDIR(root_info.st_mode)
+            or stat.S_IMODE(root_info.st_mode) & 0o077
+            or (hasattr(os, "getuid") and root_info.st_uid != os.getuid())
+        ):
+            return None
         candidate = root / name
         if candidate.is_symlink():
             return None

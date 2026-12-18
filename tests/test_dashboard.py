@@ -292,6 +292,26 @@ class DashboardSnapshotTests(unittest.TestCase):
         self.assertTrue(all(item["size_bytes"] > 0 for item in records))
 
 
+    def test_report_metadata_rejects_shared_report_directory(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "reports"
+            root.mkdir(mode=0o755)
+            root.chmod(0o755)
+            report = root / "private.pdf"
+            report.write_bytes(b"private")
+            report.chmod(0o600)
+            self.assertEqual(list_report_metadata(root), [])
+
+    def test_private_report_resolver_rejects_shared_report_directory(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "reports"
+            root.mkdir(mode=0o755)
+            root.chmod(0o755)
+            report = root / "private.pdf"
+            report.write_bytes(b"private")
+            report.chmod(0o600)
+            self.assertIsNone(resolve_private_report(root, report.name))
+
     def test_private_report_resolver_accepts_only_private_basename_docx_pdf(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "reports"
