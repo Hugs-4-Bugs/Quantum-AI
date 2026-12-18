@@ -367,7 +367,7 @@ END:VCALENDAR""",
             save_mailbox_connection, mailbox_settings_from_vault,
             mailbox_credential_is_configured, mailbox_from_environment,
         )
-        with patch("quantum_ai.mail_intelligence._assert_secure_keyring"):
+        with patch("quantum_ai.siwc._assert_secure_keyring"):
             with patch("keyring.set_password") as save:
                 save_mailbox_connection("ops@example.com", "ops-user", "mail-secret")
         self.assertEqual(save.call_count, 2)
@@ -377,7 +377,7 @@ END:VCALENDAR""",
         self.assertEqual(saved_settings, {"mailbox": "ops@example.com", "username": "ops-user"})
         self.assertNotIn("mail-secret", save.call_args_list[1].args[2])
 
-        with patch("quantum_ai.mail_intelligence._assert_secure_keyring"):
+        with patch("quantum_ai.siwc._assert_secure_keyring"):
             with patch("keyring.get_password", return_value=json.dumps(saved_settings)):
                 self.assertEqual(mailbox_settings_from_vault(), saved_settings)
             with patch("keyring.get_password", return_value="mail-secret"):
