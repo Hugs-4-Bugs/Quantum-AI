@@ -151,10 +151,10 @@
 
 ## 2026-12-18 — ADR-0028: restricted commitment authorization must be evidence-backed
 
-- Decision: a caller-supplied boolean is not founder approval. Unknown commitment/action types fail closed; only explicitly enumerated non-binding discovery labels are allowed without approval.
+- Decision: a caller-supplied boolean is not founder approval. Unknown action types and non-binding conversation labels fail closed in the commitment gate; future conversational turns require a separate Phase 4 policy.
 - A restricted commitment requires a recent approval receipt bound to one meeting and one exact commitment type, plus an injected trusted verifier that authenticates the founder approval record.
 - The current application has no production verifier/approval UI. Therefore restricted commitments remain blocked; the policy tests use an injected test verifier only to test the boundary and do not claim live authorization.
-- Runtime commitment requests also require active participant consent and active AI control; they block before consent, after stop or during founder handover.
+- Runtime commitment requests also require FULL_DELEGATION or LATE_ARRIVAL_COVER mode, active participant consent and active AI control; CAPTURE_ONLY/NOTES_ONLY, pre-consent, stopped and founder-handover states block before approval verification.
 - Implementation/tests are on `phase1/commitment-authorization-hardening`; exact-head CI and review are pending.
 - Related findings: local dashboard has no separate local-process authentication boundary; same-user processes can invoke loopback endpoints. CodeQL alert inventory #110 remains open because alert-level annotations were not retrievable through the connected GitHub path. Do not equate green CodeQL workflow with zero open alerts.
 
