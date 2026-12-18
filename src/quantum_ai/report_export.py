@@ -229,15 +229,24 @@ def _sections(report: MeetingReport) -> list[tuple[str, list[str]]]:
         f"signed-in Google user resource present: {'yes' if item.get('identity_verified') is True else 'no'}"
         for item in report.platform_roster
     ]
+    evidence_register = [
+        f"[{item.kind.value}] {item.statement} (source: {item.source_ref}; "
+        f"speaker: {item.speaker}; confidence: {item.confidence}; "
+        f"founder-confirmed: {'yes' if item.verified_by_founder else 'no'})"
+        for item in report.evidence_register
+    ]
+    review_history = list(report.review_history)
     return [
         ("Participants", list(report.participants)),
         ("Verified participant context", verified_participants),
         ("Google Meet participant roster (platform display labels; not speaker attribution)", platform_roster),
+        ("Classified evidence register", evidence_register),
         ("Executive summary", list(report.summary)),
         ("Decisions and evidence", decisions),
         ("Action items", actions),
         ("Risks", list(report.risks)),
         ("Open questions", list(report.open_questions)),
+        ("Founder correction history", review_history),
         ("Transcript limitations", list(report.transcript_limitations)),
     ]
 
