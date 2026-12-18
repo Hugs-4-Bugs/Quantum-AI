@@ -21,6 +21,37 @@ from quantum_ai.siwc import (
 
 
 class SIWCTests(unittest.TestCase):
+    def test_secure_config_dir_rejects_group_world_writable_config_parent(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp) / "home"
+            config = home / ".config"
+            config.mkdir(parents=True)
+            config.chmod(0o777)
+            with patch("quantum_ai.siwc.Path.home", return_value=home):
+                with self.assertRaisesRegex(SIWCError, "group/world-writable"):
+                    _secure_config_dir()
+            self.assertFalse((config / "quantum-ai").exists())
+
+    def test_secure_config_dir_rejects_group_world_writable_home(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp) / "home"
+            home.mkdir(mode=0o700)
+            home.chmod(0o777)
+            with patch("quantum_ai.siwc.Path.home", return_value=home):
+                with self.assertRaisesRegex(SIWCError, "Home directory"):
+                    _secure_config_dir()
+            self.assertFalse((home / ".config").exists())
+
+    def test_secure_config_dir_opens_app_directory_with_private_mode(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp) / "home"
+            home.mkdir(mode=0o755)
+            with patch("quantum_ai.siwc.Path.home", return_value=home):
+                result = _secure_config_dir()
+            self.assertEqual(result, home / ".config" / "quantum-ai")
+            self.assertEqual(stat.S_IMODE(result.stat().st_mode), 0o700)
+            self.assertEqual(stat.S_IMODE((home / ".config").stat().st_mode), 0o700)
+
     def test_secure_config_dir_rejects_symlinked_app_directory_without_chmodding_target(self):
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp) / "home"
