@@ -858,12 +858,16 @@ class LocalDashboardServer:
             settings = mailbox_settings_from_vault()
         except Exception:
             settings = {"mailbox": self.mailbox, "username": self.mailbox}
+        mail_saved = mailbox_credential_is_configured(self.mailbox)
+        mail_connect_status = dict(self._mail_connect_status)
+        if mail_connect_status.get("status") == "not_checked":
+            mail_connect_status["status"] = "credential_saved" if mail_saved else "not_connected"
         mail = {
             "provider": "Hostinger IMAP",
             "mailbox": self.mailbox,
             "username": settings.get("username", self.mailbox) if settings.get("mailbox") == self.mailbox else self.mailbox,
-            "credential_saved": mailbox_credential_is_configured(self.mailbox),
-            **self._mail_connect_status,
+            "credential_saved": mail_saved,
+            **mail_connect_status,
         }
         google = {**google_connection_status(), **self._google_connect_status}
         if google.get("connected") and google.get("status") == "not_checked":
