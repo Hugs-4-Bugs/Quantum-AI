@@ -927,3 +927,13 @@ The earlier `0a6ee8c` / Foundation #929 / CodeQL #48 entries above are historica
 - ADR-0029 remains PROPOSED pending the founder/security-owner decision on same-user local-process threats.
 - Other Phase 1 gates: production delegation-bound MeetingMode, real founder approval verifier/UI, full trust/data-flow review, credential lifecycle/revocation and real Mac Keychain acceptance.
 - Product/release status remains NOT READY. Live Mac, provider, Vexa/Meet, consent, audio, report retention/deletion and founder pilot acceptance remain outstanding.
+
+
+
+## Current Phase 1 implementation update — 2026-12-19
+
+- PR #114 implements exact-event delegation binding for MeetingRuntime and MeetingCaptureSupervisor.
+- Exact-head Foundation #939 PASS: 498 tests; traceability passed (69 normative FR IDs, 72 crosswalk rows, 221 cited tests).
+- Exact-head CodeQL Advanced #58 PASS: Python, JavaScript/TypeScript and Actions.
+- This resolves the independent runtime-mode constructor seam. It does not complete production delegation authentication, founder approval UI/verifier, #110 alert triage, ADR-0029 founder decision, full trust/data-flow review or Mac Keychain acceptance.
+- Phase 1 remains IN PROGRESS; product release remains NOT READY.
