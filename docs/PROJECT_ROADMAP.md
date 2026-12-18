@@ -1,3 +1,12 @@
+## 0.9 Dashboard integration configuration — CODE IMPLEMENTED / CI + MAC ACCEPTANCE PENDING (2026-12-18)
+
+- Add dashboard-first Integrations control surface for Hostinger and the approved Google Calendar identity.
+- Hostinger: validate form input, save mailbox/password in Keychain, perform actual read-only IMAPS sync, and show connection/backfill/failure status.
+- Google: launch state/PKCE OAuth from the loopback dashboard, verify the pinned account and read-only scopes, store OAuth record in Keychain, and perform Calendar sync.
+- The status route returns no secrets. Disconnect deletes only local app credentials, not remote provider grants.
+- Secrets are intentionally not persisted in .env; non-secret environment overrides remain supported. See ADR-0027.
+- Targeted regression tests added. Exact-head CI and Mac/live-provider acceptance remain pending.
+
 ## 0.8 Dashboard activity and task-state truthfulness — CODE COMMITTED / EXACT-HEAD CI PENDING (2026-12-18)
 
 - Read the existing privacy-minimized hash-chained audit ledger through a bounded read API that verifies the complete chain before exposing recent event type/time/reason only.
