@@ -6,6 +6,7 @@ Tokens are stored in the operating-system credential store, never in files.
 from __future__ import annotations
 
 import base64
+import errno
 import hashlib
 import html
 import json
@@ -69,7 +70,12 @@ def _secure_config_dir() -> Path:
     config_fd: int | None = None
     app_fd: int | None = None
     try:
-        home_fd = os.open(home, directory_flags)
+        try:
+            home_fd = os.open(home, directory_flags)
+        except OSError as exc:
+            if exc.errno == errno.ELOOP:
+                raise SIWCError("Home directory must not be a symlink.") from None
+            raise
         home_info = os.fstat(home_fd)
         if (
             not stat.S_ISDIR(home_info.st_mode)
@@ -82,7 +88,12 @@ def _secure_config_dir() -> Path:
             os.mkdir(".config", mode=0o700, dir_fd=home_fd)
         except FileExistsError:
             pass
-        config_fd = os.open(".config", directory_flags, dir_fd=home_fd)
+        try:
+            config_fd = os.open(".config", directory_flags, dir_fd=home_fd)
+        except OSError as exc:
+            if exc.errno == errno.ELOOP:
+                raise SIWCError("Configuration directory must not be a symlink.") from None
+            raise
         config_info = os.fstat(config_fd)
         if (
             not stat.S_ISDIR(config_info.st_mode)
@@ -95,7 +106,12 @@ def _secure_config_dir() -> Path:
             os.mkdir("quantum-ai", mode=0o700, dir_fd=config_fd)
         except FileExistsError:
             pass
-        app_fd = os.open("quantum-ai", directory_flags, dir_fd=config_fd)
+        try:
+            app_fd = os.open("quantum-ai", directory_flags, dir_fd=config_fd)
+        except OSError as exc:
+            if exc.errno == errno.ELOOP:
+                raise SIWCError("Local credential metadata directory must not be a symlink.") from None
+            raise
         app_info = os.fstat(app_fd)
         if (
             not stat.S_ISDIR(app_info.st_mode)
