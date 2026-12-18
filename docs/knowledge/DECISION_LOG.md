@@ -201,3 +201,9 @@
 - Snapshot the existing Keychain value before overwriting it. If pointer persistence fails, restore the prior record; delete only if the account had no previous value. If inspection fails, refuse the overwrite.
 - Validate the saved client-ID metadata before opening the loopback OAuth callback listener.
 - Best-effort restoration remains dependent on the OS Keychain accepting the restore call.
+
+
+## 2026-12-19 — SIWC parent directories must not be writable by other principals
+- Validate home and .config directory ownership and reject group/world write permissions.
+- Use directory file descriptors and O_NOFOLLOW to create/open .config and the app directory; apply 0700 to the app directory by descriptor.
+- Same-user processes remain a separate trust assumption; no claim of local malware protection.
