@@ -29,7 +29,7 @@ The policy is formalized in [ADR-0028](../adr/ADR-0028-evidence-backed-founder-c
 
 **Tests added/updated:** `tests/test_policy.py` covers missing proof, verifier rejection/acceptance/exception, wrong meeting/action, stale/naive timestamps, unknown actions, replay rejection through a single-use verifier contract, and refusal to authorize conversation labels. `tests/test_meeting_runtime.py` covers boolean rejection, inactive/withdrawn/stopped runtime blocking and meeting-scoped verifier integration. Exact-head Foundation CI is pending for this branch.
 
-## 3. Architecture and security observations
+## 3. Architecture and security observations\n\n### P1 — Reconcile ADR-0025 / ADR-0026: browser join vs supported post-meeting artifacts\n\nADR-0026 is now recorded as ACCEPTED for the architecture direction the founder approved: stop retrying the Google-rejected automated Chromium sign-in path, preserve the transparent/no-evasion patch, and prioritize the supported Meet REST post-meeting transcript-artifact adapter. ADR-0025's no-evasion, no-guest-fallback, one-event delegation, disclosure, consent and fail-closed constraints remain binding; its browser-profile provisioning path is superseded where it assumes that the current automation route can be made reliable. The Meet REST API artifact path is post-meeting only and does not satisfy live join, live intervention, live audio, host handover or participant-facing conversation requirements. Live Vexa remains BLOCKED until an ordinary, supported, non-evasive sign-in/admission path is proven on the founder's exact Mac. This is an explicit capability boundary, not a replacement claim.\n
 
 ### P1/P2 — Local dashboard trust boundary
 
@@ -52,9 +52,10 @@ Issue #110 remains open because the available GitHub connection did not expose t
 
 ## 4. Phase 1 exit checklist
 
-- [ ] Reconcile all architecture/ADR contradictions with explicit decisions and source links.
+- [x] Reconcile ADR-0025/ADR-0026 status and product capability boundary: browser profile automation remains blocked after Google's rejection; supported Meet artifact import is post-meeting only and does not prove live joining.
+- [ ] Reconcile remaining architecture/ADR contradictions with explicit decisions and source links.
 - [ ] Complete trust-boundary/data-flow and threat-model review for browser, local dashboard, mail, Calendar, Vexa/STT, reports, audit store and developer/telemetry paths.
-- [ ] Decide and implement the local dashboard same-user process trust model; add adversarial tests if the boundary is to resist local processes.
+- [ ] Founder/security-owner decision on the local dashboard same-user process threat model. The current Host/Origin controls are browser CSRF and network-origin defenses, not local-process authentication; do not claim they protect against a malicious process running as the same macOS user. Add a local capability/authentication design only if that threat is in scope.
 - [ ] Implement a genuine authenticated founder approval verifier and explicit founder approval flow before enabling restricted commitment types. Until then, those actions remain blocked.
 - [ ] Inspect current CodeQL alert inventory, resolve or narrowly disposition every finding, and close #110 only with rule/file/dataflow evidence.
 - [ ] Complete secret lifecycle review: Keychain backend validation, OAuth refresh/revocation/error handling, file permissions, redacted logs and credential deletion behavior.
