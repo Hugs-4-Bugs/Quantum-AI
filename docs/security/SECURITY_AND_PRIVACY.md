@@ -55,3 +55,8 @@ The foreground capture CLI writes metadata-only events to the local append-only 
 The dashboard binds to IPv4 loopback and validates an exact loopback Host on GET. POST routes require one of the exact loopback Host/Origin pairs, JSON content type, a bounded body and no-store response headers. Report downloads additionally check Fetch Metadata/Origin/Referer and resolve a single private report basename with symlink and file-mode checks.
 
 **These controls protect against remote network access and ordinary cross-origin browser/CSRF requests; they do not authenticate an arbitrary local process running as the same macOS user.** A same-user process can forge HTTP headers and call loopback endpoints. The design must not claim to defend against same-user malware or a compromised local account. Whether same-user processes are in scope requires an explicit founder/security-owner decision; until that decision and any required mitigation/tests exist, this remains an OPEN Phase 1 risk. Do not treat this review note as acceptance of the residual risk.
+
+
+## SIWC local credential metadata paths — Phase 1 hardening (2026-12-18)
+
+OpenAI SIWC access, refresh and ID tokens are stored in the OS Keychain/credential vault only. The local host-id and chatgpt-client-id files are metadata references. The app rejects symlinked/non-directory config paths, checks current-user ownership, enforces owner-private app/file permissions, reads bounded regular files with no-follow/inode validation, and writes the client-ID reference using a random exclusive temporary file, atomic replace and fsync. This does not replace OS Keychain security or Mac acceptance.
