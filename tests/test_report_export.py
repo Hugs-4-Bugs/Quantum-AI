@@ -223,5 +223,29 @@ class ReportExportTests(unittest.TestCase):
 
 
 
+    def test_evidence_classification_and_founder_review_history_render_in_docx_sections(self):
+        from dataclasses import replace
+        report = replace(
+            report_from_dict(SAMPLE),
+            evidence_register=(
+                __import__("quantum_ai.report", fromlist=["Evidence", "EvidenceKind"]).Evidence(
+                    "transcript:ref-1", "Client requested a follow-up.",
+                    "0.9",
+                    __import__("quantum_ai.report", fromlist=["EvidenceKind"]).EvidenceKind.REQUEST,
+                    "Client", True,
+                ),
+            ),
+            review_status="FOUNDER_REVIEWED",
+            review_history=("transcript:ref-1: founder correction",),
+        )
+        sections = dict(_sections(report))
+        self.assertEqual(
+            sections["Classified evidence register"],
+            ["[request] Client requested a follow-up. (source: transcript:ref-1; speaker: Client; confidence: 0.9; founder-confirmed: yes)"],
+        )
+        self.assertEqual(sections["Founder correction history"], ["transcript:ref-1: founder correction"])
+
+
+
 if __name__ == "__main__":
     unittest.main()
