@@ -15,6 +15,8 @@ from quantum_ai.siwc import (
     get_host_id,
     _write_private_metadata,
     _read_private_metadata,
+    OAuthResult,
+    _save_credentials,
 )
 
 
@@ -84,6 +86,30 @@ class SIWCTests(unittest.TestCase):
             target.chmod(0o644)
             with self.assertRaisesRegex(SIWCError, "owner-only"):
                 _read_private_metadata(target, label="test reference")
+
+    def test_save_credentials_uses_owner_private_atomic_metadata_writer(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            reference = Path(tmp) / "chatgpt-client-id"
+            result = OAuthResult(
+                client_id="oaiapp_test-issued-id",
+                subject="subject",
+                email="founder@example.invalid",
+                scopes=(REQUIRED_SCOPE,),
+                access_token="access",
+                refresh_token="refresh",
+                id_token="id",
+                expires_at=1234567890,
+            )
+            from quantum_ai import siwc
+            with (
+                patch("quantum_ai.siwc._assert_secure_keyring"),
+                patch("quantum_ai.siwc._client_id_path", return_value=reference),
+                patch("quantum_ai.siwc.keyring.set_password") as set_password,
+            ):
+                _save_credentials(result, "urn:uuid:test")
+            set_password.assert_called_once()
+            self.assertEqual(reference.read_text(encoding="utf-8"), "oaiapp_test-issued-id\n")
+            self.assertEqual(stat.S_IMODE(reference.stat().st_mode), 0o600)
 
     def test_authorization_url_requests_explicit_plan_scope(self):
         url = build_authorization_url(
