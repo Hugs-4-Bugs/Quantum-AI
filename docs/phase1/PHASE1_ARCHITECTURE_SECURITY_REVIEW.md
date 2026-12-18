@@ -11,6 +11,8 @@ The existing single-founder modular-monolith boundary remains appropriate; a mic
 
 ## 2. Confirmed finding and code remediation
 
+The policy is formalized in [ADR-0028](../adr/ADR-0028-evidence-backed-founder-commitment-approval.md).
+
 ### P1 — Caller-asserted founder approval and open-ended action allowlist
 
 **Before:** `may_make_commitment()` treated every action string outside a hard-coded restricted set as allowed. It also accepted `explicit_founder_approval=True`, a boolean supplied by the caller rather than proof of founder identity, action, meeting or approval time. `MeetingRuntime.request_commitment()` forwarded that boolean.
