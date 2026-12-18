@@ -207,3 +207,10 @@
 - Validate home and .config directory ownership and reject group/world write permissions.
 - Use directory file descriptors and O_NOFOLLOW to create/open .config and the app directory; apply 0700 to the app directory by descriptor.
 - Same-user processes remain a separate trust assumption; no claim of local malware protection.
+
+
+## 2026-12-19 — Portable symlink rejection diagnostics
+
+- Do not rely on one errno for O_NOFOLLOW directory-open failures; Linux/macOS may report different errors.
+- Inspect the path component with no-follow stat and report the symlink-specific error only when the entry is actually a symlink. Preserve generic sanitized errors for other failures.
+- Keep the tests strict; do not weaken assertions to accommodate a generic error message.
