@@ -60,7 +60,7 @@ class MeetingCaptureSupervisor:
         if self.meeting_started_at.tzinfo is None or self.meeting_started_at.utcoffset() is None:
             raise MeetingCaptureError("Meeting start time must be timezone-aware with a valid UTC offset.")
         ref = parse_google_meet_url(self.meeting_url)
-        if (delegation != self.runtime.delegation:
+        if delegation != self.runtime.delegation:
             raise MeetingCaptureError(
                 "Runtime authority must be bound to the exact delegation being validated."
             )
