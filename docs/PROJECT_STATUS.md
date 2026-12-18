@@ -1,3 +1,31 @@
+## 2026-12-18 — Verified activity and meeting-operation dashboard (IMPLEMENTED / CI PENDING)
+
+- Phase: Dashboard operations visibility; related requirements FR-16, FR-45 and FR-53.
+- `AppendOnlyAuditLedger.read_recent(limit)` validates the entire hash chain before returning the bounded newest events. It exports only event type, timestamp and reason code to the dashboard; meeting/delegation IDs, actor references, hashes, transcript content, email content and secrets are not returned in activity rows.
+- Dashboard refuses symlinked, non-regular, shared-permission or wrong-owner audit files. Corrupt ledgers show an integrity failure instead of fabricated/partial activity.
+- Dashboard now separates scheduled events whose end time has passed from completed meetings recorded by `MeetingRegistry.status='completed'`. It exposes actual completed, failed, running and approval-pending meeting counts and an operational queue from meeting records / attendance-intent states.
+- Added Overview panels for pending/completed/failed meeting operations and verified audit activity.
+- This is operational visibility over implemented records, not a general-purpose background task executor. Pending attendance remains blocked until existing auth/access/disclosure/consent gates pass. CAPTURE_ONLY and no external side-effect restrictions remain unchanged.
+- Regression coverage added for audit chain verification/privacy, tamper detection, bounded reads, actual completion status and pending/running queue visibility. Exact-head CI and local Mac acceptance are PENDING.
+
+## 2026-12-18 — Hostinger bounded catch-up exact-head Foundation validation (PASS; Vexa validation IN PROGRESS)
+
+- Implementation branch head: `df8033a2eb8438db68343a546ecd36437bc882a8` (PR #107).
+- Foundation workflow run #874 / run ID `50281632532`: **PASS** on that exact head. JSON contract validation, dependency installation, macOS bootstrap validation, mandatory context-file checks and **454 deterministic tests** all passed.
+- GitGuardian security check on the same head: **PASS**, no secrets detected.
+- Dedicated Vexa workflow run #417 / run ID `50281632460`: script validation, transparent-browser policy checks, pinned Vexa module tests/builds and patched worker-image build have passed. Patched runtime-image build/inspection, spawned workload-to-local-STT network proof and authenticated-storage contract checks are still IN PROGRESS/PENDING.
+- These CI results validate repository code and disposable CI infrastructure only. Founder Mac mailbox backfill, live Google Calendar, Google sign-in, Meet transcript, physical audio and client acceptance remain PENDING/BLOCKED as already recorded.
+
+## 2026-12-18 — Hostinger bounded multi-pass backfill (IMPLEMENTED / REGRESSION TESTS ADDED; CI PENDING)
+
+- Phase: 2; requirements: FR-49, FR-50, FR-51 and FR-53.
+- The previous one-pass monitor stopped after its per-folder page cap (up to 1,000 messages per folder) and correctly left backlog=true. Dashboard Refresh and monitor once invoked only a single pass, so a large initial mailbox backfill required repeated independent refreshes.
+- Added cursor-aware HostingerMailboxMonitor.scan_until_caught_up(max_scans=...) with a strict 1–25 pass bound. It resumes persisted folder/UIDVALIDITY/last-UID cursors, aggregates counts, detects actual cursor movement (not message count alone), and terminates on no progress.
+- Dashboard refresh runs at most 3 passes and reports partial status plus an actionable CLI continuation command while backlog remains. monitor once runs at most 5 passes. The new mail catch-up CLI accepts --max-scans 1–25; it returns exit code 3 if its bound is reached with backlog remaining.
+- Added regression coverage for multi-pass cursor resume, no-progress termination, scan-limit validation, dashboard partial state and read-only CLI behavior.
+- Exact-head CI and founder-Mac live mailbox backfill are PENDING. This change has not accessed mailbox credentials/data or modified any founder Mac state.
+- Read-only IMAP, metadata-only persistence, CAPTURE_ONLY and ₹0 incremental-spend constraints remain unchanged.
+
 ## 2026-12-18 — Phase 0 FR-11/19/20/36/51 remediation (CODE + FOUNDATION CI VERIFIED)
 
 - FR-11: introduced a typed evidence taxonomy. Raw transcript segments are recorded as participant assertions with stable evidence references, speaker labels and confidence; the system does not infer facts, decisions or commitments.

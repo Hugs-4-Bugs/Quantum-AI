@@ -96,6 +96,8 @@ def main() -> int:
     mail_test = mail_sub.add_parser("test", help="Test read-only IMAPS access without printing message bodies")
     mail_test.add_argument("--since", default=None, help="IMAP date DD-Mon-YYYY; defaults to today")
     mail_test.add_argument("--limit", type=int, default=1)
+    mail_catchup = mail_sub.add_parser("catch-up", help="Continue read-only Inbox/Sent backfill until caught up or bounded limit")
+    mail_catchup.add_argument("--max-scans", type=int, default=10, help="Maximum scan passes (1-25); cursors resume safely")
     mail_brief = mail_sub.add_parser("brief", help="Build a local founder-reviewed brief from recent mail")
     mail_brief.add_argument("--since", required=True, help="IMAP date DD-Mon-YYYY")
     mail_brief.add_argument("--limit", type=int, default=25)
@@ -402,6 +404,23 @@ def main() -> int:
             print(f"Could not remove mailbox credential ({type(exc).__name__}).", file=sys.stderr); return 2
         print("Saved Hostinger credential removed." if removed else "No saved Hostinger credential was present.")
         return 0
+    if args.command == "mail" and args.mail_command == "catch-up":
+        from .mailbox_monitor import HostingerMailboxMonitor
+        from .mail_intelligence import MailIntelligenceError
+        try:
+            result = HostingerMailboxMonitor().scan_until_caught_up(max_scans=args.max_scans)
+        except (MailIntelligenceError, ValueError) as exc:
+            print(f"Hostinger catch-up failed: {exc}", file=sys.stderr)
+            return 2
+        except Exception as exc:
+            print(f"Hostinger catch-up failed ({type(exc).__name__}).", file=sys.stderr)
+            return 2
+        print("Hostinger catch-up: {} scan pass(es), {} folder pass(es), {} message(s), {} meeting candidate(s), {} oversized skipped.".format(
+            result.scans, result.folders_scanned, result.messages_scanned,
+            result.meeting_candidates, result.skipped_oversize))
+        print("Backlog: {}".format("remaining — rerun with the saved cursors" if result.backlog else "complete"))
+        print("Read-only mode: no message was sent, moved, deleted, flagged or marked as read.")
+        return 3 if result.backlog else 0
     if args.command == "mail" and args.mail_command == "status":
         import os
         from .mail_intelligence import mailbox_from_environment, MailIntelligenceError
@@ -469,10 +488,12 @@ def main() -> int:
         monitor = HostingerMailboxMonitor()
         mail_ok = calendar_ok = True
         try:
-            mail_result = monitor.scan_once()
-            print("Hostinger scan: {} folder(s), {} new message(s), {} meeting candidate(s), backlog={}.".format(
-                mail_result.folders_scanned, mail_result.messages_scanned,
+            mail_result = monitor.scan_until_caught_up(max_scans=5)
+            print("Hostinger scan: {} pass(es), {} folder pass(es), {} new message(s), {} meeting candidate(s), backlog={}.".format(
+                mail_result.scans, mail_result.folders_scanned, mail_result.messages_scanned,
                 mail_result.meeting_candidates, "yes" if mail_result.backlog else "no"))
+            if mail_result.backlog:
+                print("Mailbox backfill is continuing; run 'quantum-ai mail catch-up' to continue.")
         except Exception as exc:
             mail_ok = False
             print(f"Hostinger mailbox scan failed ({type(exc).__name__}).", file=sys.stderr)
@@ -493,7 +514,7 @@ def main() -> int:
             calendar_ok = False
             print(f"Google Calendar sync failed ({type(exc).__name__}).", file=sys.stderr)
         print("Discovery only. No invitations were sent and no meeting was joined.")
-        return 0 if mail_ok and calendar_ok else 2
+        return 0 if mail_ok and calendar_ok and not (mail_result.backlog if mail_ok else False) else 2
     if args.command == "dashboard":
         from .dashboard import LocalDashboardServer
         try:

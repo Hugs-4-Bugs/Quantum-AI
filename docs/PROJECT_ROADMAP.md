@@ -1,3 +1,27 @@
+## 0.8 Dashboard activity and task-state truthfulness — CODE COMMITTED / EXACT-HEAD CI PENDING (2026-12-18)
+
+- Read the existing privacy-minimized hash-chained audit ledger through a bounded read API that verifies the complete chain before exposing recent event type/time/reason only.
+- Exposed audit integrity state in the local dashboard; symlink/shared/wrong-owner files are not read and corrupt ledgers do not produce an apparently healthy feed.
+- Separated Calendar history (scheduled end time elapsed) from real completed meeting operations (`MeetingRegistry.status='completed'`). Dashboard task counts now derive from actual meeting registry and attendance-intent states.
+- Added Overview panels for the actual meeting-operation queue and verified audit activity; no generic AI task executor or external action capability is claimed.
+- Added ledger and dashboard regression tests. Exact-head CI and founder-Mac acceptance remain pending.
+
+## 0.7 Exact-head validation — Foundation PASS / Vexa validation IN PROGRESS (2026-12-18)
+
+- PR #107 branch head `df8033a2eb8438db68343a546ecd36437bc882a8`.
+- Foundation run #874 (`50281632532`) passed on the exact head: JSON contracts, dependency install, macOS bootstrap checks, **454 deterministic tests**, and required context validation.
+- GitGuardian found no secrets on the same head.
+- Vexa run #417 (`50281632460`): script checks, prohibited-behavior checks, pinned module tests/builds, and patched bot worker image build passed. Runtime image build/inspection, spawned-workload local-STT network proof and storage contract are still pending.
+- Do not merge while Vexa required checks are incomplete. CI does not replace founder-Mac live Hostinger, Calendar or meeting acceptance.
+
+## 0.6 Phase 2 Hostinger backfill operability — CODE COMMITTED / EXACT-HEAD CI PENDING (2026-12-18)
+
+- Defect: bounded scan_once could leave a large Inbox/Sent backfill with backlog=true, while dashboard refresh and monitor once only executed one pass.
+- Change: cursor-resumable scan_until_caught_up with 1–25 bounded passes, cumulative counters, UIDVALIDITY-aware cursor progress detection and a no-progress stop.
+- Dashboard: up to 3 passes and explicit partial status/instruction when backlog remains. CLI: monitor once up to 5 passes; mail catch-up --max-scans N up to 25 passes.
+- Tests added for resumed cursor scans, no-progress handling, maximum limits, dashboard partial-state visibility and CLI exit status.
+- Live Hostinger catch-up and Google Calendar sync remain founder-Mac acceptance items; no live result is inferred from code or CI.
+
 # Quantum-AI Master Delivery Roadmap
 
 ## 0.3 Exact-head Foundation verification — PASS / Vexa validation pending (2026-12-18)

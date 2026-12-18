@@ -86,3 +86,36 @@ Every task summary must include:
 
 ## Definition of done
 A feature is not done because code compiles. It is done only when acceptance criteria, tests, documentation, status and failure behavior are verified. Meeting readiness requires the complete critical end-to-end gate.
+
+
+## Non-negotiable single-checkout Git workflow (founder requirement, 2026-12-18)
+
+This section overrides any generic suggestion to create parallel worktrees or clones.
+
+1. The canonical developer checkout is the existing `$HOME/Downloads/Quantum-AI` directory. Do all local development, branch switching, testing and application startup inside that checkout.
+2. **Never run `git worktree add`, create a linked worktree, make a second clone, or create another checkout** for development, testing, debugging, CI reproduction or parallel agents. Do not create a second project directory to work around branch conflicts.
+3. Use ordinary Git branches in the one checkout: fetch remotes, inspect branch ancestry, and use `git switch` to move between branches. Create a normal branch in that same checkout only when required by the task.
+4. Before switching or pulling, inspect `git status --short --branch`, current branch, upstream and local commits. Do not use `git reset --hard`, `git clean`, forced checkout, force-push, automatic stash/pop, or destructive pruning to make a branch switch succeed.
+5. Preserve tracked modifications, untracked files, generated reports, databases, Keychain items, Docker volumes, model files and other user data. If the target branch conflicts with local modifications, stop and report the exact conflicting paths. Do not overwrite or delete them. A local backup/patch is permissible only when it is made inside the existing checkout or a user-approved backup location and does not duplicate the repository.
+6. Pull only the requested branch with fast-forward-only semantics after confirming the working tree is safe. Do not pull `main` into a feature branch as a substitute for pulling that feature branch. Never claim a local pull, test, or app launch unless it was run in the founder's actual checkout and evidence was observed.
+7. Test each change in the same existing checkout after switching to its branch. Run the repository-prescribed full suite and relevant live/read-only integration checks. Do not create another environment or repo checkout to run tests.
+8. Merge to `main` only through a reviewed PR whose exact head has passed every required CI workflow and applicable quality/security gates. Confirm no unresolved review blockers, correct base/head and mergeability; use the exact expected head SHA. Never merge stale, abandoned, duplicate or unreviewed branches merely because they are ahead of `main`.
+9. After merge, verify `main` contains the merge commit, fetch `origin/main` into the same checkout and test the merged state there. Do not delete source branches or local user changes unless separately requested.
+
+## GitHub repository operations and project tracking
+
+When the founder asks for repository/project management, manage GitHub Issues, PRs, labels, milestones and Discussions as part of the same delivery workflow:
+
+- Inspect existing open/closed issues, open/closed PRs, labels, milestones, Discussions and linked worklog before creating or changing records. Reuse existing issues and labels; avoid duplicates.
+- Create issues only for discrete, evidenced work with testable acceptance criteria, dependencies, security/privacy/cost boundaries, owner/status and links to relevant source/ADR. Apply existing labels and milestones where appropriate. Never include secrets, mailbox contents, personal information or customer data.
+- Add labels only after confirming they exist or creating a justified reusable repository label. Preserve unrelated labels when adding labels.
+- Update issue state, assignee, milestone and body only to reflect verified project reality. Close an issue only when its acceptance criteria are met and evidence is recorded; use a truthful close reason. Reopen when work demonstrably regresses or remains incomplete.
+- Keep milestones aligned with roadmap phases; update descriptions/dates/status only when supported by the roadmap. Do not invent deadlines or create milestone churn.
+- Use Discussions for durable project-wide decisions, progress summaries, design proposals and operational announcements that do not belong to one issue. Link related PRs/issues/ADRs and distinguish verified results from blockers. Do not publish secrets or confidential local evidence.
+- Every implementation PR must link its tracking issue (when one exists), identify exact changed paths, acceptance criteria, tests, risk/rollback and remaining founder-local acceptance. Update relevant issue/discussion/worklog after CI or merge changes the verified state.
+- Do not manufacture activity: no empty comments, fake reviews, misleading "complete" status, blanket issue closure, or meaningless label churn.
+- For founder-directed batch merges, first inventory every branch against current `main`, identify its PR/issue and whether it is already merged, abandoned, superseded, duplicate, stale or uniquely valuable. Merge only validated, reviewable, non-conflicting work. Keep unresolved or unsafe branches open and report why rather than force-merging them.
+
+## Founder local-execution honesty
+
+The GitHub connector can operate the remote repository but does not grant shell access to the founder's Mac. Local execution must be done by a connected local-computer capability or by the founder in the existing checkout. Never substitute a download script for the requested codebase work when local terminal execution is available; never claim to have run the local app based on GitHub Actions or an isolated environment.

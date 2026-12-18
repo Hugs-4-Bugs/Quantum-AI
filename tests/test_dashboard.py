@@ -9,6 +9,13 @@ from quantum_ai.attendance_intents import AttendanceIntentStore
 
 
 class FakeMonitor:
+    def scan_until_caught_up(self, *, mailbox, max_scans):
+        from types import SimpleNamespace
+        return SimpleNamespace(
+            scans=1, folders_scanned=2, messages_scanned=0, meeting_candidates=0,
+            skipped_oversize=0, skipped_size_unavailable=0, backlog=False,
+        )
+
     def dashboard_snapshot(self, *, mailbox, limit):
         return {
             "state": {"status": "healthy", "last_scan_at": "2026-12-13T10:00:00+00:00",
@@ -39,6 +46,75 @@ class DashboardSnapshotTests(unittest.TestCase):
         self.assertIn('id="live-roster"', _PAGE)
         self.assertIn("/api/participant-roster", _PAGE)
         self.assertIn("not proof of who spoke", _PAGE)
+
+    def test_snapshot_exposes_verified_audit_activity_without_identifiers(self):
+        from quantum_ai.audit import AuditEventType, new_audit_event
+        from quantum_ai.audit_ledger import AppendOnlyAuditLedger
+        with tempfile.TemporaryDirectory() as tmp:
+            audit_path = Path(tmp) / "audit.jsonl"
+            AppendOnlyAuditLedger(audit_path).append(new_audit_event(
+                AuditEventType.CONSENT_GRANTED, "private-delegation-id",
+                "private-meeting-id", "founder", "capture_consent_active",
+            ))
+            calendar_path = Path(tmp) / "calendar.sqlite3"
+            attendance = AttendanceIntentStore(
+                calendar_db_path=calendar_path, database_path=Path(tmp) / "attendance.sqlite3",
+            )
+            snapshot = build_dashboard_snapshot(
+                mail_monitor=FakeMonitor(), meeting_registry=FakeRegistry(),
+                attendance_store=attendance, calendar_db_path=calendar_path, audit_path=audit_path,
+            )
+        self.assertEqual(snapshot["audit"]["status"], "verified")
+        self.assertEqual(snapshot["audit"]["event_count"], 1)
+        self.assertEqual(snapshot["audit"]["events"][0]["event_type"], "consent.granted")
+        self.assertEqual(set(snapshot["audit"]["events"][0]), {"event_type", "occurred_at", "reason_code"})
+        self.assertNotIn("private-meeting-id", str(snapshot["audit"]))
+
+    def test_snapshot_does_not_infer_completed_meetings_from_elapsed_calendar_events(self):
+        from types import SimpleNamespace
+        from datetime import datetime, timedelta, timezone
+        now = datetime.now(timezone.utc)
+        completed = SimpleNamespace(
+            event_key="completed-key", calendar_uid="uid-completed", sequence=0,
+            mailbox="", source_uid="", source_folder="INBOX", attendees=(), meeting_id="meet-1",
+            meeting_url="", starts_at=(now-timedelta(days=2)).isoformat(),
+            ends_at=(now-timedelta(days=2)+timedelta(minutes=30)).isoformat(),
+            title="Truly completed", organizer="", sender="", status="completed", approval_state="done",
+        )
+        running = SimpleNamespace(
+            event_key="running-key", calendar_uid="uid-running", sequence=0,
+            mailbox="", source_uid="", source_folder="INBOX", attendees=(), meeting_id="meet-2",
+            meeting_url="", starts_at=None, ends_at=None,
+            title="Still running", organizer="", sender="", status="running", approval_state="approved",
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            calendar_path = Path(tmp) / "calendar.sqlite3"
+            db=sqlite3.connect(calendar_path)
+            db.execute("""CREATE TABLE calendar_events (
+                event_key TEXT, calendar_id TEXT, event_id TEXT, calendar_uid TEXT, recurring_event_id TEXT,
+                original_start_time TEXT, status TEXT, summary TEXT, starts_at TEXT, ends_at TEXT,
+                timezone TEXT, organizer_email TEXT, attendees_json TEXT, meet_url TEXT, updated TEXT)""")
+            db.execute("""CREATE TABLE calendar_sync (calendar_id TEXT, sync_token TEXT, updated_at TEXT)""")
+            db.execute("INSERT INTO calendar_sync VALUES ('primary','token',?)",(now.isoformat(),))
+            past_start=(now-timedelta(days=3)).isoformat()
+            past_end=(now-timedelta(days=3)+timedelta(minutes=30)).isoformat()
+            db.execute("INSERT INTO calendar_events VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                ("key","primary","calendar-past","uid-past",None,None,"confirmed","Calendar past",past_start,past_end,"UTC","client@example.com","[]",None,now.isoformat()))
+            db.commit();db.close()
+            registry=FakeRegistry((completed,running))
+            attendance=AttendanceIntentStore(
+                calendar_db_path=calendar_path,database_path=Path(tmp)/"attendance.sqlite3",
+            )
+            snapshot=build_dashboard_snapshot(
+                mail_monitor=FakeMonitor(),meeting_registry=registry,
+                attendance_store=attendance,calendar_db_path=calendar_path,
+                audit_path=Path(tmp)/"audit.jsonl",
+            )
+        self.assertEqual(snapshot["counts"]["past_meetings"], 1)
+        self.assertEqual(snapshot["counts"]["completed_meetings"], 1)
+        self.assertEqual(snapshot["counts"]["running_meetings"], 1)
+        self.assertEqual(snapshot["tasks"]["completed"][0]["title"], "Truly completed")
+        self.assertTrue(any(item["status"] == "running" for item in snapshot["tasks"]["pending"]))
 
     def test_snapshot_separates_inbox_sent_and_uses_calendar_as_schedule(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -481,14 +557,15 @@ class DashboardSnapshotTests(unittest.TestCase):
     def test_dashboard_sync_service_runs_selected_sources_and_serializes_refresh(self):
         from types import SimpleNamespace
         class SyncMonitor(FakeMonitor):
-            def scan_once(self, *, mailbox):
-                return SimpleNamespace(messages_scanned=7, meeting_candidates=2, backlog=False)
+            def scan_until_caught_up(self, *, mailbox, max_scans):
+                return SimpleNamespace(scans=max_scans - 1, messages_scanned=7, meeting_candidates=2, backlog=False)
         with tempfile.TemporaryDirectory() as tmp:
             server=LocalDashboardServer(mail_monitor=SyncMonitor(),calendar_db_path=Path(tmp)/"calendar.sqlite3",
                 reports_dir=Path(tmp)/"reports",mailbox="contact@prabhat.online")
             result=server._sync_sources("mail")
             self.assertEqual(result["mail"]["status"],"ok")
             self.assertEqual(result["mail"]["messages_scanned"],7)
+            self.assertEqual(result["mail"]["scans"],2)
             self.assertNotIn("calendar",result)
             server._sync_lock.acquire()
             try:
@@ -496,6 +573,23 @@ class DashboardSnapshotTests(unittest.TestCase):
             finally:
                 server._sync_lock.release()
         self.assertIn("busy",busy)
+
+    def test_dashboard_mail_refresh_reports_unfinished_backfill_as_partial(self):
+        from types import SimpleNamespace
+        class BacklogMonitor(FakeMonitor):
+            def scan_until_caught_up(self, *, mailbox, max_scans):
+                return SimpleNamespace(scans=max_scans, messages_scanned=3000,
+                    meeting_candidates=1, backlog=True)
+        with tempfile.TemporaryDirectory() as tmp:
+            server = LocalDashboardServer(
+                mail_monitor=BacklogMonitor(), calendar_db_path=Path(tmp) / "calendar.sqlite3",
+                reports_dir=Path(tmp) / "reports",
+            )
+            sources = server._sync_sources("mail")
+        self.assertEqual(sources["mail"]["status"], "partial")
+        self.assertTrue(sources["mail"]["backlog"])
+        self.assertIn("quantum-ai mail catch-up", sources["mail"]["message"])
+        self.assertEqual(server._sync_status["status"], "partial")
 
     def test_dashboard_background_sync_interval_is_bounded(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -562,7 +656,7 @@ class DashboardSnapshotTests(unittest.TestCase):
     def test_dashboard_mail_refresh_surfaces_sanitized_adapter_error(self):
         from quantum_ai.mail_intelligence import MailIntelligenceError
         class BrokenMonitor(FakeMonitor):
-            def scan_once(self, *, mailbox):
+            def scan_until_caught_up(self, *, mailbox, max_scans):
                 raise MailIntelligenceError("Mailbox credentials are not configured.")
         with tempfile.TemporaryDirectory() as tmp:
             server = LocalDashboardServer(
@@ -576,7 +670,7 @@ class DashboardSnapshotTests(unittest.TestCase):
 
     def test_dashboard_mail_refresh_does_not_expose_untrusted_exception_text(self):
         class BrokenMonitor(FakeMonitor):
-            def scan_once(self, *, mailbox):
+            def scan_until_caught_up(self, *, mailbox, max_scans):
                 raise RuntimeError("password=do-not-leak")
         with tempfile.TemporaryDirectory() as tmp:
             server = LocalDashboardServer(

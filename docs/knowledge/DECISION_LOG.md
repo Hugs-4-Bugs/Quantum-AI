@@ -115,3 +115,31 @@
 
 
 | 2026-12-18 | PR #103/#104 review follow-up | All-day event classification + transcript chunk integrity fixes — IMPLEMENTED / CI PENDING | Unresolved review findings identified that date-only Calendar events were omitted from dashboard lifecycle views and long transcript chunks could be reordered or lose boundary whitespace. Added date-based lifecycle classification using event timezone; added exact whitespace preservation and stable equal-time evidence order; added focused regression tests. | Keep stacked PRs unmerged until exact updated-head Foundation/Vexa CI passes and founder verifies canonical Mac checkout. This does not authorize live speech or change CAPTURE_ONLY. |
+
+
+## 2026-12-18 — Bounded Hostinger backfill must be operable to completion
+
+- Decision: retain bounded work per IMAP pass for predictable resource use, while providing a multi-pass cursor-resumable command so a first-run mailbox can be indexed without repeatedly editing or restarting the application.
+- Implementation: HostingerMailboxMonitor.scan_until_caught_up; dashboard maximum 3 passes; monitor once maximum 5 passes; mail catch-up --max-scans maximum 25 passes. Cursor tuple (folder, UIDVALIDITY, last UID) determines progress; message count alone is insufficient because oversized messages can be skipped while the UID cursor advances.
+- Safety: read-only IMAP and metadata-only persistence remain unchanged. Repeated/no-progress cursor state terminates the loop and keeps backlog visible instead of hanging.
+- Verification: focused regression tests added; exact-head CI and founder-Mac live Hostinger backfill are PENDING.
+
+
+## 2026-12-18 — Exact-head verification for Hostinger bounded catch-up
+
+- Commit: `df8033a2eb8438db68343a546ecd36437bc882a8`; PR #107.
+- Foundation #874 passed: 454 deterministic tests, JSON contracts, dependency setup, bootstrap validation and mandatory context checks.
+- GitGuardian check passed with no secrets detected.
+- Vexa #417 passed script/policy checks, upstream Vexa tests/builds and the patched worker image. Runtime image, spawned STT network and storage contract remained pending at the time of this entry.
+- Founder-Mac live integration evidence remains separate and has not been inferred from CI.
+
+
+
+## 2026-12-18 — Dashboard activity must be grounded in audited operations
+
+- Decision: show activity only from the existing hash-chained audit ledger and show meeting task states only from actual meeting registry / attendance-intent records.
+- Privacy: the dashboard read API verifies the complete chain and exposes event type, timestamp and reason code only. Opaque meeting/delegation IDs, actor references, transcript text, mailbox content, secrets and hashes are excluded from activity rows.
+- Integrity: a missing ledger is shown as not started; a malformed/tampered ledger is shown as failed; non-private or symlinked files are not read.
+- Status semantics: elapsed Calendar events remain "past schedule"; only meeting registry status "completed" contributes to completed-meeting/task counts. Pending attendance intents retain their explicit blocked/event-changed states.
+- Verification: regression tests added; exact-head CI and live dashboard/ledger acceptance are PENDING.
+
