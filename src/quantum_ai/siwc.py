@@ -58,49 +58,66 @@ def _b64url(data: bytes) -> str:
 
 
 def _secure_config_dir() -> Path:
-    """Create a private app directory without following untrusted path symlinks."""
-    config_root = Path.home() / ".config"
-    app_dir = config_root / "quantum-ai"
-    for directory in (config_root, app_dir):
-        try:
-            directory.mkdir(mode=0o700)
-        except FileExistsError:
-            pass
-        except OSError:
-            raise SIWCError("Could not create the local credential metadata directory safely.") from None
-        try:
-            info = directory.lstat()
-        except OSError:
-            raise SIWCError("Could not inspect the local credential metadata directory safely.") from None
-        if stat.S_ISLNK(info.st_mode) or not stat.S_ISDIR(info.st_mode):
-            raise SIWCError("Local credential metadata directory must not be a symlink or non-directory.")
-        if hasattr(os, "getuid") and info.st_uid != os.getuid():
-            raise SIWCError("Local credential metadata directory is not owned by the current user.")
+    """Open a private app directory through validated, non-writable parent descriptors."""
+    home = Path.home()
     directory_flags = (
         os.O_RDONLY
         | getattr(os, "O_DIRECTORY", 0)
         | getattr(os, "O_NOFOLLOW", 0)
     )
+    home_fd: int | None = None
+    config_fd: int | None = None
+    app_fd: int | None = None
     try:
-        directory_fd = os.open(app_dir, directory_flags)
+        home_fd = os.open(home, directory_flags)
+        home_info = os.fstat(home_fd)
+        if (
+            not stat.S_ISDIR(home_info.st_mode)
+            or (hasattr(os, "getuid") and home_info.st_uid != os.getuid())
+            or (home_info.st_mode & 0o022)
+        ):
+            raise SIWCError("Home directory must be user-owned and not group/world-writable.")
+
         try:
-            final_info = os.fstat(directory_fd)
-            if (
-                not stat.S_ISDIR(final_info.st_mode)
-                or (hasattr(os, "getuid") and final_info.st_uid != os.getuid())
-            ):
-                raise SIWCError("Local credential metadata path changed or is not user-owned.")
-            os.fchmod(directory_fd, 0o700)
-            final_info = os.fstat(directory_fd)
-        finally:
-            os.close(directory_fd)
+            os.mkdir(".config", mode=0o700, dir_fd=home_fd)
+        except FileExistsError:
+            pass
+        config_fd = os.open(".config", directory_flags, dir_fd=home_fd)
+        config_info = os.fstat(config_fd)
+        if (
+            not stat.S_ISDIR(config_info.st_mode)
+            or (hasattr(os, "getuid") and config_info.st_uid != os.getuid())
+            or (config_info.st_mode & 0o022)
+        ):
+            raise SIWCError("Configuration directory must be user-owned and not group/world-writable.")
+
+        try:
+            os.mkdir("quantum-ai", mode=0o700, dir_fd=config_fd)
+        except FileExistsError:
+            pass
+        app_fd = os.open("quantum-ai", directory_flags, dir_fd=config_fd)
+        app_info = os.fstat(app_fd)
+        if (
+            not stat.S_ISDIR(app_info.st_mode)
+            or (hasattr(os, "getuid") and app_info.st_uid != os.getuid())
+        ):
+            raise SIWCError("Local credential metadata directory must be user-owned.")
+        os.fchmod(app_fd, 0o700)
+        app_info = os.fstat(app_fd)
+        if app_info.st_mode & 0o077:
+            raise SIWCError("Local credential metadata directory permissions are not private.")
     except SIWCError:
         raise
     except OSError:
-        raise SIWCError("Could not make the local credential metadata directory private.") from None
-    if not stat.S_ISDIR(final_info.st_mode) or (final_info.st_mode & 0o077):
-        raise SIWCError("Local credential metadata directory permissions are not private.")
-    return app_dir
+        raise SIWCError("Could not create or inspect local credential directories safely.") from None
+    finally:
+        for fd in (app_fd, config_fd, home_fd):
+            if fd is not None:
+                try:
+                    os.close(fd)
+                except OSError:
+                    pass
+    return home / ".config" / "quantum-ai"
 
 
 def _read_private_metadata(path: Path, *, label: str, max_bytes: int = 512) -> str | None:
