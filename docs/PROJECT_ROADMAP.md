@@ -1,5 +1,17 @@
 # Quantum-AI Master Delivery Roadmap
 
+## 0.2 Phase 0 requirement remediation — CODE COMMITTED / EXACT-HEAD CI PENDING (2026-12-18)
+
+- FR-11: added `EvidenceKind` taxonomy (fact, participant assertion, hypothesis, inference, request, decision, commitment, open question). Raw transcript material is conservatively classified as participant assertion with evidence reference, speaker and confidence. No decision/commitment is inferred.
+- FR-19: added immutable founder correction operations requiring one unique evidence reference and a founder note. Corrections append history and derive decision/open-question projections. A dedicated dashboard editor is not implemented yet.
+- FR-20: added CLI parser regression tests that reject mail send/reply/forward/invite and Calendar create/update/delete/invite command surfaces.
+- FR-36: added capture/report and prohibited-command regression coverage. Full explicit no-model/no-speech/no-send call-graph spies remain a Phase 0 gap.
+- FR-51: added deterministic LaunchAgent installer tests for RunAtLoad + 3600-second monitor, loopback dashboard plist, owner-only modes, PATH guard and refusal to overwrite existing LaunchAgents. Mac launchctl/login/sleep-wake acceptance remains pending.
+- Added `tests/test_monitor_launch_agent.py` and `tests/test_cli_side_effects.py`; report/evidence coverage updated in `tests/test_evidence_report.py`, `tests/test_report.py`, `tests/test_report_export.py`.
+- Installer additionally rejects a non-absolute executable path before writing plists.
+- Exact-head CI is pending. These repository edits are not marked PASS until Foundation validation runs on the exact current branch SHA.
+- Phase 0 remains IN PROGRESS: source-line-level traceability, exhaustive positive/negative tests, duplicated FR-42–FR-48 controlled context remediation and reserved FR-28–FR-30 disposition remain open.
+
 ## 0.1 Google CLI vault-backed sync defect — CODE COMMITTED / CI PENDING (2026-12-18)
 
 - Phase: Phase 2 (Google Calendar integration); this targeted defect fix does not close Phase 0 traceability.
