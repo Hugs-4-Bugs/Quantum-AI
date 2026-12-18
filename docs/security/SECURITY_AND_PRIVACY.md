@@ -60,3 +60,8 @@ The dashboard binds to IPv4 loopback and validates an exact loopback Host on GET
 ## SIWC local credential metadata paths — Phase 1 hardening (2026-12-18)
 
 OpenAI SIWC access, refresh and ID tokens are stored in the OS Keychain/credential vault only. The local host-id and chatgpt-client-id files are metadata references. The app rejects symlinked/non-directory config paths, checks current-user ownership, enforces owner-private app/file permissions, reads bounded regular files with no-follow/inode validation, and writes the client-ID reference using a random exclusive temporary file, atomic replace and fsync. This does not replace OS Keychain security or Mac acceptance.
+
+
+## SIWC Keychain/pointer write failure handling — 2026-12-18
+
+Credential save first writes OAuth material to the OS vault, then commits the metadata client-ID pointer through the hardened atomic writer. If the pointer write fails, the code attempts to delete the just-created vault record and returns a sanitized error; failure of the rollback itself is suppressed to avoid exposing backend details. The app directory's 0700 mode is applied using an opened O_DIRECTORY|O_NOFOLLOW descriptor and fchmod rather than a path-based chmod. Automated tests cover the rollback attempt; actual Keychain ACL, file-system race and cleanup behavior still need the founder's Mac acceptance.
