@@ -19,6 +19,24 @@ case "$QUANTUM_AI_BIN" in
   *) echo "quantum-ai must resolve to an absolute executable path." >&2; exit 2 ;;
 esac
 QUANTUM_AI_BIN="$(cd "$(dirname "$QUANTUM_AI_BIN")" && pwd)/$(basename "$QUANTUM_AI_BIN")"
+QUANTUM_AI_DIR="$(dirname "$QUANTUM_AI_BIN")"
+if [ -x "$QUANTUM_AI_DIR/python" ]; then
+  QUANTUM_AI_PYTHON="$QUANTUM_AI_DIR/python"
+else
+  QUANTUM_AI_SHEBANG="$(head -n 1 "$QUANTUM_AI_BIN" || true)"
+  case "$QUANTUM_AI_SHEBANG" in
+    '#!'*)
+      QUANTUM_AI_PYTHON="${QUANTUM_AI_SHEBANG#\#!}"
+      ;;
+    *)
+      QUANTUM_AI_PYTHON=""
+      ;;
+  esac
+fi
+if [ -z "$QUANTUM_AI_PYTHON" ] || [ ! -x "$QUANTUM_AI_PYTHON" ]; then
+  echo "Could not locate the Python interpreter used by quantum-ai. Re-run scripts/bootstrap-macos.sh." >&2
+  exit 2
+fi
 
 LAUNCH_AGENTS="$HOME/Library/LaunchAgents"
 LOG_DIR="$HOME/Library/Logs/Quantum-AI"
@@ -32,21 +50,21 @@ fi
 
 mkdir -p "$LAUNCH_AGENTS" "$LOG_DIR"
 
-QUANTUM_MONITOR_PLIST="$MONITOR_PLIST" QUANTUM_DASHBOARD_PLIST="$DASHBOARD_PLIST" QUANTUM_LOG_DIR="$LOG_DIR" \
-  "$QUANTUM_AI_BIN" - <<'PY'
+QUANTUM_AI_BIN="$QUANTUM_AI_BIN" QUANTUM_MONITOR_PLIST="$MONITOR_PLIST" QUANTUM_DASHBOARD_PLIST="$DASHBOARD_PLIST" QUANTUM_LOG_DIR="$LOG_DIR" \
+  "$QUANTUM_AI_PYTHON" - <<'PY'
 import os
 import plistlib
 import sys
 from pathlib import Path
 
-binary = sys.executable
+cli = os.environ["QUANTUM_AI_BIN"]
 monitor_path = os.environ["QUANTUM_MONITOR_PLIST"]
 dashboard_path = os.environ["QUANTUM_DASHBOARD_PLIST"]
 log_dir = os.environ["QUANTUM_LOG_DIR"]
 
 monitor = {
     "Label": "com.paragonel.quantum-ai.monitor",
-    "ProgramArguments": [binary, "monitor", "once"],
+    "ProgramArguments": [cli, "monitor", "once"],
     "RunAtLoad": True,
     "StartInterval": 3600,
     "ProcessType": "Background",
@@ -55,7 +73,7 @@ monitor = {
 }
 dashboard = {
     "Label": "com.paragonel.quantum-ai.dashboard",
-    "ProgramArguments": [binary, "dashboard", "--port", "8765"],
+    "ProgramArguments": [cli, "dashboard", "--port", "8765"],
     "RunAtLoad": True,
     "ProcessType": "Background",
     "StandardOutPath": str(Path(log_dir) / "dashboard.out.log"),
