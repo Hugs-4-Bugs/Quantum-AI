@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 
 from quantum_ai.policy import (
     Delegation, DelegationStatus, GateDecision, MeetingMode,
-    RuntimeReadiness, evaluate_join, may_make_commitment,
+    RuntimeReadiness, FounderApprovalEvidence, evaluate_join, may_make_commitment,
 )
 
 
@@ -91,11 +91,119 @@ class PolicyTests(unittest.TestCase):
         result = evaluate_join(self.delegation, "meet-abc", withdrawn, self.now)
         self.assertEqual(result.decision, GateDecision.BLOCK)
 
-    def test_restricted_commitment_requires_founder_approval(self):
-        result = may_make_commitment("pricing")
-        self.assertEqual(result.decision, GateDecision.BLOCK)
-        approved = may_make_commitment("pricing", explicit_founder_approval=True)
+    def test_restricted_commitment_requires_authenticated_meeting_scoped_approval(self):
+        now = datetime.now(timezone.utc)
+        evidence = FounderApprovalEvidence(
+            approval_id="approval-001", meeting_id="meet-abc",
+            commitment_type="pricing", approved_at=now,
+        )
+        self.assertEqual(
+            may_make_commitment("pricing", meeting_id="meet-abc", now=now).decision,
+            GateDecision.BLOCK,
+        )
+        self.assertEqual(
+            may_make_commitment(
+                "pricing", meeting_id="meet-abc", founder_approval=evidence,
+                approval_verifier=lambda _proof: False, now=now,
+            ).decision,
+            GateDecision.BLOCK,
+        )
+        approved = may_make_commitment(
+            "pricing", meeting_id="meet-abc", founder_approval=evidence,
+            approval_verifier=lambda _proof: True, now=now,
+        )
         self.assertEqual(approved.decision, GateDecision.ALLOW)
+
+    def test_commitment_approval_cannot_cross_meetings_or_actions(self):
+        now = datetime.now(timezone.utc)
+        evidence = FounderApprovalEvidence(
+            approval_id="approval-002", meeting_id="meet-other",
+            commitment_type="pricing", approved_at=now,
+        )
+        result = may_make_commitment(
+            "pricing", meeting_id="meet-abc", founder_approval=evidence,
+            approval_verifier=lambda _proof: True, now=now,
+        )
+        self.assertEqual(result.decision, GateDecision.BLOCK)
+
+        wrong_action = FounderApprovalEvidence(
+            approval_id="approval-wrong-action", meeting_id="meet-abc",
+            commitment_type="scope", approved_at=now,
+        )
+        result = may_make_commitment(
+            "pricing", meeting_id="meet-abc", founder_approval=wrong_action,
+            approval_verifier=lambda _proof: True, now=now,
+        )
+        self.assertEqual(result.decision, GateDecision.BLOCK)
+
+    def test_expired_or_naive_founder_approval_is_blocked(self):
+        now = datetime.now(timezone.utc)
+        stale = FounderApprovalEvidence(
+            approval_id="approval-003", meeting_id="meet-abc",
+            commitment_type="pricing", approved_at=now - timedelta(minutes=6),
+        )
+        result = may_make_commitment(
+            "pricing", meeting_id="meet-abc", founder_approval=stale,
+            approval_verifier=lambda _proof: True, now=now,
+        )
+        self.assertEqual(result.decision, GateDecision.BLOCK)
+        naive = FounderApprovalEvidence(
+            approval_id="approval-004", meeting_id="meet-abc",
+            commitment_type="pricing", approved_at=datetime.now(),
+        )
+        result = may_make_commitment(
+            "pricing", meeting_id="meet-abc", founder_approval=naive,
+            approval_verifier=lambda _proof: True, now=now,
+        )
+        self.assertEqual(result.decision, GateDecision.BLOCK)
+
+    def test_unknown_commitment_type_fails_closed(self):
+        result = may_make_commitment("arbitrary_tool_action", meeting_id="meet-abc")
+        self.assertEqual(result.decision, GateDecision.BLOCK)
+
+    def test_approval_verifier_exception_fails_closed(self):
+        now = datetime.now(timezone.utc)
+        evidence = FounderApprovalEvidence(
+            approval_id="approval-verifier-error", meeting_id="meet-abc",
+            commitment_type="pricing", approved_at=now,
+        )
+        def broken_verifier(_proof):
+            raise RuntimeError("verification backend unavailable")
+        result = may_make_commitment(
+            "pricing", meeting_id="meet-abc", founder_approval=evidence,
+            approval_verifier=broken_verifier, now=now,
+        )
+        self.assertEqual(result.decision, GateDecision.BLOCK)
+
+    def test_approval_verifier_can_enforce_single_use_receipts(self):
+        now = datetime.now(timezone.utc)
+        evidence = FounderApprovalEvidence(
+            approval_id="approval-single-use", meeting_id="meet-abc",
+            commitment_type="pricing", approved_at=now,
+        )
+        consumed: set[str] = set()
+        def consume_once(proof):
+            if proof.approval_id in consumed:
+                return False
+            consumed.add(proof.approval_id)
+            return True
+        first = may_make_commitment(
+            "pricing", meeting_id="meet-abc", founder_approval=evidence,
+            approval_verifier=consume_once, now=now,
+        )
+        second = may_make_commitment(
+            "pricing", meeting_id="meet-abc", founder_approval=evidence,
+            approval_verifier=consume_once, now=now,
+        )
+        self.assertEqual(first.decision, GateDecision.ALLOW)
+        self.assertEqual(second.decision, GateDecision.BLOCK)
+
+    def test_non_binding_conversation_action_is_not_authorized_by_commitment_gate(self):
+        # CAPTURE_ONLY is silent. A commitment gate cannot double as a conversation gate.
+        for action in ("follow_up_question", "question", "meeting_summary"):
+            with self.subTest(action=action):
+                result = may_make_commitment(action, meeting_id="meet-abc")
+                self.assertEqual(result.decision, GateDecision.BLOCK)
 
 
 if __name__ == "__main__":

@@ -622,3 +622,94 @@ Founder Mac execution baseline — 2026-12-15:
 - Fixed transcript report chunk preservation: ingestion can retain exact chunk whitespace for the artifact adapter, and stable sorting preserves ingestion order for equal timestamps.
 - Added regression tests for future/past all-day events, whitespace across 8,000-character chunk boundaries, and source order across equal-time chunks.
 - Exact branch head `3f3d89cfa4a5170a763ef535fe47f0c79eab0128`; Foundation #778 / Vexa #322 pending at documentation time. No local run on the canonical checkout or live integration acceptance is claimed.
+
+
+## Phase 0 closure and Phase 1 architecture/security baseline — 2026-12-18
+
+- Phase 0 closed after PR #111 merged as `16f43d0d34bd57dc4be72bdebc16a82fae67ac7f`.
+- Exact PR head `997265384154839de3312f2f3804a06076ff55c4`: Foundation #891 passed 468 deterministic tests and the traceability validator (69 normative FR IDs, 72 crosswalk rows, 203 cited test names resolved); CodeQL Advanced #10 passed JavaScript/TypeScript, Python and Actions.
+- Post-merge Foundation #892 and CodeQL #11 also passed on the merge commit.
+- Phase 1 is active on `phase1/commitment-authorization-hardening`. Targeted change replaces caller-asserted boolean approval with meeting/action-scoped, time-bounded evidence plus a trusted verifier; unknown action types fail closed; runtime must be active, consented and under AI control.
+- No production approval verifier is wired yet, so restricted commitments remain blocked. The broader Phase 1 checklist is in `docs/phase1/PHASE1_ARCHITECTURE_SECURITY_REVIEW.md`.
+
+
+## 2026-12-18 — Phase 1 ADR reconciliation: supported Meet artifact path
+
+- ADR-0026 is ACCEPTED as the founder-approved architecture direction: stop retrying Google's rejected automated Chromium login/profile-provisioning route; preserve the transparent/no-evasion patch and existing Vexa/Docker state; prioritize supported Meet REST post-meeting transcript artifacts.
+- ADR-0025's explicit delegation, identity, consent, no-evasion, no-guest-fallback and fail-closed constraints remain binding. Its browser-profile provisioning path is superseded where it assumes the current automation route can be made reliable.
+- Post-meeting transcript artifact import is not live bot attendance and does not deliver live audio, real-time intervention, participant conversation or host handover.
+- Live Vexa stays BLOCKED until an ordinary, supported, non-evasive sign-in and real Meet admission/transcript are verified on the founder's exact Mac. No browser-security bypass is permitted.
+
+
+## 2026-12-18 — Phase 1 SIWC metadata path hardening
+
+- SIWC tokens remain in the OS credential vault. Local host-id and chatgpt-client-id are metadata pointers only.
+- Hardened ~/.config/quantum-ai and pointer files against symlinks, non-owner files, non-private modes and oversized/malformed data.
+- Replaced predictable truncating temp-file writes with random exclusive no-follow temporary creation, owner-only mode, fsync and atomic replace.
+- Regression tests cover symlinked directories/files, shared file modes, malicious temp-name collision and the actual SIWC _save_credentials integration.
+- This does not validate the founder Mac's Keychain ACLs or protect against malware running as the same OS user.
+
+
+## Phase 1 SIWC credential-save failure handling
+
+- SIWC metadata directory permissions now use an opened O_DIRECTORY|O_NOFOLLOW descriptor plus fchmod.
+- If Keychain credential creation succeeds but the client-ID pointer cannot be atomically committed, the app attempts to delete the just-created Keychain item; it returns a sanitized failure either way.
+- Regression test: tests/test_siwc.py::test_save_credentials_rolls_back_vault_entry_if_pointer_write_fails. The Keychain rollback remains best-effort if the OS vault itself errors; Mac ACL acceptance is still pending.
+
+
+## Phase 1 execution evidence update — 2026-12-18
+
+- Current PR #112 head at recorded update: `e3dc0bf1cdc868e2422afbe27f922ac726108e39`.
+- Foundation #915: PASS — 486 deterministic tests; traceability validator passed with 69 normative FR IDs, 72 rows and 213 cited test names resolved.
+- CodeQL Advanced #34: PASS — Python, JavaScript/TypeScript and Actions.
+- Three prior Codex findings (meeting-mode authorization, stale non-binding claim and Markdown line breaks) fixed and review threads resolved; fresh adversarial review of the final head still running.
+- Phase 1 remains IN PROGRESS. See `docs/phase1/PHASE1_ARCHITECTURE_SECURITY_REVIEW.md` and proposed ADR-0029 for unclosed threat model / approval / CodeQL alert / Keychain gates.
+
+
+## 2026-12-19 — Phase 1 reauthorization rollback correction
+
+- Independent review found a data-loss defect in the first Keychain rollback implementation: reauthorization could replace an existing item and then delete it if pointer writing failed.
+- Corrected credential saving to snapshot the old Keychain value before writing. On pointer failure it restores an existing item or deletes only a newly created item. If reading the old value fails, no overwrite occurs.
+- Login now reads the client-ID reference through the hardened no-follow helper rather than direct Path.exists/read_text.
+- New tests cover existing-value restoration and fail-closed behavior when the vault cannot be inspected.
+
+
+## 2026-12-19 — Reauthorization rollback and listener-order hardening
+- Existing Keychain record is preserved during reauthorization rollback; a failed Keychain read prevents overwrite, and a newly created entry is deleted only when no previous entry existed.
+- The SIWC login flow validates the stored client-ID metadata before opening the local callback server.
+- PR #112 head `806dd7e61c6292cea212b104134efcd8db05036e` passed Foundation #922 (488 tests; traceability validator 69 normative FR IDs, 72 rows, 213 named tests) and CodeQL #41 (Python, JavaScript/TypeScript and Actions). The following status-reconciliation documentation commit requires its own exact-head CI.
+
+
+## 2026-12-19 — SIWC parent-directory permission hardening
+- Validates home and `.config` parent directory ownership and rejects group/world-writable modes.
+- Creates and opens `.config` / `quantum-ai` relative to validated file descriptors, using `O_NOFOLLOW`; forces the app directory to 0700 by descriptor.
+- Added three tests covering writable-parent rejection and ordinary secure creation.
+- Same-user malicious process protection remains out of scope pending ADR-0029. Exact-head CI is required for these new changes.
+
+
+## 2026-12-19 — Parent-directory hardening regression and correction
+- Foundation #925 and #926 exposed two test failures in the symlink diagnostic path. O_NOFOLLOW blocked the symlink as intended, but a generic error was returned because Linux reported ENOTDIR, not ELOOP.
+- Corrected error classification using no-follow stat on the directory entry and added explicit symlinked-home coverage. Existing tests were not weakened.
+- Latest source/test commits require a new exact-head Foundation and CodeQL cycle; previous green results do not cover them.
+
+
+## 2026-12-19 — Final Phase 1 branch verification
+- Exact PR #112 head: `0a6ee8c32445f3912e273d62b6d89e2585e4c805`.
+- Foundation #929 PASS: 492 deterministic tests; traceability 69 normative FR IDs, 72 crosswalk rows and 217 cited test names resolved.
+- CodeQL Advanced #48 PASS: Python, JavaScript/TypeScript and Actions.
+- Foundation #925/#926 had two strict symlink diagnostic assertion failures; no tests were relaxed. Portable no-follow-stat error classification was applied, then #929 passed all 492 tests.
+- Current PR remains open. Merge is blocked under the repository contract until Issue #110's original high CodeQL alert is triaged by rule ID, affected file/line and dataflow. Green CodeQL workflow completion is not an alert-inventory attestation.
+- Other remaining Phase 1 gates: ADR-0029 founder threat-model decision; validated exact-event delegation must be the source of runtime mode; production founder approval verifier/UI; full data-flow review; real Mac Keychain ACL and lifecycle acceptance. The automated final Codex review service hit its usage limit; no clean final automated review receipt exists.
+
+
+
+## Superseding Phase 1 current-head record — 2026-12-19
+
+The earlier `0a6ee8c` / Foundation #929 / CodeQL #48 entries above are historical, not the current PR head.
+
+- Keychain post-replace pointer/fsync rollback remediation and regression tests are present through code commit `2929e39dddb4cbd1924a1d3f30369008c6cc7cf5`.
+- The Phase 1 review reconciliation commit is `58cd6f7541138d6db31ef8628dbbae96f4758263`.
+- Foundation #932 passed on `58cd6f7541138d6db31ef8628dbbae96f4758263`: 494 deterministic tests; traceability validation passed (69 normative FR IDs, 72 crosswalk rows, 217 cited test names resolved).
+- CodeQL Advanced #51 was still running when this status note was prepared. Do not treat it as passed until all configured language jobs complete successfully.
+- This roadmap documentation update itself changes the PR head; fresh exact-head Foundation and CodeQL checks are required after this commit.
+- Issue #110 remains open pending alert-level rule ID, file/range and source-to-sink evidence. A successful CodeQL workflow does not establish an empty alert inventory.

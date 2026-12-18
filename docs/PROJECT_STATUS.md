@@ -827,3 +827,90 @@ Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the P
 - Run #770 (`50144901141`) passed: JSON contract validation, dependency installation, deterministic core tests, and mandatory context-file validation. This is CI evidence only; not local Mac or live Hostinger/Google integration acceptance.
 - Documentation follow-ups on the branch clarify Hostinger Keychain setup (`quantum-ai mail auth-save`) and initial Google Desktop OAuth vs subsequent dashboard vault use. These later docs commits require a fresh exact-head CI run before the PR can be considered green at its latest SHA.
 - Meeting speech remains unavailable: PRD FR-08/09/10 and FR-31–36/55/72, ADR-0024, system architecture and quality gates keep CAPTURE_ONLY. Current Go-plan use is not established as eligible for third-party-triggered inference; local macOS TTS playback is not verified Meet injection. No permission or model-policy bypass was implemented.
+
+
+## Phase 0 closure / Phase 1 execution — 2026-12-18
+
+- **Phase 0: COMPLETE.** PR #111 merged to main at `16f43d0d34bd57dc4be72bdebc16a82fae67ac7f`. Foundation #891 (468 tests + traceability validator) and CodeQL #10 passed on the exact PR head; post-merge Foundation #892 and CodeQL #11 passed on the merge commit.
+- **Phase 1: IN PROGRESS.** Started branch `phase1/commitment-authorization-hardening` from the verified main merge commit.
+- Targeted policy hardening under ADR-0028: unknown commitment/action and non-binding conversation types now block in the commitment gate; a boolean caller claim no longer authorizes restricted commitments; approvals require recent meeting/action-scoped evidence and a trusted verifier; runtime also requires active consent and AI control.
+- **Restricted commitments remain blocked in production** because the application does not yet provide a trusted founder approval verifier or authenticated approval UI. Test-only injected verifiers are not production authorization.
+- Remaining Phase 1 work: local dashboard same-user process trust boundary, full ADR/threat/data-flow reconciliation, secret lifecycle review, active CodeQL alert inventory (#110). #110 stays open until alert-level evidence is retrieved.
+- No Mac/live provider acceptance, Vexa profile provisioning, Meet admission, external messages, Calendar mutations, paid services or deployment was performed.
+
+
+## 2026-12-18 — Phase 1 architecture reconciliation
+
+- ADR-0026 is now ACCEPTED for the founder-approved product-path correction: stop forcing Google's rejected automated browser sign-in; preserve no-evasion behavior and existing local Vexa state; prioritize supported post-meeting Meet transcript artifacts.
+- ADR-0025's security constraints remain binding; its current automated browser profile-provisioning path is superseded where it depends on the rejected flow.
+- Meet REST artifacts are post-meeting only. They do not prove live join, live audio, live handover or participant-facing conversation. Live Vexa remains BLOCKED pending supported non-evasive Mac admission evidence.
+- The local dashboard's loopback/Host/Origin controls defend against remote-network and cross-origin browser requests; they are not authentication against a same-user local process. This is an explicit Phase 1 residual risk requiring a documented founder/security-owner decision.
+
+
+## Phase 1 SIWC path hardening — 2026-12-18
+
+- Implemented on phase1/commitment-authorization-hardening: SIWC config directory and metadata files reject symlinks/non-owner paths, validate owner-only permissions and bounded regular-file contents, and use no-follow reads plus exclusive atomic pointer writes.
+- Added tests for app/config-directory symlinks, host-ID symlink, shared metadata permissions, hostile temporary-file symlink and _save_credentials integration.
+- OAuth tokens remain in Keychain; this patch only hardens local metadata references. Real macOS Keychain ACL/revocation acceptance remains pending.
+
+
+## Phase 1 SIWC save rollback
+
+- Added best-effort rollback of the newly written Keychain item when the hardened client-ID metadata pointer cannot be committed.
+- App directory permissions are now applied via a no-follow directory descriptor.
+- SIWC regression suite includes prior-item restore and fail-closed vault-inspection tests. PR #112 head `806dd7e61c6292cea212b104134efcd8db05036e` passed Foundation #922 (488 tests; traceability validator 213 named tests) and CodeQL #41 (Python, JavaScript/TypeScript and Actions).
+
+
+## Phase 1 latest exact-head validation — 2026-12-18
+
+- Current PR #112 branch head: `e3dc0bf1cdc868e2422afbe27f922ac726108e39`.
+- Foundation #915 PASS: 486 tests; traceability validator passed (69 normative FR IDs, 72 rows, 213 test references).
+- CodeQL #34 PASS: Python, JavaScript/TypeScript and Actions.
+- Three prior Codex findings fixed; threads resolved. Fresh adversarial review requested and in progress.
+- Phase 1 is still IN PROGRESS: production founder approval verifier/UI, proposed ADR-0029 threat decision, CodeQL alert-level triage #110, full data-flow/ADR review and real Mac Keychain ACL checks remain open.
+
+
+## 2026-12-19 — Phase 1 reauthorization data-preservation fix
+
+- Fixed independent-review finding: SIWC reauthorization rollback now preserves/restores a pre-existing Keychain item. It deletes only an item proven new; failure to inspect the old value blocks the write.
+- Login uses the hardened no-follow metadata reader for the saved client-ID.
+- Fresh Foundation/CodeQL is required on the newest code head. Previously green #916/#35 ran on the preceding docs-inclusive head and do not cover this correction.
+
+
+## 2026-12-19 — Latest SIWC reauthorization preservation patch
+- Keychain reauthorization now snapshots the existing opaque item before overwrite; pointer-write failure restores the old item, or deletes only if no old item existed. Failure to inspect the old item aborts without overwriting.
+- Login validates the saved client-ID reference before opening the localhost callback listener.
+- Exact-head validation on d67032ea441cd4a49abee88ff7aa2aa5b5c08af6 is pending; earlier Foundation #916 / CodeQL #35 ran on 9b8fe56 and do not validate this code change.
+
+
+## 2026-12-19 — SIWC parent-directory hardening
+- Implemented home/.config ownership and group/world-write checks using directory descriptors; opened child directories relative to validated parents with O_NOFOLLOW; app directory set to 0700.
+- Added tests for group/world-writable home, group/world-writable .config, and successful private app directory creation.
+- Latest completed CI before this patch: Foundation #922 (488 tests) and CodeQL #41 passed on head 806dd7e. These results do not cover the new parent-directory hardening; current exact-head checks are pending.
+
+
+## 2026-12-19 — SIWC parent-directory regression correction
+- Foundation #925 / #926 exposed two symlink error-message assertions (the operation correctly refused the symlink; errno-specific diagnosis was wrong). The code now inspects the entry with follow_symlinks=False and maps only actual symlinks to the explicit error. Added symlinked-home regression coverage.
+- This new source/test update is not yet validated by Foundation or CodeQL. Previous green #922/#41 is prior-head evidence only.
+
+
+## 2026-12-19 — Final Phase 1 verification record
+- Exact current PR #112 head: `0a6ee8c32445f3912e273d62b6d89e2585e4c805`.
+- Foundation #929 PASS: 492 tests. Traceability validator PASS: 69 normative FR IDs, 72 crosswalk rows, 217 named test functions resolved.
+- CodeQL Advanced #48 PASS: Python, JavaScript/TypeScript, Actions.
+- Earlier Foundation #925/#926 failures were two strict symlink diagnostic assertions; the OS-specific errno assumption was corrected via no-follow stat, with tests retained. #929 passed the full suite.
+- Automated current-head Codex review was unavailable due review usage limit; this was not treated as a pass.
+- Phase 1 remains IN PROGRESS and product release remains NOT READY. Merge is blocked by Issue #110's untriaged historical high-severity CodeQL alert. Other gates: proposed ADR-0029 founder decision, mode binding to validated per-event delegation, production founder approval verifier/UI, full data-flow review, and live macOS Keychain/lifecycle validation.
+
+
+
+## Superseding Phase 1 current-head record — 2026-12-19
+
+The earlier `0a6ee8c` / Foundation #929 / CodeQL #48 entries above are historical, not the current PR head.
+
+- Keychain post-replace pointer/fsync rollback remediation and regression tests are present through code commit `2929e39dddb4cbd1924a1d3f30369008c6cc7cf5`.
+- The Phase 1 review reconciliation commit is `58cd6f7541138d6db31ef8628dbbae96f4758263`.
+- Foundation #932 passed on `58cd6f7541138d6db31ef8628dbbae96f4758263`: 494 deterministic tests; traceability validation passed (69 normative FR IDs, 72 crosswalk rows, 217 cited test names resolved).
+- CodeQL Advanced #51 was still running when this status note was prepared. Do not treat it as passed until all configured language jobs complete successfully.
+- This status/roadmap documentation update itself changes the PR head; fresh exact-head Foundation and CodeQL checks are required after this commit.
+- Issue #110 remains open pending alert-level rule ID, file/range and source-to-sink evidence. A successful CodeQL workflow does not establish an empty alert inventory.

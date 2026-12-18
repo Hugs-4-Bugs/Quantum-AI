@@ -1,9 +1,13 @@
 # ADR-0026: Retire browser-evasion-dependent Meet capture and prioritize supported Meet artifacts
 
-- Status: PROPOSED — implementation pause and product-path correction
+- Status: ACCEPTED — founder-approved architecture direction; post-meeting artifact adapter implementation and live acceptance remain incomplete
 - Date: 2026-12-17
 - Supersedes: the browser-profile provisioning execution plan in ADR-0025 where it assumes browser login can be made reliable through the current Vexa automation path
 - Retains: ADR-0025's no-evasion, no-guest-fallback, explicit delegation, disclosure, consent, CAPTURE_ONLY and fail-closed requirements
+
+## Acceptance record
+
+The founder accepted this direction in the 2026-12-15 project conversation: stop forcing Google's rejected automated sign-in, preserve existing Vexa/Docker state, and prioritize the supported Meet transcript-artifact workflow. This acceptance covers the architecture direction only; it does not mark the artifact adapter, live capture, meeting join or product acceptance as complete.
 
 ## Context and evidence
 

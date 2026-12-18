@@ -2,8 +2,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from enum import StrEnum
+from typing import Callable
 
 
 class MeetingMode(StrEnum):
@@ -55,6 +56,28 @@ class PolicyResult:
     reason: str
 
 
+@dataclass(frozen=True, slots=True)
+class FounderApprovalEvidence:
+    """Opaque approval receipt; it is evidence only after a trusted verifier accepts it.
+
+    Constructing this dataclass is not itself authorization. Callers must provide a
+    verifier backed by an authenticated founder-control path and an auditable record.
+    """
+
+    approval_id: str
+    meeting_id: str
+    commitment_type: str
+    approved_at: datetime
+
+
+FOUNDER_APPROVAL_MAX_AGE = timedelta(minutes=5)
+
+RESTRICTED_COMMITMENTS = frozenset({
+    "pricing", "discount", "scope", "delivery_date", "sla", "legal_terms",
+    "refund", "hiring_decision", "offer", "spend", "resource_allocation",
+})
+
+
 def evaluate_join(
     delegation: Delegation | None,
     requested_meeting_id: str,
@@ -100,15 +123,63 @@ def evaluate_join(
 
 def may_make_commitment(
     commitment_type: str,
-    explicit_founder_approval: bool = False,
+    *,
+    meeting_id: str,
+    founder_approval: FounderApprovalEvidence | None = None,
+    approval_verifier: Callable[[FounderApprovalEvidence], bool] | None = None,
+    now: datetime | None = None,
 ) -> PolicyResult:
-    """High-impact commitments require a separately recorded founder approval."""
-    restricted = {
-        "pricing", "discount", "scope", "delivery_date", "sla", "legal_terms",
-        "refund", "hiring_decision", "offer", "spend", "resource_allocation",
-    }
-    if commitment_type not in restricted:
-        return PolicyResult(GateDecision.ALLOW, "within ordinary discovery authority")
-    if explicit_founder_approval:
-        return PolicyResult(GateDecision.ALLOW, "explicit founder approval supplied")
-    return PolicyResult(GateDecision.BLOCK, f"{commitment_type} requires founder approval")
+    """Authorize only registered commitments with verified, meeting-scoped approval.
+
+    A boolean such as `founder_approved=True` is deliberately not accepted: it is
+    caller-asserted state, not proof of founder identity or approval. A restricted
+    commitment requires a recent approval receipt bound to this meeting and action,
+    plus a trusted verifier that atomically rejects duplicate/replayed receipts. No
+    verifier is configured by default, so consequential commitments remain blocked
+    until an authenticated approval integration exists.
+    """
+    if not isinstance(commitment_type, str) or not commitment_type.strip():
+        return PolicyResult(GateDecision.BLOCK, "commitment type is required")
+    kind = commitment_type.strip().casefold()
+    if kind not in RESTRICTED_COMMITMENTS:
+        return PolicyResult(
+            GateDecision.BLOCK,
+            "this commitment gate authorizes only registered consequential commitment types; "
+            "conversation and non-binding actions require a separate authorized policy",
+        )
+
+    if not isinstance(meeting_id, str) or not meeting_id.strip():
+        return PolicyResult(GateDecision.BLOCK, "a verified meeting identifier is required")
+    if not isinstance(founder_approval, FounderApprovalEvidence):
+        return PolicyResult(GateDecision.BLOCK, "verified founder approval evidence is required")
+    if approval_verifier is None or not callable(approval_verifier):
+        return PolicyResult(GateDecision.BLOCK, "no trusted founder approval verifier is configured")
+    if (
+        not isinstance(founder_approval.approval_id, str)
+        or not founder_approval.approval_id.strip()
+        or founder_approval.meeting_id != meeting_id
+        or founder_approval.commitment_type != kind
+    ):
+        return PolicyResult(GateDecision.BLOCK, "founder approval evidence does not match this meeting and action")
+
+    current_time = now or datetime.now(timezone.utc)
+    approved_at = founder_approval.approved_at
+    if (
+        not isinstance(current_time, datetime)
+        or current_time.tzinfo is None
+        or current_time.utcoffset() is None
+        or not isinstance(approved_at, datetime)
+        or approved_at.tzinfo is None
+        or approved_at.utcoffset() is None
+    ):
+        return PolicyResult(GateDecision.BLOCK, "approval timestamps must be timezone-aware")
+    age = current_time.astimezone(timezone.utc) - approved_at.astimezone(timezone.utc)
+    if age < timedelta(seconds=-30) or age > FOUNDER_APPROVAL_MAX_AGE:
+        return PolicyResult(GateDecision.BLOCK, "founder approval evidence is expired or not yet valid")
+    try:
+        verified = approval_verifier(founder_approval) is True
+    except Exception:
+        verified = False
+    if not verified:
+        return PolicyResult(GateDecision.BLOCK, "founder approval evidence could not be authenticated")
+    return PolicyResult(GateDecision.ALLOW, "authenticated founder approval matches this meeting and action")

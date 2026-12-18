@@ -244,7 +244,7 @@ Each non-reserved FR has a positive/implementation reference and a negative/fail
 | FR-10 | `test_speech_barge_in_cancels_active_playback_once` | `test_playback_callback_failure_surfaces_force_stop_requirement`; `test_invalid_frame_fails_without_claiming_cancellation` | Hardware interruption latency pending. |
 | FR-11 | `src/quantum_ai/report.py::EvidenceKind` and `src/quantum_ai/evidence_report.py::build_report_draft` classify raw transcript segments conservatively as `participant_assertion` with evidence reference, speaker and confidence. | `tests/test_evidence_report.py::test_report_classifies_transcript_as_participant_assertion_with_evidence_ref`; `tests/test_report.py::test_markdown_shows_classified_evidence_and_founder_review_status`; `tests/test_report_export.py::test_evidence_classification_and_founder_review_history_render_in_docx_sections`; `tests/test_evidence_report.py::test_builds_evidence_linked_draft_without_inventing_decisions` | IMPLEMENTED / UNIT-TESTED. Objective truth, hypothesis, decision or commitment is not inferred; founder review/correction remains required. |
 | FR-12 | `test_handover_requires_founder_presence`; `test_requires_two_authenticated_active_identity_samples` | `test_display_name_does_not_prove_identity`; `test_historical_founder_participant_is_not_present` | Live founder arrival and handover pending. |
-| FR-13 | `test_restricted_commitment_requires_founder_approval`; `test_commitment_gate` | `test_restricted_commitment_requires_founder_approval` rejects without approval | End-to-end approval UX pending. |
+| FR-13 | `tests/test_policy.py::test_restricted_commitment_requires_authenticated_meeting_scoped_approval`; `tests/test_meeting_runtime.py::test_commitment_gate_requires_matching_verified_approval` | `test_unknown_commitment_type_fails_closed`; `test_non_binding_conversation_action_is_not_authorized_by_commitment_gate`; `test_commitment_approval_cannot_cross_meetings_or_actions`; `test_approval_verifier_exception_fails_closed`; `test_approval_verifier_can_enforce_single_use_receipts`; `tests/test_meeting_runtime.py::test_commitment_gate_does_not_accept_a_caller_asserted_boolean`; `test_commitment_gate_blocks_outside_active_consented_ai_session`; `test_capture_only_blocks_commitment_even_when_verifier_accepts`; `test_notes_only_blocks_commitment_even_when_verifier_accepts` | Restricted commitments remain BLOCKED in production until an authenticated founder approval verifier/UI is implemented; CI verifier injection is test-only. |
 | FR-14 | `test_capture_only_allows_transcription_without_meet_duplex_route_or_inference` | `test_meeting_speech_remains_disabled_even_with_consent_and_route`; `test_participant_triggered_inference_is_always_blocked` | Live CAPTURE_ONLY acceptance pending. |
 | FR-15 | `test_join_poll_stop_and_report_draft`; `test_remote_leave_can_be_retried_after_first_failure` | `test_unconfirmed_remote_leave_purges_evidence_and_blocks_report`; `test_capture_does_not_export_empty_report_when_no_transcript_arrives` | Live remote leave/report acceptance pending. |
 | FR-16 | `test_appends_hash_chained_records`; `test_file_permissions_are_private` | `test_tampering_is_detected`; `test_corrupt_existing_ledger_blocks_future_append`; `test_unexpected_record_fields_are_rejected` | Operational tamper/backup acceptance pending. |
@@ -335,3 +335,38 @@ The greeting helper formats a deterministic salutation only; it does not invoke 
 - `tests/test_participant_roster_state.py` covers owner-private permissions, field sanitization, session-scoped clear and stale expiry.
 - `tests/test_dashboard.py::test_live_roster_panel_is_wired_to_local_ephemeral_api` verifies the UI panel and dedicated endpoint are present.
 - Live Google Meet roster/dashboard refresh and actual Mac permission acceptance remain PENDING.
+
+
+## Phase 1 SIWC local metadata path hardening — regression evidence
+
+The following exact tests are additional security evidence for the SIWC metadata-only files; they do not prove OAuth entitlement or live Keychain behavior:
+
+- tests/test_siwc.py::test_secure_config_dir_rejects_symlinked_app_directory_without_chmodding_target
+- tests/test_siwc.py::test_secure_config_dir_rejects_symlinked_config_parent
+- tests/test_siwc.py::test_host_id_reader_rejects_symlink_without_reading_target
+- tests/test_siwc.py::test_private_metadata_writer_uses_unique_exclusive_temp_and_never_follows_symlink
+- tests/test_siwc.py::test_private_metadata_reader_rejects_symlink_and_shared_permissions
+- tests/test_siwc.py::test_save_credentials_uses_owner_private_atomic_metadata_writer
+
+
+- `tests/test_siwc.py::test_save_credentials_rolls_back_vault_entry_if_pointer_write_fails` — verifies that failed metadata-pointer persistence triggers deletion of the just-created Keychain credential.
+
+
+- tests/test_siwc.py::test_save_credentials_restores_existing_vault_entry_if_pointer_write_fails — reauthorization rollback restores the prior Keychain record rather than deleting it.
+- tests/test_siwc.py::test_save_credentials_fails_closed_if_existing_vault_cannot_be_read — does not overwrite Keychain when the previous record cannot be inspected.
+
+
+## SIWC parent-directory filesystem regression evidence — 2026-12-19
+
+- `tests/test_siwc.py::test_secure_config_dir_rejects_group_world_writable_config_parent`
+- `tests/test_siwc.py::test_secure_config_dir_rejects_group_world_writable_home`
+- `tests/test_siwc.py::test_secure_config_dir_opens_app_directory_with_private_mode`
+
+These tests cover local parent directory ownership/mode enforcement. They are deterministic unit tests and do not replace the founder's macOS Keychain or same-user threat-model acceptance.
+
+
+## SIWC parent-directory regression tests — 2026-12-19
+- `tests/test_siwc.py::test_secure_config_dir_rejects_symlinked_home_directory`
+- `tests/test_siwc.py::test_secure_config_dir_rejects_group_world_writable_config_parent`
+- `tests/test_siwc.py::test_secure_config_dir_rejects_group_world_writable_home`
+- `tests/test_siwc.py::test_secure_config_dir_opens_app_directory_with_private_mode`

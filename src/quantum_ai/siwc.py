@@ -11,6 +11,7 @@ import html
 import json
 import os
 import secrets
+import stat
 import threading
 import time
 import urllib.parse
@@ -57,23 +58,213 @@ def _b64url(data: bytes) -> str:
 
 
 def _secure_config_dir() -> Path:
-    path = Path.home() / ".config" / "quantum-ai"
-    path.mkdir(mode=0o700, parents=True, exist_ok=True)
-    os.chmod(path, 0o700)
-    return path
+    """Open a private app directory through validated, non-writable parent descriptors."""
+    home = Path.home()
+    directory_flags = (
+        os.O_RDONLY
+        | getattr(os, "O_DIRECTORY", 0)
+        | getattr(os, "O_NOFOLLOW", 0)
+    )
+    def open_child_directory(parent_fd: int, name: str, label: str) -> int:
+        try:
+            return os.open(name, directory_flags, dir_fd=parent_fd)
+        except OSError:
+            try:
+                entry = os.stat(name, dir_fd=parent_fd, follow_symlinks=False)
+            except OSError:
+                raise
+            if stat.S_ISLNK(entry.st_mode):
+                raise SIWCError(f"{label} must not be a symlink.") from None
+            raise
+
+    home_fd: int | None = None
+    config_fd: int | None = None
+    app_fd: int | None = None
+    try:
+        try:
+            home_fd = os.open(home, directory_flags)
+        except OSError:
+            try:
+                home_entry = home.lstat()
+            except OSError:
+                raise
+            if stat.S_ISLNK(home_entry.st_mode):
+                raise SIWCError("Home directory must not be a symlink.") from None
+            raise
+        home_info = os.fstat(home_fd)
+        if (
+            not stat.S_ISDIR(home_info.st_mode)
+            or (hasattr(os, "getuid") and home_info.st_uid != os.getuid())
+            or (home_info.st_mode & 0o022)
+        ):
+            raise SIWCError("Home directory must be user-owned and not group/world-writable.")
+
+        try:
+            os.mkdir(".config", mode=0o700, dir_fd=home_fd)
+        except FileExistsError:
+            pass
+        config_fd = open_child_directory(home_fd, ".config", "Configuration directory")
+        config_info = os.fstat(config_fd)
+        if (
+            not stat.S_ISDIR(config_info.st_mode)
+            or (hasattr(os, "getuid") and config_info.st_uid != os.getuid())
+            or (config_info.st_mode & 0o022)
+        ):
+            raise SIWCError("Configuration directory must be user-owned and not group/world-writable.")
+
+        try:
+            os.mkdir("quantum-ai", mode=0o700, dir_fd=config_fd)
+        except FileExistsError:
+            pass
+        app_fd = open_child_directory(config_fd, "quantum-ai", "Local credential metadata directory")
+        app_info = os.fstat(app_fd)
+        if (
+            not stat.S_ISDIR(app_info.st_mode)
+            or (hasattr(os, "getuid") and app_info.st_uid != os.getuid())
+        ):
+            raise SIWCError("Local credential metadata directory must be user-owned.")
+        os.fchmod(app_fd, 0o700)
+        app_info = os.fstat(app_fd)
+        if app_info.st_mode & 0o077:
+            raise SIWCError("Local credential metadata directory permissions are not private.")
+    except SIWCError:
+        raise
+    except OSError:
+        raise SIWCError("Could not create or inspect local credential directories safely.") from None
+    finally:
+        for fd in (app_fd, config_fd, home_fd):
+            if fd is not None:
+                try:
+                    os.close(fd)
+                except OSError:
+                    pass
+    return home / ".config" / "quantum-ai"
+
+
+def _read_private_metadata(path: Path, *, label: str, max_bytes: int = 512) -> str | None:
+    """Read one owner-only regular metadata file without following symlinks."""
+    try:
+        before = path.lstat()
+    except FileNotFoundError:
+        return None
+    except OSError:
+        raise SIWCError(f"Could not inspect the local {label} file safely.") from None
+    if stat.S_ISLNK(before.st_mode) or not stat.S_ISREG(before.st_mode):
+        raise SIWCError(f"Local {label} must be a regular file, not a symlink.")
+    if hasattr(os, "getuid") and before.st_uid != os.getuid():
+        raise SIWCError(f"Local {label} is not owned by the current user.")
+    if before.st_mode & 0o077:
+        raise SIWCError(f"Local {label} file permissions must be owner-only.")
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        fd = os.open(path, flags)
+        with os.fdopen(fd, "rb") as handle:
+            current = os.fstat(handle.fileno())
+            if (
+                not stat.S_ISREG(current.st_mode)
+                or (hasattr(os, "getuid") and current.st_uid != os.getuid())
+                or (current.st_mode & 0o077)
+                or current.st_dev != before.st_dev
+                or current.st_ino != before.st_ino
+                or current.st_size > max_bytes
+            ):
+                raise SIWCError(f"Local {label} changed or failed its private-file checks.")
+            raw = handle.read(max_bytes + 1)
+    except SIWCError:
+        raise
+    except OSError:
+        raise SIWCError(f"Could not read the local {label} file safely.") from None
+    if len(raw) > max_bytes:
+        raise SIWCError(f"Local {label} file exceeds its size limit.")
+    try:
+        return raw.decode("utf-8").strip()
+    except UnicodeDecodeError:
+        raise SIWCError(f"Local {label} file is not valid UTF-8.") from None
+
+
+def _write_private_metadata(path: Path, value: str) -> None:
+    """Atomically replace one owner-only metadata file using exclusive no-follow creation."""
+    payload = (value + "\n").encode("utf-8")
+    try:
+        existing = path.lstat()
+    except FileNotFoundError:
+        existing = None
+    except OSError:
+        raise SIWCError("Could not inspect the local credential reference safely.") from None
+    if existing is not None:
+        if stat.S_ISLNK(existing.st_mode) or not stat.S_ISREG(existing.st_mode):
+            raise SIWCError("Local credential reference must not be a symlink or non-file.")
+        if hasattr(os, "getuid") and existing.st_uid != os.getuid():
+            raise SIWCError("Local credential reference is not owned by the current user.")
+        if existing.st_mode & 0o077:
+            raise SIWCError("Local credential reference permissions must be owner-only.")
+
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+    temp_path: Path | None = None
+    fd: int | None = None
+    for _ in range(5):
+        candidate = path.with_name(f".{path.name}.{secrets.token_hex(16)}.tmp")
+        try:
+            fd = os.open(candidate, flags, 0o600)
+            temp_path = candidate
+            break
+        except FileExistsError:
+            continue
+        except OSError:
+            raise SIWCError("Could not create the credential reference without following a path.") from None
+    if fd is None or temp_path is None:
+        raise SIWCError("Could not allocate a unique credential-reference temporary file.")
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(payload)
+            handle.flush()
+            os.fsync(handle.fileno())
+            os.fchmod(handle.fileno(), 0o600)
+        os.replace(temp_path, path)
+        directory_flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
+        directory_fd = os.open(path.parent, directory_flags)
+        try:
+            os.fsync(directory_fd)
+        finally:
+            os.close(directory_fd)
+    except OSError:
+        raise SIWCError("Could not atomically save the private credential reference.") from None
+    finally:
+        try:
+            if temp_path.exists():
+                temp_path.unlink()
+        except OSError:
+            pass
 
 
 def get_host_id() -> str:
     path = _secure_config_dir() / "host-id"
-    if path.exists():
-        value = path.read_text(encoding="utf-8").strip()
+    value = _read_private_metadata(path, label="host ID", max_bytes=128)
+    if value is not None:
         if value.startswith("urn:uuid:"):
             return value
         raise SIWCError("Invalid local host ID. Refusing to replace it automatically.")
     value = "urn:uuid:" + str(uuid4())
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        fd = os.open(
+            path,
+            os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0),
+            0o600,
+        )
+    except FileExistsError:
+        # Another local process may have won the first-create race. Read the
+        # resulting file through the same owner/mode/no-follow checks.
+        raced = _read_private_metadata(path, label="host ID", max_bytes=128)
+        if raced and raced.startswith("urn:uuid:"):
+            return raced
+        raise SIWCError("Host ID was concurrently created with invalid contents.") from None
+    except OSError:
+        raise SIWCError("Could not create the private local host ID safely.") from None
     with os.fdopen(fd, "w", encoding="utf-8") as handle:
         handle.write(value + "\n")
+        handle.flush()
+        os.fsync(handle.fileno())
+        os.fchmod(handle.fileno(), 0o600)
     return value
 
 
@@ -179,25 +370,56 @@ def _save_credentials(result: OAuthResult, host_id: str) -> None:
         "expires_at": result.expires_at,
         "host_id": host_id,
     }
-    # keyring delegates encryption and access control to the OS keychain/credential vault.
-    keyring.set_password(SERVICE_NAME, result.client_id, json.dumps(record))
-    path = _client_id_path()
-    temp = path.with_suffix(".tmp")
-    fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as handle:
-        handle.write(result.client_id + "\n")
-    os.replace(temp, path)
-    os.chmod(path, 0o600)
+    # Snapshot the prior Keychain value before reauthorization. If the metadata
+    # pointer cannot be committed, restore an existing value rather than deleting
+    # a valid connection that the founder already had.
+    try:
+        previous_raw = keyring.get_password(SERVICE_NAME, result.client_id)
+    except Exception:
+        raise SIWCError("Could not inspect the existing OS credential-vault entry safely.") from None
+    try:
+        keyring.set_password(SERVICE_NAME, result.client_id, json.dumps(record))
+    except Exception:
+        raise SIWCError("Could not store credentials in the OS credential vault.") from None
+    try:
+        _write_private_metadata(_client_id_path(), result.client_id)
+    except Exception:
+        # Atomic replace can succeed before the containing-directory fsync fails.
+        # Inspect the pointer before rolling back the vault: deleting the new
+        # Keychain record while the pointer names it would strand the connection.
+        try:
+            committed_client_id = _read_private_metadata(
+                _client_id_path(),
+                label="ChatGPT connection reference",
+                max_bytes=512,
+            )
+        except Exception:
+            # The commit state is unknown. Preserve the new vault record rather
+            # than risk leaving a committed pointer that references a deleted item.
+            raise SIWCError(
+                "Credential-reference commit state is uncertain; the new vault entry was retained to avoid a dangling reference. Recheck connection status before retrying."
+            ) from None
+        if committed_client_id == result.client_id:
+            raise SIWCError(
+                "Credential reference was replaced but directory durability could not be confirmed; the new vault entry was retained. Recheck connection status before retrying."
+            ) from None
+        try:
+            if previous_raw is None:
+                keyring.delete_password(SERVICE_NAME, result.client_id)
+            else:
+                keyring.set_password(SERVICE_NAME, result.client_id, previous_raw)
+        except Exception:
+            pass
+        raise SIWCError(
+            "Could not safely save the local credential reference; the previous vault entry was restored where possible."
+        ) from None
 
 
 def _read_saved_client_id() -> str | None:
     path = _client_id_path()
-    if not path.exists():
+    client_id = _read_private_metadata(path, label="ChatGPT connection reference", max_bytes=512)
+    if client_id is None:
         return None
-    try:
-        client_id = path.read_text(encoding="utf-8").strip()
-    except OSError:
-        raise SIWCError("Could not read the local ChatGPT connection reference.") from None
     if not client_id.startswith("oaiapp_"):
         raise SIWCError("Saved OAuth client ID is invalid.")
     return client_id
@@ -373,20 +595,15 @@ def login(timeout_seconds: int = 300) -> OAuthResult:
         def log_message(self, _format: str, *_args: object) -> None:
             return  # Authorization query parameters must never enter logs.
 
+    # Read and validate persistent metadata before opening a listening socket.
+    saved_client_id = _read_saved_client_id()
+    previous = load_credentials(saved_client_id) if saved_client_id else None
+    selected_client_id = saved_client_id or "dynamic_agent_client"
+
     server = HTTPServer(("127.0.0.1", 0), CallbackHandler)
     server.timeout = 1
     port = server.server_address[1]
     redirect_uri = f"http://127.0.0.1:{port}/auth/callback"
-    saved_client_id = None
-    previous = None
-    client_id_file = _client_id_path()
-    if client_id_file.exists():
-        saved_client_id = client_id_file.read_text(encoding="utf-8").strip()
-        if not saved_client_id.startswith("oaiapp_"):
-            server.server_close()
-            raise SIWCError("Saved OAuth client ID is invalid. Refusing automatic re-registration.")
-        previous = load_credentials(saved_client_id)
-    selected_client_id = saved_client_id or "dynamic_agent_client"
     url = build_authorization_url(
         redirect_uri, state, nonce, verifier, get_host_id(), selected_client_id,
         previous.get("id_token") if previous else None,

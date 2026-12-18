@@ -48,3 +48,40 @@ On suspected token/media/context leak: stop affected session, revoke/rotate cred
 
 ## Local audit ledger
 The foreground capture CLI writes metadata-only events to the local append-only hash-chained JSONL ledger at `~/.local/share/quantum-ai/audit.jsonl` by default. Override with `QUANTUM_AUDIT_PATH`. Files are created with owner-only permissions; each append verifies the existing chain, locks the file, appends and fsyncs. A malformed or modified ledger blocks the next append and blocks a new remote join. The chain detects local edits/deletions but is not remote immutable storage, a digital signature or a substitute for backups and access control. Never include transcript text, audio, participant PII, prompts or secrets in audit events.
+
+
+## Local loopback dashboard trust boundary — Phase 1 review (2026-12-18)
+
+The dashboard binds to IPv4 loopback and validates an exact loopback Host on GET. POST routes require one of the exact loopback Host/Origin pairs, JSON content type, a bounded body and no-store response headers. Report downloads additionally check Fetch Metadata/Origin/Referer and resolve a single private report basename with symlink and file-mode checks.
+
+**These controls protect against remote network access and ordinary cross-origin browser/CSRF requests; they do not authenticate an arbitrary local process running as the same macOS user.** A same-user process can forge HTTP headers and call loopback endpoints. The design must not claim to defend against same-user malware or a compromised local account. Whether same-user processes are in scope requires an explicit founder/security-owner decision; until that decision and any required mitigation/tests exist, this remains an OPEN Phase 1 risk. Do not treat this review note as acceptance of the residual risk.
+
+
+## SIWC local credential metadata paths — Phase 1 hardening (2026-12-18)
+
+OpenAI SIWC access, refresh and ID tokens are stored in the OS Keychain/credential vault only. The local host-id and chatgpt-client-id files are metadata references. The app rejects symlinked/non-directory config paths, checks current-user ownership, enforces owner-private app/file permissions, reads bounded regular files with no-follow/inode validation, and writes the client-ID reference using a random exclusive temporary file, atomic replace and fsync. This does not replace OS Keychain security or Mac acceptance.
+
+
+## SIWC Keychain/pointer write failure handling — 2026-12-18
+
+Credential save first writes OAuth material to the OS vault, then commits the metadata client-ID pointer through the hardened atomic writer. If the pointer write fails, the code attempts to delete the just-created vault record and returns a sanitized error; failure of the rollback itself is suppressed to avoid exposing backend details. The app directory's 0700 mode is applied using an opened O_DIRECTORY|O_NOFOLLOW descriptor and fchmod rather than a path-based chmod. Automated tests cover the rollback attempt; actual Keychain ACL, file-system race and cleanup behavior still need the founder's Mac acceptance.
+
+
+## Proposed local dashboard threat boundary — ADR-0029 (not accepted)
+
+The current single-founder deployment is proposed to trust the macOS user account as its host security principal. Loopback + Host/Origin controls do not authenticate a malicious process under the same UID. This is a documented limitation, not a claim of protection against local malware and not founder acceptance. ADR-0029 remains PROPOSED; shared-host, multi-user and remote dashboard deployments remain out of scope. If same-user processes are within scope, require an OS-backed caller isolation design before treating dashboard endpoints as an authorization boundary.
+
+
+## SIWC reauthorization rollback preservation — 2026-12-19
+
+Before overwriting an existing Keychain item during reauthorization, Quantum-AI snapshots the old opaque Keychain value. If writing the local client-ID pointer fails, it restores that previous value; it deletes the Keychain item only if there was no previous value. If reading the existing value fails, it refuses to overwrite. The OAuth client-ID pointer is read through the no-follow owner/mode/size-checked helper. Tests cover preservation, new-item deletion, and refusal to overwrite when the old Keychain record cannot be read. Rollback is still best-effort if the Keychain itself rejects the restore operation.
+
+
+## SIWC parent-directory trust checks — 2026-12-19
+
+The SIWC metadata-directory opener now validates the home directory and `.config` directory through file descriptors. Both must be owned by the current user and not group/world-writable. It creates/opens `.config` and `quantum-ai` relative to the validated parent descriptors using `O_NOFOLLOW`; the app directory is set to `0700` through its opened descriptor. This closes the cross-user parent-directory replacement gap. It does not defend against a hostile process running under the same user; ADR-0029 remains proposed and unaccepted.
+
+
+## SIWC parent-directory trust checks — 2026-12-19
+
+The SIWC metadata-directory opener validates the home and `.config` directories through descriptors. Both must be current-user-owned and not group/world-writable. It creates and opens `.config` and `quantum-ai` relative to validated parent descriptors with `O_NOFOLLOW`; app-directory permissions are set to `0700` through the opened descriptor. Symlinked home/config/app entries are rejected after a no-follow metadata check; the implementation does not depend on Linux-specific `ELOOP` versus `ENOTDIR` behavior. This mitigates cross-user parent-directory replacement, not malicious processes executing under the same UID; ADR-0029 remains proposed and unaccepted.

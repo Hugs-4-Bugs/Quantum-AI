@@ -29,6 +29,7 @@ class AuthLifecycleTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             reference = Path(directory) / "client-id"
             reference.write_text("oaiapp_example\n", encoding="utf-8")
+            reference.chmod(0o600)
             record = {
                 "client_id": "oaiapp_example",
                 "email": "founder@example.invalid",
@@ -51,6 +52,7 @@ class AuthLifecycleTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             reference = Path(directory) / "client-id"
             reference.write_text("oaiapp_example\n", encoding="utf-8")
+            reference.chmod(0o600)
             with (
                 patch("quantum_ai.siwc._client_id_path", return_value=reference),
                 patch("quantum_ai.siwc.keyring.get_password", side_effect=RuntimeError("backend detail")),
@@ -62,6 +64,7 @@ class AuthLifecycleTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             reference = Path(directory) / "client-id"
             reference.write_text("oaiapp_example\n", encoding="utf-8")
+            reference.chmod(0o600)
             with (
                 patch("quantum_ai.siwc._client_id_path", return_value=reference),
                 patch("quantum_ai.siwc.keyring.delete_password") as delete_password,

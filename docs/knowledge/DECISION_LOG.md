@@ -147,3 +147,77 @@
 
 | 2026-12-18 | ADR-0027 | Dashboard-driven integration setup with OS credential storage — IMPLEMENTED / EXACT-HEAD CI PENDING | Added loopback Integrations UI, Hostinger Keychain connection setup with read-only sync test, Google PKCE browser OAuth setup with identity/scope verification and Calendar sync, non-secret status and local disconnect endpoints. | Secrets remain in macOS Keychain, not plaintext .env; actual Mac credential and live provider acceptance pending. |
 | 2026-12-18 | Founder-approved execution governance | Seven-phase canonical delivery order — ACCEPTED | Phase 0 repository audit; Phase 1 architecture/security; Phase 2 core integrations; Phase 3 meeting runtime; Phase 4 intelligence/conversation; Phase 5 reports/governance; Phase 6 full acceptance. | This sequence is authoritative; execute from the first incomplete dependency, preserve all product requirements and existing zero-cost/security/privacy constraints, and require exact evidence before completion. |
+
+
+## 2026-12-18 — ADR-0028: restricted commitment authorization must be evidence-backed
+
+- Decision: a caller-supplied boolean is not founder approval. Unknown action types and non-binding conversation labels fail closed in the commitment gate; future conversational turns require a separate Phase 4 policy.
+- A restricted commitment requires a recent approval receipt bound to one meeting and one exact commitment type, plus an injected trusted verifier that authenticates the founder approval record.
+- The current application has no production verifier/approval UI. Therefore restricted commitments remain blocked; the policy tests use an injected test verifier only to test the boundary and do not claim live authorization.
+- Runtime commitment requests also require FULL_DELEGATION or LATE_ARRIVAL_COVER mode, active participant consent and active AI control; CAPTURE_ONLY/NOTES_ONLY, pre-consent, stopped and founder-handover states block before approval verification.
+- Implementation/tests are on `phase1/commitment-authorization-hardening`; exact-head CI and review are pending.
+- Related findings: local dashboard has no separate local-process authentication boundary; same-user processes can invoke loopback endpoints. CodeQL alert inventory #110 remains open because alert-level annotations were not retrievable through the connected GitHub path. Do not equate green CodeQL workflow with zero open alerts.
+
+
+## 2026-12-18 — ADR-0026 accepted: stop retrying rejected browser sign-in
+
+- Founder-approved direction: preserve the transparent browser changes and existing Vexa/Docker state; stop trying to force automated Chromium sign-in after Google's explicit rejection; prioritize the supported Meet REST post-meeting transcript-artifact adapter.
+- ADR-0025's no-evasion, no-guest-fallback, identity, exact delegation, consent and fail-closed controls remain binding. Only its browser provisioning execution assumption is superseded.
+- The Meet REST artifact capability is post-meeting only and cannot be called live meeting attendance or real-time conversation. Implementation, organizer/access constraints, artifact availability and founder-Mac acceptance remain separately pending.
+
+
+## 2026-12-18 — Phase 1 SIWC local metadata path hardening
+
+- Decision: local SIWC host/client identifier files are pointers/metadata only; all OAuth credentials remain in the OS Keychain.
+- Reject symlinked/non-directory config paths, non-owner paths, shared metadata file modes, non-regular files and oversized metadata. Read through O_NOFOLLOW and verify opened inode/device against the lstat result.
+- Save client-ID pointer atomically using unique exclusive no-follow temporary files, owner-only mode, fsync and atomic replace. Never use a predictable truncating temp path.
+- This does not solve the same-user malware threat or prove the actual founder Mac Keychain backend. Live ACL/revocation checks remain pending.
+
+
+## 2026-12-18 — SIWC credential save must roll back on pointer failure
+
+- Tokens remain in Keychain. If the local client-ID metadata pointer cannot be atomically saved after Keychain set, attempt to delete the just-created vault record.
+- Return a sanitized error; do not leak OS Keychain or filesystem exception details.
+- Apply the private app-directory mode through an O_DIRECTORY|O_NOFOLLOW descriptor with fchmod.
+- Rollback is best-effort only; actual Keychain ACL and filesystem behavior still requires founder-Mac acceptance.
+
+
+## 2026-12-18 — Phase 1 trust boundary must be explicit
+
+- Proposed ADR-0029 records that loopback Host/Origin defenses protect against ordinary cross-origin browser/network threats, not a malicious process running as the same macOS user.
+- Proposed current single-founder boundary treats the macOS user account as the host security principal; this is not founder-accepted until explicit decision. If same-user processes are in scope, require OS-backed caller isolation and keep the dashboard from acting as an authorization boundary until implemented.
+- Phase 1 remains open pending this decision, the real approval verifier/UI and CodeQL alert-level triage.
+
+
+## 2026-12-19 — SIWC reauthorization must preserve existing Keychain state
+
+- Before replacing a Keychain item during reauthorization, snapshot the prior stored value. If local metadata-pointer persistence fails, restore the previous value; delete only if no previous entry existed.
+- If the current item cannot be read, abort before writing. Do not risk destructive rollback of the existing connection.
+- Login reads its saved client-ID through the no-follow, owner/mode/size-checked helper.
+- Restoration remains best-effort if the Keychain backend itself fails.
+
+
+## 2026-12-19 — Preserve existing SIWC credentials during reauthorization
+- Snapshot the existing Keychain value before overwriting it. If pointer persistence fails, restore the prior record; delete only if the account had no previous value. If inspection fails, refuse the overwrite.
+- Validate the saved client-ID metadata before opening the loopback OAuth callback listener.
+- Best-effort restoration remains dependent on the OS Keychain accepting the restore call.
+
+
+## 2026-12-19 — SIWC parent directories must not be writable by other principals
+- Validate home and .config directory ownership and reject group/world write permissions.
+- Use directory file descriptors and O_NOFOLLOW to create/open .config and the app directory; apply 0700 to the app directory by descriptor.
+- Same-user processes remain a separate trust assumption; no claim of local malware protection.
+
+
+## 2026-12-19 — Portable symlink rejection diagnostics
+
+- Do not rely on one errno for O_NOFOLLOW directory-open failures; Linux/macOS may report different errors.
+- Inspect the path component with no-follow stat and report the symlink-specific error only when the entry is actually a symlink. Preserve generic sanitized errors for other failures.
+- Keep the tests strict; do not weaken assertions to accommodate a generic error message.
+
+
+## 2026-12-19 — Final Phase 1 validation and merge boundary
+- Current PR #112 head `0a6ee8c32445f3912e273d62b6d89e2585e4c805` passed Foundation #929 (492 tests; 217 traceability test refs) and CodeQL #48 (Python, JavaScript/TypeScript, Actions).
+- Strict symlink tests were kept. Two intermediate runs failed only diagnostic-message assertions due to OS-specific errno behavior; no-follow stat classification fixed this and the complete suite passed.
+- Do not merge PR #112 while Issue #110's historical high-severity CodeQL alert is untriaged at alert/rule/file/dataflow level, in accordance with AGENTS.md.
+- No merge, deployment, local Mac acceptance or product release is claimed.
