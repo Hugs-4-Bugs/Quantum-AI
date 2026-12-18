@@ -363,3 +363,10 @@ The following exact tests are additional security evidence for the SIWC metadata
 - `tests/test_siwc.py::test_secure_config_dir_opens_app_directory_with_private_mode`
 
 These tests cover local parent directory ownership/mode enforcement. They are deterministic unit tests and do not replace the founder's macOS Keychain or same-user threat-model acceptance.
+
+
+## SIWC parent-directory regression tests — 2026-12-19
+- `tests/test_siwc.py::test_secure_config_dir_rejects_symlinked_home_directory`
+- `tests/test_siwc.py::test_secure_config_dir_rejects_group_world_writable_config_parent`
+- `tests/test_siwc.py::test_secure_config_dir_rejects_group_world_writable_home`
+- `tests/test_siwc.py::test_secure_config_dir_opens_app_directory_with_private_mode`
