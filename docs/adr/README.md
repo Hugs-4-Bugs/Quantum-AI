@@ -15,3 +15,4 @@ Accepted ADRs are immutable historical decisions. Supersede with a new numbered 
 Current implementation blueprint: [Authenticated Vexa Runtime](../blueprints/AUTHENTICATED_VEXA_RUNTIME.md).
 - [ADR-0027 Dashboard-driven integration setup with OS credential storage](ADR-0027-dashboard-integration-setup.md)
 - [ADR-0028 Evidence-backed founder approval for consequential commitments](ADR-0028-evidence-backed-founder-commitment-approval.md)
+- [ADR-0029 Local dashboard same-user trust boundary (proposed)](ADR-0029-local-dashboard-trust-boundary.md)
