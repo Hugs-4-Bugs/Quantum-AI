@@ -78,7 +78,32 @@ class ReportReviewCliTests(unittest.TestCase):
             self.assertEqual(payload["evidence_register"][0]["kind"], "request")
             self.assertTrue(payload["evidence_register"][0]["verified_by_founder"])
             self.assertEqual(payload["review_status"], "FOUNDER_REVIEWED")
+            self.assertNotIn("We may need a proposal.", " ".join(payload["summary"]))
+            self.assertIn("The client requested a proposal.", " ".join(payload["summary"]))
             self.assertEqual(len(payload["review_history"]), 1)
+
+    def test_cli_keeps_report_pending_until_every_evidence_row_is_reviewed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            payload = self.sample()
+            payload["evidence_register"].append({
+                "source_ref": "transcript:def456",
+                "statement": "A second statement remains unreviewed.",
+                "confidence": "0.70",
+                "kind": "participant_assertion",
+                "speaker": "Unverified speaker",
+                "verified_by_founder": False,
+            })
+            source = root / "source.json"
+            source.write_text(json.dumps(payload), encoding="utf-8")
+            source.chmod(0o600)
+            output = root / "corrected.json"
+            code, stdout, stderr = self.invoke(source, output)
+            self.assertEqual(code, 0, stderr)
+            corrected = json.loads(output.read_text(encoding="utf-8"))
+            self.assertEqual(corrected["evidence_register"][0]["verified_by_founder"], True)
+            self.assertEqual(corrected["evidence_register"][1]["verified_by_founder"], False)
+            self.assertEqual(corrected["review_status"], "PENDING_FOUNDER_REVIEW")
 
     def test_cli_refuses_to_overwrite_existing_corrected_report(self):
         with tempfile.TemporaryDirectory() as tmp:
