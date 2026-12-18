@@ -68,6 +68,16 @@ class MeetingRuntimeTests(unittest.TestCase):
         with self.assertRaises(TypeError):
             MeetingRuntime(self.delegation(MeetingMode.CAPTURE_ONLY), mode=MeetingMode.FULL_DELEGATION)
 
+    def test_runtime_delegation_and_meeting_identity_are_read_only(self):
+        delegation = self.delegation(MeetingMode.CAPTURE_ONLY)
+        runtime = MeetingRuntime(delegation)
+        with self.assertRaises(AttributeError):
+            runtime.delegation = self.delegation(MeetingMode.FULL_DELEGATION)
+        with self.assertRaises(AttributeError):
+            runtime.meeting_id = "different-meeting"
+        self.assertIs(runtime.delegation, delegation)
+        self.assertEqual(runtime.meeting_id, delegation.meeting_id)
+
     def test_handover_requires_founder_presence(self):
         runtime = self.active()
         runtime.request_handover("founder requested")
