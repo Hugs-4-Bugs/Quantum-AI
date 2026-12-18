@@ -57,3 +57,7 @@ PR #114 binds runtime authority to the exact event delegation:
 Foundation #939 passed on exact PR head `8534f03a4becd8a2bf70316d721d5804181a4443`: 498 tests; traceability validator passed with 69 normative FR IDs, 72 crosswalk rows and 221 cited test names. CodeQL Advanced #58 passed on the same head for Python, JavaScript/TypeScript and Actions.
 
 This closes the constructor-mode divergence finding for the current runtime/supervisor seam. It does **not** implement a production authenticated delegation verifier or founder approval UI. No production FULL_DELEGATION commitment path is enabled; consequential commitments remain blocked without those trusted integrations. Live Mac/Vexa/Meet acceptance remains pending.
+
+
+
+Runtime identity is now immutable at the object boundary as well: `delegation` and `meeting_id` are read-only properties backed by the frozen Delegation. The mutable runtime cannot independently replace its authority object or meeting identity. Regression: `test_runtime_delegation_and_meeting_identity_are_read_only`.
