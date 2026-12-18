@@ -622,3 +622,12 @@ Founder Mac execution baseline — 2026-12-15:
 - Fixed transcript report chunk preservation: ingestion can retain exact chunk whitespace for the artifact adapter, and stable sorting preserves ingestion order for equal timestamps.
 - Added regression tests for future/past all-day events, whitespace across 8,000-character chunk boundaries, and source order across equal-time chunks.
 - Exact branch head `3f3d89cfa4a5170a763ef535fe47f0c79eab0128`; Foundation #778 / Vexa #322 pending at documentation time. No local run on the canonical checkout or live integration acceptance is claimed.
+
+
+## Phase 0 closure and Phase 1 architecture/security baseline — 2026-12-18
+
+- Phase 0 closed after PR #111 merged as `16f43d0d34bd57dc4be72bdebc16a82fae67ac7f`.
+- Exact PR head `997265384154839de3312f2f3804a06076ff55c4`: Foundation #891 passed 468 deterministic tests and the traceability validator (69 normative FR IDs, 72 crosswalk rows, 203 cited test names resolved); CodeQL Advanced #10 passed JavaScript/TypeScript, Python and Actions.
+- Post-merge Foundation #892 and CodeQL #11 also passed on the merge commit.
+- Phase 1 is active on `phase1/commitment-authorization-hardening`. Targeted change replaces caller-asserted boolean approval with meeting/action-scoped, time-bounded evidence plus a trusted verifier; unknown action types fail closed; runtime must be active, consented and under AI control.
+- No production approval verifier is wired yet, so restricted commitments remain blocked. The broader Phase 1 checklist is in `docs/phase1/PHASE1_ARCHITECTURE_SECURITY_REVIEW.md`.
