@@ -10,6 +10,18 @@
 
 
 
+## 0.4 Exact-head Foundation verification — PASS (2026-12-18)
+
+- Current code/test head: `956798f11a4c5b8965aa5bd656d2115ed311a562`.
+- Foundation run `50212355387` passed: 435 deterministic tests, JSON contracts and mandatory context-file validation.
+- The new report correction CLI is tested for source immutability, exact reference, owner-only source/output, symlink refusal, no-overwrite and founder review history.
+- FR-36 capture negative coverage asserts CAPTURE_ONLY, no inference, no approved speech/media route, no TTS/enqueue and no empty report.
+- Phase 2 contract tests assert metadata-only durable mailbox index and read-only Calendar GET sync.
+- Vexa authenticated Compose run `50212355923` remains in progress. Phase 1 is not CI-closed until its image build and spawned local-STT network proof complete.
+- Phase 0 remains IN PROGRESS for exhaustive line-level requirement crosswalk and identifier integrity (FR-28–FR-30 reserved; FR-42–FR-48 section-qualified); green CI does not exit the phase.
+- Founder-side live Mac/Hostinger/Google and consented Meet acceptance remain separate requirements.
+
+
 ## 0.2 Phase 0 requirement remediation — CODE COMMITTED / EXACT-HEAD CI PENDING (2026-12-18)
 
 - FR-11: added `EvidenceKind` taxonomy (fact, participant assertion, hypothesis, inference, request, decision, commitment, open question). Raw transcript material is conservatively classified as participant assertion with evidence reference, speaker and confidence. No decision/commitment is inferred.
