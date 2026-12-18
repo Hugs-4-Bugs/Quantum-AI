@@ -196,6 +196,9 @@ def correct_report_json_dict(
     result["evidence_register"] = [evidence_dict(item) for item in corrected.evidence_register]
     result["decisions"] = [evidence_dict(item) for item in corrected.decisions]
     result["open_questions"] = list(corrected.open_questions)
+    # Keep derived text projections in sync with evidence corrections; otherwise
+    # the original transcript wording survives in Markdown/DOCX/PDF exports.
+    result["summary"] = list(corrected.summary)
     result["review_status"] = corrected.review_status
     result["review_history"] = list(corrected.review_history)
     return result
