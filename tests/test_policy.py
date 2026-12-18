@@ -161,6 +161,43 @@ class PolicyTests(unittest.TestCase):
         result = may_make_commitment("arbitrary_tool_action", meeting_id="meet-abc")
         self.assertEqual(result.decision, GateDecision.BLOCK)
 
+    def test_approval_verifier_exception_fails_closed(self):
+        now = datetime.now(timezone.utc)
+        evidence = FounderApprovalEvidence(
+            approval_id="approval-verifier-error", meeting_id="meet-abc",
+            commitment_type="pricing", approved_at=now,
+        )
+        def broken_verifier(_proof):
+            raise RuntimeError("verification backend unavailable")
+        result = may_make_commitment(
+            "pricing", meeting_id="meet-abc", founder_approval=evidence,
+            approval_verifier=broken_verifier, now=now,
+        )
+        self.assertEqual(result.decision, GateDecision.BLOCK)
+
+    def test_approval_verifier_can_enforce_single_use_receipts(self):
+        now = datetime.now(timezone.utc)
+        evidence = FounderApprovalEvidence(
+            approval_id="approval-single-use", meeting_id="meet-abc",
+            commitment_type="pricing", approved_at=now,
+        )
+        consumed: set[str] = set()
+        def consume_once(proof):
+            if proof.approval_id in consumed:
+                return False
+            consumed.add(proof.approval_id)
+            return True
+        first = may_make_commitment(
+            "pricing", meeting_id="meet-abc", founder_approval=evidence,
+            approval_verifier=consume_once, now=now,
+        )
+        second = may_make_commitment(
+            "pricing", meeting_id="meet-abc", founder_approval=evidence,
+            approval_verifier=consume_once, now=now,
+        )
+        self.assertEqual(first.decision, GateDecision.ALLOW)
+        self.assertEqual(second.decision, GateDecision.BLOCK)
+
     def test_non_binding_conversation_action_is_not_authorized_by_commitment_gate(self):
         # CAPTURE_ONLY is silent. A commitment gate cannot double as a conversation gate.
         for action in ("follow_up_question", "question", "meeting_summary"):
