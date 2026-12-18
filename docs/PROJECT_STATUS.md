@@ -845,3 +845,10 @@ Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the P
 - ADR-0025's security constraints remain binding; its current automated browser profile-provisioning path is superseded where it depends on the rejected flow.
 - Meet REST artifacts are post-meeting only. They do not prove live join, live audio, live handover or participant-facing conversation. Live Vexa remains BLOCKED pending supported non-evasive Mac admission evidence.
 - The local dashboard's loopback/Host/Origin controls defend against remote-network and cross-origin browser requests; they are not authentication against a same-user local process. This is an explicit Phase 1 residual risk requiring a documented founder/security-owner decision.
+
+
+## Phase 1 SIWC path hardening — 2026-12-18
+
+- Implemented on phase1/commitment-authorization-hardening: SIWC config directory and metadata files reject symlinks/non-owner paths, validate owner-only permissions and bounded regular-file contents, and use no-follow reads plus exclusive atomic pointer writes.
+- Added tests for app/config-directory symlinks, host-ID symlink, shared metadata permissions, hostile temporary-file symlink and _save_credentials integration.
+- OAuth tokens remain in Keychain; this patch only hardens local metadata references. Real macOS Keychain ACL/revocation acceptance remains pending.
