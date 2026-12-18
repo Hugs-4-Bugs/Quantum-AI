@@ -875,3 +875,9 @@ Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the P
 - Fixed independent-review finding: SIWC reauthorization rollback now preserves/restores a pre-existing Keychain item. It deletes only an item proven new; failure to inspect the old value blocks the write.
 - Login uses the hardened no-follow metadata reader for the saved client-ID.
 - Fresh Foundation/CodeQL is required on the newest code head. Previously green #916/#35 ran on the preceding docs-inclusive head and do not cover this correction.
+
+
+## 2026-12-19 — Latest SIWC reauthorization preservation patch
+- Keychain reauthorization now snapshots the existing opaque item before overwrite; pointer-write failure restores the old item, or deletes only if no old item existed. Failure to inspect the old item aborts without overwriting.
+- Login validates the saved client-ID reference before opening the localhost callback listener.
+- Exact-head validation on d67032ea441cd4a49abee88ff7aa2aa5b5c08af6 is pending; earlier Foundation #916 / CodeQL #35 ran on 9b8fe56 and do not validate this code change.
