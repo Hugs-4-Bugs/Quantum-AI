@@ -101,3 +101,17 @@ This hardens local metadata path handling; it does not defend against a maliciou
 - Intermediate Foundation #925/#926 failures were not suppressed: two strict symlink diagnostic assertions failed because the error mapping assumed one errno. Portable no-follow stat classification fixed the messages; #929 passed all 492 tests.
 - Automated Codex review for the newest final code/doc head was unavailable due to the configured review usage limit. This is recorded as unavailable, not as a passed review.
 - Merge is blocked by open CodeQL issue #110: the historical high-severity alert has not been triaged at rule/file/dataflow level. The repository operating contract explicitly prohibits merging around this finding.
+
+
+
+## Superseding review update — 2026-12-19
+
+The validation entries above are historical evidence for the exact commits named in each entry; they must not be read as validation of later branch heads.
+
+- Current code remediation commit: `2929e39dddb4cbd1924a1d3f30369008c6cc7cf5`.
+- Fixed the post-`os.replace` directory-`fsync` failure path in `_save_credentials`: before rolling back a newly written Keychain value, the code now re-reads the local pointer. If the pointer names the new client ID, or its state cannot be inspected, the new vault entry is retained rather than creating a dangling pointer. If the pointer is confirmed not to name the new ID, the previous rollback behavior remains.
+- Added regression tests for a committed pointer after directory-fsync failure and for an unreadable/unknown pointer state. Existing pre-commit rollback and reauthorization-preservation tests remain.
+- Foundation #931 and CodeQL #50 were triggered for code commit `2929e39dddb4cbd1924a1d3f30369008c6cc7cf5`; results were pending when this note was prepared.
+- This documentation update itself changes the PR head and requires fresh exact-head CI. No older green run is being represented as evidence for it.
+- Issue #110 remains open: no alert-level rule/file/dataflow evidence has been retrieved. A successful CodeQL workflow is not a substitute for alert triage.
+
