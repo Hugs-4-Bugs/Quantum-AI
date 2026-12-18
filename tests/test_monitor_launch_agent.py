@@ -245,6 +245,8 @@ exit 0
             self.assertIn(f"bootstrap gui/{os.getuid()} {dashboard}", calls)
             self.assertIn(f"bootout gui/{os.getuid()} {monitor}", calls)
             self.assertNotIn(f"bootout gui/{os.getuid()} {dashboard}", calls)
+            self.assertFalse(monitor.exists(), "installer-owned monitor plist must be removed on rollback")
+            self.assertFalse(dashboard.exists(), "installer-owned dashboard plist must be removed on rollback")
 
 
 if __name__ == "__main__":
