@@ -137,7 +137,7 @@ class AppendOnlyAuditLedger:
                     previous = GENESIS
                     count = 0
                     for line_number, line in enumerate(stream, 1):
-                        if not line.endswith(b"\\n"):
+                        if not line.endswith(b"\n"):
                             raise AuditLedgerError(f"Incomplete audit record at line {line_number}.")
                         record, digest = _validated_envelope(line, line_number)
                         expected = hashlib.sha256(_canonical(record)).hexdigest()
