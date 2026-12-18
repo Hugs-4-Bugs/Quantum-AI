@@ -30,6 +30,32 @@ class ProhibitedSideEffectCliTests(unittest.TestCase):
                     self.run_command(argv)
                 self.assertEqual(caught.exception.code, 2)
 
+    def test_mail_catch_up_cli_runs_bounded_read_only_sync(self):
+        from types import SimpleNamespace
+        with patch("quantum_ai.mailbox_monitor.HostingerMailboxMonitor.scan_until_caught_up",
+                   return_value=SimpleNamespace(
+                       scans=2, folders_scanned=4, messages_scanned=1200,
+                       meeting_candidates=3, skipped_oversize=1, backlog=False,
+                   )) as catchup:
+            code, output, error = self.run_command(["mail", "catch-up", "--max-scans", "2"])
+        self.assertEqual(code, 0)
+        self.assertEqual(error, "")
+        self.assertIn("1200 message(s)", output)
+        self.assertIn("Backlog: complete", output)
+        self.assertIn("Read-only mode", output)
+        catchup.assert_called_once_with(max_scans=2)
+
+    def test_mail_catch_up_cli_returns_partial_when_safety_limit_is_reached(self):
+        from types import SimpleNamespace
+        with patch("quantum_ai.mailbox_monitor.HostingerMailboxMonitor.scan_until_caught_up",
+                   return_value=SimpleNamespace(
+                       scans=2, folders_scanned=4, messages_scanned=1200,
+                       meeting_candidates=3, skipped_oversize=0, backlog=True,
+                   )):
+            code, output, _error = self.run_command(["mail", "catch-up", "--max-scans", "2"])
+        self.assertEqual(code, 3)
+        self.assertIn("Backlog: remaining", output)
+
     def test_cli_has_no_calendar_create_update_delete_or_invite_commands(self):
         for argv in (
             ["calendar", "create"],
