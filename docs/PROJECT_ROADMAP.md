@@ -143,8 +143,17 @@ Code/CI update — 2026-12-14:
 - These results establish code/CI evidence only. They do not prove the founder's Mac configuration, real Whisper container attachment, authenticated Google identity restore/write-back, Google admission, consent, transcript delivery or report generation.
 Next dependency: founder-run provisioning and authenticated preflight on the Mac, followed by the short consented internal Meet acceptance. Phase 0 governance exit remains separately open.
 
+## 0.5 Phase 2–6 current acceptance boundary (2026-12-18)
+
+- Phase 2 code/contract coverage includes Hostinger Inbox/Sent read-only scanning, bounded UID/UIDVALIDITY backfill/resume, metadata-only persistent index, Calendar GET-only sync, sync-token recovery, exact occurrence/attendance-intent invalidation, and tested hourly LaunchAgent plist generation. **Live Hostinger IMAPS backfill, live Google OAuth/Calendar sync, macOS launchctl bootstrap and sleep/wake catch-up are not verified.**
+- Phase 3 code covers exact event delegation, approved Google identity receipts, manual-host-admission boundary, disclosure/consent state, refusal/withdrawal/stop/purge and CAPTURE_ONLY. **A live consenting meeting has not passed.** Vexa browser-profile provisioning/live join is blocked after Google's explicit automated-browser rejection; no evasion is permitted.
+- Phase 4 post-meeting Meet REST transcript artifact import and founder-report generation are implemented. The API is organizer-scoped; invitee-only meetings are not guaranteed. **This is not live Vexa audio capture.** Actual Google transcript artifact availability on the founder's account and real report acceptance remain pending.
+- Phase 5 has local PCM/VAD/AEC/audio-host primitives and unit/contract tests. **No physical microphone/speaker/loopback, Meet audibility, echo, latency, barge-in or founder handover acceptance is claimed.** CAPTURE_ONLY remains silent.
+- Phase 6 includes keychain storage, redaction, metadata-only local audit, private/non-overwriting reports, prompt-injection boundaries and regression tests. **Full cross-client isolation, network-egress inventory/capture, retention/deletion across cache/backup, crash/restart, CPU/RAM/disk and zero-cost operational acceptance remain pending.**
+- Client pilot remains BLOCKED. No single CI suite can replace the live Mac/provider/participant-consent gates above.
+
 ### Phase 2 — Mail, Calendar, monitoring and meeting discovery
-Status: CODE IMPLEMENTED / LIVE CONFIGURATION PENDING
+Status: CODE + FOUNDATION CI VERIFIED / LIVE HOSTINGER + GOOGLE ACCOUNT ACCEPTANCE PENDING
 Scope:
 - Validate Hostinger Inbox and server-identified Sent read-only IMAPS monitoring, folder discovery, UID/UIDVALIDITY, backfill, hourly cursor and retry behavior.
 - Validate approved Google identity, read-only Calendar sync, OAuth refresh/revocation, recurrence, timezones and exact Meet event resolution.
@@ -160,7 +169,7 @@ Dependencies: Phase 0; founder-side account configuration.
 Next dependency: complete real mailbox and Calendar integration checks.
 
 ### Phase 3 — Delegation, access, disclosure and consent
-Status: CODE IMPLEMENTED / LIVE ACCEPTANCE PENDING
+Status: POLICY + UNIT/CONTRACT TESTS IMPLEMENTED / LIVE MEET ACCEPTANCE BLOCKED
 Scope:
 - Validate exact founder delegation bound to one meeting/event, URL, platform, occurrence and time window.
 - Revalidate source event/invitation before join; reject ambiguous, changed, revoked, expired or wrong-platform events.
@@ -175,8 +184,8 @@ Exit evidence:
 Dependencies: Phases 1 and 2.
 Next dependency: run live delegation/consent tests only after authenticated Compose preflight passes.
 
-### Phase 4 — Live transcript, speaker attribution and reports
-Status: CODE/CI IMPLEMENTED / LIVE E2E PENDING
+### Phase 4 — Transcript artifacts, speaker attribution and reports
+Status: POST-MEETING ARTIFACT + REPORT CODE/CI VERIFIED / LIVE TRANSCRIPT CAPTURE BLOCKED OR PENDING
 Scope:
 - Verify real Vexa bot audio delivery to local Whisper and finalized transcript retrieval.
 - Verify absolute/relative timestamp handling, timezone correctness, deduplication, completion and audit events.
@@ -200,7 +209,7 @@ Code update — 2026-12-15:
 - Live Google OAuth, Meet API availability, actual roster refresh, transcript correlation and client-session acceptance remain PENDING.
 
 ### Phase 5 — Mac audio, interruption and founder handover
-Status: CODE/UNIT TESTED / HARDWARE ACCEPTANCE PENDING
+Status: AUDIO/DSP PRIMITIVES + UNIT TESTS IMPLEMENTED / PHYSICAL HARDWARE ACCEPTANCE PENDING
 Scope:
 - Verify macOS microphone/speaker permissions and selected input/output devices.
 - Verify virtual loopback and actual Meet audibility with a second consenting participant.
@@ -214,7 +223,7 @@ Dependencies: Phase 3; audio route configuration.
 Next dependency: perform real hardware validation after capture-only live acceptance is stable.
 
 ### Phase 6 — Security, resilience, privacy and cost
-Status: PARTIALLY IMPLEMENTED / OPERATIONAL ACCEPTANCE PENDING
+Status: CODE CONTROLS + ADVERSARIAL TESTS PARTIAL / FULL OPERATIONAL ACCEPTANCE PENDING
 Scope:
 - Test credential isolation, secret redaction, OAuth expiry/revocation and identity/profile mismatch.
 - Test prompt injection and untrusted instructions in email, PDFs, calendar content and transcripts.
