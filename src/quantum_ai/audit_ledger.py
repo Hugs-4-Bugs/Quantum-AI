@@ -5,6 +5,7 @@ import fcntl
 import hashlib
 import json
 import os
+from collections import deque
 from pathlib import Path
 
 from .audit import AuditEvent
@@ -120,6 +121,43 @@ class AppendOnlyAuditLedger:
             raise
         except OSError as exc:
             raise AuditLedgerError(f"Audit ledger verification failed ({type(exc).__name__}).") from None
+
+    def read_recent(self, *, limit: int = 50) -> tuple[int, str, tuple[dict, ...]]:
+        """Verify the complete chain and return bounded privacy-minimized activity rows."""
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 500:
+            raise ValueError("limit must be an integer between 1 and 500.")
+        if not self.path.exists():
+            return 0, GENESIS, ()
+        recent = deque(maxlen=limit)
+        try:
+            fd = os.open(self.path, os.O_RDONLY)
+            try:
+                fcntl.flock(fd, fcntl.LOCK_SH)
+                with os.fdopen(fd, "rb", closefd=False) as stream:
+                    previous = GENESIS
+                    count = 0
+                    for line_number, line in enumerate(stream, 1):
+                        if not line.endswith(b"\\n"):
+                            raise AuditLedgerError(f"Incomplete audit record at line {line_number}.")
+                        record, digest = _validated_envelope(line, line_number)
+                        expected = hashlib.sha256(_canonical(record)).hexdigest()
+                        if record["previous_hash"] != previous or digest != expected:
+                            raise AuditLedgerError(f"Audit chain/hash mismatch at line {line_number}.")
+                        previous = digest
+                        count += 1
+                        recent.append({
+                            "event_type": record["event_type"],
+                            "occurred_at": record["occurred_at"],
+                            "reason_code": record["reason_code"],
+                        })
+                    return count, previous, tuple(reversed(recent))
+            finally:
+                fcntl.flock(fd, fcntl.LOCK_UN)
+                os.close(fd)
+        except AuditLedgerError:
+            raise
+        except OSError as exc:
+            raise AuditLedgerError(f"Audit ledger read failed ({type(exc).__name__}).") from None
 
     def _last_hash_locked(self, fd: int) -> str:
         os.lseek(fd, 0, os.SEEK_SET)
