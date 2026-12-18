@@ -21,7 +21,13 @@ jobs:
               print(f"valid JSON: {path}")
           PY
       - name: Install project and dependencies
-        run: python -m pip install -e ".[reports]"
+        run: python -m pip install -e ".[reports,mail]"
+      - name: Validate local macOS bootstrap scripts
+        run: |
+          bash -n scripts/bootstrap-macos.sh
+          bash -n scripts/test-bootstrap-macos.sh
+          sh -n scripts/install-quantum-ai-monitor-launch-agent.sh
+          bash scripts/test-bootstrap-macos.sh
       - name: Run deterministic core tests
         env:
           PYTHONPATH: src
