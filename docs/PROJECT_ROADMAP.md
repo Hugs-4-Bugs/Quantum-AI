@@ -736,3 +736,7 @@ The earlier `0a6ee8c` / Foundation #929 / CodeQL #48 entries above are historica
 - Exact-head Foundation #939 passed 498 tests and traceability validation (69 normative FR IDs, 72 crosswalk rows, 221 test references). CodeQL #58 passed all configured languages on the same head.
 - Phase 1 remains IN PROGRESS: Issue #110 is open, ADR-0029 is proposed, production founder approval/delegation verifiers are not wired, and live Mac/Meet acceptance is outstanding.
 - Product release remains NOT READY.
+
+
+
+PR #115 follow-up: runtime delegation and meeting identity are immutable read-only properties backed by the frozen Delegation object; the FR-13 traceability matrix includes the new regression. Fresh exact-head CI is required.
