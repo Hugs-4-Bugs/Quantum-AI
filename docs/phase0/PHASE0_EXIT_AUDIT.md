@@ -45,7 +45,7 @@ Merged PRs are already in main and must not be re-merged merely because their so
 | `fix/founder-acceptance-fixture-privacy` | Diverged, 23 ahead / 285 behind; CLI/tests/docs. | Preserve; exact unique delta needs current-main rebase, tests and privacy review. |
 | `fix/scheduled-report-directory-permissions` | Diverged, 5 ahead / 336 behind; scheduler/report/tests. | Compare with merged #99; retain only if a unique missing fix is proven. |
 
-The active branch `testing/quantum-ai-employee` had three documentation commits ahead and one behind at audit time. Canonical Phase 0–6 roadmap/status/decision-log updates exist there but are not in this audited main SHA. Carry them into main through a reviewed PR before local sync.
+The active branch `testing/quantum-ai-employee` had three documentation commits ahead and one behind at audit time. Its canonical Phase 0–6 roadmap/status/decision-log updates were copied into this PR so they can land together with the audit record; they were not present in the audited main SHA.
 
 **Branch rule:** do not bulk merge, delete, reset or force-push stale branches. Move only proven unique changes through reviewed current-main-based PRs with exact-head CI/security checks.
 
