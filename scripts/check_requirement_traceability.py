@@ -40,7 +40,7 @@ def main() -> None:
     prd = PRD_PATH.read_text(encoding="utf-8")
     matrix = MATRIX_PATH.read_text(encoding="utf-8")
     prd_lines = prd.splitlines()
-    defined_ids = set(re.findall(r"(?m)^\s*- FR-(\d{2})\\b", prd))
+    defined_ids = set(re.findall(r"(?m)^\s*- FR-(\d{2})\b", prd))
     expected_ids = defined_ids - RESERVED
 
     # Verify every normative FR has a source-line pointer that lands on its PRD line.
@@ -51,7 +51,7 @@ def main() -> None:
             continue
         cells = line.split("|")
         match = re.search(r"FR-(\d{2})", cells[1] if len(cells) > 1 else "")
-        anchor = re.search(r"PRODUCT_REQUIREMENTS\\.md#L(\d+)", line)
+        anchor = re.search(r"PRODUCT_REQUIREMENTS\.md#L(\d+)", line)
         if not match:
             continue
         requirement_id = match.group(1)
@@ -81,7 +81,7 @@ def main() -> None:
         if not any("ADR-0025" in context for context in contexts):
             errors.append(f"FR-{requirement_id}: missing ADR-0025 source context")
 
-    # Verify each non-reserved FR has a first-pass crosswalk row and non-empty dispositions.
+    # Verify each non-reserved FR has a crosswalk row and non-empty dispositions.
     crosswalk = section(matrix, CROSSWALK_HEADING)
     row_ids: set[str] = set()
     for line in crosswalk.splitlines():
@@ -119,7 +119,7 @@ def main() -> None:
         for node in ast.walk(tree):
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith("test_"):
                 defined_tests.add(node.name)
-    cited_tests = set(re.findall(r"\\btest_[A-Za-z0-9_]+\\b", matrix))
+    cited_tests = set(re.findall(r"\btest_[A-Za-z0-9_]+\b", matrix))
     missing_tests = sorted(cited_tests - defined_tests)
     for name in missing_tests:
         errors.append(f"matrix cites undefined test function: {name}")
