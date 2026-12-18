@@ -664,3 +664,11 @@ Founder Mac execution baseline — 2026-12-15:
 - CodeQL Advanced #34: PASS — Python, JavaScript/TypeScript and Actions.
 - Three prior Codex findings (meeting-mode authorization, stale non-binding claim and Markdown line breaks) fixed and review threads resolved; fresh adversarial review of the final head still running.
 - Phase 1 remains IN PROGRESS. See `docs/phase1/PHASE1_ARCHITECTURE_SECURITY_REVIEW.md` and proposed ADR-0029 for unclosed threat model / approval / CodeQL alert / Keychain gates.
+
+
+## 2026-12-19 — Phase 1 reauthorization rollback correction
+
+- Independent review found a data-loss defect in the first Keychain rollback implementation: reauthorization could replace an existing item and then delete it if pointer writing failed.
+- Corrected credential saving to snapshot the old Keychain value before writing. On pointer failure it restores an existing item or deletes only a newly created item. If reading the old value fails, no overwrite occurs.
+- Login now reads the client-ID reference through the hardened no-follow helper rather than direct Path.exists/read_text.
+- New tests cover existing-value restoration and fail-closed behavior when the vault cannot be inspected.
