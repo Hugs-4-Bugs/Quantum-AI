@@ -13,6 +13,16 @@
 
 # Current release update — 2026-12-18 (review-fix follow-up)
 
+## Phase 0 requirement remediation — CODE COMMITTED / EXACT-HEAD CI PENDING (2026-12-18)
+
+- FR-11: added typed evidence kinds and conservative participant-assertion classification for transcript text. Source refs, speaker and confidence are retained; facts, decisions and commitments are not inferred.
+- FR-19: added unique-source founder correction with a required note, immutable result, verified flag and append-only correction history. A dashboard correction editor is still absent.
+- FR-20: added CLI negative-surface tests for prohibited mail/calendar commands. These do not substitute for network egress or full call-graph verification.
+- FR-36: capture remains CAPTURE_ONLY. Some negative coverage exists, but complete no-model/no-speech/no-send/no-share spies remain open.
+- FR-51: added installer tests for RunAtLoad, 3600-second interval, loopback dashboard, 0600 plists, absolute executable and no-overwrite behavior. Mac launchctl/login/sleep-wake acceptance remains pending.
+- New tests: `tests/test_monitor_launch_agent.py`, `tests/test_cli_side_effects.py`; updated evidence/report tests.
+- Exact-head GitHub Actions validation has not yet been confirmed. All added tests remain CI-PENDING.
+
 ## Google CLI credential-vault correction — CODE + REGRESSION TESTS COMMITTED; CI PENDING
 
 - `google calendar-sync` and `google resolve` previously rebuilt `GoogleTokenProvider` from `QUANTUM_GOOGLE_CLIENT_ID` / `QUANTUM_GOOGLE_CLIENT_SECRET` environment variables, despite `auth-login` storing the approved client configuration and refresh token in macOS Keychain.
