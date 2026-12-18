@@ -80,3 +80,8 @@ Before overwriting an existing Keychain item during reauthorization, Quantum-AI 
 ## SIWC parent-directory trust checks — 2026-12-19
 
 The SIWC metadata-directory opener now validates the home directory and `.config` directory through file descriptors. Both must be owned by the current user and not group/world-writable. It creates/opens `.config` and `quantum-ai` relative to the validated parent descriptors using `O_NOFOLLOW`; the app directory is set to `0700` through its opened descriptor. This closes the cross-user parent-directory replacement gap. It does not defend against a hostile process running under the same user; ADR-0029 remains proposed and unaccepted.
+
+
+## SIWC parent-directory trust checks — 2026-12-19
+
+The SIWC metadata-directory opener validates the home and `.config` directories through descriptors. Both must be current-user-owned and not group/world-writable. It creates and opens `.config` and `quantum-ai` relative to validated parent descriptors with `O_NOFOLLOW`; app-directory permissions are set to `0700` through the opened descriptor. Symlinked home/config/app entries are rejected after a no-follow metadata check; the implementation does not depend on Linux-specific `ELOOP` versus `ENOTDIR` behavior. This mitigates cross-user parent-directory replacement, not malicious processes executing under the same UID; ADR-0029 remains proposed and unaccepted.
