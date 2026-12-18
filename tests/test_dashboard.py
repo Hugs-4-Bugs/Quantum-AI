@@ -9,6 +9,13 @@ from quantum_ai.attendance_intents import AttendanceIntentStore
 
 
 class FakeMonitor:
+    def scan_until_caught_up(self, *, mailbox, max_scans):
+        from types import SimpleNamespace
+        return SimpleNamespace(
+            scans=1, folders_scanned=2, messages_scanned=0, meeting_candidates=0,
+            skipped_oversize=0, skipped_size_unavailable=0, backlog=False,
+        )
+
     def dashboard_snapshot(self, *, mailbox, limit):
         return {
             "state": {"status": "healthy", "last_scan_at": "2026-12-13T10:00:00+00:00",
@@ -481,14 +488,16 @@ class DashboardSnapshotTests(unittest.TestCase):
     def test_dashboard_sync_service_runs_selected_sources_and_serializes_refresh(self):
         from types import SimpleNamespace
         class SyncMonitor(FakeMonitor):
-            def scan_once(self, *, mailbox):
-                return SimpleNamespace(messages_scanned=7, meeting_candidates=2, backlog=False)
+            def scan_until_caught_up(self, *, mailbox, max_scans):
+                self.assertEqual(max_scans, 3)
+                return SimpleNamespace(scans=2, messages_scanned=7, meeting_candidates=2, backlog=False)
         with tempfile.TemporaryDirectory() as tmp:
             server=LocalDashboardServer(mail_monitor=SyncMonitor(),calendar_db_path=Path(tmp)/"calendar.sqlite3",
                 reports_dir=Path(tmp)/"reports",mailbox="contact@prabhat.online")
             result=server._sync_sources("mail")
             self.assertEqual(result["mail"]["status"],"ok")
             self.assertEqual(result["mail"]["messages_scanned"],7)
+            self.assertEqual(result["mail"]["scans"],2)
             self.assertNotIn("calendar",result)
             server._sync_lock.acquire()
             try:
@@ -496,6 +505,23 @@ class DashboardSnapshotTests(unittest.TestCase):
             finally:
                 server._sync_lock.release()
         self.assertIn("busy",busy)
+
+    def test_dashboard_mail_refresh_reports_unfinished_backfill_as_partial(self):
+        from types import SimpleNamespace
+        class BacklogMonitor(FakeMonitor):
+            def scan_until_caught_up(self, *, mailbox, max_scans):
+                return SimpleNamespace(scans=max_scans, messages_scanned=3000,
+                    meeting_candidates=1, backlog=True)
+        with tempfile.TemporaryDirectory() as tmp:
+            server = LocalDashboardServer(
+                mail_monitor=BacklogMonitor(), calendar_db_path=Path(tmp) / "calendar.sqlite3",
+                reports_dir=Path(tmp) / "reports",
+            )
+            sources = server._sync_sources("mail")
+        self.assertEqual(sources["mail"]["status"], "partial")
+        self.assertTrue(sources["mail"]["backlog"])
+        self.assertIn("quantum-ai mail catch-up", sources["mail"]["message"])
+        self.assertEqual(server._sync_status["status"], "partial")
 
     def test_dashboard_background_sync_interval_is_bounded(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -562,7 +588,7 @@ class DashboardSnapshotTests(unittest.TestCase):
     def test_dashboard_mail_refresh_surfaces_sanitized_adapter_error(self):
         from quantum_ai.mail_intelligence import MailIntelligenceError
         class BrokenMonitor(FakeMonitor):
-            def scan_once(self, *, mailbox):
+            def scan_until_caught_up(self, *, mailbox, max_scans):
                 raise MailIntelligenceError("Mailbox credentials are not configured.")
         with tempfile.TemporaryDirectory() as tmp:
             server = LocalDashboardServer(
@@ -576,7 +602,7 @@ class DashboardSnapshotTests(unittest.TestCase):
 
     def test_dashboard_mail_refresh_does_not_expose_untrusted_exception_text(self):
         class BrokenMonitor(FakeMonitor):
-            def scan_once(self, *, mailbox):
+            def scan_until_caught_up(self, *, mailbox, max_scans):
                 raise RuntimeError("password=do-not-leak")
         with tempfile.TemporaryDirectory() as tmp:
             server = LocalDashboardServer(
