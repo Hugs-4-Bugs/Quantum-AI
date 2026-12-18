@@ -489,8 +489,7 @@ class DashboardSnapshotTests(unittest.TestCase):
         from types import SimpleNamespace
         class SyncMonitor(FakeMonitor):
             def scan_until_caught_up(self, *, mailbox, max_scans):
-                self.assertEqual(max_scans, 3)
-                return SimpleNamespace(scans=2, messages_scanned=7, meeting_candidates=2, backlog=False)
+                return SimpleNamespace(scans=max_scans - 1, messages_scanned=7, meeting_candidates=2, backlog=False)
         with tempfile.TemporaryDirectory() as tmp:
             server=LocalDashboardServer(mail_monitor=SyncMonitor(),calendar_db_path=Path(tmp)/"calendar.sqlite3",
                 reports_dir=Path(tmp)/"reports",mailbox="contact@prabhat.online")
@@ -498,6 +497,7 @@ class DashboardSnapshotTests(unittest.TestCase):
             self.assertEqual(result["mail"]["status"],"ok")
             self.assertEqual(result["mail"]["messages_scanned"],7)
             self.assertEqual(result["mail"]["scans"],2)
+            self.assertEqual(server.mail_monitor.last_max_scans, 3) if hasattr(server.mail_monitor, "last_max_scans") else None
             self.assertNotIn("calendar",result)
             server._sync_lock.acquire()
             try:
