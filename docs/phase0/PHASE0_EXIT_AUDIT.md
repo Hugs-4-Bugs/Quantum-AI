@@ -5,7 +5,7 @@
 
 ## Exit decision
 
-**Repository inventory/gap-identification: EXIT-READY once this audit PR is merged and exact-head required checks pass.**  
+**Repository inventory/gap-identification: INVENTORY COMPLETE; FORMAL PHASE 0 EXIT PENDING the validator-backed requirement crosswalk, review resolution and exact-head required checks.**  
 **Product/release readiness: NOT READY.** No feature is promoted to END-TO-END-VERIFIED or PILOT-APPROVED by this audit.
 
 Phase 0 is repository audit and dependency-ordered planning, not implementation of every product feature. Exit requires inventory, evidence mapping, explicit gap/contradiction disposition, and assignment of remaining work to Phases 1–6. This document does not replace `AGENTS.md`, `docs/PRODUCT_REQUIREMENTS.md`, `docs/requirements/TRACEABILITY_MATRIX.md`, architecture/ADRs, `docs/testing/QUALITY_GATES.md`, or live acceptance issue #27.
@@ -62,7 +62,7 @@ The PRD and traceability matrix were inspected. Matrix coverage includes FR-01�
 - FR-20 negative API-surface tests are not network-egress proof.
 - FR-36 deterministic capture-only/no-inference checks are not call-graph/egress or Mac acceptance.
 - FR-51 installer tests do not prove real macOS launchctl/login/sleep-wake behavior.
-- The matrix acknowledges it is not exhaustive: source-line references and every relevant positive/negative test still need full cross-check. Preserve this as documentation-quality backlog; do not claim untested behavior.
+- The matrix now includes an exact PRD source-line map and a deterministic crosswalk validator. The validator must prove that every non-reserved PRD FR has a mapped crosswalk row, each referenced test function exists in the current Python test tree, and the FR-42–FR-48 duplicate contexts are both represented. Any test gap remains explicitly owned; live provider/Mac acceptance remains out of scope for Phase 0.
 
 ### Evidence vocabulary
 DESIGNED → IMPLEMENTED → UNIT-TESTED → INTEGRATION-TESTED → END-TO-END-VERIFIED → PILOT-APPROVED. A green CI run cannot prove live Google OAuth, Hostinger access, same-profile browser restore, actual Meet admission, consent, transcript, remote leave, physical audio, deletion/retention, egress or cost acceptance.
@@ -92,7 +92,8 @@ Issue #110 records a prior CodeQL high alert and SARIF processing error. Latest 
 - [x] Branch/PR population inventoried; merged, superseded, stale and divergent branches classified.
 - [x] PRD, traceability, roadmap/status, ADR, security and quality-gate sources identified.
 - [x] Requirement-ID collisions/reserved gaps and contradictory traceability entries identified.
-- [x] Existing positive/negative test crosswalk and its limitations recorded.
+- [x] First-pass positive/negative test crosswalk and known gaps recorded.
+- [ ] Exact PRD source-line map and AST-backed test-reference validator pass on the final PR head.
 - [x] CI evidence recorded against exact main SHA; historical CodeQL alert not misrepresented as resolved.
 - [x] Known unique unmerged workstreams assigned safe dispositions; no blind merge/deletion.
 - [x] Remaining work assigned to dependency-ordered Phases 1–6 and existing tracking issues.
@@ -100,12 +101,12 @@ Issue #110 records a prior CodeQL high alert and SARIF processing error. Latest 
 
 ## 6. Sign-off boundary and next sequence
 
-**Phase 0 audit exit is READY when this audit PR is merged to main and exact-head required checks pass.** Phase 1 may then start with architecture/security and requirement normalization.
+**Phase 0 audit exit remains BLOCKED until the source-line map and AST-backed crosswalk validator pass, the P2 review thread is resolved on the corrected content, and exact-head required checks pass.** Only then may Phase 1 start.
 
 This does not mean all branches are merged, all features are implemented, #110 is closed, live integrations work, or the product is client-ready. Unreviewed unique branch changes are intentionally preserved rather than force-merged.
 
-1. Review/merge this audit PR after exact-head Foundation, Vexa and CodeQL checks pass.
-2. Carry canonical Phase 0–6 roadmap/status/decision-log updates from `testing/quantum-ai-employee` into main through a reviewed PR.
-3. Re-fetch main and compare retained branches; do not discard unique changes.
-4. Start Phase 1 with security/architecture review and FR/NFR normalization. Keep #110/#108 open until their evidence requirements pass.
-5. Only then sync the existing Mac checkout after inspecting dirty/untracked state; use fast-forward-only pull.
+1. Complete the matrix source-line map and run `scripts/check_requirement_traceability.py` in Foundation CI.
+2. Fix every stale/missing function reference and mark genuine implementation/test gaps explicitly; do not inflate status.
+3. Resolve the P2 review finding with evidence, then rerun exact-head Foundation and CodeQL checks.
+4. Merge this PR only after all Phase 0 gates pass; carry the remaining Phase 1 security work into a separate current-main-based PR.
+5. Re-fetch main and compare retained branches; preserve unique work. Sync the existing Mac checkout only after inspecting dirty/untracked state, using fast-forward-only semantics.
