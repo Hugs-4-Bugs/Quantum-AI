@@ -85,3 +85,25 @@ The SIWC metadata-directory opener now validates the home directory and `.config
 ## SIWC parent-directory trust checks — 2026-12-19
 
 The SIWC metadata-directory opener validates the home and `.config` directories through descriptors. Both must be current-user-owned and not group/world-writable. It creates and opens `.config` and `quantum-ai` relative to validated parent descriptors with `O_NOFOLLOW`; app-directory permissions are set to `0700` through the opened descriptor. Symlinked home/config/app entries are rejected after a no-follow metadata check; the implementation does not depend on Linux-specific `ELOOP` versus `ENOTDIR` behavior. This mitigates cross-user parent-directory replacement, not malicious processes executing under the same UID; ADR-0029 remains proposed and unaccepted.
+
+
+
+## Current-main security evidence — 2026-12-19
+
+- Main commit: `3fa2e7b318b1c9406d488fbd998b28e1f84855cb`.
+- Foundation #934 passed on exact main: 494 deterministic tests and requirement traceability (69 normative FR IDs, 72 crosswalk rows, 217 cited test names).
+- CodeQL Advanced #53 passed on exact main for Python, JavaScript/TypeScript and Actions.
+- The successful analysis does not prove that the repository code-scanning alert inventory is empty. Issue #110 remains OPEN pending retrieval of the alert's rule ID, alert number/state, affected file/range and source-to-sink dataflow.
+- PR #112's merge while #110 remained open was a founder-directed one-time exception recorded in the merge commit and issue #110. No alert was suppressed or closed.
+- ADR-0029 remains PROPOSED; same-user local process access is not authenticated by loopback Host/Origin checks. This is not accepted residual risk.
+- No live Mac Keychain, provider, browser profile, Meet, audio, retention or deletion acceptance is inferred from CI.
+
+
+
+## Runtime authority binding — 2026-12-19
+
+PR #114 removes the independent runtime mode argument. MeetingRuntime now derives mode and meeting ID from the exact immutable Delegation object; MeetingCaptureSupervisor rejects a mismatch before remote join. Consequential commitments also require an active, unexpired, timezone-valid delegation and a trusted injected verifier returning literal True.
+
+Exact PR-head Foundation #939 passed 498 deterministic tests and traceability validation (69 normative FR IDs, 72 crosswalk rows, 221 test references). CodeQL Advanced #58 passed on the same SHA across Python, JavaScript/TypeScript and Actions.
+
+This does not provide a production delegation verifier or founder approval UI. Consequential commitments remain blocked in production. Issue #110 remains open; ADR-0029 remains proposed; live Mac/Meet acceptance is not inferred from CI.
