@@ -129,13 +129,14 @@ def may_make_commitment(
     approval_verifier: Callable[[FounderApprovalEvidence], bool] | None = None,
     now: datetime | None = None,
 ) -> PolicyResult:
-    """Authorize only known non-binding actions or a verified, meeting-scoped approval.
+    """Authorize only registered commitments with verified, meeting-scoped approval.
 
     A boolean such as `founder_approved=True` is deliberately not accepted: it is
     caller-asserted state, not proof of founder identity or approval. A restricted
     commitment requires a recent approval receipt bound to this meeting and action,
-    plus a trusted verifier. No verifier is configured by default, so consequential
-    commitments remain blocked until an authenticated approval integration exists.
+    plus a trusted verifier that atomically rejects duplicate/replayed receipts. No
+    verifier is configured by default, so consequential commitments remain blocked
+    until an authenticated approval integration exists.
     """
     if not isinstance(commitment_type, str) or not commitment_type.strip():
         return PolicyResult(GateDecision.BLOCK, "commitment type is required")
