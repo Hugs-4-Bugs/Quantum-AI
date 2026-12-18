@@ -1,3 +1,13 @@
+## 2026-12-18 — Hostinger bounded multi-pass backfill (IMPLEMENTED / REGRESSION TESTS ADDED; CI PENDING)
+
+- Phase: 2; requirements: FR-49, FR-50, FR-51 and FR-53.
+- The previous one-pass monitor stopped after its per-folder page cap (up to 1,000 messages per folder) and correctly left backlog=true. Dashboard Refresh and monitor once invoked only a single pass, so a large initial mailbox backfill required repeated independent refreshes.
+- Added cursor-aware HostingerMailboxMonitor.scan_until_caught_up(max_scans=...) with a strict 1–25 pass bound. It resumes persisted folder/UIDVALIDITY/last-UID cursors, aggregates counts, detects actual cursor movement (not message count alone), and terminates on no progress.
+- Dashboard refresh runs at most 3 passes and reports partial status plus an actionable CLI continuation command while backlog remains. monitor once runs at most 5 passes. The new mail catch-up CLI accepts --max-scans 1–25; it returns exit code 3 if its bound is reached with backlog remaining.
+- Added regression coverage for multi-pass cursor resume, no-progress termination, scan-limit validation, dashboard partial state and read-only CLI behavior.
+- Exact-head CI and founder-Mac live mailbox backfill are PENDING. This change has not accessed mailbox credentials/data or modified any founder Mac state.
+- Read-only IMAP, metadata-only persistence, CAPTURE_ONLY and ₹0 incremental-spend constraints remain unchanged.
+
 ## 2026-12-18 — Phase 0 FR-11/19/20/36/51 remediation (CODE + FOUNDATION CI VERIFIED)
 
 - FR-11: introduced a typed evidence taxonomy. Raw transcript segments are recorded as participant assertions with stable evidence references, speaker labels and confidence; the system does not infer facts, decisions or commitments.
