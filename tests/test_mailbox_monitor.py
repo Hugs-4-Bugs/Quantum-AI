@@ -71,6 +71,70 @@ class MailboxMonitorTests(unittest.TestCase):
             self.assertEqual(sent_search["messages"][0]["uid"], "20")
             self.assertEqual(snapshot["total_counts"]["messages"], 2)
 
+    def test_scan_until_caught_up_resumes_saved_cursors_across_passes(self):
+        mailbox = FakeMailbox()
+        first = MailMessage("10", "client@example.com", "First", "", "Hello", (), "INBOX")
+        second = MailMessage("20", "client@example.com", "Second", "", "Hello", (), "INBOX")
+        mailbox.batches[("INBOX", 0)] = FolderScanBatch(
+            "INBOX", "inbox", "uidvalidity-1", (first,), 10, True,
+        )
+        mailbox.batches[("INBOX", 10)] = FolderScanBatch(
+            "INBOX", "inbox", "uidvalidity-1", (second,), 20, False,
+        )
+        mailbox.batches[("INBOX.Sent", 0)] = FolderScanBatch(
+            "INBOX.Sent", "sent", "uidvalidity-1", (), 0, False,
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            monitor = HostingerMailboxMonitor(
+                mailbox_client=mailbox, meeting_registry=FakeRegistry(),
+                database_path=Path(tmp) / "monitor.sqlite3", max_batches_per_folder=1,
+            )
+            result = monitor.scan_until_caught_up(
+                mailbox="contact@prabhat.online", username="user", password="password",
+                max_scans=3,
+            )
+            self.assertEqual(result.scans, 2)
+            self.assertEqual(result.messages_scanned, 2)
+            self.assertFalse(result.backlog)
+            snapshot = monitor.dashboard_snapshot()
+            self.assertEqual(snapshot["total_counts"]["messages"], 2)
+            self.assertFalse(snapshot["state"]["backlog"])
+            self.assertEqual(snapshot["state"]["messages_scanned"], 2)
+
+    def test_scan_until_caught_up_stops_on_unchanged_cursors(self):
+        mailbox = FakeMailbox()
+        mailbox.batches[("INBOX", 0)] = FolderScanBatch(
+            "INBOX", "inbox", "uidvalidity-1", (), 0, True,
+        )
+        mailbox.batches[("INBOX.Sent", 0)] = FolderScanBatch(
+            "INBOX.Sent", "sent", "uidvalidity-1", (), 0, False,
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            monitor = HostingerMailboxMonitor(
+                mailbox_client=mailbox, meeting_registry=FakeRegistry(),
+                database_path=Path(tmp) / "monitor.sqlite3", max_batches_per_folder=1,
+            )
+            result = monitor.scan_until_caught_up(
+                mailbox="contact@prabhat.online", username="user", password="password",
+                max_scans=20,
+            )
+            self.assertEqual(result.scans, 2)
+            self.assertTrue(result.backlog)
+
+    def test_scan_until_caught_up_validates_scan_limit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            monitor = HostingerMailboxMonitor(
+                mailbox_client=FakeMailbox(), meeting_registry=FakeRegistry(),
+                database_path=Path(tmp) / "monitor.sqlite3",
+            )
+            for invalid in (0, 26, True, 1.5):
+                with self.subTest(invalid=invalid):
+                    with self.assertRaises(ValueError):
+                        monitor.scan_until_caught_up(
+                            mailbox="contact@prabhat.online", username="u", password="p",
+                            max_scans=invalid,
+                        )
+
     def test_uidvalidity_change_restarts_folder_scan_without_deleting_history(self):
         mailbox = FakeMailbox()
         registry = FakeRegistry()
