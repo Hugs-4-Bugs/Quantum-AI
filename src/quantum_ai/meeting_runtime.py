@@ -68,11 +68,9 @@ class MeetingRuntime:
             raise ValueError("delegation meeting_id is required")
         if not isinstance(delegation.mode, MeetingMode):
             raise ValueError("delegation must contain an explicit MeetingMode")
-        self.delegation = delegation
-        self.meeting_id = delegation.meeting_id
-        # Runtime authority is derived from the immutable event delegation. There
-        # is deliberately no independent caller-supplied mode parameter.
-        self._mode = delegation.mode
+        self._delegation = delegation
+        # Authority-bearing values are read-only properties of the frozen event
+        # delegation; callers cannot mutate runtime identity or mode independently.
         self._now = now or (lambda: datetime.now(timezone.utc))
         self._delegation_verifier = delegation_verifier
         self._founder_approval_verifier = founder_approval_verifier
@@ -83,6 +81,14 @@ class MeetingRuntime:
         self._founder_present = False
         self._handover_reason: str | None = None
         self._events: list[RuntimeEvent] = []
+
+    @property
+    def delegation(self) -> Delegation:
+        return self._delegation
+
+    @property
+    def meeting_id(self) -> str:
+        return self._delegation.meeting_id
 
     def _event(self, kind: str, detail: str) -> None:
         self._events.append(RuntimeEvent(kind, self._now(), detail))
@@ -177,7 +183,7 @@ class MeetingRuntime:
     def request_commitment(
         self, kind: str, approval: FounderApprovalEvidence | None = None,
     ) -> PolicyResult:
-        if self._mode not in (MeetingMode.FULL_DELEGATION, MeetingMode.LATE_ARRIVAL_COVER):
+        if self.delegation.mode not in (MeetingMode.FULL_DELEGATION, MeetingMode.LATE_ARRIVAL_COVER):
             result = PolicyResult(
                 GateDecision.BLOCK,
                 "CAPTURE_ONLY and NOTES_ONLY modes cannot authorize commitments",
