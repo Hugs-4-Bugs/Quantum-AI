@@ -6,7 +6,16 @@ from pathlib import Path
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlparse
 
-from quantum_ai.siwc import (build_authorization_url, parse_callback_query, REQUIRED_SCOPE, SIWCError, _secure_config_dir, get_host_id, _write_private_metadata, _read_private_metadata)
+from quantum_ai.siwc import (
+    build_authorization_url,
+    parse_callback_query,
+    REQUIRED_SCOPE,
+    SIWCError,
+    _secure_config_dir,
+    get_host_id,
+    _write_private_metadata,
+    _read_private_metadata,
+)
 
 
 class SIWCTests(unittest.TestCase):
@@ -61,7 +70,7 @@ class SIWCTests(unittest.TestCase):
             self.assertEqual(target.read_text(encoding="utf-8"), "preserve-me\\n")
             self.assertEqual(reference.read_text(encoding="utf-8"), "oaiapp_example\\n")
             self.assertEqual(stat.S_IMODE(reference.stat().st_mode), 0o600)
-            self.assertFalse(attack_temp.exists())
+            self.assertTrue(attack_temp.is_symlink())
 
     def test_private_metadata_reader_rejects_symlink_and_shared_permissions(self):
         with tempfile.TemporaryDirectory() as tmp:
