@@ -1,3 +1,9 @@
+## Canonical execution order — founder-approved (2026-12-18)
+
+The complete product must be delivered through the seven mandatory phases in `docs/PROJECT_ROADMAP.md`: **Phase 0** Complete repository audit → **Phase 1** Architecture and security → **Phase 2** Core integrations → **Phase 3** Meeting runtime → **Phase 4** Intelligence and conversation → **Phase 5** Reports and governance → **Phase 6** Full acceptance.
+
+This is the current authoritative execution order and supersedes older interim phase groupings. Scope is the complete documented Quantum-AI product; capture-only or post-meeting-only is not an accepted substitute. Resume from the first incomplete dependency. Every requirement needs exact implementation/test/CI evidence and live provider/hardware evidence where applicable. Preserve ₹0 incremental spend, existing user data, single-checkout workflow, transparent AI identity, exact-event founder delegation, consent, and all security/privacy constraints. No bypasses, fake completion, unauthorized inference/model substitution, automatic outbound email or Calendar mutation. Client pilot remains blocked until all release gates pass and the founder explicitly approves.
+
 ## 2026-12-18 — Dashboard-driven Hostinger and Google setup (IMPLEMENTED / EXACT-HEAD CI PENDING)
 
 - Related issue: #108; ADR-0027.
