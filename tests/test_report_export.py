@@ -162,5 +162,66 @@ class ReportExportTests(unittest.TestCase):
                 load_report_json(source)
 
 
+    def test_founder_can_correct_classified_evidence_and_history_is_preserved(self):
+        from quantum_ai.report_export import correct_report_json_dict
+        payload = {
+            **SAMPLE,
+            "decisions": [],
+            "evidence_register": [{
+                "source_ref": "transcript:abc123",
+                "statement": "We might review the proposal next week.",
+                "confidence": "0.88",
+                "kind": "participant_assertion",
+                "speaker": "Client",
+                "verified_by_founder": False,
+            }],
+            "review_status": "PENDING_FOUNDER_REVIEW",
+            "review_history": [],
+        }
+        corrected = correct_report_json_dict(
+            payload, source_ref="transcript:abc123",
+            replacement="The client requested a proposal review next week.",
+            kind="request", founder_note="Confirmed against meeting notes.",
+        )
+        self.assertEqual(payload["evidence_register"][0]["kind"], "participant_assertion")
+        self.assertEqual(corrected["evidence_register"][0]["kind"], "request")
+        self.assertTrue(corrected["evidence_register"][0]["verified_by_founder"])
+        self.assertEqual(corrected["review_status"], "FOUNDER_REVIEWED")
+        self.assertEqual(len(corrected["review_history"]), 1)
+        self.assertEqual(corrected["decisions"], [])
+
+    def test_founder_correction_requires_unique_existing_source_reference(self):
+        from quantum_ai.report_export import correct_report_json_dict
+        payload = {
+            **SAMPLE, "decisions": [],
+            "evidence_register": [{
+                "source_ref": "transcript:one", "statement": "Unverified statement",
+                "kind": "participant_assertion",
+            }],
+        }
+        with self.assertRaisesRegex(ReportExportError, "exactly one"):
+            correct_report_json_dict(
+                payload, source_ref="transcript:missing", replacement="Corrected",
+                kind="fact", founder_note="Verified.",
+            )
+        with self.assertRaises(ReportExportError):
+            correct_report_json_dict(
+                payload, source_ref="transcript:one", replacement="",
+                kind="fact", founder_note="Verified.",
+            )
+
+    def test_evidence_register_rejects_duplicate_source_references(self):
+        payload = {
+            **SAMPLE, "decisions": [],
+            "evidence_register": [
+                {"source_ref": "same", "statement": "A", "kind": "fact"},
+                {"source_ref": "same", "statement": "B", "kind": "request"},
+            ],
+        }
+        with self.assertRaisesRegex(ReportExportError, "unique"):
+            report_from_dict(payload)
+
+
+
 if __name__ == "__main__":
     unittest.main()
