@@ -14,6 +14,7 @@ from urllib.parse import urlsplit
 
 from .mailbox_monitor import HostingerMailboxMonitor
 from .meeting_invitations import MeetingRegistry
+from .mail_intelligence import mailbox_settings_from_vault
 from .attendance_intents import AttendanceIntentStore, AttendanceIntentError
 
 
@@ -745,7 +746,7 @@ document.addEventListener("click",async event=>{
 
 class LocalDashboardServer:
     def __init__(self, *, mail_monitor=None, meeting_registry=None, attendance_store=None,
-                 calendar_db_path=None, reports_dir=None, mailbox="contact@prabhat.online", port=8765):
+                 calendar_db_path=None, reports_dir=None, mailbox=None, port=8765):
         if isinstance(port, bool) or not 1024 <= port <= 65535:
             raise ValueError("Dashboard port must be between 1024 and 65535.")
         self.mail_monitor = mail_monitor or HostingerMailboxMonitor()
@@ -753,16 +754,107 @@ class LocalDashboardServer:
         self.calendar_db_path = Path(calendar_db_path or _default_calendar_db())
         self.reports_dir = Path(reports_dir or _default_reports_dir()).expanduser()
         self.attendance_store = attendance_store or AttendanceIntentStore(calendar_db_path=self.calendar_db_path)
-        self.mailbox = mailbox
+        try:
+            saved_mail_settings = mailbox_settings_from_vault()
+        except Exception:
+            saved_mail_settings = {"mailbox": "contact@prabhat.online", "username": "contact@prabhat.online"}
+        self.mailbox = mailbox or os.environ.get("QUANTUM_MAIL_ADDRESS", "").strip() or saved_mail_settings["mailbox"]
         self.port = port
         self._sync_lock = threading.Lock()
         self._sync_stop = threading.Event()
+        self._integration_connect_lock = threading.Lock()
+        self._google_connect_lock = threading.Lock()
+        self._mail_connect_status = {"status": "not_checked"}
+        self._google_connect_status = {"status": "not_checked"}
         self._sync_status = {"status": "idle", "updated_at": None, "sources": {}}
         try:
             interval = int(os.environ.get("QUANTUM_DASHBOARD_SYNC_INTERVAL_SECONDS", "300"))
         except ValueError:
             interval = 300
         self.sync_interval_seconds = max(60, min(interval, 3600))
+
+
+    def _integration_status(self):
+        from .mail_intelligence import mailbox_credential_is_configured, mailbox_settings_from_vault
+        from .google_oauth import google_connection_status
+        try:
+            settings = mailbox_settings_from_vault()
+        except Exception:
+            settings = {"mailbox": self.mailbox, "username": self.mailbox}
+        mail = {
+            "provider": "Hostinger IMAP",
+            "mailbox": self.mailbox,
+            "username": settings.get("username", self.mailbox) if settings.get("mailbox") == self.mailbox else self.mailbox,
+            "credential_saved": mailbox_credential_is_configured(self.mailbox),
+            **self._mail_connect_status,
+        }
+        google = {**google_connection_status(), **self._google_connect_status}
+        if google.get("connected") and google.get("status") == "not_checked":
+            google["status"] = "connected"
+        if not google.get("connected") and google.get("status") == "not_checked":
+            google["status"] = "not_connected"
+        google.setdefault("provider", "Google Calendar")
+        return {"mail": mail, "google_calendar": google}
+
+    def _run_hostinger_connection_check(self):
+        try:
+            sources = self._sync_sources("mail")
+            result = sources.get("mail", {})
+            state = result.get("status")
+            if state == "ok":
+                self._mail_connect_status = {
+                    "status": "connected",
+                    "message": "Hostinger IMAPS authentication and read-only synchronization succeeded.",
+                    "messages_scanned": result.get("messages_scanned", 0),
+                    "backlog": bool(result.get("backlog")),
+                }
+            elif state == "partial":
+                self._mail_connect_status = {
+                    "status": "backfill_pending",
+                    "message": "Hostinger is connected; initial mailbox backfill remains.",
+                    "messages_scanned": result.get("messages_scanned", 0),
+                    "backlog": True,
+                }
+            else:
+                self._mail_connect_status = {
+                    "status": "failed", "code": result.get("code", "mail_sync_failed"),
+                    "message": result.get("message", "Hostinger synchronization failed."),
+                }
+        except Exception as exc:
+            self._mail_connect_status = {
+                "status": "failed", "code": type(exc).__name__[:80],
+                "message": "Hostinger connection test failed; inspect local redacted logs.",
+            }
+        finally:
+            self._integration_connect_lock.release()
+
+    def _run_google_connection(self, client_id, client_secret):
+        try:
+            from .google_oauth import GoogleTokenProvider
+            provider = GoogleTokenProvider(client_id, client_secret)
+            provider.login(timeout_seconds=180)
+            identity = provider.verify_identity()
+            sources = self._sync_sources("calendar")
+            result = sources.get("calendar", {})
+            if result.get("status") == "ok":
+                self._google_connect_status = {
+                    "status": "connected", "connected": True, "email": identity["email"],
+                    "events_seen": result.get("events_seen", 0),
+                    "message": "Google identity verified and read-only Calendar sync succeeded.",
+                }
+            else:
+                self._google_connect_status = {
+                    "status": "authorized_sync_blocked", "connected": True, "email": identity["email"],
+                    "code": result.get("code", "calendar_sync_failed"),
+                    "message": result.get("message", "OAuth succeeded but Calendar synchronization failed."),
+                }
+        except Exception as exc:
+            self._google_connect_status = {
+                "status": "failed", "connected": False, "code": type(exc).__name__[:80],
+                "message": "Google authorization did not complete; inspect local application status.",
+            }
+        finally:
+            self._google_connect_lock.release()
 
     def _sync_sources(self, scope="all"):
         if not self._sync_lock.acquire(blocking=False):
