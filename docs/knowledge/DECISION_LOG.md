@@ -172,3 +172,11 @@
 - Reject symlinked/non-directory config paths, non-owner paths, shared metadata file modes, non-regular files and oversized metadata. Read through O_NOFOLLOW and verify opened inode/device against the lstat result.
 - Save client-ID pointer atomically using unique exclusive no-follow temporary files, owner-only mode, fsync and atomic replace. Never use a predictable truncating temp path.
 - This does not solve the same-user malware threat or prove the actual founder Mac Keychain backend. Live ACL/revocation checks remain pending.
+
+
+## 2026-12-18 — SIWC credential save must roll back on pointer failure
+
+- Tokens remain in Keychain. If the local client-ID metadata pointer cannot be atomically saved after Keychain set, attempt to delete the just-created vault record.
+- Return a sanitized error; do not leak OS Keychain or filesystem exception details.
+- Apply the private app-directory mode through an O_DIRECTORY|O_NOFOLLOW descriptor with fchmod.
+- Rollback is best-effort only; actual Keychain ACL and filesystem behavior still requires founder-Mac acceptance.
