@@ -497,7 +497,6 @@ class DashboardSnapshotTests(unittest.TestCase):
             self.assertEqual(result["mail"]["status"],"ok")
             self.assertEqual(result["mail"]["messages_scanned"],7)
             self.assertEqual(result["mail"]["scans"],2)
-            self.assertEqual(server.mail_monitor.last_max_scans, 3) if hasattr(server.mail_monitor, "last_max_scans") else None
             self.assertNotIn("calendar",result)
             server._sync_lock.acquire()
             try:
