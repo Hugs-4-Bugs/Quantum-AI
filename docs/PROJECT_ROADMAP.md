@@ -1,3 +1,11 @@
+## 0.7 Exact-head validation — Foundation PASS / Vexa validation IN PROGRESS (2026-12-18)
+
+- PR #107 branch head `df8033a2eb8438db68343a546ecd36437bc882a8`.
+- Foundation run #874 (`50281632532`) passed on the exact head: JSON contracts, dependency install, macOS bootstrap checks, **454 deterministic tests**, and required context validation.
+- GitGuardian found no secrets on the same head.
+- Vexa run #417 (`50281632460`): script checks, prohibited-behavior checks, pinned module tests/builds, and patched bot worker image build passed. Runtime image build/inspection, spawned-workload local-STT network proof and storage contract are still pending.
+- Do not merge while Vexa required checks are incomplete. CI does not replace founder-Mac live Hostinger, Calendar or meeting acceptance.
+
 ## 0.6 Phase 2 Hostinger backfill operability — CODE COMMITTED / EXACT-HEAD CI PENDING (2026-12-18)
 
 - Defect: bounded scan_once could leave a large Inbox/Sent backfill with backlog=true, while dashboard refresh and monitor once only executed one pass.
