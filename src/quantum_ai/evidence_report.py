@@ -1,14 +1,10 @@
-"""Build a founder-reviewable report draft from consented transcript evidence.
-
-This is intentionally deterministic and extractive: it does not pretend to infer
-decisions, commitments, sentiment, or action owners from speech.
-"""
+"""Build a founder-reviewable classified report from consented transcript evidence."""
 from __future__ import annotations
 
 from datetime import datetime
 
 from .evidence_pipeline import MeetingEvidencePipeline, EvidencePipelineError
-from .report import MeetingReport
+from .report import MeetingReport, Evidence, EvidenceKind
 
 
 class EvidenceReportError(ValueError):
@@ -25,7 +21,7 @@ def build_report_draft(
     ai_disclosure: str,
     platform_roster: tuple[dict[str, str | bool | None], ...] = (),
 ) -> MeetingReport:
-    """Create a private transcript-backed draft; caller must review before sharing."""
+    """Create a private evidence-preserving draft; semantics remain explicitly unclassified."""
     if not pipeline.consent_active:
         raise EvidenceReportError("Active consent is required to build a report.")
     if (started_at.tzinfo is None or started_at.utcoffset() is None
@@ -45,7 +41,6 @@ def build_report_draft(
     except EvidencePipelineError:
         raise EvidenceReportError("Consent is no longer active; report generation stopped.") from None
 
-    # Python's sort is stable: equal-time entries retain their ingestion/source order.
     ordered = sorted(evidence, key=lambda item: item.started_at)
     participants = tuple(dict.fromkeys(item.speaker_label for item in ordered))
     participant_context = pipeline.participant_context()
@@ -55,11 +50,19 @@ def build_report_draft(
         f"{item.confidence if item.confidence is not None else 'not supplied'})"
         for item in ordered
     )
+    # Raw transcript is an assertion/source record, not a semantically verified fact.
+    register = tuple(Evidence(
+        source_ref=item.evidence_ref,
+        statement=item.text,
+        confidence=str(item.confidence) if item.confidence is not None else "not supplied",
+        kind=EvidenceKind.PARTICIPANT_ASSERTION,
+        speaker=item.speaker_label,
+    ) for item in ordered)
     limitations = (
-        "This is an evidence-preserving draft, not an AI-generated meeting summary.",
-        "Decisions, commitments, action owners, due dates, risks and intent have not been inferred.",
-        "Speaker labels are only as reliable as the operator's explicit speaker mapping.",
-        "Founder review and correction are required before any external sharing.",
+        "Transcript statements are participant assertions, not independently verified facts.",
+        "Decisions, commitments, action owners and due dates are not inferred from transcript wording.",
+        "Speaker labels are only as reliable as explicit registry-backed attribution.",
+        "Founder must classify, correct and approve evidence before external use.",
     )
     if not ordered:
         limitations += ("No final transcript segments were available.",)
@@ -79,4 +82,5 @@ def build_report_draft(
         risks=(),
         open_questions=(),
         transcript_limitations=limitations,
+        evidence_register=register,
     )
