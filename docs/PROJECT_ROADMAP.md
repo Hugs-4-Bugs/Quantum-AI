@@ -631,3 +631,11 @@ Founder Mac execution baseline — 2026-12-15:
 - Post-merge Foundation #892 and CodeQL #11 also passed on the merge commit.
 - Phase 1 is active on `phase1/commitment-authorization-hardening`. Targeted change replaces caller-asserted boolean approval with meeting/action-scoped, time-bounded evidence plus a trusted verifier; unknown action types fail closed; runtime must be active, consented and under AI control.
 - No production approval verifier is wired yet, so restricted commitments remain blocked. The broader Phase 1 checklist is in `docs/phase1/PHASE1_ARCHITECTURE_SECURITY_REVIEW.md`.
+
+
+## 2026-12-18 — Phase 1 ADR reconciliation: supported Meet artifact path
+
+- ADR-0026 is ACCEPTED as the founder-approved architecture direction: stop retrying Google's rejected automated Chromium login/profile-provisioning route; preserve the transparent/no-evasion patch and existing Vexa/Docker state; prioritize supported Meet REST post-meeting transcript artifacts.
+- ADR-0025's explicit delegation, identity, consent, no-evasion, no-guest-fallback and fail-closed constraints remain binding. Its browser-profile provisioning path is superseded where it assumes the current automation route can be made reliable.
+- Post-meeting transcript artifact import is not live bot attendance and does not deliver live audio, real-time intervention, participant conversation or host handover.
+- Live Vexa stays BLOCKED until an ordinary, supported, non-evasive sign-in and real Meet admission/transcript are verified on the founder's exact Mac. No browser-security bypass is permitted.
