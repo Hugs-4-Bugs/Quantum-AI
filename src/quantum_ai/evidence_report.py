@@ -60,7 +60,7 @@ def build_report_draft(
     ) for item in ordered)
     limitations = (
         "Transcript statements are participant assertions, not independently verified facts.",
-        "Decisions, commitments, action owners and due dates are not inferred from transcript wording.",
+        "Decisions, commitments, action owners and due dates have not been inferred from transcript wording.",
         "Speaker labels are only as reliable as explicit registry-backed attribution.",
         "Founder must classify, correct and approve evidence before external use.",
     )
