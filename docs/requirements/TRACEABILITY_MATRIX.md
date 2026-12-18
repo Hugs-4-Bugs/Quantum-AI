@@ -335,3 +335,15 @@ The greeting helper formats a deterministic salutation only; it does not invoke 
 - `tests/test_participant_roster_state.py` covers owner-private permissions, field sanitization, session-scoped clear and stale expiry.
 - `tests/test_dashboard.py::test_live_roster_panel_is_wired_to_local_ephemeral_api` verifies the UI panel and dedicated endpoint are present.
 - Live Google Meet roster/dashboard refresh and actual Mac permission acceptance remain PENDING.
+
+
+## Phase 1 SIWC local metadata path hardening — regression evidence
+
+The following exact tests are additional security evidence for the SIWC metadata-only files; they do not prove OAuth entitlement or live Keychain behavior:
+
+- tests/test_siwc.py::test_secure_config_dir_rejects_symlinked_app_directory_without_chmodding_target
+- tests/test_siwc.py::test_secure_config_dir_rejects_symlinked_config_parent
+- tests/test_siwc.py::test_host_id_reader_rejects_symlink_without_reading_target
+- tests/test_siwc.py::test_private_metadata_writer_uses_unique_exclusive_temp_and_never_follows_symlink
+- tests/test_siwc.py::test_private_metadata_reader_rejects_symlink_and_shared_permissions
+- tests/test_siwc.py::test_save_credentials_uses_owner_private_atomic_metadata_writer
