@@ -187,3 +187,11 @@
 - Proposed ADR-0029 records that loopback Host/Origin defenses protect against ordinary cross-origin browser/network threats, not a malicious process running as the same macOS user.
 - Proposed current single-founder boundary treats the macOS user account as the host security principal; this is not founder-accepted until explicit decision. If same-user processes are in scope, require OS-backed caller isolation and keep the dashboard from acting as an authorization boundary until implemented.
 - Phase 1 remains open pending this decision, the real approval verifier/UI and CodeQL alert-level triage.
+
+
+## 2026-12-19 — SIWC reauthorization must preserve existing Keychain state
+
+- Before replacing a Keychain item during reauthorization, snapshot the prior stored value. If local metadata-pointer persistence fails, restore the previous value; delete only if no previous entry existed.
+- If the current item cannot be read, abort before writing. Do not risk destructive rollback of the existing connection.
+- Login reads its saved client-ID through the no-follow, owner/mode/size-checked helper.
+- Restoration remains best-effort if the Keychain backend itself fails.
