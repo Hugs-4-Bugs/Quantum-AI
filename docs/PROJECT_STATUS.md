@@ -1,3 +1,13 @@
+## 2026-12-18 — Verified activity and meeting-operation dashboard (IMPLEMENTED / CI PENDING)
+
+- Phase: Dashboard operations visibility; related requirements FR-16, FR-45 and FR-53.
+- `AppendOnlyAuditLedger.read_recent(limit)` validates the entire hash chain before returning the bounded newest events. It exports only event type, timestamp and reason code to the dashboard; meeting/delegation IDs, actor references, hashes, transcript content, email content and secrets are not returned in activity rows.
+- Dashboard refuses symlinked, non-regular, shared-permission or wrong-owner audit files. Corrupt ledgers show an integrity failure instead of fabricated/partial activity.
+- Dashboard now separates scheduled events whose end time has passed from completed meetings recorded by `MeetingRegistry.status='completed'`. It exposes actual completed, failed, running and approval-pending meeting counts and an operational queue from meeting records / attendance-intent states.
+- Added Overview panels for pending/completed/failed meeting operations and verified audit activity.
+- This is operational visibility over implemented records, not a general-purpose background task executor. Pending attendance remains blocked until existing auth/access/disclosure/consent gates pass. CAPTURE_ONLY and no external side-effect restrictions remain unchanged.
+- Regression coverage added for audit chain verification/privacy, tamper detection, bounded reads, actual completion status and pending/running queue visibility. Exact-head CI and local Mac acceptance are PENDING.
+
 ## 2026-12-18 — Hostinger bounded catch-up exact-head Foundation validation (PASS; Vexa validation IN PROGRESS)
 
 - Implementation branch head: `df8033a2eb8438db68343a546ecd36437bc882a8` (PR #107).
