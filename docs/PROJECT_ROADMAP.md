@@ -1,3 +1,51 @@
+# Canonical execution order — Phase 0 through Phase 6 (2026-12-18)
+
+**Authority:** This is the founder-approved, mandatory end-to-end execution sequence for the complete Quantum-AI product. It supersedes older phase groupings and interim milestone ordering elsewhere in this roadmap. Older numbered entries below remain historical work records, not a replacement execution sequence. Do not reduce scope to a capture-only or post-meeting-only product.
+
+1. **Phase 0 — Complete repository audit**
+   - Audit every requirement, design decision, architecture detail, integration, security constraint and acceptance criterion in the repository.
+   - Map each requirement to exact source paths, exact test functions, ADRs, CI evidence and founder-side live evidence.
+   - Identify gaps, duplicates, contradictions, missing identifiers, stale documentation and unverified claims.
+   - Establish the complete dependency-ordered implementation backlog. No requirement is silently dropped.
+
+2. **Phase 1 — Architecture and security**
+   - Reconcile architecture and ADR conflicts without weakening accepted constraints.
+   - Verify trust boundaries, identity, delegation, consent, tenant/data isolation, secrets, privacy, auditability, prompt-injection resistance, threat model and security findings.
+   - Resolve open security work (including CodeQL issue #110) with evidence.
+   - Record any external platform/policy constraint explicitly; never bypass it.
+
+3. **Phase 2 — Core integrations**
+   - Implement and validate Google Calendar, approved Google identity/OAuth, Hostinger and optional Gmail read-only integrations, mailbox monitoring, event discovery, dashboard configuration, context ingestion and local operational monitoring.
+   - Preserve read-only/no-outbound/no-calendar-mutation boundaries and per-event founder delegation.
+
+4. **Phase 3 — Meeting runtime**
+   - Implement and validate the meeting lifecycle: exact event resolution, authenticated platform adapter, lobby/host controls, participant roster, join/reconnect/leave, disclosure/consent, audio capture/output, streaming transcription, speaker attribution and safe stop.
+   - Test the real configured runtime; mocks and healthy containers alone do not prove live meeting capability.
+
+5. **Phase 4 — Intelligence and conversation**
+   - Implement the authorized reasoning path, meeting playbooks, adaptive discovery, grounded responses, turn management, barge-in, speech, founder-presence detection, handover and bounded business authority.
+   - The intended ChatGPT Go route must be officially eligible and explicitly authorized for this app and use. No API billing, alternate/local model, unofficial endpoint, cookie reuse or inference proxy. If authorization is unavailable, record the dependency as BLOCKED; do not fake completion or silently substitute a model.
+
+6. **Phase 5 — Reports and governance**
+   - Complete evidence normalization, fact/assertion/decision/request/commitment separation, founder review/correction, private report generation/export, audit ledger, retention/deletion, provenance, client-safe redaction and governance documentation.
+   - No automatic external report sharing or outbound communication.
+
+7. **Phase 6 — Full acceptance**
+   - Run exact-head Foundation/Vexa/CodeQL and all prescribed static, unit, contract, integration, adversarial and regression tests.
+   - Complete founder-Mac acceptance for integrations, identity, consent, live meeting lifecycle, audio audibility/latency/echo/barge-in, transcript, speech/reasoning authorization, handover, remote leave, private report, zero-cost operation and failure recovery.
+   - Verify all mandatory release gates on the exact deployment configuration; resolve severity-1/2 security/privacy issues; record evidence and obtain explicit founder pilot approval.
+
+## Execution governance
+
+- Execute phases strictly in order, resuming from the first incomplete dependency. Work may be parallelized within a phase only when dependencies and the single-checkout Git rule permit it.
+- A requirement is complete only with implementation, exact positive and negative test evidence, documentation/status updates, and live evidence where the requirement needs a real provider, account, device or meeting.
+- Keep statuses truthful: DESIGNED, IMPLEMENTED, UNIT-TESTED, INTEGRATION-TESTED, END-TO-END-VERIFIED or PILOT-APPROVED.
+- Preserve the founder's ₹0 incremental-spend limit, existing local data, one canonical checkout, transparent AI identity, explicit per-event delegation, consent, and no automatic outbound mail or Calendar mutations.
+- Never bypass Google/browser/platform security, misrepresent identity, use an unauthorized model, or claim an external blocker is solved by a mock or CI pass.
+- Do not merge to main or deploy without the founder's explicit instruction and the required reviewed exact-head gates.
+
+---
+
 ## 0.9 Dashboard integration configuration — CODE IMPLEMENTED / CI + MAC ACCEPTANCE PENDING (2026-12-18)
 
 - Add dashboard-first Integrations control surface for Hostinger and the approved Google Calendar identity.
