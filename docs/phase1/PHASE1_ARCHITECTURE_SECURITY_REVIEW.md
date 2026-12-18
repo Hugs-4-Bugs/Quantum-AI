@@ -43,6 +43,12 @@ PR #111's exact-head CodeQL run #10 passed all configured JavaScript/TypeScript,
 
 Issue #110 remains open because the available GitHub connection did not expose the active CodeQL alert inventory/alert-level annotations. A green analysis workflow is not proof of zero open high/critical alerts. Do not close #110 until rule IDs, affected files/ranges, dataflows and current alert states are inspected.
 
+### P1/P2 — SIWC local credential-reference filesystem hardening
+
+The SIWC flow keeps access/refresh/ID tokens and OAuth records in the OS credential vault. The on-disk host-id and chatgpt-client-id are metadata references only, not tokens. Phase 1 hardening now rejects symlinked or non-owner .config / .config/quantum-ai paths, verifies current-user ownership and private app-directory mode, and reads metadata only from owner-only regular files with bounded size, lstat/inode checks and O_NOFOLLOW. Client-ID reference writes now use random same-directory temporary names, O_EXCL|O_NOFOLLOW, mode 0600, fsync and atomic replace. Regression coverage in tests/test_siwc.py includes symlinked config and host-ID paths, shared permissions, hostile temporary-name symlink and the actual _save_credentials path.
+
+This hardens local metadata path handling; it does not defend against a malicious process already running as the same macOS user, revoke keychain grants or prove real Keychain ACL behavior on the founder's Mac.
+
 ### P2 — Identity and secret trust
 
 - Google OAuth uses the approved account identity and read-only Calendar/Meet scopes; dashboard refresh reads credentials from the OS vault and returns non-secret status metadata.
@@ -58,7 +64,8 @@ Issue #110 remains open because the available GitHub connection did not expose t
 - [ ] Founder/security-owner decision on the local dashboard same-user process threat model. The current Host/Origin controls are browser CSRF and network-origin defenses, not local-process authentication; do not claim they protect against a malicious process running as the same macOS user. Add a local capability/authentication design only if that threat is in scope.
 - [ ] Implement a genuine authenticated founder approval verifier and explicit founder approval flow before enabling restricted commitment types. Until then, those actions remain blocked.
 - [ ] Inspect current CodeQL alert inventory, resolve or narrowly disposition every finding, and close #110 only with rule/file/dataflow evidence.
-- [ ] Complete secret lifecycle review: Keychain backend validation, OAuth refresh/revocation/error handling, file permissions, redacted logs and credential deletion behavior.
+- [x] Harden SIWC local metadata paths: symlink/owner/mode/size checks, O_NOFOLLOW reads, exclusive random temp writes, atomic replace and regression tests.
+- [ ] Complete remaining secret lifecycle review: Keychain backend validation on Mac, OAuth refresh/revocation/error handling, redacted logs, credential deletion behavior and real Keychain ACL acceptance.
 - [ ] Reconcile PRD/ADR requirements and add positive/negative tests where architecture/security claims lack exact references.
 - [ ] Pass exact-head Foundation, CodeQL and relevant Vexa checks for the reviewed code changes; keep real Mac/provider acceptance separate.
 
