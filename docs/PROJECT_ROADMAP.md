@@ -713,3 +713,16 @@ The earlier `0a6ee8c` / Foundation #929 / CodeQL #48 entries above are historica
 - CodeQL Advanced #51 was still running when this status note was prepared. Do not treat it as passed until all configured language jobs complete successfully.
 - This roadmap documentation update itself changes the PR head; fresh exact-head Foundation and CodeQL checks are required after this commit.
 - Issue #110 remains open pending alert-level rule ID, file/range and source-to-sink evidence. A successful CodeQL workflow does not establish an empty alert inventory.
+
+
+
+## Current-main execution record — 2026-12-19
+
+- Current main: `3fa2e7b318b1c9406d488fbd998b28e1f84855cb`.
+- Phase 0 COMPLETE: PR #111 merged; Foundation #891 / CodeQL #10 passed on exact PR head and Foundation #892 / CodeQL #11 passed after merge.
+- Phase 1 IN PROGRESS: PR #112 merged scoped policy and SIWC Keychain hardening. Foundation #934 passed 494 tests and traceability validation; CodeQL #53 passed all configured languages on exact main.
+- Issue #110 remains OPEN because the original CodeQL alert has not been retrieved and classified at rule/file/range/dataflow level. Successful scans do not prove an empty alert inventory. The PR #112 merge exception was explicitly founder-directed and does not close #110.
+- ADR-0029 remains PROPOSED pending founder/security-owner decision on the same-user local-process threat boundary.
+- Remaining Phase 1 gates: production delegation-bound runtime mode; authenticated founder approval verifier/UI; full trust-boundary/data-flow review; Google/Hostinger credential lifecycle and revocation; actual Mac Keychain acceptance.
+- Phases 2–6 remain in the founder-prescribed order. No phase is marked complete from unit tests alone; live acceptance remains a separate requirement.
+- Product/release: NOT READY.

@@ -110,3 +110,19 @@ This does not mean all branches are merged, all features are implemented, #110 i
 3. Resolve the P2 review finding with evidence, then rerun exact-head Foundation and CodeQL checks.
 4. Merge this PR only after all Phase 0 gates pass; carry the remaining Phase 1 security work into a separate current-main-based PR.
 5. Re-fetch main and compare retained branches; preserve unique work. Sync the existing Mac checkout only after inspecting dirty/untracked state, using fast-forward-only semantics.
+
+
+
+## Superseding Phase 0 exit record — 2026-12-19
+
+This section supersedes the pending-exit statements above. Those statements describe the pre-merge review snapshot, not the final merged evidence.
+
+- PR #111 is MERGED into main as `16f43d0d34bd57dc4be72bdebc16a82fae67ac7f`.
+- Exact PR #111 head `997265384154839de3312f2f3804a06076ff55c4` passed Foundation #891 and CodeQL Advanced #10. Foundation #891 ran the deterministic core suite and the PRD traceability validator; the validator confirmed 69 normative FR IDs, 70 source identifiers including duplicated contexts, 72 crosswalk rows and 203 cited test names resolved.
+- Post-merge Foundation #892 and CodeQL Advanced #11 both passed on the PR #111 merge commit `16f43d0d34bd57dc4be72bdebc16a82fae67ac7f`.
+- The follow-on Phase 1 PR #112 has since merged as `3fa2e7b318b1c9406d488fbd998b28e1f84855cb`. Post-merge Foundation #934 passed 494 deterministic tests and traceability validation (69 normative FR IDs, 72 crosswalk rows, 217 cited test names); CodeQL Advanced #53 passed for Python, JavaScript/TypeScript and Actions.
+- Therefore **Phase 0 repository inventory, requirement crosswalk and deterministic validator exit is COMPLETE**. This is not feature-completion, live-integration acceptance or product-release approval.
+- Issue #110 remains OPEN. The CodeQL workflow passing is not evidence that the historical alert inventory is empty or that the original alert has been classified.
+- Phase 1 remains IN PROGRESS. Its remaining gates are listed in the current Phase 1 review and roadmap.
+
+The original audit baseline and branch/PR counts above remain historical snapshots from the audit date; do not reinterpret them as current branch counts.
