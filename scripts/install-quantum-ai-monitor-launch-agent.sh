@@ -1,5 +1,6 @@
 #!/bin/sh
 set -eu
+umask 077
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
@@ -48,7 +49,12 @@ if [ -e "$MONITOR_PLIST" ] || [ -e "$DASHBOARD_PLIST" ]; then
   exit 2
 fi
 
+if [ -L "$LOG_DIR" ] || { [ -e "$LOG_DIR" ] && [ ! -d "$LOG_DIR" ]; }; then
+  echo "Quantum-AI log path must be a real directory, not a symlink or file." >&2
+  exit 2
+fi
 mkdir -p "$LAUNCH_AGENTS" "$LOG_DIR"
+chmod 700 "$LOG_DIR"
 
 QUANTUM_AI_BIN="$QUANTUM_AI_BIN" QUANTUM_MONITOR_PLIST="$MONITOR_PLIST" QUANTUM_DASHBOARD_PLIST="$DASHBOARD_PLIST" QUANTUM_LOG_DIR="$LOG_DIR" \
   "$QUANTUM_AI_PYTHON" - <<'PY'

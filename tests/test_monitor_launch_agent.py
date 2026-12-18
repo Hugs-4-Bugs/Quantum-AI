@@ -63,7 +63,23 @@ class LaunchAgentInstallerTests(unittest.TestCase):
             self.assertTrue(dashboard["RunAtLoad"])
             self.assertEqual(monitor_path.stat().st_mode & 0o777, 0o600)
             self.assertEqual(dashboard_path.stat().st_mode & 0o777, 0o600)
-            self.assertTrue((home / "Library" / "Logs" / "Quantum-AI").is_dir())
+            log_dir = home / "Library" / "Logs" / "Quantum-AI"
+            self.assertTrue(log_dir.is_dir())
+            self.assertEqual(log_dir.stat().st_mode & 0o777, 0o700)
+
+    def test_installer_rejects_symlinked_log_directory(self):
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            logs_parent = home / "Library" / "Logs"
+            logs_parent.mkdir(parents=True)
+            outside = home / "outside-logs"
+            outside.mkdir(mode=0o755)
+            outside.chmod(0o755)
+            (logs_parent / "Quantum-AI").symlink_to(outside, target_is_directory=True)
+            result, _, _ = self.run_installer(directory)
+            self.assertEqual(result.returncode, 2)
+            self.assertEqual(outside.stat().st_mode & 0o777, 0o755)
+            self.assertEqual(list(outside.iterdir()), [])
 
     def test_installer_refuses_to_overwrite_existing_launchagent_and_preserves_it(self):
         with tempfile.TemporaryDirectory() as directory:
