@@ -837,3 +837,11 @@ Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the P
 - **Restricted commitments remain blocked in production** because the application does not yet provide a trusted founder approval verifier or authenticated approval UI. Test-only injected verifiers are not production authorization.
 - Remaining Phase 1 work: local dashboard same-user process trust boundary, full ADR/threat/data-flow reconciliation, secret lifecycle review, active CodeQL alert inventory (#110). #110 stays open until alert-level evidence is retrieved.
 - No Mac/live provider acceptance, Vexa profile provisioning, Meet admission, external messages, Calendar mutations, paid services or deployment was performed.
+
+
+## 2026-12-18 — Phase 1 architecture reconciliation
+
+- ADR-0026 is now ACCEPTED for the founder-approved product-path correction: stop forcing Google's rejected automated browser sign-in; preserve no-evasion behavior and existing local Vexa state; prioritize supported post-meeting Meet transcript artifacts.
+- ADR-0025's security constraints remain binding; its current automated browser profile-provisioning path is superseded where it depends on the rejected flow.
+- Meet REST artifacts are post-meeting only. They do not prove live join, live audio, live handover or participant-facing conversation. Live Vexa remains BLOCKED pending supported non-evasive Mac admission evidence.
+- The local dashboard's loopback/Host/Origin controls defend against remote-network and cross-origin browser requests; they are not authentication against a same-user local process. This is an explicit Phase 1 residual risk requiring a documented founder/security-owner decision.
