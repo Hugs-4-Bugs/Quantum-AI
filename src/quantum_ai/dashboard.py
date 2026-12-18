@@ -1195,7 +1195,7 @@ class LocalDashboardServer:
                     self.send_error(415)
                     return
                 raw_length = self.headers.get("Content-Length", "")
-                if not raw_length.isdigit() or int(raw_length) > 4096:
+                if not raw_length.isdigit() or int(raw_length) > 16384:
                     self.send_error(413)
                     return
                 try:
@@ -1236,6 +1236,9 @@ class LocalDashboardServer:
                     if path == "/api/integrations/hostinger/disconnect":
                         if payload:
                             self.send_error(400); return
+                        if outer._integration_connect_lock.locked():
+                            self._json_response(409, {"ok": False, "error": "Hostinger synchronization is still running."})
+                            return
                         from .mail_intelligence import remove_mailbox_password
                         try:
                             remove_mailbox_password(outer.mailbox)
@@ -1271,6 +1274,9 @@ class LocalDashboardServer:
                     if path == "/api/integrations/google/disconnect":
                         if payload:
                             self.send_error(400); return
+                        if outer._google_connect_lock.locked():
+                            self._json_response(409, {"ok": False, "error": "Google authorization is still running."})
+                            return
                         from .google_oauth import remove_google_credentials
                         try:
                             remove_google_credentials()
