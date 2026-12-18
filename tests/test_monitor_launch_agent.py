@@ -16,7 +16,7 @@ class LaunchAgentInstallerTests(unittest.TestCase):
         bin_dir = home / "bin"
         bin_dir.mkdir()
         fake_binary = bin_dir / "quantum-ai"
-        fake_binary.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+        fake_binary.write_text("#!/usr/bin/env python3\nimport runpy, sys\nif sys.argv[1:] == [\"-\"]:\n    runpy.run_path(\"/dev/stdin\", run_name=\"__main__\")\nelse:\n    raise SystemExit(0)\n", encoding="utf-8")
         fake_binary.chmod(0o755)
         fake_launchctl = bin_dir / "launchctl"
         fake_launchctl.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
@@ -69,7 +69,7 @@ class LaunchAgentInstallerTests(unittest.TestCase):
             bin_dir = home / "bin"
             bin_dir.mkdir()
             fake_binary = bin_dir / "quantum-ai"
-            fake_binary.write_text("#!/bin/sh\\nexec python3 -\\n", encoding="utf-8")
+            fake_binary.write_text("#!/usr/bin/env python3\nimport runpy, sys\nif sys.argv[1:] == [\"-\"]:\n    runpy.run_path(\"/dev/stdin\", run_name=\"__main__\")\nelse:\n    raise SystemExit(0)\n", encoding="utf-8")
             fake_binary.chmod(0o755)
             fake_launchctl = bin_dir / "launchctl"
             fake_launchctl.write_text("#!/bin/sh\\nexit 0\\n", encoding="utf-8")
@@ -95,7 +95,7 @@ class LaunchAgentInstallerTests(unittest.TestCase):
             installer = repo / "scripts" / "install-quantum-ai-monitor-launch-agent.sh"
             installer.write_text(INSTALLER.read_text(encoding="utf-8"), encoding="utf-8")
             fake_binary = repo / ".venv" / "bin" / "quantum-ai"
-            fake_binary.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+            fake_binary.write_text("#!/usr/bin/env python3\nimport runpy, sys\nif sys.argv[1:] == [\"-\"]:\n    runpy.run_path(\"/dev/stdin\", run_name=\"__main__\")\nelse:\n    raise SystemExit(0)\n", encoding="utf-8")
             fake_binary.chmod(0o755)
             bin_dir = home / "bin"
             bin_dir.mkdir()
