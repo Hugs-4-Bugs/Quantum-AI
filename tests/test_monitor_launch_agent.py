@@ -196,16 +196,19 @@ class LaunchAgentInstallerTests(unittest.TestCase):
             self._link_python(bin_dir / "python")
             fake_launchctl = bin_dir / "launchctl"
             fake_launchctl.write_text(
-                "#!/bin/sh\\n"
-                "echo \\"$*\\" >> \\"$HOME/launchctl.calls\\"\\n"
-                "if [ \\"$1\\" = bootstrap ]; then\\n"
-                "  count=0\\n"
-                "  [ ! -f \\"$HOME/bootstrap.count\\" ] || count=\\$(cat \\"$HOME/bootstrap.count\\")\\n"
-                "  count=\\$((count + 1))\\n"
-                "  echo \\"$count\\" > \\"$HOME/bootstrap.count\\"\\n"
-                "  [ \\"$count\\" -ne 2 ] || exit 1\\n"
-                "fi\\n"
-                "exit 0\\n",
+                """#!/bin/sh
+echo "$*" >> "$HOME/launchctl.calls"
+if [ "$1" = bootstrap ]; then
+  count=0
+  if [ -f "$HOME/bootstrap.count" ]; then
+    count=$(cat "$HOME/bootstrap.count")
+  fi
+  count=$((count + 1))
+  printf '%s' "$count" > "$HOME/bootstrap.count"
+  [ "$count" -ne 2 ] || exit 1
+fi
+exit 0
+""",
                 encoding="utf-8",
             )
             fake_launchctl.chmod(0o755)
@@ -226,6 +229,7 @@ class LaunchAgentInstallerTests(unittest.TestCase):
             self.assertIn(f"bootstrap gui/{os.getuid()} {dashboard}", calls)
             self.assertIn(f"bootout gui/{os.getuid()} {monitor}", calls)
             self.assertNotIn(f"bootout gui/{os.getuid()} {dashboard}", calls)
+
 
 if __name__ == "__main__":
     unittest.main()

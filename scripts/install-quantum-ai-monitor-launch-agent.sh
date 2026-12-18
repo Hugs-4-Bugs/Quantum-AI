@@ -103,6 +103,7 @@ DASHBOARD_BOOTSTRAPPED=0
 
 rollback_launch_agents() {
   result=$?
+  trap - EXIT
   if [ "$result" -ne 0 ]; then
     if [ "$DASHBOARD_BOOTSTRAPPED" -eq 1 ]; then
       if ! launchctl bootout "$DOMAIN" "$DASHBOARD_PLIST" >/dev/null 2>&1; then
@@ -115,6 +116,7 @@ rollback_launch_agents() {
       fi
     fi
   fi
+  return "$result"
 }
 trap rollback_launch_agents EXIT
 
