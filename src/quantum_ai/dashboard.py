@@ -679,6 +679,54 @@ $("attendance-summary").innerHTML=d.mail_proposals.length
  : '<div class="empty">No email-derived event proposals are awaiting review.</div>';
 $("health-cards").innerHTML='<div class="card"><div class="muted">Indexed mailbox items</div><div class="metric">'+d.counts.messages_indexed+'</div></div><div class="card"><div class="muted">Meeting candidates</div><div class="metric">'+d.counts.meeting_candidates+'</div></div><div class="card"><div class="muted">Calendar events</div><div class="metric">'+d.counts.calendar_events+'</div></div><div class="card"><div class="muted">Upcoming meetings</div><div class="metric">'+d.counts.upcoming_meetings+'</div></div>';
 }
+
+async function loadIntegrations(){
+ try{
+  const r=await fetch("/api/integrations/status",{cache:"no-store"});
+  if(!r.ok)throw Error("integration status unavailable");
+  const d=await r.json(),mail=d.mail||{},google=d.google_calendar||{};
+  $("hostinger-state").textContent=mail.status||(mail.credential_saved?"credential saved":"not connected");
+  $("hostinger-mailbox").value=mail.mailbox||"contact@prabhat.online";
+  $("hostinger-username").value=mail.username||mail.mailbox||"contact@prabhat.online";
+  $("hostinger-message").textContent=mail.message||(mail.credential_saved?"Keychain credential saved; use Refresh Inbox to synchronize.":"No saved Hostinger credential.");
+  $("google-state").textContent=google.status||(google.connected?"connected":"not connected");
+  $("google-message").textContent=google.message||(google.connected?"Verified identity in local Keychain: "+(google.email||"approved account"):"Connect the approved Google OAuth Desktop client.");
+ }catch(_){$("hostinger-state").textContent="unavailable";$("google-state").textContent="unavailable";}
+}
+async function postIntegration(path,payload){
+ const r=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+ const d=await r.json().catch(()=>({}));
+ if(!r.ok)throw Error(d.error||"Integration request failed");
+ return d;
+}
+$("hostinger-form").addEventListener("submit",async e=>{
+ e.preventDefault();const b=$("hostinger-connect");b.disabled=true;
+ $("hostinger-message").textContent="Saving to Keychain and testing Hostinger IMAPS…";
+ const payload={mailbox:$("hostinger-mailbox").value.trim(),username:$("hostinger-username").value.trim(),password:$("hostinger-password").value};
+ try{await postIntegration("/api/integrations/hostinger/connect",payload);$("hostinger-password").value="";$("hostinger-message").textContent="Credential saved locally. Inbox/Sent connection test and backfill started.";}
+ catch(err){$("hostinger-message").textContent="Hostinger connection failed: "+esc(err.message);}
+ finally{payload.password="";b.disabled=false;await loadIntegrations();}
+});
+$("hostinger-disconnect").addEventListener("click",async()=>{
+ $("hostinger-disconnect").disabled=true;
+ try{await postIntegration("/api/integrations/hostinger/disconnect",{});$("hostinger-message").textContent="Local Hostinger credential removed.";}
+ catch(err){$("hostinger-message").textContent="Disconnect failed: "+esc(err.message);}
+ finally{$("hostinger-disconnect").disabled=false;await loadIntegrations();}
+});
+$("google-form").addEventListener("submit",async e=>{
+ e.preventDefault();const b=$("google-connect");b.disabled=true;
+ $("google-message").textContent="Starting Google OAuth. Complete the consent in the browser window that opens…";
+ const payload={client_id:$("google-client-id").value.trim(),client_secret:$("google-client-secret").value};
+ try{await postIntegration("/api/integrations/google/connect",payload);$("google-client-secret").value="";$("google-client-id").value="";$("google-message").textContent="OAuth started. Finish Google consent; this panel will update automatically.";}
+ catch(err){$("google-message").textContent="Google connection failed: "+esc(err.message);}
+ finally{payload.client_secret="";b.disabled=false;await loadIntegrations();}
+});
+$("google-disconnect").addEventListener("click",async()=>{
+ $("google-disconnect").disabled=true;
+ try{await postIntegration("/api/integrations/google/disconnect",{});$("google-message").textContent="Local Google credential removed. Remote Google grant was not revoked.";}
+ catch(err){$("google-message").textContent="Disconnect failed: "+esc(err.message);}
+ finally{$("google-disconnect").disabled=false;await loadIntegrations();}
+});
 document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll("nav button").forEach(x=>x.classList.remove("active"));document.querySelectorAll(".section").forEach(x=>x.classList.remove("active"));b.classList.add("active");$(b.dataset.tab).classList.add("active");$("heading").textContent=b.textContent;}));
 for(const folder of ["inbox","sent"]){
  $(folder+"-search-button").addEventListener("click",()=>{mailPages[folder]=1;loadMailPage(folder).catch(()=>{});});
@@ -699,7 +747,7 @@ $("voice-toggle").addEventListener("click",()=>{const out=$("voice-status");out.
  if(/refresh (inbox|sent|mail)/.test(c)){speak("Refreshing the mailbox.");return runRefresh("mail");}
  if(/what meetings|show meetings|today.s schedule/.test(c)){const count=document.querySelectorAll("#upcoming-table tbody tr").length;const message=count?("There are "+count+" upcoming meetings in the loaded schedule."): "There are no upcoming meetings in the loaded schedule.";out.textContent=message;speak(message);document.querySelector('[data-tab="upcoming"]').click();return;}
  if(/join meeting|attend meeting|start meeting/.test(c)){const message="Live meeting joining is not enabled in this dashboard. The authenticated Vexa and Google admission acceptance gates must pass first.";out.textContent=message;speak(message);return;}
- const t=["overview","inbox","sent","pipeline","upcoming","attendance","reports","health"].find(x=>c.includes(x));
+ const t=["overview","inbox","sent","pipeline","upcoming","attendance","reports","integrations","health"].find(x=>c.includes(x));
  if(t){document.querySelector('[data-tab="'+t+'"]').click();const message="Opening "+t+".";out.textContent=message;speak(message);return;}
  out.textContent="Try: refresh all, refresh calendar, open inbox, show meetings, open reports.";speak("I did not recognize that command.");};voice.start();});
 async function refreshRoster(){
@@ -719,7 +767,7 @@ async function refreshRoster(){
   target.innerHTML='<div class="row"><b>'+esc(data.meeting_title||"Active meeting")+'</b><span class="muted">Updated '+date(data.observed_at)+'</span></div>'+participants;
  }catch(_error){target.innerHTML='<div class="empty">Live participant roster is unavailable.</div>';}
 }
-refresh();setInterval(refresh,15000);refreshRoster();setInterval(refreshRoster,5000);
+refresh();setInterval(refresh,15000);refreshRoster();setInterval(refreshRoster,5000);loadIntegrations();setInterval(loadIntegrations,5000);
 $("message-close").addEventListener("click",()=>{$("message-detail").hidden=true;});
 document.addEventListener("click",async event=>{
  const view=event.target.closest("[data-view-mail]");
