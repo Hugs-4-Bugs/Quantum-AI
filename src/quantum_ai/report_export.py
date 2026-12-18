@@ -177,10 +177,13 @@ def correct_report_json_dict(
     """Validate and return a founder-corrected JSON payload without altering the input."""
     report = report_from_dict(data)
     from .report import correct_report_evidence
-    corrected = correct_report_evidence(
-        report, source_ref=source_ref, replacement=replacement, kind=kind,
-        founder_note=founder_note,
-    )
+    try:
+        corrected = correct_report_evidence(
+            report, source_ref=source_ref, replacement=replacement, kind=kind,
+            founder_note=founder_note,
+        )
+    except (TypeError, ValueError) as exc:
+        raise ReportExportError(str(exc)) from None
     def evidence_dict(item):
         return {
             "source_ref": item.source_ref, "statement": item.statement,
