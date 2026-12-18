@@ -678,3 +678,10 @@ Founder Mac execution baseline — 2026-12-15:
 - Existing Keychain record is preserved during reauthorization rollback; a failed Keychain read prevents overwrite, and a newly created entry is deleted only when no previous entry existed.
 - The SIWC login flow validates the stored client-ID metadata before opening the local callback server.
 - PR #112 head `806dd7e61c6292cea212b104134efcd8db05036e` passed Foundation #922 (488 tests; traceability validator 69 normative FR IDs, 72 rows, 213 named tests) and CodeQL #41 (Python, JavaScript/TypeScript and Actions). The following status-reconciliation documentation commit requires its own exact-head CI.
+
+
+## 2026-12-19 — SIWC parent-directory permission hardening
+- Validates home and `.config` parent directory ownership and rejects group/world-writable modes.
+- Creates and opens `.config` / `quantum-ai` relative to validated file descriptors, using `O_NOFOLLOW`; forces the app directory to 0700 by descriptor.
+- Added three tests covering writable-parent rejection and ordinary secure creation.
+- Same-user malicious process protection remains out of scope pending ADR-0029. Exact-head CI is required for these new changes.
