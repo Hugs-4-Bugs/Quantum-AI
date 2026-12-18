@@ -21,13 +21,13 @@ The policy is formalized in [ADR-0028](../adr/ADR-0028-evidence-backed-founder-c
 - Added typed `FounderApprovalEvidence` bound to an approval ID, exact meeting ID, exact commitment type and timezone-aware approval timestamp.
 - Restricted approvals expire after five minutes; future timestamps beyond a small clock-skew allowance, naive timestamps, wrong meeting/action, missing verifier, verifier exception or verification failure all block.
 - A restricted commitment is allowed only when an injected trusted verifier explicitly returns `True`.
-- Unknown/unregistered action types now block. Only a narrow explicit set of non-binding discovery labels is allowed without a receipt.
+- Unknown/unregistered action types and non-binding conversation labels now block. The commitment gate authorizes only registered consequential commitments after verified approval; future conversation requires a separate Phase 4 policy.
 - Runtime-level commitment requests also require active consent and active AI control. Requests after stop, before consent or during founder handover block.
 - The runtime emits a privacy-minimized authorization/denial event.
 
 **Current limitation, intentionally fail-closed:** no production founder-authentication/approval verifier is wired into the application yet. Therefore restricted commitments remain blocked in production by default. Unit tests inject a test verifier only to exercise the policy contract; that is not live founder authorization, UI approval or end-to-end evidence.
 
-**Tests added/updated:** `tests/test_policy.py` covers missing proof, verifier rejection/acceptance, wrong meeting, stale/naive timestamps, unknown actions and the explicit non-binding allowlist. `tests/test_meeting_runtime.py` covers boolean rejection, inactive/withdrawn/stopped runtime blocking and meeting-scoped verifier integration. Exact-head Foundation CI is pending for this branch.
+**Tests added/updated:** `tests/test_policy.py` covers missing proof, verifier rejection/acceptance/exception, wrong meeting/action, stale/naive timestamps, unknown actions, replay rejection through a single-use verifier contract, and refusal to authorize conversation labels. `tests/test_meeting_runtime.py` covers boolean rejection, inactive/withdrawn/stopped runtime blocking and meeting-scoped verifier integration. Exact-head Foundation CI is pending for this branch.
 
 ## 3. Architecture and security observations
 
