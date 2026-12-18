@@ -126,14 +126,63 @@ class SIWCTests(unittest.TestCase):
         with (
             patch("quantum_ai.siwc._assert_secure_keyring"),
             patch("quantum_ai.siwc._client_id_path", return_value=Path("/private/reference")),
+            patch("quantum_ai.siwc.keyring.get_password", return_value=None),
             patch("quantum_ai.siwc.keyring.set_password") as set_password,
             patch("quantum_ai.siwc._write_private_metadata", side_effect=OSError("disk failure")),
             patch("quantum_ai.siwc.keyring.delete_password") as delete_password,
         ):
-            with self.assertRaisesRegex(SIWCError, "rolled back where possible"):
+            with self.assertRaisesRegex(SIWCError, "restored where possible"):
                 _save_credentials(result, "urn:uuid:test")
         set_password.assert_called_once()
         delete_password.assert_called_once_with(siwc.SERVICE_NAME, result.client_id)
+
+    def test_save_credentials_restores_existing_vault_entry_if_pointer_write_fails(self):
+        result = OAuthResult(
+            client_id="oaiapp_existing-id",
+            subject="new-subject",
+            email="new@example.invalid",
+            scopes=(REQUIRED_SCOPE,),
+            access_token="new-access",
+            refresh_token="new-refresh",
+            id_token="new-id",
+            expires_at=1234567890,
+        )
+        previous_raw = '{"client_id":"oaiapp_existing-id","access_token":"old-access"}'
+        from quantum_ai import siwc
+        with (
+            patch("quantum_ai.siwc._assert_secure_keyring"),
+            patch("quantum_ai.siwc._client_id_path", return_value=Path("/private/reference")),
+            patch("quantum_ai.siwc.keyring.get_password", return_value=previous_raw),
+            patch("quantum_ai.siwc.keyring.set_password") as set_password,
+            patch("quantum_ai.siwc._write_private_metadata", side_effect=OSError("disk failure")),
+            patch("quantum_ai.siwc.keyring.delete_password") as delete_password,
+        ):
+            with self.assertRaisesRegex(SIWCError, "previous vault entry was restored"):
+                _save_credentials(result, "urn:uuid:test")
+        self.assertEqual(set_password.call_count, 2)
+        self.assertEqual(set_password.call_args_list[1].args, (siwc.SERVICE_NAME, result.client_id, previous_raw))
+        delete_password.assert_not_called()
+
+    def test_save_credentials_fails_closed_if_existing_vault_cannot_be_read(self):
+        result = OAuthResult(
+            client_id="oaiapp_inspect-error",
+            subject="subject",
+            email="founder@example.invalid",
+            scopes=(REQUIRED_SCOPE,),
+            access_token="access",
+            refresh_token="refresh",
+            id_token="id",
+            expires_at=1234567890,
+        )
+        from quantum_ai import siwc
+        with (
+            patch("quantum_ai.siwc._assert_secure_keyring"),
+            patch("quantum_ai.siwc.keyring.get_password", side_effect=RuntimeError("vault locked")),
+            patch("quantum_ai.siwc.keyring.set_password") as set_password,
+        ):
+            with self.assertRaisesRegex(SIWCError, "inspect the existing"):
+                _save_credentials(result, "urn:uuid:test")
+        set_password.assert_not_called()
 
     def test_authorization_url_requests_explicit_plan_scope(self):
         url = build_authorization_url(
