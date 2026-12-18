@@ -639,3 +639,12 @@ Founder Mac execution baseline — 2026-12-15:
 - ADR-0025's explicit delegation, identity, consent, no-evasion, no-guest-fallback and fail-closed constraints remain binding. Its browser-profile provisioning path is superseded where it assumes the current automation route can be made reliable.
 - Post-meeting transcript artifact import is not live bot attendance and does not deliver live audio, real-time intervention, participant conversation or host handover.
 - Live Vexa stays BLOCKED until an ordinary, supported, non-evasive sign-in and real Meet admission/transcript are verified on the founder's exact Mac. No browser-security bypass is permitted.
+
+
+## 2026-12-18 — Phase 1 SIWC metadata path hardening
+
+- SIWC tokens remain in the OS credential vault. Local host-id and chatgpt-client-id are metadata pointers only.
+- Hardened ~/.config/quantum-ai and pointer files against symlinks, non-owner files, non-private modes and oversized/malformed data.
+- Replaced predictable truncating temp-file writes with random exclusive no-follow temporary creation, owner-only mode, fsync and atomic replace.
+- Regression tests cover symlinked directories/files, shared file modes, malicious temp-name collision and the actual SIWC _save_credentials integration.
+- This does not validate the founder Mac's Keychain ACLs or protect against malware running as the same OS user.
