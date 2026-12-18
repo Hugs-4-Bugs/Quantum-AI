@@ -27,7 +27,7 @@ The policy is formalized in [ADR-0028](../adr/ADR-0028-evidence-backed-founder-c
 
 **Current limitation, intentionally fail-closed:** no production founder-authentication/approval verifier is wired into the application yet. Therefore restricted commitments remain blocked in production by default. Unit tests inject a test verifier only to exercise the policy contract; that is not live founder authorization, UI approval or end-to-end evidence.
 
-**Tests added/updated:** `tests/test_policy.py` covers missing proof, verifier rejection/acceptance/exception, wrong meeting/action, stale/naive timestamps, unknown actions, replay rejection through a single-use verifier contract, and refusal to authorize conversation labels. `tests/test_meeting_runtime.py` covers boolean rejection, inactive/withdrawn/stopped runtime blocking and meeting-scoped verifier integration. Final exact-head Foundation/CodeQL re-run is required after the latest vault rollback and metadata directory-descriptor change.
+**Tests added/updated:** `tests/test_policy.py` covers missing proof, verifier rejection/acceptance/exception, wrong meeting/action, stale/naive timestamps, unknown actions, replay rejection through a single-use verifier contract, and refusal to authorize conversation labels. `tests/test_meeting_runtime.py` covers boolean rejection, inactive/withdrawn/stopped runtime blocking, meeting-scoped verifier integration and CAPTURE_ONLY/NOTES_ONLY blocking even when a test verifier returns true. `tests/test_siwc.py` also proves rollback is attempted when the Keychain pointer file cannot be persisted.
 
 ## 3. Architecture and security observations
 
@@ -37,6 +37,8 @@ ADR-0026 is now recorded as ACCEPTED for the architecture direction the founder 
 
 
 ### P1/P2 — Local dashboard trust boundary
+
+The proposed threat-boundary decision is recorded in [ADR-0029](../adr/ADR-0029-local-dashboard-trust-boundary.md). It remains PROPOSED pending founder/security-owner selection; this PR does not accept the same-user malware risk.
 
 The dashboard binds to IPv4 loopback (`127.0.0.1`), validates Host on GET/POST, validates exact Origin on POST, requires JSON, limits request bodies to 16 KiB, and uses no-store/nosniff/frame/referrer/CSP headers. Report downloads add same-origin/fetch-metadata, basename, symlink, owner and private-file checks.
 
@@ -66,18 +68,18 @@ This hardens local metadata path handling; it does not defend against a maliciou
 - [x] Reconcile ADR-0025/ADR-0026 status and product capability boundary: browser profile automation remains blocked after Google's rejection; supported Meet artifact import is post-meeting only and does not prove live joining.
 - [ ] Reconcile remaining architecture/ADR contradictions with explicit decisions and source links.
 - [ ] Complete trust-boundary/data-flow and threat-model review for browser, local dashboard, mail, Calendar, Vexa/STT, reports, audit store and developer/telemetry paths.
-- [ ] Founder/security-owner decision on the local dashboard same-user process threat model. The current Host/Origin controls are browser CSRF and network-origin defenses, not local-process authentication; do not claim they protect against a malicious process running as the same macOS user. Add a local capability/authentication design only if that threat is in scope.
+- [ ] Founder/security-owner decision on proposed ADR-0029: whether same-user local processes are in scope. Current Host/Origin controls are browser CSRF/network-origin defenses, not local-process authentication. If in scope, require OS-backed caller isolation; do not add a file token or claim loopback Origin checks are enough.
 - [ ] Implement a genuine authenticated founder approval verifier and explicit founder approval flow before enabling restricted commitment types. Until then, those actions remain blocked.
 - [ ] Inspect current CodeQL alert inventory, resolve or narrowly disposition every finding, and close #110 only with rule/file/dataflow evidence.
 - [x] Harden SIWC local metadata paths: symlink/owner/mode/size checks, O_NOFOLLOW reads, exclusive random temp writes, atomic replace and regression tests.
 - [ ] Complete remaining secret lifecycle review: Keychain backend validation on Mac, OAuth refresh/revocation/error handling, redacted logs, credential deletion behavior and real Keychain ACL acceptance.
 - [ ] Reconcile PRD/ADR requirements and add positive/negative tests where architecture/security claims lack exact references.
-- [ ] Pass exact-head Foundation, CodeQL and relevant Vexa checks for the reviewed code changes; keep real Mac/provider acceptance separate.
+- [x] Pass exact-head Foundation and CodeQL for the current reviewed code changes: Foundation #915 (486 tests, traceability pass); CodeQL #34 (Python, JavaScript/TypeScript, Actions). No Vexa workflow was triggered by this code/doc path set; the real browser/Meet path remains blocked and Mac/provider acceptance is separate.
 
 ## 5. Current disposition
 
 **Phase 0:** COMPLETE — PR #111 merged as `16f43d0d34bd57dc4be72bdebc16a82fae67ac7f`; pre-merge Foundation #891 and CodeQL #10 passed; post-merge Foundation #892 and CodeQL #11 passed.
 
-**Phase 1:** IN PROGRESS — commitment authorization is hardened in this branch but has not yet passed branch CI or review. Local dashboard process trust, production approval verification, complete ADR/threat-model reconciliation and CodeQL alert inventory remain open.
+**Phase 1:** IN PROGRESS — PR #112 current head `e3dc0bf1cdc868e2422afbe27f922ac726108e39` passed Foundation #915 (486 deterministic tests; 213 traceability references resolved) and CodeQL #34 (all configured languages). Three earlier Codex findings are fixed/resolved. Fresh adversarial review of this final head is pending. Local dashboard threat-boundary decision (proposed ADR-0029), production founder approval verifier/UI, exact CodeQL alert inventory (#110), full trust/data-flow review and macOS Keychain acceptance remain open.
 
 **Product/release:** NOT READY. CAPTURE_ONLY, consent, manual host admission, ₹0 incremental spend, no external mail/calendar mutations, no model substitution and no bypass constraints remain unchanged.
