@@ -350,3 +350,7 @@ The following exact tests are additional security evidence for the SIWC metadata
 
 
 - `tests/test_siwc.py::test_save_credentials_rolls_back_vault_entry_if_pointer_write_fails` — verifies that failed metadata-pointer persistence triggers deletion of the just-created Keychain credential.
+
+
+- tests/test_siwc.py::test_save_credentials_restores_existing_vault_entry_if_pointer_write_fails — reauthorization rollback restores the prior Keychain record rather than deleting it.
+- tests/test_siwc.py::test_save_credentials_fails_closed_if_existing_vault_cannot_be_read — does not overwrite Keychain when the previous record cannot be inspected.
