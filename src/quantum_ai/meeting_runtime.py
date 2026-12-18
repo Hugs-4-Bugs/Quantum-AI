@@ -164,6 +164,13 @@ class MeetingRuntime:
     def request_commitment(
         self, kind: str, approval: FounderApprovalEvidence | None = None,
     ) -> PolicyResult:
+        if self._state is not SessionState.ACTIVE or self._consent is not ConsentState.GRANTED:
+            result = PolicyResult(
+                GateDecision.BLOCK,
+                "commitment actions require an active consented meeting with AI control",
+            )
+            self._event("commitment_blocked", result.reason)
+            return result
         result = may_make_commitment(
             kind,
             meeting_id=self.meeting_id,
