@@ -210,7 +210,17 @@ def save_corrected_report_json(data: dict[str, Any], output_path: str | Path) ->
         if not parent.exists() or not parent.is_dir():
             raise ReportExportError("Correction output directory must exist.")
         for ancestor in (parent, *parent.parents):
-            if ancestor.is_symlink():
+            if not ancestor.is_symlink():
+                continue
+            # macOS exposes temporary/home filesystem paths through these
+            # root-level aliases (for example /var -> /private/var). They are
+            # OS-owned canonical aliases, not user-controlled path components.
+            is_macos_system_alias = (
+                ancestor.parent == Path("/")
+                and ancestor.name in {"var", "tmp", "etc"}
+                and ancestor.resolve(strict=True) == Path("/private") / ancestor.name
+            )
+            if not is_macos_system_alias:
                 raise ReportExportError("Correction output path must not contain symlinked directories.")
         resolved_parent = parent.resolve(strict=True)
         parent_info = resolved_parent.stat()
