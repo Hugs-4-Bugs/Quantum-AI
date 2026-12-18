@@ -1,7 +1,7 @@
 ## 2026-12-18 — Phase 0 FR-11/19/20/36/51 remediation (CODE COMMITTED; CI PENDING)
 
 - FR-11: introduced a typed evidence taxonomy. Raw transcript segments are recorded as participant assertions with stable evidence references, speaker labels and confidence; the system does not infer facts, decisions or commitments.
-- FR-19: added an immutable founder correction API. It requires a unique existing evidence reference and founder note, marks the row founder-confirmed, appends correction history and derives decisions/open questions from the corrected classification. A dedicated dashboard editor remains unimplemented.
+- FR-19: added an immutable founder correction API. It requires a unique existing evidence reference and founder note, marks the row founder-confirmed, appends correction history and derives decisions/open questions from the corrected classification. A source-driven `quantum-ai report correct` CLI workflow is implemented; dashboard editing remains absent.
 - FR-20: added CLI negative-surface tests rejecting mail send/reply/forward/invite and Calendar create/update/delete/invite command names. Mail remains read-only IMAP; Calendar remains read-only GET/list.
 - FR-36: added capture/report side-effect coverage. Full explicit call-graph spies for no model, no speech, no external send/share remain incomplete.
 - FR-51: added LaunchAgent installer tests covering RunAtLoad + 3600-second monitor, dashboard port 8765, owner-only plist permissions, PATH requirement and refusal to overwrite existing plists. Mac launchctl/login/sleep-wake validation remains founder-side.
@@ -26,7 +26,7 @@
 ## Phase 0 requirement remediation — CODE COMMITTED / EXACT-HEAD CI PENDING (2026-12-18)
 
 - FR-11: added typed evidence kinds and conservative participant-assertion classification for transcript text. Source refs, speaker and confidence are retained; facts, decisions and commitments are not inferred.
-- FR-19: added unique-source founder correction with a required note, immutable result, verified flag and append-only correction history. A dashboard correction editor is still absent.
+- FR-19: added unique-source founder correction with a required note, immutable result, verified flag and append-only correction history. The source-driven `quantum-ai report correct` CLI workflow is implemented; dashboard editing remains absent.
 - FR-20: added CLI negative-surface tests for prohibited mail/calendar commands. These do not substitute for network egress or full call-graph verification.
 - FR-36: capture remains CAPTURE_ONLY. Some negative coverage exists, but complete no-model/no-speech/no-send/no-share spies remain open.
 - FR-51: added installer tests for RunAtLoad, 3600-second interval, loopback dashboard, 0600 plists, absolute executable and no-overwrite behavior. Mac launchctl/login/sleep-wake acceptance remains pending.
