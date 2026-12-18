@@ -1,3 +1,18 @@
+# 2026-12-18 — Dashboard integration setup implementation note
+
+Dashboard → Integrations now provides Hostinger and Google Calendar credential setup. Hostinger credentials and mailbox selection are stored in macOS Keychain, followed by a bounded real read-only Inbox/Sent sync. Google Desktop OAuth credentials are passed to the existing PKCE/state browser flow; after identity/scope verification, the OAuth record is stored in Keychain and Calendar sync runs. The UI reports non-secret status only.
+
+Still required on the founder Mac:
+1. Connect Hostinger using the real mailbox-specific credential and prove Inbox and server-identified Sent folders authenticate, scan and backfill; confirm backlog clears after repeat refresh.
+2. Connect Google Desktop OAuth, verify the exact approved account and read-only scopes, and confirm real Calendar events and sync token persist.
+3. Restart the dashboard and confirm both integrations remain connected from Keychain without re-entering secrets.
+4. Disconnect/reconnect and verify local app credential lifecycle without claiming remote Google grant revocation.
+5. Verify no password, OAuth client secret or token appears in browser responses, logs, .env, reports or Git.
+
+The feature is code-level only until the above Mac acceptance is recorded. It does not enable Gmail content sync, outbound mail, Calendar writes, bot joining or participant-facing speech.
+
+---
+
 # 2026-12-18 — Dashboard audit activity and meeting task-state notes
 
 Overview now reads the local audit ledger at `QUANTUM_AUDIT_PATH` (default `~/.local/share/quantum-ai/audit.jsonl`) through a read-only, complete-chain verification path. Only event type, timestamp and reason code are returned. If the ledger is absent, it shows "not started"; if corrupt, unsafe, symlinked or shared, the dashboard surfaces an unavailable/failed state rather than inventing activity.
