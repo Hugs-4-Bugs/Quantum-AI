@@ -149,5 +149,24 @@ class ReportReviewCliTests(unittest.TestCase):
 
 
 
+    def test_cli_rejects_symlinked_output_directory(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "source.json"
+            source.write_text(json.dumps(self.sample()), encoding="utf-8")
+            source.chmod(0o600)
+            private_dir = root / "private"
+            private_dir.mkdir()
+            private_dir.chmod(0o700)
+            linked_dir = root / "linked"
+            linked_dir.symlink_to(private_dir, target_is_directory=True)
+            output = linked_dir / "corrected.json"
+            code, stdout, stderr = self.invoke(source, output)
+            self.assertEqual(code, 2)
+            self.assertIn("symlinked directories", stderr)
+            self.assertFalse((private_dir / "corrected.json").exists())
+
+
+
 if __name__ == "__main__":
     unittest.main()
