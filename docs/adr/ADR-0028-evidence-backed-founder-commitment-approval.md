@@ -13,7 +13,7 @@ The previous commitment policy used a negative list: listed high-impact categori
 
 ## Decision
 
-1. **Unknown action types fail closed.** The policy recognizes only an explicit allowlist of non-binding discovery actions without founder approval. Any unregistered action type is blocked.
+1. **This is a commitment gate, not a conversation/action gate.** Only registered consequential commitment types can reach the approval-evidence path. Unknown types and non-binding conversation labels (questions, summaries, status updates) are blocked here; future conversational turns require a separate Phase 4 authorization policy and cannot inherit this permission.
 2. **Consequential commitments require an evidence receipt.** The receipt is bound to one exact meeting ID, one exact commitment type, one opaque approval ID and a timezone-aware approval timestamp.
 3. **A trusted verifier is mandatory.** The policy allows the restricted action only when an injected verifier authenticates the receipt and returns the literal boolean `True`. Verifier errors, missing verifier, mismatch, invalid/naive time, stale receipt (older than five minutes) or excessive future skew all block.
 4. **Runtime state is part of the gate.** A commitment request is denied unless the meeting runtime is active, participant consent is still granted and Quantum-AI currently has control. Requests after stop or during founder handover fail closed.
@@ -32,7 +32,7 @@ The previous commitment policy used a negative list: listed high-impact categori
 - Some existing callers must migrate from the boolean parameter to typed approval evidence.
 - Restricted actions are unavailable until a trusted verifier backed by an authenticated founder control path exists.
 - The verifier must validate founder principal/session, approval ID, exact meeting/action, freshness, revocation/consumption semantics and audit provenance. Merely checking the dataclass type is not enough.
-- The non-binding allowlist must remain deliberately small and must never include a commercial/legal/hiring/spending commitment.
+- No non-binding action is authorized by this commitment API. A future conversational policy must be independently scoped to the runtime mode, consent, delegation, provider entitlement and turn-taking rules.
 
 ## Acceptance evidence
 
