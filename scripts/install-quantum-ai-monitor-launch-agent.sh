@@ -61,10 +61,22 @@ dashboard = {
     "StandardOutPath": str(Path(log_dir) / "dashboard.out.log"),
     "StandardErrorPath": str(Path(log_dir) / "dashboard.err.log"),
 }
-for path, payload in ((monitor_path, monitor), (dashboard_path, dashboard)):
-    with open(path, "xb") as stream:
-        plistlib.dump(payload, stream, sort_keys=True)
-    Path(path).chmod(0o600)
+created = []
+try:
+    for plist_path, payload in ((monitor_path, monitor), (dashboard_path, dashboard)):
+        with open(plist_path, "xb") as stream:
+            created.append(plist_path)
+            plistlib.dump(payload, stream, sort_keys=True)
+            stream.flush()
+            os.fsync(stream.fileno())
+        Path(plist_path).chmod(0o600)
+except Exception:
+    for plist_path in reversed(created):
+        try:
+            Path(plist_path).unlink()
+        except OSError:
+            pass
+    raise
 PY
 
 DOMAIN="gui/$(id -u)"
