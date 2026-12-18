@@ -37,18 +37,23 @@ https://www.hostinger.com/support/1575756-how-to-get-email-account-configuration
    SSL/TLS, port `993`.
 4. Use mailbox username `contact@prabhat.online` and that mailbox's password.
    This is the mailbox credential, not the Hostinger hPanel login.
-5. In the Mac terminal:
+5. In the Mac terminal, store the mailbox-specific password in Keychain using the hidden prompt. Do not put it in shell history, a persistent environment file, chat or GitHub:
 
 ```bash
 export QUANTUM_MAIL_ADDRESS="contact@prabhat.online"
 export QUANTUM_MAIL_IMAP_USERNAME="contact@prabhat.online"
-read -s QUANTUM_MAIL_IMAP_PASSWORD
-export QUANTUM_MAIL_IMAP_PASSWORD
+quantum-ai mail auth-save
 quantum-ai mail status
 quantum-ai mail test --limit 1
-quantum-ai mail brief --since 01-Dec-2026 --limit 25 --meeting-title "Client discovery" --query "client company"
-# Optional: print short excerpts for founder review only
-quantum-ai mail brief --since 01-Dec-2026 --limit 25 --meeting-title "Client discovery" --query "client company" --include-excerpts
+quantum-ai monitor once
+```
+
+The one-process environment-variable diagnostic remains available only when necessary; unset it immediately after use:
+
+```bash
+read -s QUANTUM_MAIL_IMAP_PASSWORD
+export QUANTUM_MAIL_IMAP_PASSWORD
+quantum-ai mail test --limit 1
 unset QUANTUM_MAIL_IMAP_PASSWORD
 ```
 
