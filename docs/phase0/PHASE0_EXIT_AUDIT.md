@@ -1,0 +1,111 @@
+# Phase 0 — repository audit and exit disposition
+
+**Audit date:** 2026-12-18  
+**Audited baseline:** `main` at `89fbffc2c5fd855f9d9864cc35938266b5b8ee5a`
+
+## Exit decision
+
+**Repository inventory/gap-identification: EXIT-READY once this audit PR is merged and exact-head required checks pass.**  
+**Product/release readiness: NOT READY.** No feature is promoted to END-TO-END-VERIFIED or PILOT-APPROVED by this audit.
+
+Phase 0 is repository audit and dependency-ordered planning, not implementation of every product feature. Exit requires inventory, evidence mapping, explicit gap/contradiction disposition, and assignment of remaining work to Phases 1–6. This document does not replace `AGENTS.md`, `docs/PRODUCT_REQUIREMENTS.md`, `docs/requirements/TRACEABILITY_MATRIX.md`, architecture/ADRs, `docs/testing/QUALITY_GATES.md`, or live acceptance issue #27.
+
+## 1. Repository baseline
+
+At audit time: 108 branches (including main), 102 PR records (91 merged, 11 closed-unmerged, 0 open), and 205 tracked files on the audited main baseline. All dispositions below are relative to `89fbffc2c5fd855f9d9864cc35938266b5b8ee5a`.
+
+### Merged / already integrated
+Merged PRs are already in main and must not be re-merged merely because their source branches remain. Relevant history includes foundation/runtime #1–#4; capture/audio/evidence #12–#27; mail/OAuth/security changes; authenticated Vexa #62; roster/report work #66–#93; acceptance preflight #96/#100; transcript artifact import #103; dashboard integration #106/#107/#109. PR #109 is merged; main is merge commit `89fbffc2c5fd855f9d9864cc35938266b5b8ee5a`. Older statements that #109 remains draft/unmerged are stale.
+
+### Closed without merge — disposition
+
+| PR | Branch / subject | Disposition |
+|---|---|---|
+| #28 | `feat/hostinger-mail-readonly-speaker-attribution` | Superseded by merged replacement #29. |
+| #72 | `feat/local-report-library-dashboard` | Superseded by merged #74. |
+| #83 | `feat/private-report-downloads-v2` | Superseded by merged #84. |
+| #85 | `feat/safe-dashboard-report-downloads-reconciled` | Superseded by merged same-origin hardening #88. |
+| #87 | `feature/report-download-same-origin` | Superseded by merged #88. |
+| #89 | `feature/report-download-same-origin-reconciled` | Superseded by merged #88. |
+| #92 | `feature/scheduled-private-report-output` | Superseded by merged rebased #99. |
+| #94 | `feat/founder-acceptance-preflight` | Superseded by current-mainline replacement #100. |
+| #95 | `feat/founder-acceptance-preflight-v2` | Superseded by current-mainline replacement #100. |
+| #98 | `fix/founder-acceptance-preflight-reconcile-main` | Superseded by merged rebased #100. |
+| #104 | `feat/quantum-ai-full-operations-voice` | Stacked on #103, closed unmerged; branch now behind main with no unique diff. Its dashboard refresh work was carried into #106/#107/#109. Dashboard browser voice is navigation/acknowledgement, not participant-facing meeting conversation. |
+
+### Branches without a PR record at audit time
+
+| Branch | Compare to main | Disposition |
+|---|---|---|
+| `feat/live-meet-roster-capture-context` | Diverged, 25 ahead / 348 behind; capture/roster/report changes. | Preserve; historical overlap with merged roster work. Inspect unique commit delta before cherry-pick. |
+| `feat/meeting-participant-intelligence` | Diverged, 2 ahead / 369 behind; adds meeting_interaction module/tests. | Unique candidate; Phase 4 policy/authorization review before adoption. |
+| `feat/private-report-downloads` | Behind, 0 ahead / 350 behind. | No unique diff; already integrated/superseded. |
+| `feat/vexa-local-preflight` | Behind, 0 ahead / 448 behind. | No unique diff; already integrated/superseded. |
+| `feature/connected-google-calendar-identity` | Behind, 0 ahead / 415 behind. | No unique diff; already integrated/superseded. |
+| `fix/founder-acceptance-fixture-privacy` | Diverged, 23 ahead / 285 behind; CLI/tests/docs. | Preserve; exact unique delta needs current-main rebase, tests and privacy review. |
+| `fix/scheduled-report-directory-permissions` | Diverged, 5 ahead / 336 behind; scheduler/report/tests. | Compare with merged #99; retain only if a unique missing fix is proven. |
+
+The active branch `testing/quantum-ai-employee` had three documentation commits ahead and one behind at audit time. Canonical Phase 0–6 roadmap/status/decision-log updates exist there but are not in this audited main SHA. Carry them into main through a reviewed PR before local sync.
+
+**Branch rule:** do not bulk merge, delete, reset or force-push stale branches. Move only proven unique changes through reviewed current-main-based PRs with exact-head CI/security checks.
+
+## 2. Requirements and evidence inventory
+
+The PRD and traceability matrix were inspected. Matrix coverage includes FR-01–FR-27 and FR-30–FR-72; FR-28 and FR-29 are reserved gaps, not inferred requirements. NFRs in the source PRD have no stable IDs. The matrix includes a positive/negative test crosswalk and distinguishes CI/unit evidence from live acceptance.
+
+### Identifier/traceability issues
+- FR-42–FR-48 are reused across ADR-0023 mail/calendar and ADR-0025 authenticated Vexa browser contexts. Keep section-qualified references; do not silently renumber. A controlled PRD normalization decision is required before bare IDs are used as unique keys.
+- FR-28/29 are reserved gaps; FR-30 is also treated as reserved in the current matrix disposition. Confirm authoritative PRD numbering before assigning it.
+- NFRs remain unnumbered; assign stable NFR IDs only through controlled PRD change.
+- FR-11 conflict: older crosswalk says evidence classification is not implemented; newer 2026-12-18 entry records conservative participant_assertion classification/evidence references. Reconcile: raw assertion classification is implemented/unit-tested; objective truth and decision/commitment promotion remain restricted and founder-reviewed.
+- FR-19 CLI correction exists; dashboard editing remains unimplemented.
+- FR-20 negative API-surface tests are not network-egress proof.
+- FR-36 deterministic capture-only/no-inference checks are not call-graph/egress or Mac acceptance.
+- FR-51 installer tests do not prove real macOS launchctl/login/sleep-wake behavior.
+- The matrix acknowledges it is not exhaustive: source-line references and every relevant positive/negative test still need full cross-check. Preserve this as documentation-quality backlog; do not claim untested behavior.
+
+### Evidence vocabulary
+DESIGNED → IMPLEMENTED → UNIT-TESTED → INTEGRATION-TESTED → END-TO-END-VERIFIED → PILOT-APPROVED. A green CI run cannot prove live Google OAuth, Hostinger access, same-profile browser restore, actual Meet admission, consent, transcript, remote leave, physical audio, deletion/retention, egress or cost acceptance.
+
+## 3. Security and CI findings
+
+Latest observed push workflows on audited main SHA `89fbffc2c5fd855f9d9864cc35938266b5b8ee5a` succeeded: Foundation #50320849985, Vexa #50320849999, CodeQL Advanced #50320849859.
+
+Issue #110 records a prior CodeQL high alert and SARIF processing error. Latest successful CodeQL workflow does not alone prove the exact alert was identified/remediated. Keep #110 open until exact alert/rule/file/dataflow and current alert inventory are verified; do not suppress or weaken CodeQL. Issue #108 remains open pending its acceptance criteria and founder-Mac checks. Issue #27 remains the founder-side live acceptance tracker.
+
+`AGENTS.md` remains binding: ₹0 incremental spend, no unauthorized model/provider, no outbound email or Calendar mutations, exact-event founder delegation, consent, single-checkout workflow, preserve local data, and no merge/deploy without reviewed gates.
+
+## 4. Dependency-ordered carry-forward backlog
+
+| Phase | Remaining work | Tracking/evidence |
+|---|---|---|
+| Phase 1 — architecture/security | Resolve FR ID collisions; reconcile FR-11/19/20/36/51; inspect CodeQL #110; complete trust-boundary/dataflow/threat-model and connector secret-isolation review. | PRD, traceability, ADRs, #110, #108, AGENTS.md. |
+| Phase 2 — core integrations | Founder-Mac Hostinger IMAPS and Google OAuth/Calendar read-only acceptance; keyring lifecycle, identity/account validation and sync failure behavior. | #108 and #27; sanitized evidence only. |
+| Phase 3 — meeting runtime | Authenticated Vexa profile/identity, exact-event delegation, manual host admission, disclosure/consent, STT network, actual join/reconnect/leave. | #27 and #58–#61; live Mac/Meet evidence. |
+| Phase 4 — intelligence/conversation | Participant-facing reasoning/speech remains blocked until official zero-cost Go-plan authorization is proven; review interaction branch under authority policy. | ADR-0002 and Phase 4 gates; no model substitution/unofficial endpoints. |
+| Phase 5 — reports/governance | Founder review/dashboard correction UX; data separation/redaction, retention/deletion, provenance and private-report acceptance. | FR-11/19/18/22/23; #27. |
+| Phase 6 — full acceptance | Exact-head CI, adversarial/regression checks, Mac and real consented internal Meet acceptance, resource/egress/privacy/retention evidence and founder pilot approval. | Quality gates and #27. |
+
+## 5. Phase 0 exit checklist
+
+- [x] Repository baseline and tracked-file inventory recorded.
+- [x] Branch/PR population inventoried; merged, superseded, stale and divergent branches classified.
+- [x] PRD, traceability, roadmap/status, ADR, security and quality-gate sources identified.
+- [x] Requirement-ID collisions/reserved gaps and contradictory traceability entries identified.
+- [x] Existing positive/negative test crosswalk and its limitations recorded.
+- [x] CI evidence recorded against exact main SHA; historical CodeQL alert not misrepresented as resolved.
+- [x] Known unique unmerged workstreams assigned safe dispositions; no blind merge/deletion.
+- [x] Remaining work assigned to dependency-ordered Phases 1–6 and existing tracking issues.
+- [x] Product/live acceptance explicitly separated from Phase 0 audit exit.
+
+## 6. Sign-off boundary and next sequence
+
+**Phase 0 audit exit is READY when this audit PR is merged to main and exact-head required checks pass.** Phase 1 may then start with architecture/security and requirement normalization.
+
+This does not mean all branches are merged, all features are implemented, #110 is closed, live integrations work, or the product is client-ready. Unreviewed unique branch changes are intentionally preserved rather than force-merged.
+
+1. Review/merge this audit PR after exact-head Foundation, Vexa and CodeQL checks pass.
+2. Carry canonical Phase 0–6 roadmap/status/decision-log updates from `testing/quantum-ai-employee` into main through a reviewed PR.
+3. Re-fetch main and compare retained branches; do not discard unique changes.
+4. Start Phase 1 with security/architecture review and FR/NFR normalization. Keep #110/#108 open until their evidence requirements pass.
+5. Only then sync the existing Mac checkout after inspecting dirty/untracked state; use fast-forward-only pull.
