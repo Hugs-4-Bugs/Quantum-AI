@@ -2,6 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from quantum_ai.report import Evidence, EvidenceKind
 from quantum_ai.report_export import ReportExportError, _sections, default_report_output_path, export_report, load_report_json, report_from_dict
 
 
@@ -228,11 +229,9 @@ class ReportExportTests(unittest.TestCase):
         report = replace(
             report_from_dict(SAMPLE),
             evidence_register=(
-                __import__("quantum_ai.report", fromlist=["Evidence", "EvidenceKind"]).Evidence(
+                Evidence(
                     "transcript:ref-1", "Client requested a follow-up.",
-                    "0.9",
-                    __import__("quantum_ai.report", fromlist=["EvidenceKind"]).EvidenceKind.REQUEST,
-                    "Client", True,
+                    "0.9", EvidenceKind.REQUEST, "Client", True,
                 ),
             ),
             review_status="FOUNDER_REVIEWED",
