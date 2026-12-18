@@ -3,7 +3,8 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import os
@@ -183,10 +184,53 @@ def build_dashboard_snapshot(*, mailbox="contact@prabhat.online",
         if not item["starts_at"]:
             continue
         try:
-            starts = datetime.fromisoformat(item["starts_at"].replace("Z", "+00:00"))
-            ends = datetime.fromisoformat(item["ends_at"].replace("Z", "+00:00")) if item.get("ends_at") else starts
+            start_raw = item["starts_at"]
+            end_raw = item.get("ends_at") or start_raw
+            if (
+                isinstance(start_raw, str) and isinstance(end_raw, str)
+                and len(start_raw) == 10 and len(end_raw) == 10
+                and start_raw[4:5] == "-" and end_raw[4:5] == "-"
+            ):
+                start_day = date.fromisoformat(start_raw)
+                end_day = date.fromisoformat(end_raw)
+                zone_name = item.get("timezone") or os.environ.get("QUANTUM_CALENDAR_TIMEZONE", "").strip()
+                if not zone_name:
+                    item["lifecycle"] = "timezone_unknown"
+                    item["priority"] = "P4"
+                    item["all_day"] = True
+                    item["delegation_allowed"] = False
+                    continue
+                try:
+                    event_zone = ZoneInfo(zone_name)
+                except (ZoneInfoNotFoundError, ValueError):
+                    item["lifecycle"] = "timezone_unknown"
+                    item["priority"] = "P4"
+                    item["all_day"] = True
+                    item["delegation_allowed"] = False
+                    continue
+                local_today = now.astimezone(event_zone).date()
+                item["all_day"] = True
+                item["delegation_allowed"] = False
+                if start_day > local_today:
+                    item["lifecycle"] = "upcoming"
+                    days_until = (start_day - local_today).days
+                    item["priority"] = "P1" if days_until <= 1 else ("P2" if days_until <= 7 else "P3")
+                    upcoming.append(item)
+                elif start_day <= local_today < end_day:
+                    item["lifecycle"] = "ongoing"
+                    item["priority"] = "P0"
+                    ongoing.append(item)
+                else:
+                    item["lifecycle"] = "past"
+                    item["priority"] = "P4"
+                    past.append(item)
+                continue
+            starts = datetime.fromisoformat(start_raw.replace("Z", "+00:00"))
+            ends = datetime.fromisoformat(end_raw.replace("Z", "+00:00"))
             if starts.tzinfo is None or ends.tzinfo is None:
                 continue
+            item["all_day"] = False
+            item["delegation_allowed"] = True
             starts, ends = starts.astimezone(timezone.utc), ends.astimezone(timezone.utc)
             if starts > now:
                 item["lifecycle"] = "upcoming"
@@ -442,7 +486,8 @@ $("past-table").innerHTML=table(d.past||[],scheduleCols);
 $("cancelled-table").innerHTML=table(d.cancelled||[],scheduleCols);
 $("lifecycle-metrics").innerHTML=[["Upcoming",d.counts.upcoming_meetings],["Ongoing",d.counts.ongoing_meetings||0],["Past",d.counts.past_meetings||0],["Cancelled",d.counts.cancelled_meetings||0]].map(x=>'<div class="card"><div class="muted">'+esc(x[0])+'</div><div class="metric">'+x[1]+'</div></div>').join('');
 
-$("attendance-events").innerHTML=d.upcoming.length?d.upcoming.map(event=>
+const delegatableCalendarEvents=d.upcoming.filter(event=>!event.all_day&&event.delegation_allowed!==false);
+$("attendance-events").innerHTML=delegatableCalendarEvents.length?delegatableCalendarEvents.map(event=>
 '<div class="row" style="align-items:flex-start"><div style="flex:1;min-width:0"><b>'+esc(event.summary||"Meeting")+'</b><div class="muted">'+date(event.starts_at)+' · '+esc(event.timezone||"Calendar timezone")+'</div><div class="muted">Organizer: '+esc(event.organizer||"Unknown")+'</div><div class="muted">Attendees: '+attendeeSummary(event)+'</div><div class="muted">'+(event.meet_url?'<a href="'+esc(event.meet_url)+'" target="_blank" rel="noopener noreferrer">'+esc(event.meet_url)+'</a>':'Meet link unavailable')+'</div></div><div style="display:flex;flex-direction:column;gap:6px"><button data-delegate-mode="WITH_FOUNDER" data-event-id="'+esc(event.event_id)+'">Join alongside me</button><button data-delegate-mode="ON_BEHALF" data-event-id="'+esc(event.event_id)+'">Attend on my behalf</button></div></div>'
 ).join(''):'<div class="empty">No upcoming timed Google Calendar events are available to delegate.</div>';
 const mailDelegatable=d.mail_proposals.filter(x=>x.calendar_match_status==="email_only_proposal");

@@ -81,6 +81,53 @@ class DashboardSnapshotTests(unittest.TestCase):
         self.assertNotIn("body_text", snapshot["mail"]["messages"][0])
 
 
+    def test_all_day_events_use_calendar_timezone_and_are_not_delegatable(self):
+        from datetime import date, datetime, timedelta, timezone
+        from unittest.mock import patch
+        from zoneinfo import ZoneInfo
+
+        today = datetime.now(ZoneInfo("Asia/Kolkata")).date()
+        future = today + timedelta(days=2)
+        past = today - timedelta(days=3)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "calendar.sqlite3"
+            db = sqlite3.connect(path)
+            db.execute("""CREATE TABLE calendar_events (
+                event_key TEXT, calendar_id TEXT, event_id TEXT, calendar_uid TEXT, recurring_event_id TEXT,
+                original_start_time TEXT, status TEXT, summary TEXT, starts_at TEXT,
+                ends_at TEXT, timezone TEXT, organizer_email TEXT, attendees_json TEXT,
+                meet_url TEXT, updated TEXT)""")
+            db.execute("""CREATE TABLE calendar_sync (
+                calendar_id TEXT, sync_token TEXT, updated_at TEXT)""")
+            db.execute("INSERT INTO calendar_sync VALUES ('primary','token',?)",
+                       (datetime.now(timezone.utc).isoformat(),))
+            rows = [
+                ("future-all-day", future.isoformat(), (future + timedelta(days=1)).isoformat()),
+                ("past-all-day", past.isoformat(), (past + timedelta(days=1)).isoformat()),
+            ]
+            for event_id, starts_at, ends_at in rows:
+                db.execute("INSERT INTO calendar_events VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", (
+                    "primary:" + event_id, "primary", event_id, event_id + "@example.com",
+                    None, None, "confirmed", event_id, starts_at, ends_at, None,
+                    "organizer@example.com", "[]", None, datetime.now(timezone.utc).isoformat(),
+                ))
+            db.commit()
+            db.close()
+            attendance = AttendanceIntentStore(
+                calendar_db_path=path, database_path=Path(tmp) / "attendance.sqlite3",
+            )
+            with patch.dict("os.environ", {"QUANTUM_CALENDAR_TIMEZONE": "Asia/Kolkata"}):
+                snapshot = build_dashboard_snapshot(
+                    mail_monitor=FakeMonitor(), meeting_registry=FakeRegistry(),
+                    attendance_store=attendance, calendar_db_path=path,
+                )
+
+        self.assertEqual([item["event_id"] for item in snapshot["upcoming"]], ["future-all-day"])
+        self.assertEqual([item["event_id"] for item in snapshot["past"]], ["past-all-day"])
+        self.assertTrue(snapshot["upcoming"][0]["all_day"])
+        self.assertFalse(snapshot["upcoming"][0]["delegation_allowed"])
+        self.assertIn("d.upcoming.filter(event=>!event.all_day&&event.delegation_allowed!==false)", _PAGE)
+
     def test_dashboard_filters_calendar_history_before_future_event_limit(self):
         from datetime import datetime, timedelta, timezone
         with tempfile.TemporaryDirectory() as tmp:
@@ -431,8 +478,8 @@ class DashboardSnapshotTests(unittest.TestCase):
             provider = SimpleNamespace(verify_identity=lambda: {"email": "mailtoprabhat72@gmail.com"},
                                        access_token=lambda: "test-access-token")
             result = SimpleNamespace(events_seen=4, active_events=3, cancelled_events=1)
-            with patch.dict("os.environ", {}, clear=True), \\
-                 patch("quantum_ai.google_oauth.GoogleTokenProvider.from_vault", return_value=provider) as vault, \\
+            with patch.dict("os.environ", {}, clear=True), \
+                 patch("quantum_ai.google_oauth.GoogleTokenProvider.from_vault", return_value=provider) as vault, \
                  patch("quantum_ai.google_calendar.GoogleCalendarSync") as sync:
                 sync.return_value.sync.return_value = result
                 sources = server._sync_sources("calendar")
