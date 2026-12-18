@@ -222,3 +222,38 @@ class GoogleTokenProvider:
 
     def logout(self) -> None:
         keyring.delete_password(SERVICE, ACCOUNT)
+
+
+def google_connection_status() -> dict[str, Any]:
+    """Expose only non-secret Google OAuth connection metadata to the loopback dashboard."""
+    try:
+        _secure_vault()
+        raw = keyring.get_password(SERVICE, ACCOUNT)
+        if not raw:
+            return {"connected": False, "email": EXPECTED_GOOGLE_EMAIL}
+        saved = json.loads(raw)
+        connected = (
+            isinstance(saved, dict)
+            and saved.get("email") == EXPECTED_GOOGLE_EMAIL
+            and isinstance(saved.get("sub"), str) and bool(saved.get("sub"))
+            and isinstance(saved.get("client_id"), str) and bool(saved.get("client_id"))
+            and isinstance(saved.get("client_secret"), str) and bool(saved.get("client_secret"))
+            and isinstance(saved.get("refresh_token"), str) and bool(saved.get("refresh_token"))
+        )
+        return {
+            "connected": bool(connected),
+            "email": EXPECTED_GOOGLE_EMAIL,
+            "identity_verified": bool(connected),
+        }
+    except Exception:
+        return {"connected": False, "email": EXPECTED_GOOGLE_EMAIL, "error": "credential_vault_unavailable"}
+
+
+def remove_google_credentials() -> bool:
+    """Remove this application's local Google credential record; remote consent is unchanged."""
+    _secure_vault()
+    try:
+        keyring.delete_password(SERVICE, ACCOUNT)
+        return True
+    except keyring.errors.PasswordDeleteError:
+        return False
