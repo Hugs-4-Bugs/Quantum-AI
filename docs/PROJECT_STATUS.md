@@ -914,3 +914,26 @@ The earlier `0a6ee8c` / Foundation #929 / CodeQL #48 entries above are historica
 - CodeQL Advanced #51 was still running when this status note was prepared. Do not treat it as passed until all configured language jobs complete successfully.
 - This status/roadmap documentation update itself changes the PR head; fresh exact-head Foundation and CodeQL checks are required after this commit.
 - Issue #110 remains open pending alert-level rule ID, file/range and source-to-sink evidence. A successful CodeQL workflow does not establish an empty alert inventory.
+
+
+
+## Current-main execution record — 2026-12-19
+
+- Current `main`: `3fa2e7b318b1c9406d488fbd998b28e1f84855cb`.
+- PR #111 (Phase 0 audit) and PR #112 (scoped Phase 1 security hardening) are merged. There are no open pull requests at this snapshot.
+- Phase 0 exit: COMPLETE. PR #111 exact-head Foundation #891 / CodeQL #10 passed; post-merge Foundation #892 / CodeQL #11 passed.
+- Phase 1: IN PROGRESS. PR #112 added fail-closed, meeting-scoped commitment approval policy and SIWC Keychain rollback/pointer durability fixes. Foundation #934 passed 494 deterministic tests and traceability validation on exact main; CodeQL #53 passed Python, JavaScript/TypeScript and Actions on the same main SHA.
+- Issue #110 remains OPEN: alert-level rule/file/range/source-to-sink evidence has not been retrieved. Workflow success is not alert triage. A founder-directed merge exception for PR #112 is recorded in its merge commit and issue comment; it does not close or suppress #110.
+- ADR-0029 remains PROPOSED pending the founder/security-owner decision on same-user local-process threats.
+- Other Phase 1 gates: production delegation-bound MeetingMode, real founder approval verifier/UI, full trust/data-flow review, credential lifecycle/revocation and real Mac Keychain acceptance.
+- Product/release status remains NOT READY. Live Mac, provider, Vexa/Meet, consent, audio, report retention/deletion and founder pilot acceptance remain outstanding.
+
+
+
+## Current Phase 1 implementation update — 2026-12-19
+
+- PR #114 implements exact-event delegation binding for MeetingRuntime and MeetingCaptureSupervisor.
+- Exact-head Foundation #939 PASS: 498 tests; traceability passed (69 normative FR IDs, 72 crosswalk rows, 221 cited tests).
+- Exact-head CodeQL Advanced #58 PASS: Python, JavaScript/TypeScript and Actions.
+- This resolves the independent runtime-mode constructor seam. It does not complete production delegation authentication, founder approval UI/verifier, #110 alert triage, ADR-0029 founder decision, full trust/data-flow review or Mac Keychain acceptance.
+- Phase 1 remains IN PROGRESS; product release remains NOT READY.
