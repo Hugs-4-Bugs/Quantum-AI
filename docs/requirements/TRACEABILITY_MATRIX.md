@@ -354,3 +354,12 @@ The following exact tests are additional security evidence for the SIWC metadata
 
 - tests/test_siwc.py::test_save_credentials_restores_existing_vault_entry_if_pointer_write_fails — reauthorization rollback restores the prior Keychain record rather than deleting it.
 - tests/test_siwc.py::test_save_credentials_fails_closed_if_existing_vault_cannot_be_read — does not overwrite Keychain when the previous record cannot be inspected.
+
+
+## SIWC parent-directory filesystem regression evidence — 2026-12-19
+
+- `tests/test_siwc.py::test_secure_config_dir_rejects_group_world_writable_config_parent`
+- `tests/test_siwc.py::test_secure_config_dir_rejects_group_world_writable_home`
+- `tests/test_siwc.py::test_secure_config_dir_opens_app_directory_with_private_mode`
+
+These tests cover local parent directory ownership/mode enforcement. They are deterministic unit tests and do not replace the founder's macOS Keychain or same-user threat-model acceptance.
