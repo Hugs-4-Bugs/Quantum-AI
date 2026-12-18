@@ -691,3 +691,12 @@ Founder Mac execution baseline — 2026-12-15:
 - Foundation #925 and #926 exposed two test failures in the symlink diagnostic path. O_NOFOLLOW blocked the symlink as intended, but a generic error was returned because Linux reported ENOTDIR, not ELOOP.
 - Corrected error classification using no-follow stat on the directory entry and added explicit symlinked-home coverage. Existing tests were not weakened.
 - Latest source/test commits require a new exact-head Foundation and CodeQL cycle; previous green results do not cover them.
+
+
+## 2026-12-19 — Final Phase 1 branch verification
+- Exact PR #112 head: `0a6ee8c32445f3912e273d62b6d89e2585e4c805`.
+- Foundation #929 PASS: 492 deterministic tests; traceability 69 normative FR IDs, 72 crosswalk rows and 217 cited test names resolved.
+- CodeQL Advanced #48 PASS: Python, JavaScript/TypeScript and Actions.
+- Foundation #925/#926 had two strict symlink diagnostic assertion failures; no tests were relaxed. Portable no-follow-stat error classification was applied, then #929 passed all 492 tests.
+- Current PR remains open. Merge is blocked under the repository contract until Issue #110's original high CodeQL alert is triaged by rule ID, affected file/line and dataflow. Green CodeQL workflow completion is not an alert-inventory attestation.
+- Other remaining Phase 1 gates: ADR-0029 founder threat-model decision; validated exact-event delegation must be the source of runtime mode; production founder approval verifier/UI; full data-flow review; real Mac Keychain ACL and lifecycle acceptance. The automated final Codex review service hit its usage limit; no clean final automated review receipt exists.
