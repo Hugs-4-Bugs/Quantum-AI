@@ -32,12 +32,18 @@ fi
 
 mkdir -p "$LAUNCH_AGENTS" "$LOG_DIR"
 
-python3 - "$QUANTUM_AI_BIN" "$MONITOR_PLIST" "$DASHBOARD_PLIST" "$LOG_DIR" <<'PY'
+QUANTUM_MONITOR_PLIST="$MONITOR_PLIST" QUANTUM_DASHBOARD_PLIST="$DASHBOARD_PLIST" QUANTUM_LOG_DIR="$LOG_DIR" \
+  "$QUANTUM_AI_BIN" - <<'PY'
+import os
 import plistlib
 import sys
 from pathlib import Path
 
-binary, monitor_path, dashboard_path, log_dir = sys.argv[1:]
+binary = sys.executable
+monitor_path = os.environ["QUANTUM_MONITOR_PLIST"]
+dashboard_path = os.environ["QUANTUM_DASHBOARD_PLIST"]
+log_dir = os.environ["QUANTUM_LOG_DIR"]
+
 monitor = {
     "Label": "com.paragonel.quantum-ai.monitor",
     "ProgramArguments": [binary, "monitor", "once"],
