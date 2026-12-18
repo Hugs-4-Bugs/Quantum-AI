@@ -127,6 +127,7 @@ class DashboardSnapshotTests(unittest.TestCase):
         import os
         from datetime import timedelta, datetime, timezone
         from tempfile import TemporaryDirectory
+        from unittest.mock import patch
         from zoneinfo import ZoneInfo
 
         today = datetime.now(ZoneInfo("Asia/Kolkata")).date()
@@ -155,12 +156,12 @@ class DashboardSnapshotTests(unittest.TestCase):
             attendance = AttendanceIntentStore(
                 calendar_db_path=path, database_path=Path(tmp) / "attendance.sqlite3",
             )
-            with __import__("unittest.mock").mock.patch.dict(os.environ, {"QUANTUM_CALENDAR_TIMEZONE": ""}):
+            with patch.dict(os.environ, {"QUANTUM_CALENDAR_TIMEZONE": ""}):
                 unknown = build_dashboard_snapshot(
                     mail_monitor=FakeMonitor(), meeting_registry=FakeRegistry(),
                     attendance_store=attendance, calendar_db_path=path,
                 )
-            with __import__("unittest.mock").mock.patch.dict(os.environ, {"QUANTUM_CALENDAR_TIMEZONE": "Asia/Kolkata"}):
+            with patch.dict(os.environ, {"QUANTUM_CALENDAR_TIMEZONE": "Asia/Kolkata"}):
                 configured = build_dashboard_snapshot(
                     mail_monitor=FakeMonitor(), meeting_registry=FakeRegistry(),
                     attendance_store=attendance, calendar_db_path=path,

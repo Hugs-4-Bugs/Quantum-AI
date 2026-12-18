@@ -94,6 +94,14 @@ Calendar sync is read-only. Do not create or invite a test meeting as a shortcut
 The approved Google identity must match the identity recorded in the project
 requirements. If the OAuth account is not that exact identity, stop.
 
+All-day events whose date-only event data omits a timezone are not classified
+for scheduling or attendance by default. To classify those dates, set
+`QUANTUM_CALENDAR_TIMEZONE` to the exact IANA timezone configured on the
+primary Google Calendar (for example, `Asia/Kolkata`) in the process environment
+before starting Quantum-AI. The application does not guess UTC or widen OAuth
+scopes to infer this setting. Without an event timezone or this explicit setting,
+the event remains `timezone_unknown` and is not offered for delegation.
+
 ## 6. First mailbox/calendar reconciliation
 
 ```bash
