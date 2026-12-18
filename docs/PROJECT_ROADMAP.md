@@ -1,5 +1,15 @@
 # Quantum-AI Master Delivery Roadmap
 
+## 0.3 Exact-head Foundation verification — PASS / Vexa validation pending (2026-12-18)
+
+- Exact branch head: `3b3a1171847f6bafc06b09bc4d397ffb9fef558d`.
+- Foundation validation run #803 (`50211394558`) passed: JSON contracts, dependencies, 426 deterministic tests and mandatory context validation.
+- The earlier Foundation failure on `9b26e94` and follow-up failure on `cf70903` were corrected: report correction errors now use ReportExportError; original evidence limitation wording is retained; LaunchAgent test supplies an executable fake launchctl in the temporary PATH.
+- Vexa validation run #347 (`50211394692`) is still running. Do not mark Phase 1 CI complete until it returns.
+- Live Mac Hostinger/Calendar and launchctl checks remain PENDING. Live authenticated Meet joining remains BLOCKED by the previously documented Google automated-browser rejection.
+
+
+
 ## 0.2 Phase 0 requirement remediation — CODE COMMITTED / EXACT-HEAD CI PENDING (2026-12-18)
 
 - FR-11: added `EvidenceKind` taxonomy (fact, participant assertion, hypothesis, inference, request, decision, commitment, open question). Raw transcript material is conservatively classified as participant assertion with evidence reference, speaker and confidence. No decision/commitment is inferred.
