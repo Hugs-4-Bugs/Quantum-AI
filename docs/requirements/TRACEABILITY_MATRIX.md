@@ -347,3 +347,6 @@ The following exact tests are additional security evidence for the SIWC metadata
 - tests/test_siwc.py::test_private_metadata_writer_uses_unique_exclusive_temp_and_never_follows_symlink
 - tests/test_siwc.py::test_private_metadata_reader_rejects_symlink_and_shared_permissions
 - tests/test_siwc.py::test_save_credentials_uses_owner_private_atomic_metadata_writer
+
+
+- `tests/test_siwc.py::test_save_credentials_rolls_back_vault_entry_if_pointer_write_fails` — verifies that failed metadata-pointer persistence triggers deletion of the just-created Keychain credential.
