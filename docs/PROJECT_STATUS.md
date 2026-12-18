@@ -1,3 +1,14 @@
+## 2026-12-18 — Dashboard-driven Hostinger and Google setup (IMPLEMENTED / EXACT-HEAD CI PENDING)
+
+- Related issue: #108; ADR-0027.
+- Added a loopback Integrations tab with Hostinger mailbox address/username/password fields and Google OAuth Desktop client ID/secret fields.
+- Hostinger credential and mailbox selection are stored in macOS Keychain. The save action starts a real read-only IMAPS sync and reports connected, backfill-pending or failed.
+- Google setup launches the existing PKCE/state OAuth browser flow from the dashboard, verifies the approved account/scopes, stores the completed OAuth record in Keychain, then runs Calendar read-only sync.
+- Added disconnect actions that remove only this application's local Keychain record. Google remote consent is not revoked.
+- Added status API exposing only non-secret mailbox/account metadata and connection/sync status. Secrets are not written to .env, response JSON, DOM status text or logs.
+- Regression tests added for Keychain mailbox metadata/credential handling, dashboard integration UI/status redaction, Hostinger success/partial state and Google OAuth success/failure.
+- Exact-head Foundation and Vexa CI, local Mac UI/API tests, Hostinger credential test/backfill and live Google OAuth/Calendar sync are PENDING. This change does not enable Gmail content sync, outbound mail, Calendar mutations, meeting joining or participant-facing speech.
+
 ## 2026-12-18 — Verified activity and meeting-operation dashboard (IMPLEMENTED / CI PENDING)
 
 - Phase: Dashboard operations visibility; related requirements FR-16, FR-45 and FR-53.
