@@ -76,12 +76,29 @@ def _secure_config_dir() -> Path:
             raise SIWCError("Local credential metadata directory must not be a symlink or non-directory.")
         if hasattr(os, "getuid") and info.st_uid != os.getuid():
             raise SIWCError("Local credential metadata directory is not owned by the current user.")
+    directory_flags = (
+        os.O_RDONLY
+        | getattr(os, "O_DIRECTORY", 0)
+        | getattr(os, "O_NOFOLLOW", 0)
+    )
     try:
-        os.chmod(app_dir, 0o700, follow_symlinks=False)
-        final_info = app_dir.lstat()
+        directory_fd = os.open(app_dir, directory_flags)
+        try:
+            final_info = os.fstat(directory_fd)
+            if (
+                not stat.S_ISDIR(final_info.st_mode)
+                or (hasattr(os, "getuid") and final_info.st_uid != os.getuid())
+            ):
+                raise SIWCError("Local credential metadata path changed or is not user-owned.")
+            os.fchmod(directory_fd, 0o700)
+            final_info = os.fstat(directory_fd)
+        finally:
+            os.close(directory_fd)
+    except SIWCError:
+        raise
     except OSError:
         raise SIWCError("Could not make the local credential metadata directory private.") from None
-    if stat.S_ISLNK(final_info.st_mode) or not stat.S_ISDIR(final_info.st_mode) or (final_info.st_mode & 0o077):
+    if not stat.S_ISDIR(final_info.st_mode) or (final_info.st_mode & 0o077):
         raise SIWCError("Local credential metadata directory permissions are not private.")
     return app_dir
 
@@ -315,9 +332,22 @@ def _save_credentials(result: OAuthResult, host_id: str) -> None:
         "expires_at": result.expires_at,
         "host_id": host_id,
     }
-    # Keyring delegates encryption and access control to the OS credential vault.
-    keyring.set_password(SERVICE_NAME, result.client_id, json.dumps(record))
-    _write_private_metadata(_client_id_path(), result.client_id)
+    # Credentials are stored in the OS vault first. If the pointer cannot be
+    # committed atomically, remove the new vault entry so no orphan is left.
+    try:
+        keyring.set_password(SERVICE_NAME, result.client_id, json.dumps(record))
+    except Exception:
+        raise SIWCError("Could not store credentials in the OS credential vault.") from None
+    try:
+        _write_private_metadata(_client_id_path(), result.client_id)
+    except Exception:
+        try:
+            keyring.delete_password(SERVICE_NAME, result.client_id)
+        except Exception:
+            pass
+        raise SIWCError(
+            "Could not safely save the local credential reference; the vault entry was rolled back where possible."
+        ) from None
 
 
 def _read_saved_client_id() -> str | None:
