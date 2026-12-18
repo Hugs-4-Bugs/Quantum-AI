@@ -133,3 +133,13 @@
 - Vexa #417 passed script/policy checks, upstream Vexa tests/builds and the patched worker image. Runtime image, spawned STT network and storage contract remained pending at the time of this entry.
 - Founder-Mac live integration evidence remains separate and has not been inferred from CI.
 
+
+
+## 2026-12-18 — Dashboard activity must be grounded in audited operations
+
+- Decision: show activity only from the existing hash-chained audit ledger and show meeting task states only from actual meeting registry / attendance-intent records.
+- Privacy: the dashboard read API verifies the complete chain and exposes event type, timestamp and reason code only. Opaque meeting/delegation IDs, actor references, transcript text, mailbox content, secrets and hashes are excluded from activity rows.
+- Integrity: a missing ledger is shown as not started; a malformed/tampered ledger is shown as failed; non-private or symlinked files are not read.
+- Status semantics: elapsed Calendar events remain "past schedule"; only meeting registry status "completed" contributes to completed-meeting/task counts. Pending attendance intents retain their explicit blocked/event-changed states.
+- Verification: regression tests added; exact-head CI and live dashboard/ledger acceptance are PENDING.
+
