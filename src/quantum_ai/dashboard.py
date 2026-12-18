@@ -1019,6 +1019,17 @@ class LocalDashboardServer:
                                  "script-src 'unsafe-inline'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'")
                 self.end_headers()
 
+            def _json_response(self, status, value):
+                body = json.dumps(value, ensure_ascii=False).encode("utf-8")
+                self.send_response(status)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.send_header("Referrer-Policy", "no-referrer")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
             def do_GET(self):
                 host = self.headers.get("Host", "")
                 if host not in {f"127.0.0.1:{outer.port}", f"localhost:{outer.port}"}:
@@ -1031,6 +1042,10 @@ class LocalDashboardServer:
                 if urlsplit(self.path).path == "/api/sync-status":
                     self._headers("application/json; charset=utf-8")
                     self.wfile.write(json.dumps(outer._sync_status, ensure_ascii=False).encode("utf-8"))
+                    return
+                if urlsplit(self.path).path == "/api/integrations/status":
+                    self._headers("application/json; charset=utf-8")
+                    self.wfile.write(json.dumps(outer._integration_status(), ensure_ascii=False).encode("utf-8"))
                     return
                 if urlsplit(self.path).path == "/api/participant-roster":
                     try:
@@ -1184,6 +1199,83 @@ class LocalDashboardServer:
                     if not isinstance(payload, dict):
                         raise ValueError()
                     path = urlsplit(self.path).path
+
+                    if path == "/api/integrations/hostinger/connect":
+                        if set(payload) != {"mailbox", "username", "password"}:
+                            self.send_error(400); return
+                        from .mail_intelligence import save_mailbox_connection
+                        mailbox = payload.get("mailbox")
+                        username = payload.get("username")
+                        password = payload.get("password")
+                        try:
+                            save_mailbox_connection(mailbox, username, password)
+                        except (ValueError, TypeError) as exc:
+                            self._json_response(400, {"ok": False, "error": str(exc)})
+                            return
+                        except Exception as exc:
+                            self._json_response(503, {
+                                "ok": False, "error": "Secure credential storage is unavailable ("+type(exc).__name__+")."
+                            })
+                            return
+                        outer.mailbox = mailbox.strip()
+                        outer._mail_connect_status = {"status": "connecting", "message": "Read-only IMAPS test and initial backfill started."}
+                        if not outer._integration_connect_lock.acquire(blocking=False):
+                            outer._mail_connect_status = {"status": "saved", "message": "Credential saved; another mailbox sync is already running."}
+                            self._json_response(202, {"ok": True, "status": "saved"})
+                            return
+                        threading.Thread(
+                            target=outer._run_hostinger_connection_check,
+                            name="quantum-ai-hostinger-connect", daemon=True,
+                        ).start()
+                        self._json_response(202, {"ok": True, "status": "connecting"})
+                        return
+                    if path == "/api/integrations/hostinger/disconnect":
+                        if payload:
+                            self.send_error(400); return
+                        from .mail_intelligence import remove_mailbox_password
+                        try:
+                            remove_mailbox_password(outer.mailbox)
+                        except Exception as exc:
+                            self._json_response(503, {"ok": False, "error": "Could not remove local mailbox credential ("+type(exc).__name__+")."})
+                            return
+                        outer._mail_connect_status = {"status": "disconnected", "credential_saved": False}
+                        self._json_response(200, {"ok": True, "status": "disconnected"})
+                        return
+                    if path == "/api/integrations/google/connect":
+                        if set(payload) != {"client_id", "client_secret"}:
+                            self.send_error(400); return
+                        client_id, client_secret = payload.get("client_id"), payload.get("client_secret")
+                        try:
+                            from .google_oauth import GoogleTokenProvider
+                            GoogleTokenProvider(client_id, client_secret)
+                        except (ValueError, TypeError) as exc:
+                            self._json_response(400, {"ok": False, "error": str(exc)})
+                            return
+                        except Exception as exc:
+                            self._json_response(503, {"ok": False, "error": "Secure credential storage is unavailable ("+type(exc).__name__+")."})
+                            return
+                        if not outer._google_connect_lock.acquire(blocking=False):
+                            self._json_response(409, {"ok": False, "error": "A Google authorization attempt is already running."})
+                            return
+                        outer._google_connect_status = {"status": "connecting", "connected": False, "message": "Complete Google consent in the browser window."}
+                        threading.Thread(
+                            target=outer._run_google_connection, args=(client_id, client_secret),
+                            name="quantum-ai-google-connect", daemon=True,
+                        ).start()
+                        self._json_response(202, {"ok": True, "status": "connecting"})
+                        return
+                    if path == "/api/integrations/google/disconnect":
+                        if payload:
+                            self.send_error(400); return
+                        from .google_oauth import remove_google_credentials
+                        try:
+                            remove_google_credentials()
+                        except Exception as exc:
+                            self._json_response(503, {"ok": False, "error": "Could not remove local Google credential ("+type(exc).__name__+")."})
+                            return
+                        outer._google_connect_status = {"status": "disconnected", "connected": False}
+                        self._json_response(200, {"ok": True, "status": "disconnected"})
+                        return
                     if path == "/api/refresh" and set(payload) == {"scope"} and payload["scope"] in {"all", "mail", "calendar"}:
                         sources = outer._sync_sources(payload["scope"])
                         response = json.dumps({"ok": True, "sources": sources}, ensure_ascii=False).encode("utf-8")
