@@ -171,6 +171,7 @@ class SIWCTests(unittest.TestCase):
             patch("quantum_ai.siwc._client_id_path", return_value=Path("/private/reference")),
             patch("quantum_ai.siwc.keyring.get_password", return_value=None),
             patch("quantum_ai.siwc.keyring.set_password") as set_password,
+            patch("quantum_ai.siwc._read_private_metadata", return_value=None),
             patch("quantum_ai.siwc._write_private_metadata", side_effect=OSError("disk failure")),
             patch("quantum_ai.siwc.keyring.delete_password") as delete_password,
         ):
@@ -197,6 +198,7 @@ class SIWCTests(unittest.TestCase):
             patch("quantum_ai.siwc._client_id_path", return_value=Path("/private/reference")),
             patch("quantum_ai.siwc.keyring.get_password", return_value=previous_raw),
             patch("quantum_ai.siwc.keyring.set_password") as set_password,
+            patch("quantum_ai.siwc._read_private_metadata", return_value="oaiapp_previous-id"),
             patch("quantum_ai.siwc._write_private_metadata", side_effect=OSError("disk failure")),
             patch("quantum_ai.siwc.keyring.delete_password") as delete_password,
         ):
@@ -204,6 +206,58 @@ class SIWCTests(unittest.TestCase):
                 _save_credentials(result, "urn:uuid:test")
         self.assertEqual(set_password.call_count, 2)
         self.assertEqual(set_password.call_args_list[1].args, (siwc.SERVICE_NAME, result.client_id, previous_raw))
+        delete_password.assert_not_called()
+
+    def test_save_credentials_preserves_new_vault_entry_if_pointer_replace_may_have_committed(self):
+        result = OAuthResult(
+            client_id="oaiapp_committed-pointer",
+            subject="subject",
+            email="founder@example.invalid",
+            scopes=(REQUIRED_SCOPE,),
+            access_token="access",
+            refresh_token="refresh",
+            id_token="id",
+            expires_at=1234567890,
+        )
+        from quantum_ai import siwc
+        with (
+            patch("quantum_ai.siwc._assert_secure_keyring"),
+            patch("quantum_ai.siwc._client_id_path", return_value=Path("/private/reference")),
+            patch("quantum_ai.siwc.keyring.get_password", return_value=None),
+            patch("quantum_ai.siwc.keyring.set_password") as set_password,
+            patch("quantum_ai.siwc._read_private_metadata", return_value=result.client_id),
+            patch("quantum_ai.siwc._write_private_metadata", side_effect=OSError("directory fsync failed after replace")),
+            patch("quantum_ai.siwc.keyring.delete_password") as delete_password,
+        ):
+            with self.assertRaisesRegex(SIWCError, "new vault entry was retained"):
+                _save_credentials(result, "urn:uuid:test")
+        set_password.assert_called_once()
+        delete_password.assert_not_called()
+
+    def test_save_credentials_preserves_new_vault_entry_if_pointer_commit_state_is_unknown(self):
+        result = OAuthResult(
+            client_id="oaiapp_unknown-pointer-state",
+            subject="subject",
+            email="founder@example.invalid",
+            scopes=(REQUIRED_SCOPE,),
+            access_token="access",
+            refresh_token="refresh",
+            id_token="id",
+            expires_at=1234567890,
+        )
+        from quantum_ai import siwc
+        with (
+            patch("quantum_ai.siwc._assert_secure_keyring"),
+            patch("quantum_ai.siwc._client_id_path", return_value=Path("/private/reference")),
+            patch("quantum_ai.siwc.keyring.get_password", return_value=None),
+            patch("quantum_ai.siwc.keyring.set_password") as set_password,
+            patch("quantum_ai.siwc._read_private_metadata", side_effect=SIWCError("pointer unreadable")),
+            patch("quantum_ai.siwc._write_private_metadata", side_effect=OSError("directory fsync failed")),
+            patch("quantum_ai.siwc.keyring.delete_password") as delete_password,
+        ):
+            with self.assertRaisesRegex(SIWCError, "commit state is uncertain"):
+                _save_credentials(result, "urn:uuid:test")
+        set_password.assert_called_once()
         delete_password.assert_not_called()
 
     def test_save_credentials_fails_closed_if_existing_vault_cannot_be_read(self):
