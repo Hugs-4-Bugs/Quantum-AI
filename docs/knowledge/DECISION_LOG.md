@@ -147,3 +147,13 @@
 
 | 2026-12-18 | ADR-0027 | Dashboard-driven integration setup with OS credential storage — IMPLEMENTED / EXACT-HEAD CI PENDING | Added loopback Integrations UI, Hostinger Keychain connection setup with read-only sync test, Google PKCE browser OAuth setup with identity/scope verification and Calendar sync, non-secret status and local disconnect endpoints. | Secrets remain in macOS Keychain, not plaintext .env; actual Mac credential and live provider acceptance pending. |
 | 2026-12-18 | Founder-approved execution governance | Seven-phase canonical delivery order — ACCEPTED | Phase 0 repository audit; Phase 1 architecture/security; Phase 2 core integrations; Phase 3 meeting runtime; Phase 4 intelligence/conversation; Phase 5 reports/governance; Phase 6 full acceptance. | This sequence is authoritative; execute from the first incomplete dependency, preserve all product requirements and existing zero-cost/security/privacy constraints, and require exact evidence before completion. |
+
+
+## 2026-12-18 — Phase 1: restricted commitment authorization must be evidence-backed
+
+- Decision: a caller-supplied boolean is not founder approval. Unknown commitment/action types fail closed; only explicitly enumerated non-binding discovery labels are allowed without approval.
+- A restricted commitment requires a recent approval receipt bound to one meeting and one exact commitment type, plus an injected trusted verifier that authenticates the founder approval record.
+- The current application has no production verifier/approval UI. Therefore restricted commitments remain blocked; the policy tests use an injected test verifier only to test the boundary and do not claim live authorization.
+- Runtime commitment requests also require active participant consent and active AI control; they block before consent, after stop or during founder handover.
+- Implementation/tests are on `phase1/commitment-authorization-hardening`; exact-head CI and review are pending.
+- Related findings: local dashboard has no separate local-process authentication boundary; same-user processes can invoke loopback endpoints. CodeQL alert inventory #110 remains open because alert-level annotations were not retrievable through the connected GitHub path. Do not equate green CodeQL workflow with zero open alerts.
