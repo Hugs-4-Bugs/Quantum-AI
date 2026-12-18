@@ -858,7 +858,7 @@ Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the P
 
 - Added best-effort rollback of the newly written Keychain item when the hardened client-ID metadata pointer cannot be committed.
 - App directory permissions are now applied via a no-follow directory descriptor.
-- Exact regression test added to SIWC suite; latest exact-head Foundation/CodeQL are pending.
+- SIWC regression suite includes prior-item restore and fail-closed vault-inspection tests. PR #112 head `806dd7e61c6292cea212b104134efcd8db05036e` passed Foundation #922 (488 tests; traceability validator 213 named tests) and CodeQL #41 (Python, JavaScript/TypeScript and Actions).
 
 
 ## Phase 1 latest exact-head validation — 2026-12-18
