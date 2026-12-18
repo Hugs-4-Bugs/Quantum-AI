@@ -126,6 +126,16 @@ class PolicyTests(unittest.TestCase):
         )
         self.assertEqual(result.decision, GateDecision.BLOCK)
 
+        wrong_action = FounderApprovalEvidence(
+            approval_id="approval-wrong-action", meeting_id="meet-abc",
+            commitment_type="scope", approved_at=now,
+        )
+        result = may_make_commitment(
+            "pricing", meeting_id="meet-abc", founder_approval=wrong_action,
+            approval_verifier=lambda _proof: True, now=now,
+        )
+        self.assertEqual(result.decision, GateDecision.BLOCK)
+
     def test_expired_or_naive_founder_approval_is_blocked(self):
         now = datetime.now(timezone.utc)
         stale = FounderApprovalEvidence(
