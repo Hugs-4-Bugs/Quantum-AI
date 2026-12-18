@@ -24,13 +24,13 @@ LAUNCH_AGENTS="$HOME/Library/LaunchAgents"
 LOG_DIR="$HOME/Library/Logs/Quantum-AI"
 MONITOR_PLIST="$LAUNCH_AGENTS/com.paragonel.quantum-ai.monitor.plist"
 DASHBOARD_PLIST="$LAUNCH_AGENTS/com.paragonel.quantum-ai.dashboard.plist"
-mkdir -p "$LAUNCH_AGENTS" "$LOG_DIR"
-
 if [ -e "$MONITOR_PLIST" ] || [ -e "$DASHBOARD_PLIST" ]; then
   echo "A Quantum-AI LaunchAgent plist already exists. Refusing to overwrite it." >&2
   echo "Review the existing files in $LAUNCH_AGENTS and back them up before changing them." >&2
   exit 2
 fi
+
+mkdir -p "$LAUNCH_AGENTS" "$LOG_DIR"
 
 python3 - "$QUANTUM_AI_BIN" "$MONITOR_PLIST" "$DASHBOARD_PLIST" "$LOG_DIR" <<'PY'
 import plistlib
