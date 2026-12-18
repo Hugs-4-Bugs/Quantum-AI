@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from enum import StrEnum
 from typing import Callable
 
-from .policy import GateDecision, FounderApprovalEvidence, PolicyResult, may_make_commitment
+from .policy import GateDecision, FounderApprovalEvidence, MeetingMode, PolicyResult, may_make_commitment
 
 
 class SessionState(StrEnum):
@@ -56,11 +56,15 @@ class MeetingRuntime:
         meeting_id: str,
         *,
         now: Callable[[], datetime] | None = None,
+        mode: MeetingMode = MeetingMode.CAPTURE_ONLY,
         founder_approval_verifier: Callable[[FounderApprovalEvidence], bool] | None = None,
     ) -> None:
         if not meeting_id.strip():
             raise ValueError("meeting_id is required")
+        if not isinstance(mode, MeetingMode):
+            raise ValueError("mode must be an explicit MeetingMode")
         self.meeting_id = meeting_id
+        self._mode = mode
         self._now = now or (lambda: datetime.now(timezone.utc))
         self._founder_approval_verifier = founder_approval_verifier
         self._state = SessionState.CREATED
@@ -164,6 +168,13 @@ class MeetingRuntime:
     def request_commitment(
         self, kind: str, approval: FounderApprovalEvidence | None = None,
     ) -> PolicyResult:
+        if self._mode not in (MeetingMode.FULL_DELEGATION, MeetingMode.LATE_ARRIVAL_COVER):
+            result = PolicyResult(
+                GateDecision.BLOCK,
+                "CAPTURE_ONLY and NOTES_ONLY modes cannot authorize commitments",
+            )
+            self._event("commitment_blocked", result.reason)
+            return result
         if self._state is not SessionState.ACTIVE or self._consent is not ConsentState.GRANTED:
             result = PolicyResult(
                 GateDecision.BLOCK,
@@ -181,7 +192,7 @@ class MeetingRuntime:
         if result.decision is GateDecision.BLOCK:
             self._event("commitment_blocked", result.reason)
         else:
-            self._event("commitment_authorized", "non-binding action or verified founder approval accepted")
+            self._event("commitment_authorized", "verified founder approval accepted")
         return result
 
     def stop(self) -> None:
