@@ -50,7 +50,7 @@ class SIWCTests(unittest.TestCase):
             config = home / ".config" / "quantum-ai"
             config.mkdir(parents=True, mode=0o700)
             outside = Path(tmp) / "outside"
-            outside.write_text("urn:uuid:attacker-controlled\\n", encoding="utf-8")
+            outside.write_text("urn:uuid:attacker-controlled\n", encoding="utf-8")
             (config / "host-id").symlink_to(outside)
             with patch("quantum_ai.siwc.Path.home", return_value=home):
                 with self.assertRaisesRegex(SIWCError, "symlink"):
@@ -60,15 +60,15 @@ class SIWCTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             target = root / "outside"
-            target.write_text("preserve-me\\n", encoding="utf-8")
+            target.write_text("preserve-me\n", encoding="utf-8")
             reference = root / "chatgpt-client-id"
             attack_temp = root / ".chatgpt-client-id.attack.tmp"
             attack_temp.symlink_to(target)
             from quantum_ai import siwc
             with patch.object(siwc.secrets, "token_hex", side_effect=["attack", "safe"]):
                 _write_private_metadata(reference, "oaiapp_example")
-            self.assertEqual(target.read_text(encoding="utf-8"), "preserve-me\\n")
-            self.assertEqual(reference.read_text(encoding="utf-8"), "oaiapp_example\\n")
+            self.assertEqual(target.read_text(encoding="utf-8"), "preserve-me\n")
+            self.assertEqual(reference.read_text(encoding="utf-8"), "oaiapp_example\n")
             self.assertEqual(stat.S_IMODE(reference.stat().st_mode), 0o600)
             self.assertTrue(attack_temp.is_symlink())
 
@@ -76,7 +76,7 @@ class SIWCTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             target = root / "target"
-            target.write_text("oaiapp_example\\n", encoding="utf-8")
+            target.write_text("oaiapp_example\n", encoding="utf-8")
             link = root / "link"
             link.symlink_to(target)
             with self.assertRaisesRegex(SIWCError, "symlink"):
