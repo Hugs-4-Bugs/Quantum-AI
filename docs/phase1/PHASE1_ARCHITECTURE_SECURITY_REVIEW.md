@@ -22,7 +22,7 @@ The policy is formalized in [ADR-0028](../adr/ADR-0028-evidence-backed-founder-c
 - Restricted approvals expire after five minutes; future timestamps beyond a small clock-skew allowance, naive timestamps, wrong meeting/action, missing verifier, verifier exception or verification failure all block.
 - A restricted commitment is allowed only when an injected trusted verifier explicitly returns `True`.
 - Unknown/unregistered action types and non-binding conversation labels now block. The commitment gate authorizes only registered consequential commitments after verified approval; future conversation requires a separate Phase 4 policy.
-- Runtime-level commitment requests require FULL_DELEGATION or LATE_ARRIVAL_COVER mode, active consent and active AI control. CAPTURE_ONLY/NOTES_ONLY, pre-consent, stopped and founder-handover states block before approval verification.
+- Runtime-level commitment requests require FULL_DELEGATION or LATE_ARRIVAL_COVER mode, active consent and active AI control. CAPTURE_ONLY/NOTES_ONLY, pre-consent, stopped and founder-handover states block before approval verification. Tests construct a CAPTURE_ONLY and a NOTES_ONLY runtime with a verifier that returns true and assert both still block.
 - The runtime emits a privacy-minimized authorization/denial event.
 
 **Current limitation, intentionally fail-closed:** no production founder-authentication/approval verifier is wired into the application yet. Therefore restricted commitments remain blocked in production by default. Unit tests inject a test verifier only to exercise the policy contract; that is not live founder authorization, UI approval or end-to-end evidence.
