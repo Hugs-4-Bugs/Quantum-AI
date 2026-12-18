@@ -139,9 +139,96 @@ The source PRD currently defines FR-01–FR-27, FR-31–FR-27 etc.; FR-42–FR-4
 
 
 
-## Requirement-by-requirement positive/negative test crosswalk — first pass
+## Canonical PRD source-line map
 
-Each test name below is an exact test function from the current repository. A row that says no dedicated test or GAP is intentionally not represented as passing. Live acceptance remains separate from unit/CI evidence.
+The following links identify the exact normative source line in `docs/PRODUCT_REQUIREMENTS.md` for each requirement. FR-42–FR-48 intentionally have two rows each because the source PRD reuses those identifiers in two distinct ADR contexts; the identifiers must remain context-qualified. FR-28–FR-30 are reserved gaps and have no source requirement.
+
+| Requirement | Source context | Exact PRD line |
+|---|---|---|
+| FR-01 | Core functional requirements | [PRODUCT_REQUIREMENTS.md#L24](PRODUCT_REQUIREMENTS.md#L24) |
+| FR-02 | Core functional requirements | [PRODUCT_REQUIREMENTS.md#L25](PRODUCT_REQUIREMENTS.md#L25) |
+| FR-03 | Core functional requirements | [PRODUCT_REQUIREMENTS.md#L26](PRODUCT_REQUIREMENTS.md#L26) |
+| FR-04 | Core functional requirements | [PRODUCT_REQUIREMENTS.md#L27](PRODUCT_REQUIREMENTS.md#L27) |
+| FR-05 | Core functional requirements | [PRODUCT_REQUIREMENTS.md#L28](PRODUCT_REQUIREMENTS.md#L28) |
+| FR-06 | Core functional requirements | [PRODUCT_REQUIREMENTS.md#L29](PRODUCT_REQUIREMENTS.md#L29) |
+| FR-07 | Core functional requirements | [PRODUCT_REQUIREMENTS.md#L30](PRODUCT_REQUIREMENTS.md#L30) |
+| FR-08 | Core functional requirements | [PRODUCT_REQUIREMENTS.md#L31](PRODUCT_REQUIREMENTS.md#L31) |
+| FR-09 | Core functional requirements | [PRODUCT_REQUIREMENTS.md#L32](PRODUCT_REQUIREMENTS.md#L32) |
+| FR-10 | Core functional requirements | [PRODUCT_REQUIREMENTS.md#L33](PRODUCT_REQUIREMENTS.md#L33) |
+| FR-11 | Core functional requirements | [PRODUCT_REQUIREMENTS.md#L34](PRODUCT_REQUIREMENTS.md#L34) |
+| FR-12 | Core functional requirements | [PRODUCT_REQUIREMENTS.md#L35](PRODUCT_REQUIREMENTS.md#L35) |
+| FR-13 | Core functional requirements | [PRODUCT_REQUIREMENTS.md#L36](PRODUCT_REQUIREMENTS.md#L36) |
+| FR-14 | Core functional requirements | [PRODUCT_REQUIREMENTS.md#L37](PRODUCT_REQUIREMENTS.md#L37) |
+| FR-15 | Core functional requirements | [PRODUCT_REQUIREMENTS.md#L38](PRODUCT_REQUIREMENTS.md#L38) |
+| FR-16 | Core functional requirements | [PRODUCT_REQUIREMENTS.md#L39](PRODUCT_REQUIREMENTS.md#L39) |
+| FR-17 | Core functional requirements | [PRODUCT_REQUIREMENTS.md#L40](PRODUCT_REQUIREMENTS.md#L40) |
+| FR-18 | Core functional requirements | [PRODUCT_REQUIREMENTS.md#L41](PRODUCT_REQUIREMENTS.md#L41) |
+| FR-19 | Core functional requirements | [PRODUCT_REQUIREMENTS.md#L42](PRODUCT_REQUIREMENTS.md#L42) |
+| FR-20 | Core functional requirements | [PRODUCT_REQUIREMENTS.md#L43](PRODUCT_REQUIREMENTS.md#L43) |
+| FR-21 | Core functional requirements | [PRODUCT_REQUIREMENTS.md#L44](PRODUCT_REQUIREMENTS.md#L44) |
+| FR-22 | Core functional requirements | [PRODUCT_REQUIREMENTS.md#L45](PRODUCT_REQUIREMENTS.md#L45) |
+| FR-23 | Core functional requirements | [PRODUCT_REQUIREMENTS.md#L46](PRODUCT_REQUIREMENTS.md#L46) |
+| FR-24 | Core functional requirements | [PRODUCT_REQUIREMENTS.md#L47](PRODUCT_REQUIREMENTS.md#L47) |
+| FR-25 | Core functional requirements | [PRODUCT_REQUIREMENTS.md#L48](PRODUCT_REQUIREMENTS.md#L48) |
+| FR-26 | Core functional requirements | [PRODUCT_REQUIREMENTS.md#L49](PRODUCT_REQUIREMENTS.md#L49) |
+| FR-27 | Core functional requirements | [PRODUCT_REQUIREMENTS.md#L50](PRODUCT_REQUIREMENTS.md#L50) |
+| FR-28 | Reserved identifier; no normative PRD requirement | NO SOURCE — reserved |
+| FR-29 | Reserved identifier; no normative PRD requirement | NO SOURCE — reserved |
+| FR-30 | Reserved identifier; no normative PRD requirement | NO SOURCE — reserved |
+| FR-69 | Participant intelligence | [PRODUCT_REQUIREMENTS.md#L52](PRODUCT_REQUIREMENTS.md#L52) |
+| FR-70 | Participant intelligence | [PRODUCT_REQUIREMENTS.md#L53](PRODUCT_REQUIREMENTS.md#L53) |
+| FR-71 | Participant intelligence | [PRODUCT_REQUIREMENTS.md#L54](PRODUCT_REQUIREMENTS.md#L54) |
+| FR-72 | Participant intelligence | [PRODUCT_REQUIREMENTS.md#L55](PRODUCT_REQUIREMENTS.md#L55) |
+| FR-31 | ADR-0017 — capture-only operation | [PRODUCT_REQUIREMENTS.md#L71](PRODUCT_REQUIREMENTS.md#L71) |
+| FR-32 | ADR-0017 — capture-only operation | [PRODUCT_REQUIREMENTS.md#L72](PRODUCT_REQUIREMENTS.md#L72) |
+| FR-33 | ADR-0017 — capture-only operation | [PRODUCT_REQUIREMENTS.md#L73](PRODUCT_REQUIREMENTS.md#L73) |
+| FR-34 | ADR-0018 — foreground capture | [PRODUCT_REQUIREMENTS.md#L77](PRODUCT_REQUIREMENTS.md#L77) |
+| FR-35 | ADR-0018 — foreground capture | [PRODUCT_REQUIREMENTS.md#L78](PRODUCT_REQUIREMENTS.md#L78) |
+| FR-36 | ADR-0018 — foreground capture | [PRODUCT_REQUIREMENTS.md#L79](PRODUCT_REQUIREMENTS.md#L79) |
+| FR-37 | ADR-0019 — local audio host | [PRODUCT_REQUIREMENTS.md#L83](PRODUCT_REQUIREMENTS.md#L83) |
+| FR-38 | ADR-0019 — local audio host | [PRODUCT_REQUIREMENTS.md#L84](PRODUCT_REQUIREMENTS.md#L84) |
+| FR-39 | ADR-0019 — local audio host | [PRODUCT_REQUIREMENTS.md#L85](PRODUCT_REQUIREMENTS.md#L85) |
+| FR-40 | Audit persistence | [PRODUCT_REQUIREMENTS.md#L88](PRODUCT_REQUIREMENTS.md#L88) |
+| FR-41 | ADR-0023 — Calendar | [PRODUCT_REQUIREMENTS.md#L93](PRODUCT_REQUIREMENTS.md#L93) |
+| FR-42 | ADR-0023 — Mail/Calendar | [PRODUCT_REQUIREMENTS.md#L94](PRODUCT_REQUIREMENTS.md#L94) |
+| FR-43 | ADR-0023 — Mail/Calendar | [PRODUCT_REQUIREMENTS.md#L95](PRODUCT_REQUIREMENTS.md#L95) |
+| FR-44 | ADR-0023 — Mail/Calendar | [PRODUCT_REQUIREMENTS.md#L96](PRODUCT_REQUIREMENTS.md#L96) |
+| FR-45 | ADR-0023 — Mail/Calendar | [PRODUCT_REQUIREMENTS.md#L97](PRODUCT_REQUIREMENTS.md#L97) |
+| FR-46 | ADR-0023 — Mail/Calendar | [PRODUCT_REQUIREMENTS.md#L98](PRODUCT_REQUIREMENTS.md#L98) |
+| FR-47 | ADR-0023 — Mail/Calendar | [PRODUCT_REQUIREMENTS.md#L99](PRODUCT_REQUIREMENTS.md#L99) |
+| FR-48 | ADR-0023 — Mail/Calendar | [PRODUCT_REQUIREMENTS.md#L100](PRODUCT_REQUIREMENTS.md#L100) |
+| FR-49 | ADR-0024 — Mail monitoring / queue | [PRODUCT_REQUIREMENTS.md#L105](PRODUCT_REQUIREMENTS.md#L105) |
+| FR-50 | ADR-0024 — Mail monitoring / queue | [PRODUCT_REQUIREMENTS.md#L106](PRODUCT_REQUIREMENTS.md#L106) |
+| FR-51 | ADR-0024 — Mail monitoring / queue | [PRODUCT_REQUIREMENTS.md#L107](PRODUCT_REQUIREMENTS.md#L107) |
+| FR-52 | ADR-0024 — Mail monitoring / queue | [PRODUCT_REQUIREMENTS.md#L108](PRODUCT_REQUIREMENTS.md#L108) |
+| FR-53 | ADR-0024 — Mail monitoring / queue | [PRODUCT_REQUIREMENTS.md#L109](PRODUCT_REQUIREMENTS.md#L109) |
+| FR-54 | ADR-0024 — Mail monitoring / queue | [PRODUCT_REQUIREMENTS.md#L110](PRODUCT_REQUIREMENTS.md#L110) |
+| FR-55 | ADR-0024 — Mail monitoring / queue | [PRODUCT_REQUIREMENTS.md#L111](PRODUCT_REQUIREMENTS.md#L111) |
+| FR-56 | ADR-0024 — Mail monitoring / queue | [PRODUCT_REQUIREMENTS.md#L112](PRODUCT_REQUIREMENTS.md#L112) |
+| FR-57 | ADR-0024 — Mail monitoring / queue | [PRODUCT_REQUIREMENTS.md#L113](PRODUCT_REQUIREMENTS.md#L113) |
+| FR-58 | ADR-0025 — Authenticated Vexa browser | [PRODUCT_REQUIREMENTS.md#L118](PRODUCT_REQUIREMENTS.md#L118) |
+| FR-59 | ADR-0025 — Authenticated Vexa browser | [PRODUCT_REQUIREMENTS.md#L119](PRODUCT_REQUIREMENTS.md#L119) |
+| FR-60 | ADR-0025 — Authenticated Vexa browser | [PRODUCT_REQUIREMENTS.md#L120](PRODUCT_REQUIREMENTS.md#L120) |
+| FR-61 | ADR-0025 — Authenticated Vexa browser | [PRODUCT_REQUIREMENTS.md#L121](PRODUCT_REQUIREMENTS.md#L121) |
+| FR-62 | ADR-0025 — Authenticated Vexa browser | [PRODUCT_REQUIREMENTS.md#L122](PRODUCT_REQUIREMENTS.md#L122) |
+| FR-63 | ADR-0025 — Authenticated Vexa browser | [PRODUCT_REQUIREMENTS.md#L123](PRODUCT_REQUIREMENTS.md#L123) |
+| FR-64 | ADR-0024 — Mail-only attendance | [PRODUCT_REQUIREMENTS.md#L128](PRODUCT_REQUIREMENTS.md#L128) |
+| FR-65 | ADR-0024 — Mail-only attendance | [PRODUCT_REQUIREMENTS.md#L129](PRODUCT_REQUIREMENTS.md#L129) |
+| FR-66 | ADR-0024 — Mail-only attendance | [PRODUCT_REQUIREMENTS.md#L130](PRODUCT_REQUIREMENTS.md#L130) |
+| FR-67 | ADR-0024 — Mail-only attendance | [PRODUCT_REQUIREMENTS.md#L131](PRODUCT_REQUIREMENTS.md#L131) |
+| FR-68 | ADR-0024 — Mail-only attendance | [PRODUCT_REQUIREMENTS.md#L132](PRODUCT_REQUIREMENTS.md#L132) |
+| FR-42 | ADR-0025 — Authenticated Google Meet browser | [PRODUCT_REQUIREMENTS.md#L137](PRODUCT_REQUIREMENTS.md#L137) |
+| FR-43 | ADR-0025 — Authenticated Google Meet browser | [PRODUCT_REQUIREMENTS.md#L138](PRODUCT_REQUIREMENTS.md#L138) |
+| FR-44 | ADR-0025 — Authenticated Google Meet browser | [PRODUCT_REQUIREMENTS.md#L139](PRODUCT_REQUIREMENTS.md#L139) |
+| FR-45 | ADR-0025 — Authenticated Google Meet browser | [PRODUCT_REQUIREMENTS.md#L140](PRODUCT_REQUIREMENTS.md#L140) |
+| FR-46 | ADR-0025 — Authenticated Google Meet browser | [PRODUCT_REQUIREMENTS.md#L141](PRODUCT_REQUIREMENTS.md#L141) |
+| FR-47 | ADR-0025 — Authenticated Google Meet browser | [PRODUCT_REQUIREMENTS.md#L142](PRODUCT_REQUIREMENTS.md#L142) |
+| FR-48 | ADR-0025 — Authenticated Google Meet browser | [PRODUCT_REQUIREMENTS.md#L143](PRODUCT_REQUIREMENTS.md#L143) |
+| NFRs | Non-functional requirements (unnumbered in the PRD) | [PRODUCT_REQUIREMENTS.md#L58](PRODUCT_REQUIREMENTS.md#L58) |
+
+## Requirement-by-requirement positive/negative test crosswalk (automatically checked)
+
+Each non-reserved FR has a positive/implementation reference and a negative/fail-closed reference or an explicit no-test/deferred/gap disposition. Test names are parsed from the current `tests/` Python AST by `scripts/check_requirement_traceability.py`; a typo, removed test, missing requirement row or stale PRD source-line link fails Foundation validation. This automated crosswalk is deterministic evidence only; live acceptance remains separate.
 
 | Requirement | Positive / implementation evidence | Negative / fail-closed evidence | Remaining gap / live acceptance |
 |---|---|---|---|
@@ -155,7 +242,7 @@ Each test name below is an exact test function from the current repository. A ro
 | FR-08 | No positive participant-inference test by design; capability is deferred. | `test_missing_go_authorization_blocks`; `test_participant_triggered_inference_is_always_blocked` | Provider authorization/Go eligibility not established; remains blocked. |
 | FR-09 | No implementation/positive test for adaptive discovery conversation. | `test_participant_triggered_inference_is_always_blocked`; `test_no_runtime_flag_can_enable_participant_triggered_inference` | Deferred pending separately approved inference and authority model. |
 | FR-10 | `test_speech_barge_in_cancels_active_playback_once` | `test_playback_callback_failure_surfaces_force_stop_requirement`; `test_invalid_frame_fails_without_claiming_cancellation` | Hardware interruption latency pending. |
-| FR-11 | `test_report_is_private_and_evidence_linked` covers evidence-linked draft only | No dedicated fact/assertion/decision classification negative tests | Classification taxonomy is not implemented; traceability gap. |
+| FR-11 | `src/quantum_ai/report.py::EvidenceKind` and `src/quantum_ai/evidence_report.py::build_report_draft` classify raw transcript segments conservatively as `participant_assertion` with evidence reference, speaker and confidence. | `tests/test_evidence_report.py::test_report_classifies_transcript_as_participant_assertion_with_evidence_ref`; `tests/test_report.py::test_markdown_shows_classified_evidence_and_founder_review_status`; `tests/test_report_export.py::test_evidence_classification_and_founder_review_history_render_in_docx_sections`; `tests/test_evidence_report.py::test_builds_evidence_linked_draft_without_inventing_decisions` | IMPLEMENTED / UNIT-TESTED. Objective truth, hypothesis, decision or commitment is not inferred; founder review/correction remains required. |
 | FR-12 | `test_handover_requires_founder_presence`; `test_requires_two_authenticated_active_identity_samples` | `test_display_name_does_not_prove_identity`; `test_historical_founder_participant_is_not_present` | Live founder arrival and handover pending. |
 | FR-13 | `test_restricted_commitment_requires_founder_approval`; `test_commitment_gate` | `test_restricted_commitment_requires_founder_approval` rejects without approval | End-to-end approval UX pending. |
 | FR-14 | `test_capture_only_allows_transcription_without_meet_duplex_route_or_inference` | `test_meeting_speech_remains_disabled_even_with_consent_and_route`; `test_participant_triggered_inference_is_always_blocked` | Live CAPTURE_ONLY acceptance pending. |
@@ -164,7 +251,7 @@ Each test name below is an exact test function from the current repository. A ro
 | FR-17 | `test_only_approved_public_facts_are_returned` | `test_expired_fact_is_excluded`; `test_unknown_instruction_field_is_rejected` | Founder context curation workflow/live approval pending. |
 | FR-18 | `test_message_parser_extracts_text_and_attachment_metadata`; `test_on_demand_fetch_uses_indexed_uidvalidity_and_does_not_write_message_body` | `test_oversized_message_is_skipped_before_body_fetch_and_other_messages_continue`; `test_message_parser_rejects_excessive_mime_part_count` | Cross-client data isolation and client-safe redaction remain gaps. |
 | FR-19 | `quantum-ai report correct` validates one exact evidence reference, preserves unrelated decisions/questions, and writes a new owner-only JSON artifact; original evidence file remains unchanged. | `tests/test_report_export.py::test_founder_correction_preserves_unrelated_decisions_and_questions`; `test_founder_correction_updates_only_the_matching_open_question`; `tests/test_cli_report_review.py::test_cli_writes_new_private_corrected_json_without_mutating_source`; `test_cli_refuses_to_overwrite_existing_corrected_report`; `test_cli_refuses_correction_output_in_non_private_directory`; `test_cli_rejects_unknown_source_reference_without_creating_output`; `test_cli_rejects_symlinked_source_report`; `test_cli_rejects_group_or_world_readable_source_report`; `test_cli_rejects_symlinked_output_directory` | CLI workflow implemented; exact-head CI and live founder review/dashboard UX tracked separately. |
-| FR-20 | Static implementation boundary: no outbound email/Calendar mutation command is exposed | No dedicated end-to-end negative side-effect test | Add explicit side-effect inventory and tests before Phase 0 exit. |
+| FR-20 | `tests/test_cli_side_effects.py::test_mail_and_calendar_connectors_expose_no_write_operations` verifies mail/Calendar adapters expose no write methods; Google Calendar sync is GET-only. | `tests/test_cli_side_effects.py::test_cli_has_no_mail_send_reply_forward_or_invite_commands`; `tests/test_cli_side_effects.py::test_cli_has_no_calendar_create_update_delete_or_invite_commands`; `tests/test_cli_side_effects.py::test_report_export_is_a_local_file_operation_only` | CODE-LEVEL NEGATIVE TESTS RECORDED. Network-egress capture remains a separate operational acceptance item; no automatic mail or Calendar mutations are authorized. |
 | FR-21 | `test_ingests_final_segment_and_creates_stable_reference` | `test_partial_segments_are_not_retained`; `test_duplicate_segment_is_ignored`; `test_withdrawal_stops_and_purges_in_memory_evidence` | Live finalized transcript acceptance pending. |
 | FR-22 | `test_withdrawal_stops_and_purges_in_memory_evidence`; `test_withdrawal_stops_capture_and_speech` | `test_consent_withdrawal_blocks_ingestion`; `test_refuses_after_consent_withdrawal`; `test_unconfirmed_remote_leave_purges_evidence_and_blocks_report` | Live consent withdrawal and deletion verification pending. |
 | FR-23 | `test_builds_evidence_linked_draft_without_inventing_decisions`; `test_report_is_private_and_evidence_linked` | `test_rejects_unknown_fields`; `test_capture_does_not_export_empty_report_when_no_transcript_arrives` | Live report evidence verification pending. |
@@ -207,7 +294,7 @@ Each test name below is an exact test function from the current repository. A ro
 | FR-60 | Authenticated Compose workflow #197/#198 passed prohibited-behavior assertions and patched image builds | `test_unknown_upstream_source_is_not_blindly_rewritten`; workflow rejects prohibited browser behavior/dependencies | Live transparent-browser behavior on founder Mac pending. |
 | FR-61 | `test_storage_and_prefix_isolation_pass_before_login`; `test_valid_authenticated_storage_env_passes_without_exposing_secrets` | `test_unsafe_or_non_userdata_prefix_is_rejected`; `test_non_compose_storage_endpoint_is_rejected` | Actual S3 prefix read/write/deny proof on Mac pending. |
 | FR-62 | `test_capture_authentication_failure_happens_before_consent_prompt`; `test_capture_fails_closed_when_local_stt_preflight_fails` | `test_capture_refuses_without_operator_consent_confirmation`; `test_capture_does_not_export_empty_report_when_no_transcript_arrives` | Live disclosure/consent/STT ordering pending. |
-| FR-63 | `test_verified_host_explicit_approval_admits_exact_request` | `test_explicit_block_and_security_flag_override_host_approval`; `test_confirmation_for_different_request_is_rejected` | Actual Meet lobby host control pending. |
+| FR-63 | `test_verified_host_explicit_approval_admits_exact_request` | `test_explicit_block_and_security_flag_override_host_approval`; `test_confirmation_for_different_request_cannot_vouch` | Actual Meet lobby host control pending. |
 | FR-64 | `test_mail_only_invitation_stays_blocked_even_if_ics_lists_google_account` | `test_mail_only_invitation_without_google_identity_is_queued_blocked_access`; `test_mail_only_invitation_with_same_calendar_uid_but_different_time_is_blocked` | Founder selection of exact mail-only invite pending. |
 | FR-65 | `test_mail_only_invitation_requires_complete_timed_event_and_meet_link` | `test_plain_text_requires_explicit_timezone_aware_start`; `test_missing_timezone_requires_review_not_automatic_schedule` | Live mail invitation revalidation pending. |
 | FR-66 | `test_calendar_attendee_must_accept_invitation_before_access_preflight_passes` | `test_mail_only_invitation_stays_blocked_even_if_ics_lists_google_account`; `test_mail_only_invitation_with_cancelled_calendar_uid_is_blocked` | Live access preflight against founder calendar pending. |
