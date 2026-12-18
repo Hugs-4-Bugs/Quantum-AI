@@ -6,7 +6,6 @@ Tokens are stored in the operating-system credential store, never in files.
 from __future__ import annotations
 
 import base64
-import errno
 import hashlib
 import html
 import json
@@ -66,6 +65,18 @@ def _secure_config_dir() -> Path:
         | getattr(os, "O_DIRECTORY", 0)
         | getattr(os, "O_NOFOLLOW", 0)
     )
+    def open_child_directory(parent_fd: int, name: str, label: str) -> int:
+        try:
+            return os.open(name, directory_flags, dir_fd=parent_fd)
+        except OSError:
+            try:
+                entry = os.stat(name, dir_fd=parent_fd, follow_symlinks=False)
+            except OSError:
+                raise
+            if stat.S_ISLNK(entry.st_mode):
+                raise SIWCError(f"{label} must not be a symlink.") from None
+            raise
+
     home_fd: int | None = None
     config_fd: int | None = None
     app_fd: int | None = None
@@ -88,12 +99,7 @@ def _secure_config_dir() -> Path:
             os.mkdir(".config", mode=0o700, dir_fd=home_fd)
         except FileExistsError:
             pass
-        try:
-            config_fd = os.open(".config", directory_flags, dir_fd=home_fd)
-        except OSError as exc:
-            if exc.errno == errno.ELOOP:
-                raise SIWCError("Configuration directory must not be a symlink.") from None
-            raise
+        config_fd = open_child_directory(home_fd, ".config", "Configuration directory")
         config_info = os.fstat(config_fd)
         if (
             not stat.S_ISDIR(config_info.st_mode)
@@ -106,12 +112,7 @@ def _secure_config_dir() -> Path:
             os.mkdir("quantum-ai", mode=0o700, dir_fd=config_fd)
         except FileExistsError:
             pass
-        try:
-            app_fd = os.open("quantum-ai", directory_flags, dir_fd=config_fd)
-        except OSError as exc:
-            if exc.errno == errno.ELOOP:
-                raise SIWCError("Local credential metadata directory must not be a symlink.") from None
-            raise
+        app_fd = open_child_directory(config_fd, "quantum-ai", "Local credential metadata directory")
         app_info = os.fstat(app_fd)
         if (
             not stat.S_ISDIR(app_info.st_mode)
