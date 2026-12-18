@@ -315,15 +315,9 @@ def _save_credentials(result: OAuthResult, host_id: str) -> None:
         "expires_at": result.expires_at,
         "host_id": host_id,
     }
-    # keyring delegates encryption and access control to the OS keychain/credential vault.
+    # Keyring delegates encryption and access control to the OS credential vault.
     keyring.set_password(SERVICE_NAME, result.client_id, json.dumps(record))
-    path = _client_id_path()
-    temp = path.with_suffix(".tmp")
-    fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as handle:
-        handle.write(result.client_id + "\n")
-    os.replace(temp, path)
-    os.chmod(path, 0o600)
+    _write_private_metadata(_client_id_path(), result.client_id)
 
 
 def _read_saved_client_id() -> str | None:
