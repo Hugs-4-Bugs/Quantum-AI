@@ -685,3 +685,9 @@ Founder Mac execution baseline — 2026-12-15:
 - Creates and opens `.config` / `quantum-ai` relative to validated file descriptors, using `O_NOFOLLOW`; forces the app directory to 0700 by descriptor.
 - Added three tests covering writable-parent rejection and ordinary secure creation.
 - Same-user malicious process protection remains out of scope pending ADR-0029. Exact-head CI is required for these new changes.
+
+
+## 2026-12-19 — Parent-directory hardening regression and correction
+- Foundation #925 and #926 exposed two test failures in the symlink diagnostic path. O_NOFOLLOW blocked the symlink as intended, but a generic error was returned because Linux reported ENOTDIR, not ELOOP.
+- Corrected error classification using no-follow stat on the directory entry and added explicit symlinked-home coverage. Existing tests were not weakened.
+- Latest source/test commits require a new exact-head Foundation and CodeQL cycle; previous green results do not cover them.
