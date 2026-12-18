@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from quantum_ai.report import Evidence, EvidenceKind
+from quantum_ai.report import Evidence, EvidenceKind, correct_report_evidence
 from quantum_ai.report_export import ReportExportError, _sections, default_report_output_path, export_report, load_report_json, report_from_dict
 
 
@@ -162,6 +162,57 @@ class ReportExportTests(unittest.TestCase):
             with self.assertRaises(ReportExportError):
                 load_report_json(source)
 
+
+    def test_founder_correction_preserves_unrelated_decisions_and_questions(self):
+        from dataclasses import replace
+        original = replace(
+            report_from_dict(SAMPLE),
+            evidence_register=(
+                Evidence(
+                    "transcript:unverified-1", "We may discuss pricing next week.",
+                    kind=EvidenceKind.PARTICIPANT_ASSERTION,
+                ),
+            ),
+        )
+        corrected = correct_report_evidence(
+            original,
+            source_ref="transcript:unverified-1",
+            replacement="The client requested a pricing discussion next week.",
+            kind=EvidenceKind.REQUEST,
+            founder_note="Confirmed against the founder's meeting notes.",
+        )
+        self.assertEqual(corrected.decisions, original.decisions)
+        self.assertEqual(corrected.open_questions, original.open_questions)
+        self.assertEqual(original.evidence_register[0].kind, EvidenceKind.PARTICIPANT_ASSERTION)
+        self.assertEqual(corrected.evidence_register[0].kind, EvidenceKind.REQUEST)
+
+    def test_founder_correction_updates_only_the_matching_open_question(self):
+        from dataclasses import replace
+        original = replace(
+            report_from_dict(SAMPLE),
+            evidence_register=(
+                Evidence(
+                    "transcript:question-1", "Who owns procurement approval?",
+                    kind=EvidenceKind.OPEN_QUESTION,
+                ),
+            ),
+            open_questions=(
+                "Who owns procurement approval?",
+                "What is the target launch date?",
+            ),
+        )
+        corrected = correct_report_evidence(
+            original,
+            source_ref="transcript:question-1",
+            replacement="The client confirmed that the CFO owns procurement approval.",
+            kind=EvidenceKind.FACT,
+            founder_note="Confirmed by the founder after the meeting.",
+        )
+        self.assertEqual(corrected.open_questions, ("What is the target launch date?",))
+        self.assertEqual(original.open_questions, (
+            "Who owns procurement approval?",
+            "What is the target launch date?",
+        ))
 
     def test_founder_can_correct_classified_evidence_and_history_is_preserved(self):
         from quantum_ai.report_export import correct_report_json_dict

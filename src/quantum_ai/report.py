@@ -88,12 +88,23 @@ def correct_report_evidence(
     history = tuple(report.review_history) + (
         f"{source_ref}: founder correction ({prior.kind.value} -> {new_kind.value}); note: {founder_note.strip()}",
     )
-    # Decision view is a derived projection of explicitly classified evidence.
-    decisions = tuple(item for item in updated if item.kind is EvidenceKind.DECISION)
-    questions = tuple(item.statement for item in updated if item.kind is EvidenceKind.OPEN_QUESTION)
+    # Update only the decision/question projections associated with this source.
+    # Preserve unrelated pre-existing decisions and questions that are not in the
+    # classified evidence register; correcting one row must not erase them.
+    decisions = [item for item in report.decisions if item.source_ref != source_ref]
+    if new_kind is EvidenceKind.DECISION:
+        decisions.append(updated[idx])
+    questions = list(report.open_questions)
+    if prior.kind is EvidenceKind.OPEN_QUESTION:
+        try:
+            questions.remove(prior.statement)
+        except ValueError:
+            pass
+    if new_kind is EvidenceKind.OPEN_QUESTION and updated[idx].statement not in questions:
+        questions.append(updated[idx].statement)
     return replace(
-        report, evidence_register=tuple(updated), decisions=decisions,
-        open_questions=questions, review_status="FOUNDER_REVIEWED",
+        report, evidence_register=tuple(updated), decisions=tuple(decisions),
+        open_questions=tuple(questions), review_status="FOUNDER_REVIEWED",
         review_history=history,
     )
 
