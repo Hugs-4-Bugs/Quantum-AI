@@ -72,18 +72,6 @@ class FounderApprovalEvidence:
 
 FOUNDER_APPROVAL_MAX_AGE = timedelta(minutes=5)
 
-# Only explicitly non-binding discovery actions are allowed without an approval
-# receipt. Unknown strings never fall through to the ordinary-authority path.
-NON_BINDING_ACTIONS = frozenset({
-    "clarification",
-    "follow_up_question",
-    "information_request",
-    "meeting_note",
-    "meeting_summary",
-    "question",
-    "status_update",
-})
-
 RESTRICTED_COMMITMENTS = frozenset({
     "pricing", "discount", "scope", "delivery_date", "sla", "legal_terms",
     "refund", "hiring_decision", "offer", "spend", "resource_allocation",
@@ -152,10 +140,12 @@ def may_make_commitment(
     if not isinstance(commitment_type, str) or not commitment_type.strip():
         return PolicyResult(GateDecision.BLOCK, "commitment type is required")
     kind = commitment_type.strip().casefold()
-    if kind in NON_BINDING_ACTIONS:
-        return PolicyResult(GateDecision.ALLOW, "explicitly allowed non-binding discovery action")
     if kind not in RESTRICTED_COMMITMENTS:
-        return PolicyResult(GateDecision.BLOCK, "unknown or unregistered action type is blocked")
+        return PolicyResult(
+            GateDecision.BLOCK,
+            "this commitment gate authorizes only registered consequential commitment types; "
+            "conversation and non-binding actions require a separate authorized policy",
+        )
 
     if not isinstance(meeting_id, str) or not meeting_id.strip():
         return PolicyResult(GateDecision.BLOCK, "a verified meeting identifier is required")
