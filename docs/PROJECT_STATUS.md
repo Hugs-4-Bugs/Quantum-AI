@@ -11,6 +11,16 @@
 - Phase 0 remains IN PROGRESS for exact source-line crosswalk, remaining FR-36 side-effect spies, PRD identifier integrity and issue/live-acceptance reconciliation.
 
 
+## Foundation validation — PASS on exact head `3b3a1171847f6bafc06b09bc4d397ffb9fef558d` (2026-12-18)
+
+- Run #803 / workflow run `50211394558`: PASS.
+- JSON contracts, dependency installation, deterministic unit/integration-contract suite and mandatory context-file validation all passed.
+- Deterministic suite: 426 tests passed; includes report classification/correction, CLI prohibited-side-effect command tests, LaunchAgent installer tests and existing regressions.
+- This validates code and mocked/contract behavior only. It does not prove Mac launchctl installation, live Hostinger/Google APIs, live Meet admission/transcript, acoustic routes, deletion/egress acceptance or client readiness.
+- Vexa authenticated Compose validation run `50211394692` is still IN PROGRESS; no Vexa pass is claimed.
+
+
+
 # Current release update — 2026-12-18 (review-fix follow-up)
 
 ## Phase 0 requirement remediation — CODE COMMITTED / EXACT-HEAD CI PENDING (2026-12-18)
