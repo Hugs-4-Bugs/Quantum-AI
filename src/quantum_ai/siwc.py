@@ -538,13 +538,15 @@ def login(timeout_seconds: int = 300) -> OAuthResult:
         def log_message(self, _format: str, *_args: object) -> None:
             return  # Authorization query parameters must never enter logs.
 
+    # Read and validate persistent metadata before opening a listening socket.
+    saved_client_id = _read_saved_client_id()
+    previous = load_credentials(saved_client_id) if saved_client_id else None
+    selected_client_id = saved_client_id or "dynamic_agent_client"
+
     server = HTTPServer(("127.0.0.1", 0), CallbackHandler)
     server.timeout = 1
     port = server.server_address[1]
     redirect_uri = f"http://127.0.0.1:{port}/auth/callback"
-    saved_client_id = _read_saved_client_id()
-    previous = load_credentials(saved_client_id) if saved_client_id else None
-    selected_client_id = saved_client_id or "dynamic_agent_client"
     url = build_authorization_url(
         redirect_uri, state, nonce, verifier, get_host_id(), selected_client_id,
         previous.get("id_token") if previous else None,
