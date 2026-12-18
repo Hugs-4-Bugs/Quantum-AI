@@ -83,8 +83,12 @@ def _secure_config_dir() -> Path:
     try:
         try:
             home_fd = os.open(home, directory_flags)
-        except OSError as exc:
-            if exc.errno == errno.ELOOP:
+        except OSError:
+            try:
+                home_entry = home.lstat()
+            except OSError:
+                raise
+            if stat.S_ISLNK(home_entry.st_mode):
                 raise SIWCError("Home directory must not be a symlink.") from None
             raise
         home_info = os.fstat(home_fd)
