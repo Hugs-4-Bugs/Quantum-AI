@@ -102,10 +102,22 @@ def correct_report_evidence(
             pass
     if new_kind is EvidenceKind.OPEN_QUESTION and updated[idx].statement not in questions:
         questions.append(updated[idx].statement)
+    # Keep every derived projection consistent with the corrected evidence.
+    # In particular, redact/replace the old wording in the executive summary so
+    # exports cannot leak the pre-correction transcript statement.
+    summary = tuple(
+        item.replace(prior.statement, statement) if prior.statement in item else item
+        for item in report.summary
+    )
+    review_status = (
+        "FOUNDER_REVIEWED"
+        if all(item.verified_by_founder for item in updated)
+        else "PENDING_FOUNDER_REVIEW"
+    )
     return replace(
         report, evidence_register=tuple(updated), decisions=tuple(decisions),
-        open_questions=tuple(questions), review_status="FOUNDER_REVIEWED",
-        review_history=history,
+        open_questions=tuple(questions), summary=summary,
+        review_status=review_status, review_history=history,
     )
 
 
