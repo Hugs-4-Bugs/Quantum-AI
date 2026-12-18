@@ -1,4 +1,4 @@
-## 2026-12-18 — Phase 0 FR-11/19/20/36/51 remediation (CODE COMMITTED; CI PENDING)
+## 2026-12-18 — Phase 0 FR-11/19/20/36/51 remediation (CODE + FOUNDATION CI VERIFIED)
 
 - FR-11: introduced a typed evidence taxonomy. Raw transcript segments are recorded as participant assertions with stable evidence references, speaker labels and confidence; the system does not infer facts, decisions or commitments.
 - FR-19: added an immutable founder correction API. It requires a unique existing evidence reference and founder note, marks the row founder-confirmed, appends correction history and derives decisions/open questions from the corrected classification. A source-driven `quantum-ai report correct` CLI workflow is implemented; dashboard editing remains absent.
@@ -7,7 +7,7 @@
 - FR-51: added LaunchAgent installer tests covering RunAtLoad + 3600-second monitor, dashboard port 8765, owner-only plist permissions, PATH requirement and refusal to overwrite existing plists. Mac launchctl/login/sleep-wake validation remains founder-side.
 - Added tests: `test_monitor_launch_agent.py` and `test_cli_side_effects.py`; extended evidence/report tests.
 - Installer hardening: now refuses a non-absolute executable path before writing LaunchAgents.
-- No current-head CI pass is claimed yet. Live Hostinger/Calendar, launchctl and Meet acceptance remain PENDING/BLOCKED.
+- Exact-head Foundation run `50212355387` on `956798f11a4c5b8965aa5bd656d2115ed311a562` passed 435 deterministic tests, JSON contracts and mandatory context validation. Live Hostinger/Calendar, macOS launchctl and Meet acceptance remain PENDING/BLOCKED.
 - Phase 0 remains IN PROGRESS for exact source-line crosswalk, remaining FR-36 side-effect spies, PRD identifier integrity and issue/live-acceptance reconciliation.
 
 
@@ -42,9 +42,9 @@
 - FR-36: capture remains CAPTURE_ONLY. Some negative coverage exists, but complete no-model/no-speech/no-send/no-share spies remain open.
 - FR-51: added installer tests for RunAtLoad, 3600-second interval, loopback dashboard, 0600 plists, absolute executable and no-overwrite behavior. Mac launchctl/login/sleep-wake acceptance remains pending.
 - New tests: `tests/test_monitor_launch_agent.py`, `tests/test_cli_side_effects.py`; updated evidence/report tests.
-- Exact-head GitHub Actions validation has not yet been confirmed. All added tests remain CI-PENDING.
+- Exact-head Foundation validation passed on `956798f11a4c5b8965aa5bd656d2115ed311a562`: 435 deterministic tests, JSON contracts and mandatory context checks. Vexa validation remains in progress.
 
-## Google CLI credential-vault correction — CODE + REGRESSION TESTS COMMITTED; CI PENDING
+## Google CLI credential-vault correction — CODE + REGRESSION TESTS FOUNDATION-CI VERIFIED
 
 - `google calendar-sync` and `google resolve` previously rebuilt `GoogleTokenProvider` from `QUANTUM_GOOGLE_CLIENT_ID` / `QUANTUM_GOOGLE_CLIENT_SECRET` environment variables, despite `auth-login` storing the approved client configuration and refresh token in macOS Keychain.
 - Both commands now use `GoogleTokenProvider.from_vault()`, verify the approved identity where applicable, and no longer require the OAuth client secret to be re-exported in every Terminal session.
