@@ -83,5 +83,21 @@ class EvidenceReportTests(unittest.TestCase):
             )
 
 
+    def test_report_classifies_transcript_as_participant_assertion_with_evidence_ref(self):
+        report = build_report_draft(
+            self.pipeline, meeting_title="Discovery", platform="google_meet",
+            started_at=self.start, ended_at=self.end,
+            ai_disclosure="AI disclosed.",
+        )
+        self.assertEqual(len(report.evidence_register), 1)
+        evidence = report.evidence_register[0]
+        self.assertEqual(evidence.kind.value, "participant_assertion")
+        self.assertEqual(evidence.source_ref, self.pipeline.evidence_index()[0].evidence_ref)
+        self.assertFalse(evidence.verified_by_founder)
+        self.assertEqual(report.review_status, "PENDING_FOUNDER_REVIEW")
+        self.assertIn("not independently verified", " ".join(report.transcript_limitations))
+
+
+
 if __name__ == "__main__":
     unittest.main()

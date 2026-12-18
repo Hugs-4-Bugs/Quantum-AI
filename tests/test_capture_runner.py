@@ -77,7 +77,9 @@ class CaptureRunnerTests(unittest.TestCase):
              patch("quantum_ai.vexa_compose_preflight.verify_authenticated_vexa_runtime", return_value=authenticated_runtime()), \
              patch("quantum_ai.vexa.VexaClient"), \
              patch("quantum_ai.vexa.load_local_vexa_key", return_value="local-test-key"), \
-             patch("quantum_ai.meeting_supervisor.MeetingCaptureSupervisor", return_value=supervisor):
+             patch("quantum_ai.meeting_supervisor.MeetingCaptureSupervisor", return_value=supervisor), \
+             patch("quantum_ai.macos_audio.MacOSSayTTS.synthesize") as tts_synthesize, \
+             patch("quantum_ai.macos_audio.MacOSAudioHost.enqueue_speech") as speech_enqueue:
             with self.assertRaisesRegex(CaptureCommandError, "No finalized transcript segment"):
                 run_capture_command(
                     meeting_url="https://meet.google.com/abc-defg-hij",
@@ -96,6 +98,13 @@ class CaptureRunnerTests(unittest.TestCase):
                 )
         supervisor.stop.assert_called_once()
         supervisor.export_founder_report.assert_not_called()
+        delegation, readiness = supervisor.start.call_args.args
+        from quantum_ai.policy import MeetingMode
+        self.assertIs(delegation.mode, MeetingMode.CAPTURE_ONLY)
+        self.assertFalse(readiness.go_inference_authorized)
+        self.assertFalse(readiness.media_routes_approved)
+        tts_synthesize.assert_not_called()
+        speech_enqueue.assert_not_called()
 
 
     def test_founder_confirmation_maps_only_matching_authenticated_google_subject(self):

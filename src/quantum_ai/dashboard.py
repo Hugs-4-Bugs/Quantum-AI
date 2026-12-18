@@ -3,10 +3,12 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import os
+import threading
 from urllib.parse import urlsplit
 
 from .mailbox_monitor import HostingerMailboxMonitor
@@ -25,11 +27,21 @@ def _default_reports_dir() -> Path:
 
 def list_report_metadata(directory: str | Path) -> list[dict]:
     """List private report metadata only; never read or serve report contents."""
+    import os
+    import stat
+
     root = Path(directory).expanduser()
     try:
+        if root.is_symlink():
+            return []
         root.mkdir(mode=0o700, parents=True, exist_ok=True)
         root = root.resolve(strict=True)
-        if not root.is_dir():
+        root_info = root.stat()
+        if (
+            not stat.S_ISDIR(root_info.st_mode)
+            or stat.S_IMODE(root_info.st_mode) & 0o077
+            or (hasattr(os, "getuid") and root_info.st_uid != os.getuid())
+        ):
             return []
         records = []
         for item in root.iterdir():
@@ -60,6 +72,7 @@ def list_report_metadata(directory: str | Path) -> list[dict]:
 
 def resolve_private_report(directory: str | Path, name: str) -> Path | None:
     """Resolve one owner-private DOCX/PDF by basename; reject traversal and symlinks."""
+    import os
     import stat
 
     if not isinstance(name, str) or not name or Path(name).name != name or name in {".", ".."}:
@@ -71,6 +84,13 @@ def resolve_private_report(directory: str | Path, name: str) -> Path | None:
         if root.is_symlink():
             return None
         root = root.resolve(strict=True)
+        root_info = root.stat()
+        if (
+            not stat.S_ISDIR(root_info.st_mode)
+            or stat.S_IMODE(root_info.st_mode) & 0o077
+            or (hasattr(os, "getuid") and root_info.st_uid != os.getuid())
+        ):
+            return None
         candidate = root / name
         if candidate.is_symlink():
             return None
@@ -96,10 +116,7 @@ def _calendar_snapshot(path: Path) -> dict:
             events = db.execute("""SELECT event_id,calendar_uid,recurring_event_id,original_start_time,
                 status,summary,starts_at,ends_at,timezone,organizer_email,attendees_json,
                 meet_url,updated FROM calendar_events
-                WHERE status != 'cancelled' AND starts_at IS NOT NULL
-                  AND julianday(starts_at) >= julianday(?)
-                ORDER BY julianday(starts_at), event_id LIMIT 500""",
-                (datetime.now(timezone.utc).isoformat(),)).fetchall()
+                ORDER BY julianday(starts_at) DESC, event_id LIMIT 2000""").fetchall()
             state = db.execute(
                 "SELECT updated_at FROM calendar_sync WHERE calendar_id='primary'"
             ).fetchone()
@@ -137,8 +154,25 @@ def build_dashboard_snapshot(*, mailbox="contact@prabhat.online",
     intents = attendance_store or AttendanceIntentStore(calendar_db_path=calendar_db_path)
     try:
         mail = monitor.dashboard_snapshot(mailbox=mailbox, limit=500)
-    except Exception:
-        mail = {"state": None, "folders": [], "messages": []}
+    except Exception as exc:
+        # Preserve a visible, redacted health signal instead of making a failed
+        # mailbox store look like a healthy empty inbox. Adapter errors are
+        # explicitly sanitized; arbitrary connector exception text is not trusted.
+        from .mail_intelligence import MailIntelligenceError
+        error_code = type(exc).__name__[:80]
+        error_message = (
+            str(exc) if isinstance(exc, MailIntelligenceError)
+            else "Mailbox snapshot unavailable; inspect local redacted logs."
+        )
+        mail = {
+            "state": {"status": "failed", "error_code": error_code},
+            "folders": [],
+            "messages": [],
+            "total_counts": {
+                "messages": 0, "inbox": 0, "sent": 0, "meeting_candidates": 0,
+            },
+            "error": {"code": error_code, "message": error_message},
+        }
     calendar = _calendar_snapshot(Path(calendar_db_path or _default_calendar_db()))
     meetings = [{
         "event_key": item.event_key,
@@ -159,17 +193,72 @@ def build_dashboard_snapshot(*, mailbox="contact@prabhat.online",
         "approval_state": item.approval_state,
     } for item in registry.list()]
     now = datetime.now(timezone.utc)
-    upcoming = []
+    upcoming, ongoing, past, cancelled = [], [], [], []
     for item in calendar["events"]:
-        if item["status"] == "cancelled" or not item["starts_at"]:
+        if item["status"] == "cancelled":
+            item["lifecycle"] = "cancelled"; item["priority"] = "P4"
+            cancelled.append(item)
+            continue
+        if not item["starts_at"]:
             continue
         try:
-            starts = datetime.fromisoformat(item["starts_at"].replace("Z", "+00:00"))
-            if starts.tzinfo is not None and starts.astimezone(timezone.utc) >= now:
+            # Google all-day events use date-only values and an exclusive end date.
+            # Classify them against the event's local calendar date, not naive datetimes.
+            start_raw = item["starts_at"]
+            end_raw = item.get("ends_at") or start_raw
+            if (len(start_raw) == 10 and len(end_raw) == 10
+                    and start_raw[4:5] == "-" and end_raw[4:5] == "-"):
+                start_day = date.fromisoformat(start_raw)
+                end_day = date.fromisoformat(end_raw)
+                # Date-only events have no intrinsic instant. Use the
+                # event's timezone or an explicitly configured primary-Calendar
+                # timezone; never silently reinterpret the date as UTC.
+                zone_name = item.get("timezone") or os.environ.get("QUANTUM_CALENDAR_TIMEZONE", "").strip()
+                if not zone_name:
+                    item["lifecycle"] = "timezone_unknown"
+                    item["priority"] = "P4"
+                    continue
+                try:
+                    event_zone = ZoneInfo(zone_name)
+                except (ZoneInfoNotFoundError, ValueError):
+                    item["lifecycle"] = "timezone_unknown"
+                    item["priority"] = "P4"
+                    continue
+                local_today = now.astimezone(event_zone).date()
+                if start_day > local_today:
+                    item["lifecycle"] = "upcoming"
+                    days_until = (start_day - local_today).days
+                    item["priority"] = "P1" if days_until <= 1 else ("P2" if days_until <= 7 else "P3")
+                    upcoming.append(item)
+                elif start_day <= local_today < end_day:
+                    item["lifecycle"] = "ongoing"; item["priority"] = "P0"; ongoing.append(item)
+                else:
+                    item["lifecycle"] = "past"; item["priority"] = "P4"; past.append(item)
+                item["all_day"] = True
+                item["delegation_allowed"] = False
+                continue
+            starts = datetime.fromisoformat(start_raw.replace("Z", "+00:00"))
+            ends = datetime.fromisoformat(end_raw.replace("Z", "+00:00"))
+            if starts.tzinfo is None or ends.tzinfo is None:
+                continue
+            item["all_day"] = False
+            item["delegation_allowed"] = True
+            starts, ends = starts.astimezone(timezone.utc), ends.astimezone(timezone.utc)
+            if starts > now:
+                item["lifecycle"] = "upcoming"
+                hours_until = (starts - now).total_seconds() / 3600
+                item["priority"] = "P1" if hours_until <= 24 else ("P2" if hours_until <= 168 else "P3")
                 upcoming.append(item)
+            elif ends >= now:
+                item["lifecycle"] = "ongoing"; item["priority"] = "P0"; ongoing.append(item)
+            else:
+                item["lifecycle"] = "past"; item["priority"] = "P4"; past.append(item)
         except (TypeError, ValueError):
             continue
     upcoming.sort(key=lambda item: item["starts_at"])
+    ongoing.sort(key=lambda item: item["starts_at"])
+    past.sort(key=lambda item: item["starts_at"], reverse=True)
+    cancelled.sort(key=lambda item: item.get("updated") or "", reverse=True)
     def instant(value):
         if not isinstance(value, str) or not value:
             return None
@@ -248,6 +337,9 @@ def build_dashboard_snapshot(*, mailbox="contact@prabhat.online",
         "calendar": calendar,
         "meetings": meetings,
         "upcoming": upcoming,
+        "ongoing": ongoing,
+        "past": past[:500],
+        "cancelled": cancelled[:200],
         "mail_proposals": mail_proposals,
         "attendance_intents": intents.list(),
         "participant_context": participant_context,
@@ -260,6 +352,9 @@ def build_dashboard_snapshot(*, mailbox="contact@prabhat.online",
             ),
             "calendar_events": calendar.get("event_count", len(calendar["events"])),
             "upcoming_meetings": len(upcoming),
+            "ongoing_meetings": len(ongoing),
+            "past_meetings": len(past),
+            "cancelled_meetings": len(cancelled),
             "mail_proposals": len(mail_proposals),
             "verified_participants": len(participant_context),
         },
@@ -312,18 +407,21 @@ a{color:#175da8;text-decoration:none}a:hover{text-decoration:underline}
 <button data-tab="upcoming">Upcoming Schedule</button><button data-tab="attendance">Attendance Queue</button>
 <button data-tab="reports">Reports</button><button data-tab="health">System Health</button></nav></aside>
 <main><div class="top"><div><h2 id="heading">Overview</h2><div class="sub">Automatically indexed from Hostinger Inbox/Sent and Google Calendar</div></div>
-<span class="pill" id="updated">Loading status…</span></div>
+<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button id="refresh-all">Refresh all</button><button id="voice-toggle">🎙 Voice</button><span class="pill" id="updated">Loading status…</span></div></div>
+<div id="refresh-status" class="muted" aria-live="polite">Refresh status: idle</div>
+<div id="voice-status" class="notice" hidden aria-live="polite">Voice commands control this dashboard only. Meeting audio remains separately consent-gated.</div>
 <div id="overview" class="section active"><div class="cards" id="metrics"></div><div class="grid">
 <div class="panel"><h3>Upcoming from Google Calendar</h3><div id="overview-upcoming"></div></div>
 <div class="panel"><h3>Monitoring summary</h3><div id="monitor-summary"></div></div></div><div class="panel" style="margin-top:16px"><h3>Live Google Meet participants</h3><div class="muted">Platform display labels only — not proof of who spoke.</div><div id="live-roster"><div class="empty">No active consented meeting capture.</div></div></div></div>
-<div id="inbox" class="section panel"><h3>Inbox — received client correspondence</h3><div class="row"><input id="inbox-search" type="search" placeholder="Search sender, recipient or subject"><button id="inbox-search-button">Search</button><button id="inbox-prev">Previous</button><button id="inbox-next">Next</button><span id="inbox-page" class="muted"></span></div><div id="inbox-table"></div></div>
-<div id="sent" class="section panel"><h3>Sent — founder's outgoing correspondence</h3><div class="row"><input id="sent-search" type="search" placeholder="Search recipient, sender or subject"><button id="sent-search-button">Search</button><button id="sent-prev">Previous</button><button id="sent-next">Next</button><span id="sent-page" class="muted"></span></div><div id="sent-table"></div></div>
+<div id="inbox" class="section panel"><div class="row"><h3>Inbox — received client correspondence</h3><button data-refresh-scope="mail">Refresh Inbox</button></div><div class="row"><input id="inbox-search" type="search" placeholder="Search sender, recipient or subject"><button id="inbox-search-button">Search</button><button id="inbox-prev">Previous</button><button id="inbox-next">Next</button><span id="inbox-page" class="muted"></span></div><div id="inbox-table"></div></div>
+<div id="sent" class="section panel"><div class="row"><h3>Sent — founder's outgoing correspondence</h3><button data-refresh-scope="mail">Refresh Sent</button></div><div class="row"><input id="sent-search" type="search" placeholder="Search recipient, sender or subject"><button id="sent-search-button">Search</button><button id="sent-prev">Previous</button><button id="sent-next">Next</button><span id="sent-page" class="muted"></span></div><div id="sent-table"></div></div>
 <div id="message-detail" class="panel" hidden style="margin-top:16px"><div class="row"><h3>Message details</h3><button id="message-close">Close</button></div><div id="message-detail-content"></div></div>
-<div id="pipeline" class="section panel"><h3>Meeting candidates and invitation provenance</h3><div id="pipeline-table"></div></div>
-<div id="upcoming" class="section panel"><h3>Upcoming meetings</h3><div id="upcoming-table"></div></div>
+<div id="pipeline" class="section panel"><div class="row"><h3>Meeting candidates and invitation provenance</h3><button data-refresh-scope="all">Refresh pipeline</button></div><div id="pipeline-table"></div></div>
+<div id="upcoming" class="section panel"><h3>Meeting schedule and history</h3><div class="cards" id="lifecycle-metrics"></div><div id="upcoming-table"></div><h3 style="margin-top:18px">Ongoing</h3><div id="ongoing-table"></div><h3 style="margin-top:18px">Past meetings</h3><div id="past-table"></div><h3 style="margin-top:18px">Cancelled</h3><div id="cancelled-table"></div></div>
 <div id="attendance" class="section">
 <div class="notice">Choose one exact upcoming Google Calendar event and an attendance mode. Delegation is recorded locally, but joining remains blocked until authenticated Vexa identity, normal Google access, disclosure and consent gates are verified. Current mode: CAPTURE_ONLY — no speaking, answers, negotiation or commitments.</div>
-<div class="panel"><h3>Delegate an upcoming Calendar event</h3><div id="attendance-events"></div></div>
+<div class="panel"><div class="row"><h3>Delegate an upcoming Calendar event</h3><button data-refresh-scope="calendar">Refresh Calendar</button></div><div id="attendance-events"></div></div>
+<div id="attendance-summary"></div>
 <div class="panel" style="margin-top:14px"><h3>Delegate an Inbox/Sent meeting invitation</h3><div class="muted">Selecting a mail candidate explicitly confirms that exact invitation for attendance. The verified Google account must still be an organizer/attendee or have a separately authorized meeting-space membership. No invitations are sent automatically.</div><div id="attendance-mail-events"></div></div>
 <div class="panel" style="margin-top:14px"><h3>Your attendance instructions</h3><div id="attendance-intents"></div></div></div>
 <div id="reports" class="section panel"><h3>Private meeting reports</h3><div class="notice">Reports are stored locally. Only private DOCX/PDF metadata is listed here. Automatic email delivery or external sharing is disabled.</div><div id="reports-list"><div class="empty">Loading local reports…</div></div></div>
@@ -393,9 +491,15 @@ $("pipeline-table").innerHTML=table(mailMeet.concat(candidateMail),[
  ["meeting_url","Meet link",v=>v?'<a href="'+esc(v)+'" target="_blank" rel="noopener noreferrer">'+esc(v)+'</a>':"Unresolved"],
  ["attendees","Invitees"],["calendar_match","Calendar match"],["status","Mail status"]
 ]);
-$("upcoming-table").innerHTML=table(d.upcoming,[["starts_at","Start",date],["summary","Meeting"],["organizer","Organizer"],["meet_url","Meet link",v=>v?'<a href="'+esc(v)+'" target="_blank" rel="noopener noreferrer">'+esc(v)+'</a>':"Unavailable"],["mail_sources","Mail source",v=>esc((v||[]).map(x=>x.mailbox+" · UID "+x.uid).join(", ")||"No exact email match")],["status","Status"]]);
+const scheduleCols=[["priority","Priority"],["starts_at","Start",date],["summary","Meeting"],["organizer","Organizer"],["meet_url","Meet link",v=>v?'<a href="'+esc(v)+'" target="_blank" rel="noopener noreferrer">'+esc(v)+'</a>':"Unavailable"],["mail_sources","Mail source",v=>esc((v||[]).map(x=>x.mailbox+" · UID "+x.uid).join(", ")||"No exact email match")],["lifecycle","Lifecycle"]];
+$("upcoming-table").innerHTML=table(d.upcoming,scheduleCols);
+$("ongoing-table").innerHTML=table(d.ongoing||[],scheduleCols);
+$("past-table").innerHTML=table(d.past||[],scheduleCols);
+$("cancelled-table").innerHTML=table(d.cancelled||[],scheduleCols);
+$("lifecycle-metrics").innerHTML=[["Upcoming",d.counts.upcoming_meetings],["Ongoing",d.counts.ongoing_meetings||0],["Past",d.counts.past_meetings||0],["Cancelled",d.counts.cancelled_meetings||0]].map(x=>'<div class="card"><div class="muted">'+esc(x[0])+'</div><div class="metric">'+x[1]+'</div></div>').join('');
 
-$("attendance-events").innerHTML=d.upcoming.length?d.upcoming.map(event=>
+const delegatableCalendarEvents=d.upcoming.filter(event=>!event.all_day&&event.delegation_allowed!==false);
+$("attendance-events").innerHTML=delegatableCalendarEvents.length?delegatableCalendarEvents.map(event=>
 '<div class="row" style="align-items:flex-start"><div style="flex:1;min-width:0"><b>'+esc(event.summary||"Meeting")+'</b><div class="muted">'+date(event.starts_at)+' · '+esc(event.timezone||"Calendar timezone")+'</div><div class="muted">Organizer: '+esc(event.organizer||"Unknown")+'</div><div class="muted">Attendees: '+attendeeSummary(event)+'</div><div class="muted">'+(event.meet_url?'<a href="'+esc(event.meet_url)+'" target="_blank" rel="noopener noreferrer">'+esc(event.meet_url)+'</a>':'Meet link unavailable')+'</div></div><div style="display:flex;flex-direction:column;gap:6px"><button data-delegate-mode="WITH_FOUNDER" data-event-id="'+esc(event.event_id)+'">Join alongside me</button><button data-delegate-mode="ON_BEHALF" data-event-id="'+esc(event.event_id)+'">Attend on my behalf</button></div></div>'
 ).join(''):'<div class="empty">No upcoming timed Google Calendar events are available to delegate.</div>';
 const mailDelegatable=d.mail_proposals.filter(x=>x.calendar_match_status==="email_only_proposal");
@@ -420,8 +524,9 @@ const health=[
 ["Speech", "Disabled — CAPTURE_ONLY"],
 ].map(x=>'<div class="row"><span class="muted">'+esc(x[0])+'</span><b>'+esc(x[1])+'</b></div>').join('');
 $("health-details").innerHTML=health;
-$("attendance").querySelector(".panel").insertAdjacentHTML("beforeend",
-d.mail_proposals.length ? '<div class="notice">There are '+d.mail_proposals.length+' email-derived candidate(s). Confirmed Calendar events are shown in Upcoming Schedule. These instructions are recorded locally only. The join worker remains blocked until authenticated Vexa, normal Google access, disclosure and consent gates are verified.</div>' : '<div class="empty">No email-derived event proposals are awaiting review.</div>');
+$("attendance-summary").innerHTML=d.mail_proposals.length
+ ? '<div class="notice">There are '+d.mail_proposals.length+' email-derived candidate(s). Confirmed Calendar events are shown in Upcoming Schedule. These instructions are recorded locally only. The join worker remains blocked until authenticated Vexa, normal Google access, disclosure and consent gates are verified.</div>'
+ : '<div class="empty">No email-derived event proposals are awaiting review.</div>';
 $("health-cards").innerHTML='<div class="card"><div class="muted">Indexed mailbox items</div><div class="metric">'+d.counts.messages_indexed+'</div></div><div class="card"><div class="muted">Meeting candidates</div><div class="metric">'+d.counts.meeting_candidates+'</div></div><div class="card"><div class="muted">Calendar events</div><div class="metric">'+d.counts.calendar_events+'</div></div><div class="card"><div class="muted">Upcoming meetings</div><div class="metric">'+d.counts.upcoming_meetings+'</div></div>';
 }
 document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll("nav button").forEach(x=>x.classList.remove("active"));document.querySelectorAll(".section").forEach(x=>x.classList.remove("active"));b.classList.add("active");$(b.dataset.tab).classList.add("active");$("heading").textContent=b.textContent;}));
@@ -432,7 +537,21 @@ for(const folder of ["inbox","sent"]){
  $(folder+"-next").addEventListener("click",()=>{mailPages[folder]++;loadMailPage(folder).catch(()=>{});});
 }
 
-async function refresh(){try{const response=await fetch("/api/snapshot",{cache:"no-store"});if(!response.ok)throw Error("snapshot unavailable");render(await response.json());}catch(_error){$("updated").textContent="Dashboard data unavailable";}}
+async function refresh(){try{const response=await fetch("/api/snapshot",{cache:"no-store"});if(!response.ok)throw Error("snapshot unavailable");render(await response.json());const sr=await fetch("/api/sync-status",{cache:"no-store"});if(sr.ok){const state=await sr.json();const detail=Object.entries(state.sources||{}).map(([k,v])=>k+": "+(v.status==="ok"?"healthy":(v.code?v.code+": ":"")+(v.message||v.status))).join(" · ");$("refresh-status").textContent=(state.status==="complete"?"Last sync "+date(state.updated_at):"Sync "+state.status)+(detail?" — "+detail:"");}else $("refresh-status").textContent="Snapshot updated; sync status unavailable.";}catch(error){$("updated").textContent="Dashboard data unavailable";$("refresh-status").textContent="Refresh failed: "+esc(error.message);}}
+async function runRefresh(scope="all"){const b=$("refresh-all");if(b)b.disabled=true;$("refresh-status").textContent="Synchronizing "+scope+"…";try{const r=await fetch("/api/refresh",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({scope})});const d=await r.json();if(!r.ok)throw Error(d.error||"Refresh failed");$("refresh-status").textContent=Object.entries(d.sources||{}).map(([k,v])=>k+": "+(v.status==="ok"?"updated":(v.code?v.code+": ":"")+(v.message||v.status))).join(" · ");await refresh();}catch(e){$("refresh-status").textContent="Refresh blocked: "+esc(e.message);}finally{if(b)b.disabled=false;}}
+$("refresh-all").addEventListener("click",()=>runRefresh("all"));
+document.addEventListener("click",e=>{const b=e.target.closest("[data-refresh-scope]");if(b){b.disabled=true;runRefresh(b.dataset.refreshScope).finally(()=>b.disabled=false);}});
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let voice=null;
+function speak(text){if(!("speechSynthesis" in window)||!("SpeechSynthesisUtterance" in window))return;window.speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(text);utterance.rate=1;window.speechSynthesis.speak(utterance);}
+$("voice-toggle").addEventListener("click",()=>{const out=$("voice-status");out.hidden=false;if(!SR){out.textContent="Browser voice recognition unavailable; use Chrome or Edge.";speak("Voice recognition is unavailable in this browser.");return;}if(voice){voice.stop();voice=null;return;}voice=new SR();voice.lang=navigator.language||"en-US";voice.onstart=()=>{out.textContent="Listening for dashboard commands…";speak("Quantum AI voice control is ready.");};voice.onend=()=>{voice=null;};voice.onerror=e=>{out.textContent="Voice error: "+esc(e.error);speak("Voice command failed.");};voice.onresult=e=>{const c=e.results[0][0].transcript.toLowerCase();out.textContent="Heard: "+c;
+ if(/refresh all|refresh dashboard/.test(c)){speak("Refreshing all connected sources.");return runRefresh("all");}
+ if(/refresh (calendar|schedule|meetings)/.test(c)){speak("Refreshing Google Calendar.");return runRefresh("calendar");}
+ if(/refresh (inbox|sent|mail)/.test(c)){speak("Refreshing the mailbox.");return runRefresh("mail");}
+ if(/what meetings|show meetings|today.s schedule/.test(c)){const count=document.querySelectorAll("#upcoming-table tbody tr").length;const message=count?("There are "+count+" upcoming meetings in the loaded schedule."): "There are no upcoming meetings in the loaded schedule.";out.textContent=message;speak(message);document.querySelector('[data-tab="upcoming"]').click();return;}
+ if(/join meeting|attend meeting|start meeting/.test(c)){const message="Live meeting joining is not enabled in this dashboard. The authenticated Vexa and Google admission acceptance gates must pass first.";out.textContent=message;speak(message);return;}
+ const t=["overview","inbox","sent","pipeline","upcoming","attendance","reports","health"].find(x=>c.includes(x));
+ if(t){document.querySelector('[data-tab="'+t+'"]').click();const message="Opening "+t+".";out.textContent=message;speak(message);return;}
+ out.textContent="Try: refresh all, refresh calendar, open inbox, show meetings, open reports.";speak("I did not recognize that command.");};voice.start();});
 async function refreshRoster(){
  const target=$("live-roster");
  if(!target)return;
@@ -450,7 +569,7 @@ async function refreshRoster(){
   target.innerHTML='<div class="row"><b>'+esc(data.meeting_title||"Active meeting")+'</b><span class="muted">Updated '+date(data.observed_at)+'</span></div>'+participants;
  }catch(_error){target.innerHTML='<div class="empty">Live participant roster is unavailable.</div>';}
 }
-refresh();setInterval(refresh,60000);refreshRoster();setInterval(refreshRoster,5000);
+refresh();setInterval(refresh,15000);refreshRoster();setInterval(refreshRoster,5000);
 $("message-close").addEventListener("click",()=>{$("message-detail").hidden=true;});
 document.addEventListener("click",async event=>{
  const view=event.target.closest("[data-view-mail]");
@@ -516,6 +635,75 @@ class LocalDashboardServer:
         self.attendance_store = attendance_store or AttendanceIntentStore(calendar_db_path=self.calendar_db_path)
         self.mailbox = mailbox
         self.port = port
+        self._sync_lock = threading.Lock()
+        self._sync_stop = threading.Event()
+        self._sync_status = {"status": "idle", "updated_at": None, "sources": {}}
+        try:
+            interval = int(os.environ.get("QUANTUM_DASHBOARD_SYNC_INTERVAL_SECONDS", "300"))
+        except ValueError:
+            interval = 300
+        self.sync_interval_seconds = max(60, min(interval, 3600))
+
+    def _sync_sources(self, scope="all"):
+        if not self._sync_lock.acquire(blocking=False):
+            return {"busy": {"status": "skipped", "message": "A synchronization is already running."}}
+        sources = {}
+        try:
+            if scope in {"all", "mail"}:
+                try:
+                    result = self.mail_monitor.scan_once(mailbox=self.mailbox)
+                    sources["mail"] = {"status": "ok", "messages_scanned": result.messages_scanned,
+                        "meeting_candidates": result.meeting_candidates, "backlog": result.backlog}
+                except Exception as exc:
+                    from .mail_intelligence import MailIntelligenceError
+                    # MailIntelligenceError messages are deliberately sanitized by
+                    # the adapter. Preserve actionable configuration/IMAP feedback;
+                    # never expose arbitrary connector exception text or credentials.
+                    sources["mail"] = {
+                        "status": "blocked",
+                        "code": type(exc).__name__,
+                        "message": str(exc) if isinstance(exc, MailIntelligenceError)
+                                   else "Mailbox synchronization failed; inspect the local redacted logs.",
+                    }
+            if scope in {"all", "calendar"}:
+                try:
+                    from .google_oauth import GoogleTokenProvider
+                    from .google_calendar import GoogleCalendarSync
+                    # OAuth client configuration and refresh credentials are stored
+                    # together in the OS keyring by the supported login flow. Do not
+                    # require operators to re-export secrets into the dashboard shell.
+                    provider = GoogleTokenProvider.from_vault()
+                    provider.verify_identity()
+                    result = GoogleCalendarSync(provider.access_token, database_path=self.calendar_db_path).sync()
+                    sources["calendar"] = {"status": "ok", "events_seen": result.events_seen,
+                        "active_events": result.active_events, "cancelled_events": result.cancelled_events}
+                except Exception as exc:
+                    from .google_oauth import GoogleOAuthError
+                    from .google_calendar import GoogleCalendarError
+                    # Only the OAuth and Calendar adapters expose deliberately
+                    # sanitized RuntimeError subclasses. Never echo arbitrary errors.
+                    safe_error = isinstance(exc, (GoogleOAuthError, GoogleCalendarError))
+                    sources["calendar"] = {
+                        "status": "blocked",
+                        "code": type(exc).__name__[:80],
+                        "message": str(exc) if safe_error
+                                   else "Google Calendar synchronization failed; inspect local redacted logs.",
+                    }
+            failed = any(item.get("status") not in {"ok"} for item in sources.values())
+            self._sync_status = {
+                "status": "partial" if failed else "complete",
+                "updated_at": datetime.now(timezone.utc).isoformat(),
+                "sources": sources,
+            }
+            return sources
+        finally:
+            self._sync_lock.release()
+
+    def _background_sync_loop(self):
+        while not self._sync_stop.is_set():
+            self._sync_sources("all")
+            if self._sync_stop.wait(self.sync_interval_seconds):
+                break
 
     def serve_forever(self):
         outer = self
@@ -540,6 +728,10 @@ class LocalDashboardServer:
                 if urlsplit(self.path).path == "/":
                     self._headers("text/html; charset=utf-8")
                     self.wfile.write(_PAGE.encode("utf-8"))
+                    return
+                if urlsplit(self.path).path == "/api/sync-status":
+                    self._headers("application/json; charset=utf-8")
+                    self.wfile.write(json.dumps(outer._sync_status, ensure_ascii=False).encode("utf-8"))
                     return
                 if urlsplit(self.path).path == "/api/participant-roster":
                     try:
@@ -693,6 +885,16 @@ class LocalDashboardServer:
                     if not isinstance(payload, dict):
                         raise ValueError()
                     path = urlsplit(self.path).path
+                    if path == "/api/refresh" and set(payload) == {"scope"} and payload["scope"] in {"all", "mail", "calendar"}:
+                        sources = outer._sync_sources(payload["scope"])
+                        response = json.dumps({"ok": True, "sources": sources}, ensure_ascii=False).encode("utf-8")
+                        self.send_response(200)
+                        self.send_header("Content-Type", "application/json; charset=utf-8")
+                        self.send_header("Cache-Control", "no-store")
+                        self.send_header("X-Content-Type-Options", "nosniff")
+                        self.end_headers()
+                        self.wfile.write(response)
+                        return
                     if path == "/api/attendance/delegate" and set(payload) == {"event_id", "mode"}:
                         result = outer.attendance_store.delegate(payload["event_id"], payload["mode"])
                     elif path == "/api/attendance/delegate-email" and set(payload) == {"event_key", "mode"}:
@@ -726,8 +928,13 @@ class LocalDashboardServer:
 
         server = ThreadingHTTPServer(("127.0.0.1", self.port), Handler)
         print(f"Quantum-AI local dashboard: http://127.0.0.1:{self.port}")
-        print("Loopback only; attendance controls only record/revoke intents and never start a bot. Stop with Ctrl-C.")
+        print("Loopback only; read-only Calendar/mail sync runs every {} seconds while this process is open.".format(outer.sync_interval_seconds))
+        print("Attendance controls only record/revoke intents and never start a bot. Stop with Ctrl-C.")
+        worker = threading.Thread(target=outer._background_sync_loop, name="quantum-ai-dashboard-sync", daemon=True)
+        worker.start()
         try:
             server.serve_forever(poll_interval=0.5)
         finally:
+            outer._sync_stop.set()
+            worker.join(timeout=2)
             server.server_close()

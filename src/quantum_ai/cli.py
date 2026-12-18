@@ -1,6 +1,7 @@
 """Minimal local CLI for explicit founder-controlled setup."""
 from __future__ import annotations
 import argparse
+import json
 import getpass
 import sys
 from .siwc import SIWCError, connection_status, login, logout
@@ -40,6 +41,16 @@ def main() -> int:
     export.add_argument("--input", required=True, help="Path to report JSON")
     export.add_argument("--format", required=True, choices=("docx", "pdf"))
     export.add_argument("--output", default=None, help="Optional output path; defaults to the private dashboard report directory")
+    correct = report_sub.add_parser("correct", help="Founder-review and correct one classified evidence item into a new private JSON artifact")
+    correct.add_argument("--input", required=True, help="Private source report JSON")
+    correct.add_argument("--output", required=True, help="New output JSON path in an owner-private directory; existing files are never overwritten")
+    correct.add_argument("--source-ref", required=True, help="Exact evidence reference to correct")
+    correct.add_argument("--kind", required=True, choices=(
+        "fact", "participant_assertion", "hypothesis", "inference",
+        "request", "decision", "commitment", "open_question",
+    ))
+    correct.add_argument("--founder-note", required=True, help="Why this correction/classification was confirmed")
+    correct.add_argument("--replacement", default=None, help="Optional replacement wording; omit to change classification only")
     audio = sub.add_parser("audio", help="Inspect and use local audio devices")
     audio_sub = audio.add_subparsers(dest="audio_command", required=True)
     audio_sub.add_parser("devices", help="List microphone and speaker devices")
@@ -167,14 +178,12 @@ def main() -> int:
         return 0
     if args.command == "google" and args.google_command == "calendar-sync":
         from .google_oauth import GoogleTokenProvider
-        from .google_calendar import GoogleCalendarSync, GoogleCalendarError
-        import os
-        client_id = os.environ.get("QUANTUM_GOOGLE_CLIENT_ID", "").strip()
-        client_secret = os.environ.get("QUANTUM_GOOGLE_CLIENT_SECRET", "")
-        if not client_id or not client_secret:
-            print("Set QUANTUM_GOOGLE_CLIENT_ID and QUANTUM_GOOGLE_CLIENT_SECRET first.", file=sys.stderr); return 2
+        from .google_calendar import GoogleCalendarSync
         try:
-            provider = GoogleTokenProvider(client_id, client_secret)
+            # Reuse the approved client configuration and refresh token stored by
+            # auth-login. Requiring shell variables here made a successful
+            # Keychain login unusable from a fresh Terminal/dashboard process.
+            provider = GoogleTokenProvider.from_vault()
             provider.verify_identity()
             result = GoogleCalendarSync(provider.access_token).sync()
         except Exception as exc:
@@ -185,16 +194,11 @@ def main() -> int:
     if args.command == "google" and args.google_command == "resolve":
         from .google_oauth import GoogleTokenProvider
         from .google_meet_conference import GoogleMeetConferenceDiscovery
-        import os
-        client_id = os.environ.get("QUANTUM_GOOGLE_CLIENT_ID", "").strip()
-        client_secret = os.environ.get("QUANTUM_GOOGLE_CLIENT_SECRET", "")
-        if not client_id or not client_secret:
-            print("Set QUANTUM_GOOGLE_CLIENT_ID and QUANTUM_GOOGLE_CLIENT_SECRET first.", file=sys.stderr); return 2
         try:
-            provider = GoogleTokenProvider(client_id, client_secret)
+            provider = GoogleTokenProvider.from_vault()
             result = GoogleMeetConferenceDiscovery(provider.access_token).discover_active(args.meeting_url)
         except Exception as exc:
-            print(f"Conference discovery failed: {exc}", file=sys.stderr); return 2
+            print(f"Conference discovery failed: {type(exc).__name__}", file=sys.stderr); return 2
         print(f"Space: {result.space_name}")
         print(f"Active conference: {result.conference_record_name}")
         print(f"Started: {result.start_time or 'not supplied'}")
@@ -219,6 +223,38 @@ def main() -> int:
         except ReportExportError as exc:
             print(f"Report export failed: {exc}", file=sys.stderr); return 2
         print(f"Private {args.format.upper()} report created: {output}")
+        return 0
+    if args.command == "report" and args.report_command == "correct":
+        from .report_export import correct_report_json_dict, save_corrected_report_json
+        import json
+        try:
+            from pathlib import Path
+            import os
+            import stat
+            source_path = Path(args.input).expanduser()
+            if source_path.is_symlink() or not source_path.is_file():
+                raise ReportExportError("Source report must be a regular, non-symlink file.")
+            source_info = source_path.stat()
+            if stat.S_IMODE(source_info.st_mode) & 0o077:
+                raise ReportExportError("Source report JSON must have owner-only permissions.")
+            if hasattr(os, "getuid") and source_info.st_uid != os.getuid():
+                raise ReportExportError("Source report JSON must be owned by the current user.")
+            with source_path.open("rb") as stream:
+                raw = stream.read(1_000_001)
+            if len(raw) > 1_000_000:
+                raise ReportExportError("Source report JSON exceeds the 1 MB safety limit.")
+            source = json.loads(raw.decode("utf-8"))
+            corrected = correct_report_json_dict(
+                source, source_ref=args.source_ref, replacement=args.replacement,
+                kind=args.kind, founder_note=args.founder_note,
+            )
+            output = save_corrected_report_json(corrected, args.output)
+        except ReportExportError as exc:
+            print(f"Report correction failed: {exc}", file=sys.stderr); return 2
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+            print("Report correction failed: source JSON could not be read or parsed.", file=sys.stderr); return 2
+        print(f"Founder-corrected private JSON report created: {output}")
+        print("The source report was not modified; no external sharing occurred.")
         return 0
     if args.command == "audio" and args.audio_command == "devices":
         from .macos_audio import MacOSAudioHost, MacOSAudioError

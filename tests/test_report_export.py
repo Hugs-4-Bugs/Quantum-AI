@@ -2,6 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from quantum_ai.report import Evidence, EvidenceKind, correct_report_evidence
 from quantum_ai.report_export import ReportExportError, _sections, default_report_output_path, export_report, load_report_json, report_from_dict
 
 
@@ -28,6 +29,20 @@ class ReportExportTests(unittest.TestCase):
         self.assertEqual(report.meeting_title, "Client discovery")
         self.assertEqual(len(report.decisions), 1)
         self.assertEqual(len(report.action_items), 1)
+
+    def test_decisions_reject_non_decision_evidence_kinds(self):
+        for kind in ("participant_assertion", "commitment", "fact", "request"):
+            with self.subTest(kind=kind):
+                invalid = {
+                    **SAMPLE,
+                    "decisions": [{
+                        "source_ref": "transcript:1",
+                        "statement": "A participant said this.",
+                        "kind": kind,
+                    }],
+                }
+                with self.assertRaisesRegex(ReportExportError, "kind 'decision'"):
+                    report_from_dict(invalid)
 
     def test_verified_participant_provenance_is_in_shared_export_sections(self):
         from dataclasses import replace
@@ -121,6 +136,11 @@ class ReportExportTests(unittest.TestCase):
         with self.assertRaises(ReportExportError):
             report_from_dict(invalid)
 
+    def test_pending_review_status_is_included_in_docx_and_pdf_sections(self):
+        report = report_from_dict(SAMPLE)
+        sections = dict(_sections(report))
+        self.assertEqual(sections["Founder review status"], ["PENDING_FOUNDER_REVIEW"])
+
     def test_exports_docx_without_overwriting(self):
         report = report_from_dict(SAMPLE)
         with tempfile.TemporaryDirectory() as directory:
@@ -160,6 +180,141 @@ class ReportExportTests(unittest.TestCase):
             source.write_text(" " * 1_000_001, encoding="utf-8")
             with self.assertRaises(ReportExportError):
                 load_report_json(source)
+
+
+    def test_founder_correction_preserves_unrelated_decisions_and_questions(self):
+        from dataclasses import replace
+        original = replace(
+            report_from_dict(SAMPLE),
+            evidence_register=(
+                Evidence(
+                    "transcript:unverified-1", "We may discuss pricing next week.",
+                    kind=EvidenceKind.PARTICIPANT_ASSERTION,
+                ),
+            ),
+        )
+        corrected = correct_report_evidence(
+            original,
+            source_ref="transcript:unverified-1",
+            replacement="The client requested a pricing discussion next week.",
+            kind=EvidenceKind.REQUEST,
+            founder_note="Confirmed against the founder's meeting notes.",
+        )
+        self.assertEqual(corrected.decisions, original.decisions)
+        self.assertEqual(corrected.open_questions, original.open_questions)
+        self.assertEqual(original.evidence_register[0].kind, EvidenceKind.PARTICIPANT_ASSERTION)
+        self.assertEqual(corrected.evidence_register[0].kind, EvidenceKind.REQUEST)
+
+    def test_founder_correction_updates_only_the_matching_open_question(self):
+        from dataclasses import replace
+        original = replace(
+            report_from_dict(SAMPLE),
+            evidence_register=(
+                Evidence(
+                    "transcript:question-1", "Who owns procurement approval?",
+                    kind=EvidenceKind.OPEN_QUESTION,
+                ),
+            ),
+            open_questions=(
+                "Who owns procurement approval?",
+                "What is the target launch date?",
+            ),
+        )
+        corrected = correct_report_evidence(
+            original,
+            source_ref="transcript:question-1",
+            replacement="The client confirmed that the CFO owns procurement approval.",
+            kind=EvidenceKind.FACT,
+            founder_note="Confirmed by the founder after the meeting.",
+        )
+        self.assertEqual(corrected.open_questions, ("What is the target launch date?",))
+        self.assertEqual(original.open_questions, (
+            "Who owns procurement approval?",
+            "What is the target launch date?",
+        ))
+
+    def test_founder_can_correct_classified_evidence_and_history_is_preserved(self):
+        from quantum_ai.report_export import correct_report_json_dict
+        payload = {
+            **SAMPLE,
+            "decisions": [],
+            "evidence_register": [{
+                "source_ref": "transcript:abc123",
+                "statement": "We might review the proposal next week.",
+                "confidence": "0.88",
+                "kind": "participant_assertion",
+                "speaker": "Client",
+                "verified_by_founder": False,
+            }],
+            "review_status": "PENDING_FOUNDER_REVIEW",
+            "review_history": [],
+        }
+        corrected = correct_report_json_dict(
+            payload, source_ref="transcript:abc123",
+            replacement="The client requested a proposal review next week.",
+            kind="request", founder_note="Confirmed against meeting notes.",
+        )
+        self.assertEqual(payload["evidence_register"][0]["kind"], "participant_assertion")
+        self.assertEqual(corrected["evidence_register"][0]["kind"], "request")
+        self.assertTrue(corrected["evidence_register"][0]["verified_by_founder"])
+        self.assertEqual(corrected["review_status"], "FOUNDER_REVIEWED")
+        self.assertEqual(len(corrected["review_history"]), 1)
+        self.assertEqual(corrected["decisions"], [])
+
+    def test_founder_correction_requires_unique_existing_source_reference(self):
+        from quantum_ai.report_export import correct_report_json_dict
+        payload = {
+            **SAMPLE, "decisions": [],
+            "evidence_register": [{
+                "source_ref": "transcript:one", "statement": "Unverified statement",
+                "kind": "participant_assertion",
+            }],
+        }
+        with self.assertRaisesRegex(ReportExportError, "exactly one"):
+            correct_report_json_dict(
+                payload, source_ref="transcript:missing", replacement="Corrected",
+                kind="fact", founder_note="Verified.",
+            )
+        with self.assertRaises(ReportExportError):
+            correct_report_json_dict(
+                payload, source_ref="transcript:one", replacement="",
+                kind="fact", founder_note="Verified.",
+            )
+
+    def test_evidence_register_rejects_duplicate_source_references(self):
+        payload = {
+            **SAMPLE, "decisions": [],
+            "evidence_register": [
+                {"source_ref": "same", "statement": "A", "kind": "fact"},
+                {"source_ref": "same", "statement": "B", "kind": "request"},
+            ],
+        }
+        with self.assertRaisesRegex(ReportExportError, "unique"):
+            report_from_dict(payload)
+
+
+
+    def test_evidence_classification_and_founder_review_history_render_in_docx_sections(self):
+        from dataclasses import replace
+        report = replace(
+            report_from_dict(SAMPLE),
+            evidence_register=(
+                Evidence(
+                    "transcript:ref-1", "Client requested a follow-up.",
+                    "0.9", EvidenceKind.REQUEST, "Client", True,
+                ),
+            ),
+            review_status="FOUNDER_REVIEWED",
+            review_history=("transcript:ref-1: founder correction",),
+        )
+        sections = dict(_sections(report))
+        self.assertEqual(sections["Founder review status"], ["FOUNDER_REVIEWED"])
+        self.assertEqual(
+            sections["Classified evidence register"],
+            ["[request] Client requested a follow-up. (source: transcript:ref-1; speaker: Client; confidence: 0.9; founder-confirmed: yes)"],
+        )
+        self.assertEqual(sections["Founder correction history"], ["transcript:ref-1: founder correction"])
+
 
 
 if __name__ == "__main__":

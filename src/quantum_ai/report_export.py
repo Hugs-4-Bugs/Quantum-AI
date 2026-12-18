@@ -8,7 +8,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from .report import ActionItem, Evidence, MeetingReport
+from .report import ActionItem, Evidence, EvidenceKind, MeetingReport
 
 
 class ReportExportError(RuntimeError):
@@ -56,7 +56,8 @@ def report_from_dict(data: dict[str, Any]) -> MeetingReport:
     allowed = {
         "meeting_title", "platform", "started_at", "ended_at", "ai_disclosure",
         "consent_status", "participants", "summary", "decisions", "action_items",
-        "risks", "open_questions", "transcript_limitations",
+        "risks", "open_questions", "transcript_limitations", "evidence_register",
+        "review_status", "review_history",
     }
     required = {"meeting_title", "platform", "started_at", "ended_at", "ai_disclosure", "consent_status"}
     if not isinstance(data, dict) or required - set(data) or set(data) - allowed:
@@ -87,13 +88,56 @@ def report_from_dict(data: dict[str, Any]) -> MeetingReport:
         raise ReportExportError("action_items must be a list with at most 500 entries.")
     decisions = []
     for item in decisions_raw:
-        if not isinstance(item, dict) or set(item) - {"source_ref", "statement", "confidence"} or not {"source_ref", "statement"}.issubset(item):
-            raise ReportExportError("Each decision must contain source_ref and statement only with optional confidence.")
+        if not isinstance(item, dict) or set(item) - {"source_ref", "statement", "confidence", "kind", "speaker", "verified_by_founder"} or not {"source_ref", "statement"}.issubset(item):
+            raise ReportExportError("Each decision must contain source_ref and statement with bounded optional evidence fields.")
+        try:
+            kind = EvidenceKind(item.get("kind", "decision"))
+        except (TypeError, ValueError):
+            raise ReportExportError("Decision evidence kind is invalid.") from None
+        if kind is not EvidenceKind.DECISION:
+            raise ReportExportError("Each item in decisions must have kind 'decision'.")
+        verified = item.get("verified_by_founder", False)
+        if not isinstance(verified, bool):
+            raise ReportExportError("verified_by_founder must be boolean.")
         decisions.append(Evidence(
             source_ref=text_field(item["source_ref"], "decision.source_ref", max_length=500),
             statement=text_field(item["statement"], "decision.statement"),
             confidence=text_field(item.get("confidence", "unverified"), "decision.confidence", max_length=100),
+            kind=kind,
+            speaker=text_field(item.get("speaker", "Unverified speaker"), "decision.speaker", max_length=120),
+            verified_by_founder=verified,
         ))
+    register_raw = data.get("evidence_register", [])
+    if not isinstance(register_raw, list) or len(register_raw) > 5000:
+        raise ReportExportError("evidence_register must be a list with at most 5000 entries.")
+    register = []
+    seen_refs = set()
+    for item in register_raw:
+        if not isinstance(item, dict) or set(item) - {"source_ref", "statement", "confidence", "kind", "speaker", "verified_by_founder"} or not {"source_ref", "statement", "kind"}.issubset(item):
+            raise ReportExportError("Each evidence register item requires source_ref, statement and kind.")
+        source_ref = text_field(item["source_ref"], "evidence.source_ref", max_length=500)
+        if source_ref in seen_refs:
+            raise ReportExportError("Evidence source references must be unique.")
+        seen_refs.add(source_ref)
+        try:
+            kind = EvidenceKind(item["kind"])
+        except (TypeError, ValueError):
+            raise ReportExportError("Evidence kind is invalid.") from None
+        verified = item.get("verified_by_founder", False)
+        if not isinstance(verified, bool):
+            raise ReportExportError("verified_by_founder must be boolean.")
+        register.append(Evidence(
+            source_ref=source_ref,
+            statement=text_field(item["statement"], "evidence.statement"),
+            confidence=text_field(item.get("confidence", "unverified"), "evidence.confidence", max_length=100),
+            kind=kind,
+            speaker=text_field(item.get("speaker", "Unverified speaker"), "evidence.speaker", max_length=120),
+            verified_by_founder=verified,
+        ))
+    review_status = text_field(data.get("review_status", "PENDING_FOUNDER_REVIEW"), "review_status", max_length=64)
+    if review_status not in {"PENDING_FOUNDER_REVIEW", "FOUNDER_REVIEWED"}:
+        raise ReportExportError("review_status is invalid.")
+    review_history = text_list(data.get("review_history", []), "review_history")
     actions = []
     for item in actions_raw:
         if not isinstance(item, dict) or set(item) - {"description", "owner", "due_date", "status"} or "description" not in item:
@@ -122,7 +166,97 @@ def report_from_dict(data: dict[str, Any]) -> MeetingReport:
         risks=text_list(data.get("risks", []), "risks"),
         open_questions=text_list(data.get("open_questions", []), "open_questions"),
         transcript_limitations=text_list(data.get("transcript_limitations", []), "transcript_limitations"),
+        evidence_register=tuple(register),
+        review_status=review_status,
+        review_history=review_history,
     )
+
+
+def correct_report_json_dict(
+    data: dict[str, Any], *, source_ref: str, replacement: str | None,
+    kind: str | None, founder_note: str,
+) -> dict[str, Any]:
+    """Validate and return a founder-corrected JSON payload without altering the input."""
+    report = report_from_dict(data)
+    from .report import correct_report_evidence
+    try:
+        corrected = correct_report_evidence(
+            report, source_ref=source_ref, replacement=replacement, kind=kind,
+            founder_note=founder_note,
+        )
+    except (TypeError, ValueError) as exc:
+        raise ReportExportError(str(exc)) from None
+    def evidence_dict(item):
+        return {
+            "source_ref": item.source_ref, "statement": item.statement,
+            "confidence": item.confidence, "kind": item.kind.value,
+            "speaker": item.speaker, "verified_by_founder": item.verified_by_founder,
+        }
+    result = dict(data)
+    result["evidence_register"] = [evidence_dict(item) for item in corrected.evidence_register]
+    result["decisions"] = [evidence_dict(item) for item in corrected.decisions]
+    result["open_questions"] = list(corrected.open_questions)
+    # Keep derived text projections in sync with evidence corrections; otherwise
+    # the original transcript wording survives in Markdown/DOCX/PDF exports.
+    result["summary"] = list(corrected.summary)
+    result["review_status"] = corrected.review_status
+    result["review_history"] = list(corrected.review_history)
+    return result
+
+
+def save_corrected_report_json(data: dict[str, Any], output_path: str | Path) -> Path:
+    """Write a validated corrected report to a new owner-private JSON file; never overwrite."""
+    import stat
+
+    report_from_dict(data)
+    output = Path(output_path).expanduser()
+    parent = output.parent
+    try:
+        if not parent.exists() or not parent.is_dir():
+            raise ReportExportError("Correction output directory must exist.")
+        for ancestor in (parent, *parent.parents):
+            if not ancestor.is_symlink():
+                continue
+            # macOS exposes temporary/home filesystem paths through these
+            # root-level aliases (for example /var -> /private/var). They are
+            # OS-owned canonical aliases, not user-controlled path components.
+            is_macos_system_alias = (
+                ancestor.parent == Path("/")
+                and ancestor.name in {"var", "tmp", "etc"}
+                and ancestor.resolve(strict=True) == Path("/private") / ancestor.name
+            )
+            if not is_macos_system_alias:
+                raise ReportExportError("Correction output path must not contain symlinked directories.")
+        resolved_parent = parent.resolve(strict=True)
+        parent_info = resolved_parent.stat()
+        mode = stat.S_IMODE(parent_info.st_mode)
+        if mode & 0o077:
+            raise ReportExportError("Correction output directory must have owner-only permissions.")
+        if hasattr(os, "getuid") and parent_info.st_uid != os.getuid():
+            raise ReportExportError("Correction output directory must be owned by the current user.")
+        if output.is_symlink():
+            raise ReportExportError("Correction output must not be a symlink.")
+        payload = json.dumps(data, ensure_ascii=False, indent=2).encode("utf-8")
+        if len(payload) > 1_000_000:
+            raise ReportExportError("Corrected report JSON exceeds the 1 MB safety limit.")
+        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+        fd = os.open(output, flags, 0o600)
+        try:
+            with os.fdopen(fd, "wb") as stream:
+                stream.write(payload)
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.chmod(output, 0o600)
+        except Exception:
+            output.unlink(missing_ok=True)
+            raise
+        return output
+    except FileExistsError:
+        raise ReportExportError("Correction output already exists; choose a new filename. Nothing was overwritten.") from None
+    except ReportExportError:
+        raise
+    except OSError as exc:
+        raise ReportExportError(f"Corrected report could not be saved ({type(exc).__name__}).") from None
 
 
 def load_report_json(path: str | Path) -> MeetingReport:
@@ -158,15 +292,25 @@ def _sections(report: MeetingReport) -> list[tuple[str, list[str]]]:
         f"signed-in Google user resource present: {'yes' if item.get('identity_verified') is True else 'no'}"
         for item in report.platform_roster
     ]
+    evidence_register = [
+        f"[{item.kind.value}] {item.statement} (source: {item.source_ref}; "
+        f"speaker: {item.speaker}; confidence: {item.confidence}; "
+        f"founder-confirmed: {'yes' if item.verified_by_founder else 'no'})"
+        for item in report.evidence_register
+    ]
+    review_history = list(report.review_history)
     return [
+        ("Founder review status", [report.review_status]),
         ("Participants", list(report.participants)),
         ("Verified participant context", verified_participants),
         ("Google Meet participant roster (platform display labels; not speaker attribution)", platform_roster),
+        ("Classified evidence register", evidence_register),
         ("Executive summary", list(report.summary)),
         ("Decisions and evidence", decisions),
         ("Action items", actions),
         ("Risks", list(report.risks)),
         ("Open questions", list(report.open_questions)),
+        ("Founder correction history", review_history),
         ("Transcript limitations", list(report.transcript_limitations)),
     ]
 

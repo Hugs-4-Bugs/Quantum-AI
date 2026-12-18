@@ -1,6 +1,8 @@
 # Vexa self-hosted deployment for Quantum-AI
 
-## Current decision: authenticated Compose only — code merged; live acceptance pending
+## Current decision: authenticated Vexa browser provisioning BLOCKED — do not run
+
+**2026-12-17 correction:** The founder's actual provisioning attempt reached Google's sign-in page and Google rejected the automated Chromium browser as insecure. Per ADR-0026, stop the automated browser-profile provisioning workflow. Do not rerun `scripts/provision-vexa-authenticated-profile.py`, change browser fingerprints/flags/timeouts, copy Chrome cookies, or attempt security workarounds. This is a platform rejection, not a missing Docker/Chromium installation. All provisioning and live-run sections below are historical implementation context, NOT executable operator instructions. Live Vexa joining remains BLOCKED. The Meet REST post-meeting transcript-entry importer is NOT IMPLEMENTED; it is the next engineering priority, not an available product workflow. Do not promise transcript import until the adapter, tests, exact meeting binding and private report integration are complete.
 
 Quantum-AI requires the Google browser profile to join as the founder-approved account. The pinned upstream Vexa v0.12.28 documentation states that authenticated-bot provisioning is supported on the Compose deployment surface and is not available on Lite.
 
@@ -66,11 +68,12 @@ Before opening the provisioning browser, run the read-only storage gate:
 
     quantum-ai vexa compose-storage-preflight --vexa-dir "$HOME/.local/share/quantum-ai/vexa-compose-v0.12.28"
 
-The same-context Google identity provisioner is implemented in `main` through PR #62. After the storage gate passes, the human-controlled command is:
+The following provisioning command is HISTORICAL and BLOCKED by ADR-0026. **Do not execute it.** It is not an outstanding setup step and must not be re-enabled by retrying browser configuration:
 
-    python3 scripts/provision-vexa-authenticated-profile.py --vexa-dir "$HOME/.local/share/quantum-ai/vexa-compose-v0.12.28"
+    # BLOCKED — DO NOT RUN:
+    # python3 scripts/provision-vexa-authenticated-profile.py --vexa-dir "$HOME/.local/share/quantum-ai/vexa-compose-v0.12.28"
 
-It loads the approved Google Desktop OAuth client from macOS Keychain, temporarily uses the host-published S3 endpoint only for make login, opens the dedicated Vexa browser, performs Google OIDC in that exact browser context, signs the receipt using a Keychain-held HMAC key, and uploads QuantumAI/identity.json to the dedicated userdata prefix. It then verifies the stored S3 receipt against the existing Keychain Google OAuth subject. It does not start or restart Compose services.
+Historical implementation behavior only: this path launches Playwright-controlled Chromium for Google sign-in and was rejected by Google on the founder's Mac. Its code/CI tests do not prove a supported browser session or live meeting access. Do not run it.
 
 The helper writes the expected verified email and stable Google subject into the protected Compose .env. Start/recreate meeting-api only after profile provisioning succeeds so its bot-spawn contract can pass those expected identity values to the bot container. Do not print or share the .env or identity receipt.
  The browser session is tied to the exact Google OAuth identity through the same-context OIDC proof implemented for issue #60. A separate system-browser OAuth login, a visible display name, or Vexa /auth/me alone does not prove the bot profile identity.
@@ -89,9 +92,11 @@ A reversible helper is now prepared for the final acceptance window: scripts/man
 
 Do not change the Whisper container, its volumes or network attachments until the preflight and rollback plan are reviewed and the founder explicitly approves the Mac-side action.
 
-## Runtime gates
+## Historical runtime gates — not currently actionable
 
-Before any bot request:
+The gates below describe the retired Vexa live-capture design. They do not authorize starting services, provisioning a profile, creating a bot or testing a client meeting. All live Vexa gates remain BLOCKED until a separately approved, supported non-evasive route passes founder-controlled Mac acceptance.
+
+Before any bot request (historical design only):
 - Exact pinned Compose deployment and healthy local API.
 - BOT_AUTHENTICATED=true and storage-init prefix proof passed.
 - Profile restore succeeds.
@@ -103,7 +108,7 @@ Before any bot request:
 - No concurrent bot uses the same identity/session.
 - Zero-cost policy passes.
 
-The Quantum-AI adapter now sends POST /bots only after the pinned Compose services, storage-init proof, Keychain-verified signed S3 identity receipt, transparent-browser deployment, local Whisper route, Vexa API authentication, founder delegation, disclosure and consent gates pass. It requests transcription with audio recording disabled. Any missing gate blocks bot creation; no guest fallback.
+The existing adapter's fail-closed request contract is code/CI behavior only. It does not make the current Google browser rejection pass, does not establish a working bot session, and must not be described as a usable live-meeting workflow.
 
 ## Current acceptance status
 

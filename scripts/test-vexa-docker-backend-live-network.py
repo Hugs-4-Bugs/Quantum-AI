@@ -2,7 +2,8 @@
 """Exercise the patched DockerBackend against a real Docker daemon and two real networks.
 
 The spawned workload must retain the Vexa primary network, join the explicit STT network
-before start, resolve the local Whisper service alias, and complete an HTTP health request.
+before start, resolve the local STT service health alias, and complete an HTTP health request.
+The CI workflow uses a disposable HTTP probe at that alias; it does not run a Whisper model.
 The workload name is unique and only that temporary container is removed afterward, making
 this safe to run against a founder-owned Docker daemon as well as an isolated CI runner.
 """
@@ -75,11 +76,11 @@ def main() -> None:
                     )
                 if state.get("ExitCode") != 0:
                     raise RuntimeError(
-                        "Spawned workload could not reach the local Whisper HTTP health endpoint."
+                        "Spawned workload could not reach the local STT HTTP health endpoint."
                     )
                 print(
                     "PASS: real DockerBackend workload retained the primary network, "
-                    "joined the STT network before start, and reached local Whisper over HTTP."
+                    "joined the STT network before start, and reached the local STT HTTP health endpoint."
                 )
                 return
             time.sleep(0.5)

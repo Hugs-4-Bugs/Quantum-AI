@@ -81,6 +81,99 @@ class DashboardSnapshotTests(unittest.TestCase):
         self.assertNotIn("body_text", snapshot["mail"]["messages"][0])
 
 
+
+    def test_snapshot_classifies_all_day_calendar_events(self):
+        from datetime import timedelta, datetime, timezone
+        from zoneinfo import ZoneInfo
+        today = datetime.now(ZoneInfo("Asia/Kolkata")).date()
+        upcoming_day = today + timedelta(days=2)
+        past_day = today - timedelta(days=3)
+        rows = [
+            ("primary:all-day-future", "primary", "all-day-future", None, None, None,
+             "confirmed", "All-day future", upcoming_day.isoformat(),
+             (upcoming_day + timedelta(days=1)).isoformat(), "Asia/Kolkata",
+             "client@example.com", "[]", None, datetime.now(timezone.utc).isoformat()),
+            ("primary:all-day-past", "primary", "all-day-past", None, None, None,
+             "confirmed", "All-day past", past_day.isoformat(),
+             (past_day + timedelta(days=1)).isoformat(), "Asia/Kolkata",
+             "client@example.com", "[]", None, datetime.now(timezone.utc).isoformat()),
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "calendar.sqlite3"
+            db = sqlite3.connect(path)
+            db.execute("""CREATE TABLE calendar_events (
+                event_key TEXT, calendar_id TEXT, event_id TEXT, calendar_uid TEXT, recurring_event_id TEXT,
+                original_start_time TEXT, status TEXT, summary TEXT, starts_at TEXT,
+                ends_at TEXT, timezone TEXT, organizer_email TEXT, attendees_json TEXT,
+                meet_url TEXT, updated TEXT)""")
+            db.execute("""CREATE TABLE calendar_sync (
+                calendar_id TEXT, sync_token TEXT, updated_at TEXT)""")
+            db.execute("INSERT INTO calendar_sync VALUES ('primary','sync-token',?)",
+                       (datetime.now(timezone.utc).isoformat(),))
+            db.executemany("INSERT INTO calendar_events VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", rows)
+            db.commit(); db.close()
+            attendance = AttendanceIntentStore(
+                calendar_db_path=path, database_path=Path(tmp) / "attendance.sqlite3",
+            )
+            snapshot = build_dashboard_snapshot(
+                mail_monitor=FakeMonitor(), meeting_registry=FakeRegistry(),
+                attendance_store=attendance, calendar_db_path=path,
+            )
+        self.assertEqual([event["event_id"] for event in snapshot["upcoming"]], ["all-day-future"])
+        self.assertEqual([event["event_id"] for event in snapshot["past"]], ["all-day-past"])
+        self.assertTrue(snapshot["upcoming"][0]["all_day"])
+        self.assertFalse(snapshot["upcoming"][0]["delegation_allowed"])
+
+    def test_all_day_events_require_event_or_explicit_calendar_timezone(self):
+        import os
+        from datetime import timedelta, datetime, timezone
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+        from zoneinfo import ZoneInfo
+
+        today = datetime.now(ZoneInfo("Asia/Kolkata")).date()
+        event_day = today + timedelta(days=2)
+        row = (
+            "primary:all-day-no-zone", "primary", "all-day-no-zone", None, None, None,
+            "confirmed", "All-day without timezone", event_day.isoformat(),
+            (event_day + timedelta(days=1)).isoformat(), None,
+            "client@example.com", "[]", None, datetime.now(timezone.utc).isoformat(),
+        )
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "calendar.sqlite3"
+            db = sqlite3.connect(path)
+            db.execute("""CREATE TABLE calendar_events (
+                event_key TEXT, calendar_id TEXT, event_id TEXT, calendar_uid TEXT,
+                recurring_event_id TEXT, original_start_time TEXT, status TEXT, summary TEXT,
+                starts_at TEXT, ends_at TEXT, timezone TEXT, organizer_email TEXT,
+                attendees_json TEXT, meet_url TEXT, updated TEXT)""")
+            db.execute("""CREATE TABLE calendar_sync (
+                calendar_id TEXT, sync_token TEXT, updated_at TEXT)""")
+            db.execute("INSERT INTO calendar_sync VALUES ('primary','sync-token',?)",
+                       (datetime.now(timezone.utc).isoformat(),))
+            db.execute("INSERT INTO calendar_events VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", row)
+            db.commit()
+            db.close()
+            attendance = AttendanceIntentStore(
+                calendar_db_path=path, database_path=Path(tmp) / "attendance.sqlite3",
+            )
+            with patch.dict(os.environ, {"QUANTUM_CALENDAR_TIMEZONE": ""}):
+                unknown = build_dashboard_snapshot(
+                    mail_monitor=FakeMonitor(), meeting_registry=FakeRegistry(),
+                    attendance_store=attendance, calendar_db_path=path,
+                )
+            with patch.dict(os.environ, {"QUANTUM_CALENDAR_TIMEZONE": "Asia/Kolkata"}):
+                configured = build_dashboard_snapshot(
+                    mail_monitor=FakeMonitor(), meeting_registry=FakeRegistry(),
+                    attendance_store=attendance, calendar_db_path=path,
+                )
+
+        self.assertEqual(unknown["calendar"]["events"][0]["lifecycle"], "timezone_unknown")
+        self.assertEqual(unknown["upcoming"], [])
+        self.assertEqual(unknown["ongoing"], [])
+        self.assertEqual(unknown["past"], [])
+        self.assertEqual([item["event_id"] for item in configured["upcoming"]], ["all-day-no-zone"])
+
     def test_dashboard_filters_calendar_history_before_future_event_limit(self):
         from datetime import datetime, timedelta, timezone
         with tempfile.TemporaryDirectory() as tmp:
@@ -250,6 +343,26 @@ class DashboardSnapshotTests(unittest.TestCase):
         self.assertTrue(all(item["size_bytes"] > 0 for item in records))
 
 
+    def test_report_metadata_rejects_shared_report_directory(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "reports"
+            root.mkdir(mode=0o755)
+            root.chmod(0o755)
+            report = root / "private.pdf"
+            report.write_bytes(b"private")
+            report.chmod(0o600)
+            self.assertEqual(list_report_metadata(root), [])
+
+    def test_private_report_resolver_rejects_shared_report_directory(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "reports"
+            root.mkdir(mode=0o755)
+            root.chmod(0o755)
+            report = root / "private.pdf"
+            report.write_bytes(b"private")
+            report.chmod(0o600)
+            self.assertIsNone(resolve_private_report(root, report.name))
+
     def test_private_report_resolver_accepts_only_private_basename_docx_pdf(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "reports"
@@ -296,6 +409,7 @@ class DashboardSnapshotTests(unittest.TestCase):
         self.assertIn('fetch("/api/message?"', _PAGE)
         self.assertIn('data-view-mail="1"', _PAGE)
         self.assertIn('data-delegate-email-mode="WITH_FOUNDER"', _PAGE)
+        self.assertIn("d.upcoming.filter(event=>!event.all_day&&event.delegation_allowed!==false)", _PAGE)
         self.assertIn('"/api/attendance/delegate-email"', _PAGE)
         self.assertIn('delegateEmail=event.target.closest("[data-delegate-email-mode]")', _PAGE)
         import inspect
@@ -307,6 +421,241 @@ class DashboardSnapshotTests(unittest.TestCase):
         self.assertIn('data-delegate-email-mode="ON_BEHALF"', _PAGE)
         self.assertIn('mailDelegatable=d.mail_proposals.filter(x=>x.calendar_match_status==="email_only_proposal")', _PAGE)
 
+
+    def test_dashboard_exposes_manual_refresh_voice_and_meeting_lifecycle(self):
+        self.assertIn('id="refresh-all"', _PAGE)
+        self.assertIn('data-refresh-scope="mail"', _PAGE)
+        self.assertIn('data-refresh-scope="calendar"', _PAGE)
+        self.assertIn('id="voice-toggle"', _PAGE)
+        self.assertIn('window.SpeechRecognition||window.webkitSpeechRecognition', _PAGE)
+        self.assertIn('speechSynthesis.speak(utterance)', _PAGE)
+        self.assertIn('Live meeting joining is not enabled in this dashboard', _PAGE)
+        self.assertIn('/api/refresh', _PAGE)
+        self.assertIn('setInterval(refresh,15000)', _PAGE)
+        self.assertIn('/api/sync-status', _PAGE)
+        import inspect
+        self.assertIn('path == "/api/sync-status"', inspect.getsource(LocalDashboardServer))
+        self.assertIn('id="ongoing-table"', _PAGE)
+        self.assertIn('id="past-table"', _PAGE)
+        self.assertIn('id="cancelled-table"', _PAGE)
+        self.assertIn('id="attendance-summary"', _PAGE)
+
+    def test_snapshot_classifies_past_ongoing_upcoming_and_cancelled_events(self):
+        from datetime import datetime, timedelta, timezone
+        now = datetime.now(timezone.utc).replace(microsecond=0)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "calendar.sqlite3"
+            db = sqlite3.connect(path)
+            db.execute("""CREATE TABLE calendar_events (
+                event_key TEXT, calendar_id TEXT, event_id TEXT, calendar_uid TEXT, recurring_event_id TEXT,
+                original_start_time TEXT, status TEXT, summary TEXT, starts_at TEXT,
+                ends_at TEXT, timezone TEXT, organizer_email TEXT, attendees_json TEXT,
+                meet_url TEXT, updated TEXT)""")
+            db.execute("""CREATE TABLE calendar_sync (
+                calendar_id TEXT, sync_token TEXT, updated_at TEXT)""")
+            db.execute("INSERT INTO calendar_sync VALUES ('primary','token',?)",(now.isoformat(),))
+            records = [
+                ("past", "confirmed", now-timedelta(days=2), now-timedelta(days=2)+timedelta(minutes=30)),
+                ("ongoing", "confirmed", now-timedelta(minutes=10), now+timedelta(minutes=20)),
+                ("upcoming", "confirmed", now+timedelta(days=1), now+timedelta(days=1,minutes=30)),
+                ("cancelled", "cancelled", now+timedelta(days=2), now+timedelta(days=2,minutes=30)),
+            ]
+            for event_id,status,start,end in records:
+                db.execute("INSERT INTO calendar_events VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",(
+                    "primary:"+event_id,"primary",event_id,event_id+"@example.com",None,None,status,
+                    event_id,start.isoformat(),end.isoformat(),"UTC","organizer@example.com","[]",None,now.isoformat()))
+            db.commit();db.close()
+            attendance=AttendanceIntentStore(calendar_db_path=path,database_path=Path(tmp)/"attendance.sqlite3")
+            snapshot=build_dashboard_snapshot(mail_monitor=FakeMonitor(),meeting_registry=FakeRegistry(),
+                attendance_store=attendance,calendar_db_path=path)
+        self.assertEqual([x["event_id"] for x in snapshot["upcoming"]],["upcoming"])
+        self.assertTrue(snapshot["upcoming"][0]["delegation_allowed"])
+        self.assertEqual([x["event_id"] for x in snapshot["ongoing"]],["ongoing"])
+        self.assertEqual([x["event_id"] for x in snapshot["past"]],["past"])
+        self.assertEqual([x["event_id"] for x in snapshot["cancelled"]],["cancelled"])
+        self.assertEqual(snapshot["ongoing"][0]["priority"],"P0")
+        self.assertEqual(snapshot["upcoming"][0]["priority"],"P1")
+        self.assertEqual(snapshot["past"][0]["priority"],"P4")
+
+
+    def test_dashboard_sync_service_runs_selected_sources_and_serializes_refresh(self):
+        from types import SimpleNamespace
+        class SyncMonitor(FakeMonitor):
+            def scan_once(self, *, mailbox):
+                return SimpleNamespace(messages_scanned=7, meeting_candidates=2, backlog=False)
+        with tempfile.TemporaryDirectory() as tmp:
+            server=LocalDashboardServer(mail_monitor=SyncMonitor(),calendar_db_path=Path(tmp)/"calendar.sqlite3",
+                reports_dir=Path(tmp)/"reports",mailbox="contact@prabhat.online")
+            result=server._sync_sources("mail")
+            self.assertEqual(result["mail"]["status"],"ok")
+            self.assertEqual(result["mail"]["messages_scanned"],7)
+            self.assertNotIn("calendar",result)
+            server._sync_lock.acquire()
+            try:
+                busy=server._sync_sources("mail")
+            finally:
+                server._sync_lock.release()
+        self.assertIn("busy",busy)
+
+    def test_dashboard_background_sync_interval_is_bounded(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            server=LocalDashboardServer(mail_monitor=FakeMonitor(),calendar_db_path=Path(tmp)/"calendar.sqlite3",
+                reports_dir=Path(tmp)/"reports",port=8766)
+            self.assertGreaterEqual(server.sync_interval_seconds,60)
+            self.assertLessEqual(server.sync_interval_seconds,3600)
+            import inspect
+            self.assertIn("_background_sync_loop",inspect.getsource(LocalDashboardServer))
+            self.assertIn("threading.Thread",inspect.getsource(LocalDashboardServer))
+
+
+    def test_cancelled_calendar_event_without_start_time_is_retained(self):
+        from datetime import datetime, timezone
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/"calendar.sqlite3"
+            db=sqlite3.connect(path)
+            db.execute("""CREATE TABLE calendar_events (
+                event_key TEXT, calendar_id TEXT, event_id TEXT, calendar_uid TEXT, recurring_event_id TEXT,
+                original_start_time TEXT, status TEXT, summary TEXT, starts_at TEXT,
+                ends_at TEXT, timezone TEXT, organizer_email TEXT, attendees_json TEXT,
+                meet_url TEXT, updated TEXT)""")
+            db.execute("""CREATE TABLE calendar_sync (
+                calendar_id TEXT, sync_token TEXT, updated_at TEXT)""")
+            now=datetime.now(timezone.utc).isoformat()
+            db.execute("INSERT INTO calendar_sync VALUES ('primary','token',?)",(now,))
+            db.execute("INSERT INTO calendar_events VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",(
+                "primary:cancelled-1","primary","cancelled-1",None,None,None,"cancelled",
+                "Cancelled without dates",None,None,None,None,"[]",None,now))
+            db.commit();db.close()
+            attendance=AttendanceIntentStore(calendar_db_path=path,database_path=Path(tmp)/"attendance.sqlite3")
+            snapshot=build_dashboard_snapshot(mail_monitor=FakeMonitor(),meeting_registry=FakeRegistry(),
+                attendance_store=attendance,calendar_db_path=path)
+        self.assertEqual(len(snapshot["cancelled"]),1)
+        self.assertEqual(snapshot["cancelled"][0]["lifecycle"],"cancelled")
+
+
+
+
+    def test_dashboard_calendar_refresh_uses_keyring_vault_without_shell_secrets(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as tmp:
+            server = LocalDashboardServer(
+                mail_monitor=FakeMonitor(), calendar_db_path=Path(tmp) / "calendar.sqlite3",
+                reports_dir=Path(tmp) / "reports",
+            )
+            provider = SimpleNamespace(verify_identity=lambda: {"email": "mailtoprabhat72@gmail.com"},
+                                       access_token=lambda: "test-access-token")
+            result = SimpleNamespace(events_seen=4, active_events=3, cancelled_events=1)
+            with (
+                patch.dict("os.environ", {}, clear=True),
+                patch("quantum_ai.google_oauth.GoogleTokenProvider.from_vault", return_value=provider) as vault,
+                patch("quantum_ai.google_calendar.GoogleCalendarSync") as sync,
+            ):
+                sync.return_value.sync.return_value = result
+                sources = server._sync_sources("calendar")
+            vault.assert_called_once_with()
+            sync.assert_called_once()
+        self.assertEqual(sources["calendar"], {
+            "status": "ok", "events_seen": 4, "active_events": 3, "cancelled_events": 1,
+        })
+
+    def test_dashboard_mail_refresh_surfaces_sanitized_adapter_error(self):
+        from quantum_ai.mail_intelligence import MailIntelligenceError
+        class BrokenMonitor(FakeMonitor):
+            def scan_once(self, *, mailbox):
+                raise MailIntelligenceError("Mailbox credentials are not configured.")
+        with tempfile.TemporaryDirectory() as tmp:
+            server = LocalDashboardServer(
+                mail_monitor=BrokenMonitor(), calendar_db_path=Path(tmp) / "calendar.sqlite3",
+                reports_dir=Path(tmp) / "reports",
+            )
+            sources = server._sync_sources("mail")
+        self.assertEqual(sources["mail"]["status"], "blocked")
+        self.assertEqual(sources["mail"]["code"], "MailIntelligenceError")
+        self.assertEqual(sources["mail"]["message"], "Mailbox credentials are not configured.")
+
+    def test_dashboard_mail_refresh_does_not_expose_untrusted_exception_text(self):
+        class BrokenMonitor(FakeMonitor):
+            def scan_once(self, *, mailbox):
+                raise RuntimeError("password=do-not-leak")
+        with tempfile.TemporaryDirectory() as tmp:
+            server = LocalDashboardServer(
+                mail_monitor=BrokenMonitor(), calendar_db_path=Path(tmp) / "calendar.sqlite3",
+                reports_dir=Path(tmp) / "reports",
+            )
+            sources = server._sync_sources("mail")
+        self.assertEqual(sources["mail"]["status"], "blocked")
+        self.assertNotIn("do-not-leak", sources["mail"]["message"])
+
+
+    def test_snapshot_preserves_mail_store_failure_as_redacted_health_error(self):
+        class BrokenMonitor:
+            def dashboard_snapshot(self, *, mailbox, limit):
+                raise RuntimeError("password=must-not-leak")
+        with tempfile.TemporaryDirectory() as tmp:
+            snapshot = build_dashboard_snapshot(
+                mail_monitor=BrokenMonitor(), meeting_registry=FakeRegistry(),
+                attendance_store=AttendanceIntentStore(
+                    calendar_db_path=Path(tmp) / "calendar.sqlite3",
+                    database_path=Path(tmp) / "attendance.sqlite3",
+                ),
+                calendar_db_path=Path(tmp) / "calendar.sqlite3",
+            )
+        self.assertEqual(snapshot["mail"]["state"]["status"], "failed")
+        self.assertEqual(snapshot["mail"]["error"]["code"], "RuntimeError")
+        self.assertIn("redacted logs", snapshot["mail"]["error"]["message"])
+        self.assertNotIn("must-not-leak", json.dumps(snapshot["mail"]))
+
+    def test_snapshot_exposes_only_sanitized_mail_adapter_error(self):
+        from quantum_ai.mail_intelligence import MailIntelligenceError
+        class BrokenMonitor:
+            def dashboard_snapshot(self, *, mailbox, limit):
+                raise MailIntelligenceError("Mailbox credentials are not configured.")
+        with tempfile.TemporaryDirectory() as tmp:
+            snapshot = build_dashboard_snapshot(
+                mail_monitor=BrokenMonitor(), meeting_registry=FakeRegistry(),
+                attendance_store=AttendanceIntentStore(
+                    calendar_db_path=Path(tmp) / "calendar.sqlite3",
+                    database_path=Path(tmp) / "attendance.sqlite3",
+                ),
+                calendar_db_path=Path(tmp) / "calendar.sqlite3",
+            )
+        self.assertEqual(snapshot["mail"]["error"]["message"], "Mailbox credentials are not configured.")
+        self.assertEqual(snapshot["mail"]["state"]["error_code"], "MailIntelligenceError")
+
+
+
+    def test_calendar_refresh_exposes_sanitized_oauth_setup_guidance_and_partial_status(self):
+        from unittest.mock import patch
+        from quantum_ai.google_oauth import GoogleOAuthError
+        with tempfile.TemporaryDirectory() as tmp:
+            server = LocalDashboardServer(
+                mail_monitor=FakeMonitor(), calendar_db_path=Path(tmp) / "calendar.sqlite3",
+                reports_dir=Path(tmp) / "reports",
+            )
+            with patch("quantum_ai.google_oauth.GoogleTokenProvider.from_vault",
+                       side_effect=GoogleOAuthError(
+                           "Google account is not connected; run quantum-ai google auth-login."
+                       )):
+                sources = server._sync_sources("calendar")
+        self.assertEqual(sources["calendar"]["status"], "blocked")
+        self.assertEqual(sources["calendar"]["code"], "GoogleOAuthError")
+        self.assertIn("quantum-ai google auth-login", sources["calendar"]["message"])
+        self.assertEqual(server._sync_status["status"], "partial")
+
+    def test_calendar_refresh_redacts_untrusted_exception_text(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as tmp:
+            server = LocalDashboardServer(
+                mail_monitor=FakeMonitor(), calendar_db_path=Path(tmp) / "calendar.sqlite3",
+                reports_dir=Path(tmp) / "reports",
+            )
+            with patch("quantum_ai.google_oauth.GoogleTokenProvider.from_vault",
+                       side_effect=ValueError("client_secret=do-not-leak")):
+                sources = server._sync_sources("calendar")
+        self.assertEqual(sources["calendar"]["status"], "blocked")
+        self.assertNotIn("do-not-leak", sources["calendar"]["message"])
+        self.assertEqual(server._sync_status["status"], "partial")
 
 
 if __name__ == "__main__":

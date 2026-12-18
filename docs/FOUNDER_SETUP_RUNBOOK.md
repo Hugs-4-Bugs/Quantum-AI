@@ -1,5 +1,7 @@
 # Founder setup and live acceptance runbook
 
+> **2026-12-17 release correction — authenticated Vexa provisioning and live bot joining are BLOCKED.** Google's sign-in rejected the automated Chromium browser as insecure. Do not run the profile provisioner, continue the old Compose live-join sequence, or attempt browser/security workarounds. The Meet REST post-meeting transcript-artifact importer is IMPLEMENTED and has passed Foundation validation #747 (397 tests) and Vexa validation #311 on exact PR #103 head `2090d1d7a7a7cfc10e46f5893cc496e723471246`. It remains pending live Google API / founder-Mac acceptance and is not live capture. See docs/integrations/GOOGLE_MEET_TRANSCRIPT_ARTIFACT_IMPORT.md. Google conference-record discovery is organizer-limited. This runbook's Vexa provisioning and live-meeting sections below are historical acceptance context only until a supported, non-evasive route is independently approved and tested.
+
 This is the manual configuration checklist for Quantum-AI. It deliberately keeps
 all secret values on the Mac and does not install drivers, containers or models
 without the founder's explicit action.
@@ -35,18 +37,23 @@ https://www.hostinger.com/support/1575756-how-to-get-email-account-configuration
    SSL/TLS, port `993`.
 4. Use mailbox username `contact@prabhat.online` and that mailbox's password.
    This is the mailbox credential, not the Hostinger hPanel login.
-5. In the Mac terminal:
+5. In the Mac terminal, store the mailbox-specific password in Keychain using the hidden prompt. Do not put it in shell history, a persistent environment file, chat or GitHub:
 
 ```bash
 export QUANTUM_MAIL_ADDRESS="contact@prabhat.online"
 export QUANTUM_MAIL_IMAP_USERNAME="contact@prabhat.online"
-read -s QUANTUM_MAIL_IMAP_PASSWORD
-export QUANTUM_MAIL_IMAP_PASSWORD
+quantum-ai mail auth-save
 quantum-ai mail status
 quantum-ai mail test --limit 1
-quantum-ai mail brief --since 01-Dec-2026 --limit 25 --meeting-title "Client discovery" --query "client company"
-# Optional: print short excerpts for founder review only
-quantum-ai mail brief --since 01-Dec-2026 --limit 25 --meeting-title "Client discovery" --query "client company" --include-excerpts
+quantum-ai monitor once
+```
+
+The one-process environment-variable diagnostic remains available only when necessary; unset it immediately after use:
+
+```bash
+read -s QUANTUM_MAIL_IMAP_PASSWORD
+export QUANTUM_MAIL_IMAP_PASSWORD
+quantum-ai mail test --limit 1
 unset QUANTUM_MAIL_IMAP_PASSWORD
 ```
 
@@ -54,7 +61,7 @@ The adapter uses IMAP EXAMINE and BODY.PEEK. It has no send/reply/delete/move/
 flag API. The brief prints sender, subject, date, attachment names and extraction
 status, not message bodies. PDF/DOCX extraction is local and optional.
 
-## 2. Google OAuth Desktop client
+## 2. Google OAuth Desktop client and dashboard vault
 
 Google Cloud Console:
 https://console.cloud.google.com/
@@ -65,34 +72,22 @@ https://console.cloud.google.com/apis/library/meet.googleapis.com
 Credentials:
 https://console.cloud.google.com/apis/credentials
 
-1. Create/select a dedicated Google Cloud project.
-2. Enable **Google Meet REST API**.
-3. Configure the OAuth consent screen with Quantum-AI as the app name and add
-   the Google account that will authorize it as a test user if the app is in
-   Testing.
-4. Create **OAuth client ID → Desktop app**.
-5. Copy the client ID and secret into the current terminal session only:
+1. Create/select the dedicated Google Cloud project, enable Google Meet REST API and Google Calendar API, configure the OAuth consent screen and add `mailtoprabhat72@gmail.com` as a test user if the application is in Testing.
+2. Create **OAuth client ID → Desktop app**.
+3. In the same terminal where Quantum-AI is installed, export the Desktop client values and complete the approved login:
 
 ```bash
 export QUANTUM_GOOGLE_CLIENT_ID="YOUR_DESKTOP_CLIENT_ID"
 export QUANTUM_GOOGLE_CLIENT_SECRET="YOUR_DESKTOP_CLIENT_SECRET"
 quantum-ai google auth-login
-```
-
-The CLI reads these environment variables and prompts only for values that are
-missing. Complete the Google browser consent flow while signed in as
-   `mailtoprabhat72@gmail.com`. Grant the read-only Meet and Calendar scopes.
-   The app verifies the OIDC subject and exact email before storing credentials.
-   Do not paste tokens or secrets into GitHub or chat.
-7. Verify a known meeting URL:
-
-```bash
 quantum-ai google calendar-sync
-quantum-ai google resolve --meeting-url "https://meet.google.com/xxx-yyyy-zzz"
+unset QUANTUM_GOOGLE_CLIENT_ID QUANTUM_GOOGLE_CLIENT_SECRET
 ```
 
-7. Calendar sync is read-only and stores event metadata/sync cursor locally; it does not delegate or join meetings. Gmail read-only sync is not included in this implementation yet.
-8. After testing, remove shell variables with `unset QUANTUM_GOOGLE_CLIENT_ID QUANTUM_GOOGLE_CLIENT_SECRET`.
+4. Complete the browser consent flow signed in as `mailtoprabhat72@gmail.com`. Grant the requested read-only identity, Calendar and Meet permissions. The application verifies the stable Google identity and exact approved email before storing credentials in macOS Keychain.
+5. Start/restart the dashboard from the same installed Quantum-AI environment. It reads the stored Keychain authorization; it does not need the Desktop client ID/secret in every dashboard shell. If the vault is empty or the stored identity is invalid/mismatched, Calendar refresh remains blocked until the approved account is reconnected.
+
+OAuth client ID/secret are only for the initial authorized desktop flow and are not API keys. Never paste them into GitHub, chat, source code or screenshots. Gmail monitoring is not enabled in this phase.
 
 Google Meet API documentation:
 https://developers.google.com/workspace/meet/api/guides/overview
@@ -114,7 +109,7 @@ https://support.google.com/meet/answer/16523457?hl=en
 Host access guide:
 https://support.google.com/a/users/answer/11989526?hl=en
 
-## 4. Authenticated Vexa Compose — code implemented; CI and Mac acceptance pending
+## 4. Authenticated Vexa Compose — BLOCKED by Google browser rejection; historical notes only
 
 **Do not use the old Lite/guest instructions for authenticated joining.** Vexa v0.12.28 documents authenticated browser profiles on the Compose surface, not Lite. PR #62 merged the Compose storage gate, same-browser Google identity provisioner, transparent-browser patch and authenticated-only Quantum-AI bot request path into `main` as `8b47f76f3a8cb364c0f5b29126ac143b83e048e6`. Post-merge Foundation and Vexa CI passed on that exact commit. The live Google Meet flow remains unverified.
 
@@ -132,7 +127,7 @@ It prepares a separate pinned v0.12.28 checkout at ~/.local/share/quantum-ai/vex
 
 Do not run upstream make all or make login until the founder has configured the separate Compose .env with BOT_AUTHENTICATED=true, a dedicated userdata prefix, distinct BOT_S3 credentials and strong root/admin secrets. Start only the storage service and storage-init first; then run the read-only storage preflight. Do not reuse Lite credentials or migrate/delete existing Lite volumes.
 
-The human-controlled provisioner is implemented as scripts/provision-vexa-authenticated-profile.py. It runs only after the storage-only preflight passes. It performs Google OIDC in the exact Vexa provisioning browser context, verifies email + stable subject against the existing Keychain OAuth identity, signs an identity receipt with a Keychain-held HMAC key, and uploads the receipt alongside the browser profile. Vexa's patched bot startup then checks the restored receipt and the visible Google account email before joining. The S3 receipt is independently revalidated by the Quantum-AI authenticated preflight. The implementation has passing upstream patch/build CI but still requires a live Mac identity test; a separate OAuth login, display name or Vexa /auth/me alone is not sufficient.
+**BLOCKED — DO NOT RUN:** `scripts/provision-vexa-authenticated-profile.py`. The founder's actual Google sign-in attempt in automated Chromium was rejected as insecure. Storage preflight passing does not override this platform rejection. The following provisioner description is historical implementation context only. It runs only after the storage-only preflight passes. It performs Google OIDC in the exact Vexa provisioning browser context, verifies email + stable subject against the existing Keychain OAuth identity, signs an identity receipt with a Keychain-held HMAC key, and uploads the receipt alongside the browser profile. Vexa's patched bot startup then checks the restored receipt and the visible Google account email before joining. The S3 receipt is independently revalidated by the Quantum-AI authenticated preflight. The implementation has passing upstream patch/build CI but still requires a live Mac identity test; a separate OAuth login, display name or Vexa /auth/me alone is not sufficient.
 
 
 The pinned Vexa browser contains stealth/fingerprint spoofing, fake-media and humanized-input behavior. Issue #59 removes those behaviors and uses ordinary Playwright interactions only. If Google rejects ordinary automation, stop; do not restore evasion.
@@ -160,7 +155,7 @@ QUANTUM_APPROVE_STT_NETWORK_DISCONNECT=YES bash scripts/manage-vexa-whisper-netw
 
 The actual attachment and spawned-bot health proof still require the founder's Mac. Do not run the helper until the dedicated network exists and the Compose `.env` points to it.
 
-After the profile is provisioned, meeting-api has been recreated with the expected identity environment, and the full Compose stack is healthy, use:
+Historical only — do not execute this live-capture sequence under the current Google rejection. After a supported route is independently approved and the profile is legitimately provisioned, the following would apply:
 
 ```bash
 quantum-ai vexa authenticated-preflight --vexa-dir "$HOME/.local/share/quantum-ai/vexa-compose-v0.12.28"

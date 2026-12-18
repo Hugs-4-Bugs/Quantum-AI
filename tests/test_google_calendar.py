@@ -36,6 +36,8 @@ class CalendarSyncTests(unittest.TestCase):
             self.assertEqual(result.events_seen, 1)
             self.assertIn("singleEvents=true", requests[0].full_url)
             self.assertIn("iCalUID", requests[0].full_url)
+            self.assertEqual(requests[0].get_method(), "GET")
+            self.assertIsNone(requests[0].data)
             self.assertEqual(requests[0].get_header("Authorization"), "Bearer token")
             with client._connect() as db:
                 row = db.execute("SELECT status,meet_url,attendees_json,calendar_uid FROM calendar_events").fetchone()
@@ -57,6 +59,8 @@ class CalendarSyncTests(unittest.TestCase):
                 db.execute("INSERT INTO calendar_sync(calendar_id,sync_token) VALUES ('primary','sync-1')")
             result = client.sync()
             self.assertFalse(result.full_sync)
+            self.assertEqual(requests[0].get_method(), "GET")
+            self.assertIsNone(requests[0].data)
             self.assertIn("syncToken=sync-1", requests[0].full_url)
             with client._connect() as db:
                 self.assertEqual(db.execute("SELECT status FROM calendar_events").fetchone()[0], "cancelled")

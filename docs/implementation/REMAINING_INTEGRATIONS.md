@@ -1,4 +1,17 @@
+# Current integration evidence — 2026-12-17 (PR #103)
+
+- Post-meeting Google Meet transcript artifact importer: IMPLEMENTED in PR #103; exact head before documentation reconciliation `2090d1d7a7a7cfc10e46f5893cc496e723471246` passed Foundation validation #747 (397 tests) and Vexa authenticated Compose / transparent-browser validation #311. The PR's latest documentation-only commits are undergoing fresh CI.
+- The importer revalidates the exact delegated primary Calendar event against the live read-only Calendar API, then retrieves only matching organizer-accessible Meet conference/transcript artifacts. It is post-meeting only, not bot attendance or live media.
+- Google documents conference-record discovery as organizer-only. Invitee-only client/partner meetings are not guaranteed to be discoverable. Do not add scopes or attempt browser/session workarounds.
+- Founder Mac live Google API permission and transcript availability test for an organizer-owned delegated event remains PENDING. Local report permissions and review remain PENDING until founder evidence exists.
+- Authenticated Vexa browser provisioning/live joining remains BLOCKED by Google's explicit automated-browser rejection. Preserve all existing Vexa/Whisper assets; no local infrastructure changes are authorized by this PR.
+- CAPTURE_ONLY, ₹0 incremental spend, read-only Calendar/Meet access, explicit consent and founder review remain mandatory.
+
+---
+
 # Remaining integrations: current acceptance and release gates
+
+> **2026-12-17 release correction — Vexa live provisioning BLOCKED.** Google's sign-in rejected the automated Chromium browser as insecure. Do not run `scripts/provision-vexa-authenticated-profile.py`, start the authenticated Vexa live-capture sequence, or attempt browser/security workarounds. The steps below describing profile provisioning and live Vexa capture are historical and NOT actionable under ADR-0026. The Meet REST post-meeting transcript-artifact importer is IMPLEMENTED in PR #103; Foundation validation #743 passed 396 tests, while Vexa Compose validation #306 is still running. Live Google API / founder-Mac acceptance remains pending. Live bot attendance and real-meeting capture remain BLOCKED.
 
 Last reconciled: 2026-12-13 against merged PR #62 commit `8b47f76f3a8cb364c0f5b29126ac143b83e048e6`; live acceptance remains separate.
 
@@ -84,8 +97,7 @@ the exact Mac configuration.
    prepare the separate pinned Compose checkout.
    Configure the separate Compose .env and scoped userdata credentials without
    changing the existing Lite stack. Start only storage + storage-init, then run
-   compose-storage-preflight. Run the human-controlled
-   scripts/provision-vexa-authenticated-profile.py command; verify the signed receipt,
+   compose-storage-preflight. **BLOCKED — do not run** `scripts/provision-vexa-authenticated-profile.py`; the founder's actual Google browser sign-in was rejected. The remaining profile/receipt steps are historical only. Verify the signed receipt,
    profile-generation pin and S3 restore/write-back. Start/recreate the remaining
    Compose services only after provisioning succeeds. Then run
    quantum-ai vexa authenticated-preflight --vexa-dir "$HOME/.local/share/quantum-ai/vexa-compose-v0.12.28"
@@ -286,3 +298,20 @@ PR #96 merged. PR #95 is still open; CLI fixes committed through `f360967f50ad54
 - No Docker or audio mutation is performed by the command. CI pending.
 
 - Acceptance preflight exit 0 is limited to local CAPTURE_ONLY readiness (authenticated Compose + Google identity, Whisper dedicated-network configuration and audio device enumeration). It is not release acceptance. Live Meet admission, consent, finalized transcript, remote leave, private report and physical audio remain independently pending; JSON keeps `release_ready=false` until governed live acceptance and founder approval.
+
+
+## Google Meet post-meeting transcript artifacts — implementation status (2026-12-17)
+
+The founder-invoked importer is implemented in PR #103, branch `feat/google-meet-transcript-artifact-import`:
+- Read-only Google Meet REST v2 conference, transcript and transcript-entry retrieval.
+- Exact primary Calendar event + retained founder delegation required; the exact event is re-fetched from Google immediately before Meet retrieval and current status, Meet URL and occurrence times are compared.
+- Explicit `--consent-confirmed` required.
+- Conference, transcript and entry pagination are bounded; duplicate resource names are deduplicated; timestamps, 30-day retention and exact participant resource paths are validated.
+- Missing transcript artifact, generated-but-empty transcript, HTTP 401/403, malformed timestamps and repeated pagination tokens fail distinctly and safely.
+- Entries flow into the existing consent-gated evidence pipeline. Participant resource IDs remain unverified grouping keys; decisions/actions are not inferred.
+- Private non-overwriting JSON plus founder-review PDF/DOCX exports are implemented. No outbound mail, Calendar changes, live joining or participant-facing inference.
+- Foundation validation #743 passed on exact PR head `cb712fb07a5b003b0182dc8dbb2686e7f73fd0ff`: 396 tests passed. Vexa authenticated Compose validation #306 is still running.
+
+Google API limitation: `conferenceRecords.list` returns only conferences where the authenticated user is the meeting organizer. Invitee-only client/partner meetings are not guaranteed to be discoverable; do not attempt to bypass this restriction.
+
+Remaining: live Google API permission/artifact acceptance on the founder's Mac for an organizer-owned event. This remains post-meeting artifact import, not live attendance or real-time transcription. Do not claim end-to-end readiness until founder acceptance passes.

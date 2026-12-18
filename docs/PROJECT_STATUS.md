@@ -1,4 +1,146 @@
+## 2026-12-18 — Phase 0 FR-11/19/20/36/51 remediation (CODE + FOUNDATION CI VERIFIED)
+
+- FR-11: introduced a typed evidence taxonomy. Raw transcript segments are recorded as participant assertions with stable evidence references, speaker labels and confidence; the system does not infer facts, decisions or commitments.
+- FR-19: added an immutable founder correction API. It requires a unique existing evidence reference and founder note, marks the row founder-confirmed, appends correction history and derives decisions/open questions from the corrected classification. A source-driven `quantum-ai report correct` CLI workflow is implemented; dashboard editing remains absent.
+- FR-20: added CLI negative-surface tests rejecting mail send/reply/forward/invite and Calendar create/update/delete/invite command names. Mail remains read-only IMAP; Calendar remains read-only GET/list.
+- FR-36: added capture/report side-effect coverage. Full explicit call-graph spies for no model, no speech, no external send/share remain incomplete.
+- FR-51: added LaunchAgent installer tests covering RunAtLoad + 3600-second monitor, dashboard port 8765, owner-only plist permissions, PATH requirement and refusal to overwrite existing plists. Mac launchctl/login/sleep-wake validation remains founder-side.
+- Added tests: `test_monitor_launch_agent.py` and `test_cli_side_effects.py`; extended evidence/report tests.
+- Installer hardening: now refuses a non-absolute executable path before writing LaunchAgents.
+- Exact-head Foundation run `50212355387` on `956798f11a4c5b8965aa5bd656d2115ed311a562` passed 435 deterministic tests, JSON contracts and mandatory context validation. Live Hostinger/Calendar, macOS launchctl and Meet acceptance remain PENDING/BLOCKED.
+- Phase 0 remains IN PROGRESS for exact source-line crosswalk, remaining FR-36 side-effect spies, PRD identifier integrity and issue/live-acceptance reconciliation.
+
+
+## Foundation validation — PASS on exact head `3b3a1171847f6bafc06b09bc4d397ffb9fef558d` (2026-12-18)
+
+- Run #803 / workflow run `50211394558`: PASS.
+- JSON contracts, dependency installation, deterministic unit/integration-contract suite and mandatory context-file validation all passed.
+- Deterministic suite: 426 tests passed; includes report classification/correction, CLI prohibited-side-effect command tests, LaunchAgent installer tests and existing regressions.
+- This validates code and mocked/contract behavior only. It does not prove Mac launchctl installation, live Hostinger/Google APIs, live Meet admission/transcript, acoustic routes, deletion/egress acceptance or client readiness.
+- Vexa authenticated Compose validation run `50211394692` is still IN PROGRESS; no Vexa pass is claimed.
+
+
+
+## Exact-head verification — Foundation PASS (2026-12-18)
+
+- Branch head `956798f11a4c5b8965aa5bd656d2115ed311a562`.
+- Foundation run `50212355387`: PASS.
+- JSON contract validation, dependency installation, deterministic tests and mandatory context-file checks all passed.
+- Deterministic suite: **435 tests passed**.
+- Covered in this head: conservative report evidence classification; founder report correction CLI with source/output privacy and no-overwrite checks; CAPTURE_ONLY/no-inference/no-speech assertions; prohibited email/Calendar method-surface tests; LaunchAgent plist tests; metadata-only mailbox index; Calendar GET-only sync contract.
+- This is CI evidence only. It does not validate actual macOS launchctl behavior, live Hostinger/Google account access, real Meet admission/transcript, participant consent, audio/echo/latency, operational egress/deletion/retention or client pilot approval.
+- Vexa authenticated Compose workflow run `50212355923` remains IN PROGRESS; its later Vexa tests/builds/STT spawned-network checks have not completed yet.
+
+
+## Current capability and release boundary — 2026-12-18 (authoritative)
+
+| Phase | Code / CI status | Live acceptance |
+|---|---|---|
+| Phase 0 — governance and traceability | FR-11/19/20/36/51 implementation and targeted regression coverage added. Foundation exact-head run `50212355387` passed 435 tests, JSON contracts and mandatory context checks on `956798f11a4c5b8965aa5bd656d2115ed311a562`. | Phase 0 remains IN PROGRESS for exhaustive source-line crosswalk, duplicate FR-42–FR-48 section normalization and explicit FR-28–FR-30 reserved-ID decision; CI does not close the governance phase. |
+| Phase 1 — authenticated Vexa Compose | Script/policy checks, Vexa join/browser tests and module build pass in the current run. | Run `50212355923` remains IN PROGRESS: actual worker/runtime image builds, spawned local-STT network proof and authenticated-storage contract pending. Live Google automated-browser provisioning/join is BLOCKED after explicit rejection. |
+| Phase 2 — Hostinger + Calendar | Read-only Inbox/Sent scan, bounded cursor/UIDVALIDITY recovery, metadata-only index, Google Calendar GET-only sync and sync-token recovery are covered by code/tests. LaunchAgent plist is tested. | Live Hostinger IMAPS scan/backfill, live Google OAuth/Calendar sync, macOS launchctl bootstrap/login/sleep-wake pending. |
+| Phase 3 — delegation + consent | Exact-event delegation, identity checks, CAPTURE_ONLY, disclosure/consent/refusal/withdrawal and stop/purge logic have tests. | Real consenting internal Meet, manual host admission, exact authenticated access and remote leave are not accepted; dependent on supported authenticated Vexa path. |
+| Phase 4 — transcript + report | Post-meeting Meet artifact importer, evidence report, conservative assertion classification, founder correction CLI, private DOCX/PDF/JSON export have code/CI tests. | Actual organizer-owned transcript artifact retrieval and live capture-to-report acceptance pending. Invitee-only conference discovery remains limited by Google API contract. |
+| Phase 5 — audio + handover | PCM/VAD/AEC/audio-host primitives and unit/contract tests exist. | Physical device, loopback, Meet audibility, echo/latency/barge-in and founder handover acceptance pending. |
+| Phase 6 — security + operations | Keychain/secret boundaries, redaction, private reports, hash-chained audit and adversarial/negative tests are partially implemented. | Full egress, cross-client isolation, retention/deletion across cache/backup, crash/restart, CPU/RAM/disk and operational zero-cost evidence pending. |
+
+**Release:** CAPTURE_ONLY only. No participant-facing inference or speech, outbound mail, Calendar mutations, external report sharing, client deployment or pilot approval is enabled.
+
+
+# Current release update — 2026-12-18 (review-fix follow-up)
+
+## Phase 0 requirement remediation — CODE COMMITTED / FOUNDATION CI VERIFIED (2026-12-18)
+
+- FR-11: added typed evidence kinds and conservative participant-assertion classification for transcript text. Source refs, speaker and confidence are retained; facts, decisions and commitments are not inferred.
+- FR-19: added unique-source founder correction with a required note, immutable result, verified flag and append-only correction history. The source-driven `quantum-ai report correct` CLI workflow is implemented; dashboard editing remains absent.
+- FR-20: added CLI negative-surface tests for prohibited mail/calendar commands. These do not substitute for network egress or full call-graph verification.
+- FR-36: capture remains CAPTURE_ONLY. Some negative coverage exists, but complete no-model/no-speech/no-send/no-share spies remain open.
+- FR-51: added installer tests for RunAtLoad, 3600-second interval, loopback dashboard, 0600 plists, absolute executable and no-overwrite behavior. Mac launchctl/login/sleep-wake acceptance remains pending.
+- New tests: `tests/test_monitor_launch_agent.py`, `tests/test_cli_side_effects.py`; updated evidence/report tests.
+- Exact-head Foundation validation passed on `956798f11a4c5b8965aa5bd656d2115ed311a562`: 435 deterministic tests, JSON contracts and mandatory context checks. Vexa validation remains in progress.
+
+## Google CLI credential-vault correction — CODE + REGRESSION TESTS FOUNDATION-CI VERIFIED
+
+- `google calendar-sync` and `google resolve` previously rebuilt `GoogleTokenProvider` from `QUANTUM_GOOGLE_CLIENT_ID` / `QUANTUM_GOOGLE_CLIENT_SECRET` environment variables, despite `auth-login` storing the approved client configuration and refresh token in macOS Keychain.
+- Both commands now use `GoogleTokenProvider.from_vault()`, verify the approved identity where applicable, and no longer require the OAuth client secret to be re-exported in every Terminal session.
+- Added CLI regression tests for Calendar sync and Meet conference resolution with empty shell credential variables.
+- Code commit: `432206b4a14669c211e529a59fe47390ec4fec6f`; test commit: `e5442a54c5f76f401c69202a8a36c09409f76732`.
+- Exact-head Foundation run `50212355387` passed on `956798f11a4c5b8965aa5bd656d2115ed311a562`; live Google OAuth and Calendar synchronization remain founder-Mac acceptance items.
+
+
+
+
+## PR #103/#104 correctness review findings — CODE + REGRESSION TESTS ADDED; EXACT-HEAD CI PENDING
+
+- Transcript chunk splitting now preserves boundary whitespace through an explicit evidence-ingestion option; evidence reports use stable ordering for equal timestamps so source chunk order is retained.
+- Dashboard lifecycle classification now handles Google Calendar all-day events with date-only start/end values, applying the event timezone and Google Calendar's exclusive end-date convention.
+- Regression coverage added: long transcript whitespace preservation, equal-timestamp chunk ordering, and all-day upcoming/past event classification.
+- Implementation commits: `7cdf43d5aea7b99cd83c9f2da5884b60bfb9e3a4`, `cc5c12e897e0d566f72a31520bc5985ac50427ca`, `eb2091b0a620236d60a2b239e815b8bde04c9a27`, `95671eb0a15d4a9d689c8c1238578ba7d3752425`.
+- Regression-test commits: `14b676c06abe0b5fa0bfc8ac48ef64352ac0b548`, `9d21a83285278f1fd5223d1ffb1b47aad5cdc961`, `3f3d89cfa4a5170a763ef535fe47f0c79eab0128`.
+- Latest exact branch head: `3f3d89cfa4a5170a763ef535fe47f0c79eab0128`; Foundation run #778 and Vexa run #322 are IN PROGRESS. No pass is claimed yet.
+- Founder Mac local run previously reported 409 tests passing on the earlier pre-review-fix head. The new regressions have not yet been executed on the original `~/Downloads/Quantum-AI` checkout.
+- Live Google OAuth, calendar refresh, complete Hostinger backfill, live transcript artifact availability, Vexa meeting admission, participant-facing inference/speech and client acceptance remain unverified or blocked under ADR-0026 / CAPTURE_ONLY.
+
+---
+
+# Current release update — 2026-12-18 (authoritative)
+
+## PR #106 dashboard validation correction — IN PROGRESS
+
+- Exact PR #106 head `e6f5f59c347600c519a69656aca3b7a90dad7354` failed Foundation run #768 at test import: `tests/test_dashboard.py:434` contained a malformed line continuation. Dependency install and contract JSON validation passed; 388 tests ran but dashboard tests were not imported. The source file is corrected in a follow-up commit. Exact-head CI rerun is required; no passing claim is made.
+
+# Current release update — 2026-12-17 (authoritative)
+
+## Google Meet post-meeting transcript importer — IMPLEMENTED / EXACT-HEAD CI-PASSED
+
+- PR #103 head: `2090d1d7a7a7cfc10e46f5893cc496e723471246`.
+- Foundation validation #747 / run `50067220410`: PASS; 397 deterministic tests, JSON contracts and mandatory context-file validation all passed.
+- Vexa authenticated Compose and transparent-browser validation #311 / run `50067220650`: PASS; script validation, prohibited-behavior checks, pinned Vexa tests/builds, actual worker/runtime image build and inspection, and spawned-workload-to-local-STT network proof all passed.
+- These exact-head CI results supersede earlier #743/#306 and #396-test / CI-pending entries below. CI does not prove live Google API access or Mac acceptance.
+- Current importer includes exact live read-only Calendar event revalidation, minimal field projection, organizer-scoped conference discovery, bounded Meet transcript pagination, retention and resource validation, private non-overwriting JSON output, and founder-review PDF/DOCX generation through the evidence pipeline.
+- Organizer-only conference discovery is an explicit platform limitation. Invitee-only client meetings are not guaranteed to be discoverable; no scope escalation or workaround is approved.
+- Live Google API acceptance on an organizer-owned founder-delegated event with an available transcript remains PENDING. Vexa automated browser provisioning/live bot joining remains BLOCKED. CAPTURE_ONLY remains mandatory; no participant inference, model calls, speech, email or Calendar mutation.
+
+## Transcript adapter edge-case hardening — IMPLEMENTED / FOUNDATION CI-PASSED (2026-12-17)
+
+- Participant resources now require the exact `conferenceRecords/{record}/participants/{participant}` shape; malformed or cross-conference participant paths fail closed.
+- Added coverage for expired Google authorization (401), a generated transcript with zero entries (distinct from no transcript artifact), malformed participant resource names, and repeated entry-page tokens.
+- The first run exposed one stale test expectation after tightening participant validation; the assertion was updated to the new safe error. Foundation validation #743 passed with 396 tests on the executable-code head; Vexa Compose validation remains in progress.
+
+## Google Meet REST organizer-access limitation — verified (2026-12-17)
+
+- Google's current `conferenceRecords.list` documentation states that only meetings where the authenticated user is the meeting organizer are returned.
+- Consequently, the transcript importer is currently limited to organizer-accessible conference records. A founder who is only an invitee to a client/partner-organized meeting may receive no matching record even when a transcript exists.
+- Treat this as an API access limitation, not a missing artifact; do not add scopes or use browser/session workarounds. Live Google API acceptance must verify an organizer-owned meeting; invitee-only import remains unsupported.
+
+## Importer hardening follow-on — FOUNDATION CI-PASSED / VEXA CI PENDING (2026-12-17)
+
+- Closed the stale-delegation gap: before Meet artifact discovery, the founder-invoked importer now fetches the exact Calendar event directly from the read-only Google Calendar API and fails closed if it is cancelled, missing, inaccessible, or its meeting URL / occurrence times changed.
+- Added `src/quantum_ai/google_calendar_event.py` and `tests/test_google_calendar_event.py` for exact-event GET, cancellation, mismatch, deleted-event and missing-token cases.
+- The importer writes its JSON artifact using exclusive create with mode 0600; the caller's parent directory is not chmodded. The earlier P1 review finding is therefore addressed in the current implementation.
+- The earlier P2 stale local Calendar-cache finding is addressed by live event revalidation. Foundation validation #743 passed on exact executable-code head `cb712fb07a5b003b0182dc8dbb2686e7f73fd0ff` (396 tests); Vexa authenticated Compose validation #306 is still running. No live Google account acceptance is claimed.
+
 # Project Status & Capability Ledger
+
+## Google Meet post-meeting transcript artifact importer — IMPLEMENTED / CI PENDING (2026-12-17)
+
+- Added `src/quantum_ai/google_meet_transcript_artifacts.py`: read-only Meet REST v2 conference/transcript/entry retrieval, bounded pagination and payload sizes, 30-day window enforcement, exact space and delegated occurrence matching, timezone-aware timestamps, duplicate-entry idempotency, participant-resource confinement, and distinct unavailable/empty/permission/expired-auth errors.
+- Added `scripts/import-google-meet-transcript-artifact.py`: founder-invoked import requires an exact existing primary Calendar event, retained explicit attendance delegation, unchanged Calendar occurrence/link, and `--consent-confirmed`; output is a private local JSON artifact (directory 0700/file 0600). No meeting join, Calendar mutation, email or external sharing.
+- Added `tests/test_google_meet_transcript_artifacts.py` covering pagination, transcript absence, permission denial, duplicate entries, malformed timestamps, 30-day expiry and resource mismatch.
+- Added `src/quantum_ai/google_meet_artifact_report.py` to pass imported entries through the existing consent-gated evidence pipeline and founder-review report builder. It preserves all transcript text by splitting entries to the pipeline's 8,000-character segment limit; speakers remain unverified and no decisions/actions are inferred.
+- The CLI now writes a private, non-overwriting JSON artifact and generates PDF/DOCX using the existing private report exporter (`--report-format` controls the output). The optional `reports` dependencies are required for DOCX/PDF.
+- The initial importer CI passed in Foundation run #722 (383 tests), including all 9 importer tests. The report-bridge module and its new tests were committed after that run; current-head CI is pending. Live Google API acceptance is pending.
+- Live Vexa browser profile provisioning remains BLOCKED by Google's automated-browser rejection. Do not rerun it or use evasion. Existing Vexa/Whisper Docker assets remain untouched.
+
+
+## Release blocker update — 2026-12-17
+
+- PR #102 / ADR-0026 records the founder's actual Google rejection of the Playwright-controlled Chromium sign-in flow. Automated Vexa browser-profile provisioning is BLOCKED; do not rerun the provisioner or alter browser identity/security signals.
+- Google Meet Media API is deprecated, closed to new signups and scheduled for endpoint shutdown on 2027-01-15. Do not build against it.
+- The generally available Meet REST API supports conference/participant metadata and post-meeting artifacts. Post-meeting transcript import is the next supported engineering path; it is not live bot attendance or live media capture.
+- Existing Vexa Lite/Whisper containers, volumes, networks, profiles, caches and local data remain protected and unchanged.
+- Live Google Meet joining, real-time transcription, speech, participant-triggered inference and client readiness remain BLOCKED / NOT VERIFIED. CAPTURE_ONLY remains the only permitted mode.
+
 
 
 ## Authenticated Vexa runtime implementation milestone — 2026-12-13
@@ -601,3 +743,42 @@ Do not enable attendance until ADR-0025 gates pass on the actual Mac. Keep the P
 - Legacy PR #92 is superseded by merged PR #99. PR #95 is superseded by the reconciled acceptance PR.
 
 - Corrected `quantum-ai acceptance preflight`: local preflight success now means only that the four local CAPTURE_ONLY prerequisites pass. It retains manual Meet admission, consent, transcript/report, remote leave and physical audio as PENDING; `release_ready` remains false and `release_status=PENDING_LIVE_ACCEPTANCE`. It no longer has an unreachable success state caused by intentionally prohibited or manual checks.
+
+
+## PR #104 dashboard OAuth/mail refresh correction — 2026-12-18
+- Calendar dashboard refresh now loads the approved Google OAuth client configuration and refresh token through `GoogleTokenProvider.from_vault()`; it no longer requires client ID/secret environment variables to be re-exported in the dashboard shell after successful `quantum-ai google auth-login`.
+- Mail dashboard refresh now exposes only the mail adapter's deliberately sanitized `MailIntelligenceError` message and error class. Arbitrary exception messages are not returned to the dashboard.
+- Added regression tests: `test_dashboard_calendar_refresh_uses_keyring_vault_without_shell_secrets`, `test_dashboard_mail_refresh_surfaces_sanitized_adapter_error`, and `test_dashboard_mail_refresh_does_not_expose_untrusted_exception_text`.
+- Commits: `84056ba8946293dd692374b2d9c45f3f400c75ac` (implementation), `874f73ef9985a256e79a9843d538943ccd91376f` (tests).
+- Verification: CI and local Mac live refresh are PENDING; no live mailbox/Calendar success is claimed. CAPTURE_ONLY remains unchanged.
+
+
+## Dashboard mailbox failure visibility — 2026-12-18
+- PR #104 now preserves mailbox snapshot failures in the dashboard payload instead of silently rendering an empty mailbox as if it were healthy.
+- Adapter-defined `MailIntelligenceError` messages are surfaced because they are explicitly sanitized; arbitrary exception text is replaced with a generic redacted-log instruction. Error class is bounded and exposed separately.
+- Regression tests added: `test_snapshot_preserves_mail_store_failure_as_redacted_health_error`, `test_snapshot_exposes_only_sanitized_mail_adapter_error`.
+- Commits: dashboard `197361fb6771c8efe77a5e2491c1ccb5a202a5d5`; tests `86a81e1c66d04279a61c88039e6a574738ac61f`.
+- Local execution and exact-head CI remain PENDING; no live mailbox acceptance is claimed.
+
+
+## 2026-12-18 — Dashboard sync diagnostics on testing branch
+- Branch: `testing/quantum-ai-employee` (based on PR #104 head; no separate worktree).
+- Calendar source errors now expose sanitized adapter guidance + bounded error code; arbitrary exception text is redacted.
+- Aggregate sync status is partial if any selected source fails, and the dashboard refresh message includes the code and safe diagnostic.
+- Tests: `test_calendar_refresh_exposes_sanitized_oauth_setup_guidance_and_partial_status`; `test_calendar_refresh_redacts_untrusted_exception_text`.
+- Commits: `049f12b2dfa4b94b3e18b41fe09bcdb32a355196`, `af4c92852e21414713b18647362e8c11aa35a8e0`.
+- Test execution, CI and live Google/Hostinger acceptance: PENDING.
+
+
+## 2026-12-18 — dashboard authentication documentation correction
+- Status: DOCUMENTED / implementation unchanged.
+- Hostinger dashboard monitor resolves the mailbox password from macOS Keychain through `mailbox_from_environment()`; credentials exported in a different shell do not configure the dashboard process. Runbook now directs use of `quantum-ai mail auth-save`, `mail status`, `mail test`, and `monitor once` before dashboard use.
+- Google dashboard refresh calls `GoogleTokenProvider.from_vault()`; Desktop OAuth client ID/secret are required for initial `quantum-ai google auth-login`, not every dashboard launch. Runbook now distinguishes initial OAuth setup from subsequent vault-backed dashboard startup.
+- Hostinger and Google live connectivity are not verified by this documentation change.
+
+
+## 2026-12-18 — PR #106 exact-head CI evidence
+- PR #106 head at time of Foundation validation run #770: `f950c47ff65f7a146ae2da04b3c9fe6236449f3d`.
+- Run #770 (`50144901141`) passed: JSON contract validation, dependency installation, deterministic core tests, and mandatory context-file validation. This is CI evidence only; not local Mac or live Hostinger/Google integration acceptance.
+- Documentation follow-ups on the branch clarify Hostinger Keychain setup (`quantum-ai mail auth-save`) and initial Google Desktop OAuth vs subsequent dashboard vault use. These later docs commits require a fresh exact-head CI run before the PR can be considered green at its latest SHA.
+- Meeting speech remains unavailable: PRD FR-08/09/10 and FR-31–36/55/72, ADR-0024, system architecture and quality gates keep CAPTURE_ONLY. Current Go-plan use is not established as eligible for third-party-triggered inference; local macOS TTS playback is not verified Meet injection. No permission or model-policy bypass was implemented.

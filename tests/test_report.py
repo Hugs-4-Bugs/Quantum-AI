@@ -50,5 +50,26 @@ class ReportTests(unittest.TestCase):
         self.assertIn("Unverified statements", output)
 
 
+    def test_markdown_shows_classified_evidence_and_founder_review_status(self):
+        from quantum_ai.report import EvidenceKind
+        now = datetime.now(timezone.utc)
+        report = MeetingReport(
+            meeting_title="Evidence review", platform="test",
+            started_at=now, ended_at=now, ai_disclosure="Delivered",
+            consent_status="Granted",
+            evidence_register=(Evidence(
+                "transcript:1", "Client asked for a proposal.",
+                "0.95", EvidenceKind.PARTICIPANT_ASSERTION, "Client", False,
+            ),),
+            review_status="PENDING_FOUNDER_REVIEW",
+            review_history=("No correction yet",),
+        )
+        output = render_markdown(report)
+        self.assertIn("[participant_assertion]", output)
+        self.assertIn("Review status:** PENDING_FOUNDER_REVIEW", output)
+        self.assertIn("Founder correction history", output)
+
+
+
 if __name__ == "__main__":
     unittest.main()

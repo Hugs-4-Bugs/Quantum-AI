@@ -57,6 +57,26 @@ quantum-ai report export --input examples/meeting-report.example.json --format p
 
 The example is synthetic. DOCX/PDF export is local-only and never overwrites an existing file.
 
+### Founder review of transcript evidence
+
+Raw transcript text is conservatively stored as `participant_assertion`; Quantum-AI does not promote spoken wording into a fact, decision or commitment automatically. To correct one evidence row, use the exact `source_ref` shown in the private report JSON:
+
+```bash
+umask 077
+mkdir -p "$HOME/.local/share/quantum-ai/reports/reviewed"
+chmod 700 "$HOME/.local/share/quantum-ai/reports/reviewed"
+
+quantum-ai report correct \
+  --input "/path/to/private-source-report.json" \
+  --output "$HOME/.local/share/quantum-ai/reports/reviewed/client-review.json" \
+  --source-ref "transcript:REPLACE_WITH_EXACT_REFERENCE" \
+  --kind request \
+  --founder-note "Confirmed against the meeting notes." \
+  --replacement "The client requested a proposal review."
+```
+
+The source JSON is not modified. The new JSON is created with owner-only permissions in an owner-only directory; an existing output is refused. Review the correction and report before any manual external sharing. Quantum-AI does not send or share the report.
+
 For the local Vexa installation, set the actual loopback host port when it differs
 from the upstream default, then run the full readiness check:
 

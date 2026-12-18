@@ -66,6 +66,16 @@ The roadmap is the mandatory execution sequence; this file remains the normative
 - Tests that assert an event is upcoming/past must derive timestamps relative to the test's current clock (with an explicit timezone); fixed dates eventually become past/future and make CI nondeterministic.
 - Dashboard regression: `test_snapshot_separates_inbox_sent_and_uses_calendar_as_schedule` uses a future Asia/Kolkata timestamp generated at runtime. Exact PR #64 head passed Foundation validation run #49306196711 (run 553), including deterministic core tests and mandatory context-file validation; PR #64 merged as `47407cbe1a950f0cf2c7352863fa9d75c2470ca3`.
 
+## Phase 0 requirement-specific regression gates (2026-12-18)
+
+- FR-11: raw transcript rows default to `participant_assertion`; no automatic promotion to `fact`, `decision` or `commitment`. Verify source reference, speaker, confidence and founder-confirmation status are preserved in Markdown/DOCX/PDF.
+- FR-19: correction must target exactly one existing source reference, require a founder note, preserve the input payload, append history and rebuild decision/open-question projections. Duplicate refs and empty corrections fail closed. The source-driven `quantum-ai report correct` CLI must be tested for source immutability, exact evidence-reference selection, founder-note requirement, owner-only output and no-overwrite behavior; a dashboard editor remains a separate UX item.
+- FR-20: CLI exposes no mail send/reply/forward/invite or Calendar create/update/delete/invite commands. Static command-surface tests do not replace egress/call-graph review.
+- FR-36: capture remains CAPTURE_ONLY. Negative tests must prove no model call, speech output, Calendar mutation, outbound mail, external report share or commitment path. Existing tests cover portions only; full spy matrix remains required.
+- FR-51: LaunchAgent installer must encode RunAtLoad + StartInterval 3600, use absolute binary path, restrict plist permissions to 0600 and refuse overwrite. Live launchctl installation, restart, sleep/wake and Keychain environment acceptance remain Mac-only.
+
+
+
 ## Requirement traceability gate
 - Maintain `docs/requirements/TRACEABILITY_MATRIX.md` for all PRD functional and non-functional requirements.
 - A requirement is not auditable until it has a unique stable ID (or exact unnumbered source-section reference), exact implementation module, exact test function/command, exact CI commit/run, and explicit live evidence or PENDING status.
