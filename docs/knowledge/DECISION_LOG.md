@@ -195,3 +195,9 @@
 - If the current item cannot be read, abort before writing. Do not risk destructive rollback of the existing connection.
 - Login reads its saved client-ID through the no-follow, owner/mode/size-checked helper.
 - Restoration remains best-effort if the Keychain backend itself fails.
+
+
+## 2026-12-19 — Preserve existing SIWC credentials during reauthorization
+- Snapshot the existing Keychain value before overwriting it. If pointer persistence fails, restore the prior record; delete only if the account had no previous value. If inspection fails, refuse the overwrite.
+- Validate the saved client-ID metadata before opening the loopback OAuth callback listener.
+- Best-effort restoration remains dependent on the OS Keychain accepting the restore call.
