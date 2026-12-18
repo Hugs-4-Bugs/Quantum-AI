@@ -1,6 +1,7 @@
 """Minimal local CLI for explicit founder-controlled setup."""
 from __future__ import annotations
 import argparse
+import json
 import getpass
 import sys
 from .siwc import SIWCError, connection_status, login, logout
@@ -225,12 +226,12 @@ def main() -> int:
         return 0
     if args.command == "report" and args.report_command == "correct":
         from .report_export import correct_report_json_dict, save_corrected_report_json
+        import json
         try:
             with open(args.input, "rb") as stream:
                 raw = stream.read(1_000_001)
             if len(raw) > 1_000_000:
                 raise ReportExportError("Source report JSON exceeds the 1 MB safety limit.")
-            import json
             source = json.loads(raw.decode("utf-8"))
             corrected = correct_report_json_dict(
                 source, source_ref=args.source_ref, replacement=args.replacement,
