@@ -384,6 +384,25 @@ def _save_credentials(result: OAuthResult, host_id: str) -> None:
     try:
         _write_private_metadata(_client_id_path(), result.client_id)
     except Exception:
+        # Atomic replace can succeed before the containing-directory fsync fails.
+        # Inspect the pointer before rolling back the vault: deleting the new
+        # Keychain record while the pointer names it would strand the connection.
+        try:
+            committed_client_id = _read_private_metadata(
+                _client_id_path(),
+                label="ChatGPT connection reference",
+                max_bytes=512,
+            )
+        except Exception:
+            # The commit state is unknown. Preserve the new vault record rather
+            # than risk leaving a committed pointer that references a deleted item.
+            raise SIWCError(
+                "Credential-reference commit state is uncertain; the new vault entry was retained to avoid a dangling reference. Recheck connection status before retrying."
+            ) from None
+        if committed_client_id == result.client_id:
+            raise SIWCError(
+                "Credential reference was replaced but directory durability could not be confirmed; the new vault entry was retained. Recheck connection status before retrying."
+            ) from None
         try:
             if previous_raw is None:
                 keyring.delete_password(SERVICE_NAME, result.client_id)
