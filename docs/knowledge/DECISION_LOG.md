@@ -115,3 +115,11 @@
 
 
 | 2026-12-18 | PR #103/#104 review follow-up | All-day event classification + transcript chunk integrity fixes — IMPLEMENTED / CI PENDING | Unresolved review findings identified that date-only Calendar events were omitted from dashboard lifecycle views and long transcript chunks could be reordered or lose boundary whitespace. Added date-based lifecycle classification using event timezone; added exact whitespace preservation and stable equal-time evidence order; added focused regression tests. | Keep stacked PRs unmerged until exact updated-head Foundation/Vexa CI passes and founder verifies canonical Mac checkout. This does not authorize live speech or change CAPTURE_ONLY. |
+
+
+## 2026-12-18 — Bounded Hostinger backfill must be operable to completion
+
+- Decision: retain bounded work per IMAP pass for predictable resource use, while providing a multi-pass cursor-resumable command so a first-run mailbox can be indexed without repeatedly editing or restarting the application.
+- Implementation: HostingerMailboxMonitor.scan_until_caught_up; dashboard maximum 3 passes; monitor once maximum 5 passes; mail catch-up --max-scans maximum 25 passes. Cursor tuple (folder, UIDVALIDITY, last UID) determines progress; message count alone is insufficient because oversized messages can be skipped while the UID cursor advances.
+- Safety: read-only IMAP and metadata-only persistence remain unchanged. Repeated/no-progress cursor state terminates the loop and keeps backlog visible instead of hanging.
+- Verification: focused regression tests added; exact-head CI and founder-Mac live Hostinger backfill are PENDING.
