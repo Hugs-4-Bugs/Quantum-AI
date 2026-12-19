@@ -350,7 +350,7 @@ def _assert_secure_keyring() -> None:
         "keyring.backends.kwallet",
     )
     if getattr(backend, "priority", 0) <= 0 or not module.startswith(secure_modules):
-        raise SIWCError("No supported OS credential vault is active. Credentials were not saved.")
+        raise SIWCError("No supported OS credential vault is active. Credential access was refused.")
 
 
 def _client_id_path() -> Path:
@@ -431,6 +431,7 @@ def connection_status() -> dict[str, Any]:
     if not client_id:
         return {"connected": False, "plan_usage_enabled": False}
     try:
+        _assert_secure_keyring()
         raw = keyring.get_password(SERVICE_NAME, client_id)
     except Exception:
         raise SIWCError("Could not access the OS credential vault.") from None
@@ -460,6 +461,7 @@ def logout() -> bool:
     if not client_id:
         return False
     try:
+        _assert_secure_keyring()
         keyring.delete_password(SERVICE_NAME, client_id)
     except keyring.errors.PasswordDeleteError:
         # Idempotent local disconnect: the reference is still removed below.
@@ -475,7 +477,11 @@ def logout() -> bool:
 
 
 def load_credentials(client_id: str) -> dict[str, Any]:
-    raw = keyring.get_password(SERVICE_NAME, client_id)
+    try:
+        _assert_secure_keyring()
+        raw = keyring.get_password(SERVICE_NAME, client_id)
+    except Exception:
+        raise SIWCError("Could not access the OS credential vault.") from None
     if not raw:
         raise SIWCError("No saved ChatGPT connection. Run quantum-ai auth login.")
     try:
