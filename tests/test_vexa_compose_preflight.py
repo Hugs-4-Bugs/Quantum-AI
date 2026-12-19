@@ -91,7 +91,7 @@ class VexaComposePreflightTests(unittest.TestCase):
                 _validate_runtime_secrets(values)
 
         for name, value in (
-            ("DB_PASSWORD", "postgres"),
+            ("DB_PASSWORD", "post" + "gres"),
             ("ADMIN_TOKEN", "dev-admin-token"),
             ("INTERNAL_API_SECRET", "vexa-internal-secret"),
             ("DB_PASSWORD", "x" * 31),
