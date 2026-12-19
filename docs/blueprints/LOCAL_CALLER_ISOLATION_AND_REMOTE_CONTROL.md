@@ -1,0 +1,172 @@
+# Local caller isolation and remote dashboard control blueprint
+
+**Status:** DESIGN INVESTIGATION — no implementation architecture selected.
+**Decision:** ADR-0029 YES, 2026-12-19. Hostile processes under the same macOS user are in scope.
+**Tracking:** GitHub issues #119 (Phase 1 local caller isolation) and #120 (future phone-browser remote control).
+
+## 1. Purpose
+
+Define the security and deployment work needed to keep Quantum-AI local-first on the founder's Mac, use Docker only for suitable components, preserve macOS Keychain and host-device access, and eventually operate the same browser dashboard from a phone without installing a native phone application.
+
+This blueprint is a requirements and investigation record. It does not assert that the controls exist or choose an XPC/account/container design.
+
+## 2. Current baseline
+
+- Main baseline: d58a1aa5b5b2dc1dc0d0d62688781bf8bd4738a5.
+- Dashboard server is implemented in src/quantum_ai/dashboard.py and binds ThreadingHTTPServer to 127.0.0.1.
+- It checks Host on GET, Host and Origin on POST, enforces JSON POST bodies and a 16 KiB request-body bound, and applies browser/security headers.
+- These checks help with network exposure and browser CSRF/origin controls; they do not authenticate a local process running as the same UID.
+- Sensitive integration operations use macOS Keychain through host Python modules. A Linux Docker container does not automatically share the macOS Keychain API or host audio devices.
+- Existing Vexa and Whisper Docker resources are separate components. They must not be deleted, migrated or re-created as part of this investigation.
+- No remote dashboard/tunnel is currently authorized.
+
+## 3. Protected local dashboard surface inventory
+
+Initial source inspection of dashboard.py identifies the following routes. The inventory must be revalidated against source on every implementation PR and extended to every new route:
+
+| Method | Route | Data / capability | Security consequence |
+|---|---|---|---|
+| GET | / | Dashboard application shell | UI delivery; does not itself authorize API access |
+| GET | /api/sync-status | Provider sync status and errors | Operational metadata |
+| GET | /api/integrations/status | Mailbox and Google connection metadata | Reveals connected account/status data |
+| GET | /api/participant-roster | Current meeting participant state | Participant/context data |
+| GET | /api/message | Selected mailbox message body via read-only fetch | Private message content |
+| GET | /api/messages | Mailbox message listing | Private mailbox metadata |
+| GET | /api/reports | Private report metadata | Private business/meeting metadata |
+| GET | /api/reports/download | Private DOCX/PDF report bytes | High-sensitivity report data |
+| GET | /api/snapshot | Combined dashboard context including mailbox/Calendar data | High-sensitivity aggregate context |
+| POST | /api/integrations/hostinger/connect | Writes Hostinger credentials to Keychain and initiates sync | Credential mutation and external connection |
+| POST | /api/integrations/hostinger/disconnect | Removes local mailbox credential | Credential lifecycle mutation |
+| POST | /api/integrations/google/connect | Starts Google OAuth and credential storage flow | Identity/credential lifecycle |
+| POST | /api/integrations/google/disconnect | Removes local Google credential | Credential lifecycle mutation |
+| POST | /api/refresh | Starts mail/Calendar synchronization | Provider operations and load |
+| POST | /api/attendance/delegate | Creates event-scoped attendance intent | Authority/delegation state |
+| POST | /api/attendance/delegate-email | Creates invitation-derived attendance intent | Authority/delegation state |
+| POST | /api/attendance/revoke | Revokes event-scoped intent | Authority/delegation state |
+
+All these routes currently rely on the local HTTP server and its present request validation. None is independently authenticated against a hostile same-UID local process. Revalidate the route set, access levels and side effects before implementation.
+
+## 4. Threat model
+
+### In scope
+
+- An unrelated local executable or script running under the founder's macOS UID.
+- Direct GET/POST requests to loopback routes without using the dashboard UI.
+- Forged Host/Origin and other caller-controlled HTTP headers.
+- Request replay, stale session/capability use and malformed authorization messages.
+- A local application or dependency that attempts to read accessible files, invoke the local service or manipulate local Docker resources.
+- Cross-boundary access attempts between a web UI, host-native service and containers.
+
+### Explicitly not guaranteed
+
+- Protection against macOS administrator/root compromise, kernel compromise, physical compromise or a fully compromised trusted native application.
+- Protection of data that the founder's macOS account can independently read outside the Quantum-AI protected service boundary.
+- Correctness of external providers or their own account-security failures.
+
+### Security invariant
+
+An unrelated process must not obtain protected data or invoke protected operations solely because it shares the founder's UID or can connect to 127.0.0.1.
+
+## 5. Candidate macOS architectures — evaluate, do not assume
+
+### Candidate A: signed native XPC broker/helper
+
+- A signed native component owns protected operations and host-only resources.
+- An XPC listener enforces a strict code-signing requirement on incoming clients.
+- A signed application component acts as the authenticated client; peer identity must be verified at the listener, not supplied in JSON.
+- Browser JavaScript in Chrome/Safari is not a signed Quantum-AI process and cannot be trusted as the XPC client. Evaluate an embedded WKWebView/native bridge or another strictly authenticated UI adapter.
+- A native bridge must expose a narrow allowlisted operation schema and must not become a generic shell, file-read or arbitrary HTTP proxy.
+- Signed packaging, designated requirements, signing identity rotation and update behavior are acceptance requirements.
+
+Apple references:
+- https://developer.apple.com/documentation/foundation/nsxpclistener/setconnectioncodesigningrequirement(_:)
+- https://developer.apple.com/documentation/foundation/nsxpcconnection/setcodesigningrequirement(_:)
+- https://developer.apple.com/documentation/technotes/tn3127-inside-code-signing-requirements
+
+### Candidate B: dedicated macOS service identity/account
+
+- Run protected data and provider credential operations under a dedicated OS service identity/account.
+- Expose only a narrowly scoped authenticated IPC contract to the founder-facing UI.
+- Verify how user-session identity, Keychain access, audio permissions and lifecycle management work before selecting this option.
+- Do not assume ordinary owner-only files or a loopback port separate two processes with the same UID.
+
+### Candidate C: hybrid native broker plus Docker worker
+
+- Keep macOS Keychain and host-only device access in a trusted native host component.
+- Run only container-compatible, least-privileged, non-secret processing in Docker.
+- Keep internal container ports unpublished to LAN/public networks; define exact service-to-service reachability.
+- Treat Docker daemon/socket control as a privileged capability. Same-user processes that can access the Docker API may be able to control containers; this must be included in the threat analysis and cannot be waved away as container isolation.
+- Never pass macOS Keychain secrets into container environment variables, image layers, shared .env files or logs.
+
+## 6. Design constraints
+
+1. All protected data and side effects must be behind a single trusted authorization boundary.
+2. Local web routes must not be independently usable as an authorization boundary if arbitrary same-UID processes can reach them.
+3. Caller identity must be derived from an OS-authenticated channel and checked by the trusted service.
+4. Authorize each operation according to data sensitivity and side effect; read access and credential/delegation mutations are not equivalent.
+5. Validate inputs and bind every operation to an authenticated session, approved identity, exact target, freshness and replay policy as applicable.
+6. Keep private reports, mailbox data, audit files and credential references owner-private; preserve no-store and redaction controls.
+7. Fail closed on missing, malformed, stale, replayed, revoked or unverifiable caller identity.
+8. Preserve all current local data, DBs, Docker volumes, Vexa/Whisper assets and user reports. No broad cleanup, destructive migration or implicit re-provisioning.
+9. Retain the browser dashboard as the primary interface. The future phone experience is the same responsive web dashboard, not a separate native app.
+10. CAPTURE_ONLY, exact-event founder delegation, explicit participant consent, manual admission, no automated outbound mail/Calendar mutation and no unauthorized inference/speech remain unchanged.
+
+## 7. Future remote control — separate from local caller isolation
+
+Remote phone access is NOT part of the current implementation and must not be enabled until issue #119 and the remote identity gates pass.
+
+Two different topologies must be compared:
+
+### Option 1: Cloudflare Tunnel + Access to the Mac-hosted dashboard
+
+- cloudflared runs on the Mac and connects outward to Cloudflare; no inbound router/firewall port needs to be opened.
+- Cloudflare Access authenticates the founder in the phone's browser.
+- The origin/trusted edge must validate the Access identity token; do not trust spoofable identity headers or rely solely on perimeter configuration.
+- The Mac must stay powered, awake as needed, online and running the local execution agent/tunnel.
+- This is remote access to a self-hosted Mac origin, not deployment of the application into Cloudflare Workers/Containers.
+
+Cloudflare references:
+- https://developers.cloudflare.com/cloudflare-one/setup/secure-private-apps/private-web-app/
+- https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/self-hosted-public-app/
+
+### Option 2: Cloudflare-hosted control plane + Mac execution agent
+
+- The browser dashboard and authenticated command plane may be hosted separately from the Mac.
+- The Mac-resident agent keeps Keychain and device-specific operations local and initiates an authenticated outbound connection to the control plane.
+- The cloud routes commands but does not receive raw provider secrets or bypass local policy.
+- Define command IDs, idempotency, replay protection, per-operation authorization, audit, revocation, online/heartbeat state and stale/offline behavior.
+- Evaluate Cloudflare Containers/Workers as cloud compute separately; do not assume a container instance is a permanently running Mac substitute. Container lifecycle and persistence must be tested against the product's needs.
+- If the Mac is offline or asleep, the control plane must report unavailable; it must not fabricate completion. Safe queueing requires a separately approved command policy.
+
+## 8. Implementation sequence
+
+1. Inventory every protected route, data store, credential, Docker socket/volume and host integration.
+2. Write an explicit data-flow/attacker-capability matrix.
+3. Prototype the XPC peer code-signing route on a real Mac and a separately signed hostile client. In parallel evaluate whether a dedicated account is more suitable.
+4. Select the smallest architecture that meets the invariant; record a new ADR or amend this ADR before production implementation.
+5. Build the narrow native authorization broker and signed UI adapter, preserving browser-dashboard experience.
+6. Move protected resources/operations behind the trusted broker; remove direct unauthenticated HTTP reachability.
+7. Add direct same-UID adversarial tests and macOS integration tests for all route groups.
+8. Validate Keychain ACL behavior, crash/restart, signing/update, revocation and failure recovery on the exact Mac release build.
+9. Only after local isolation is accepted, design remote user auth and command routing under issue #120.
+10. Only after both local and remote auth gates pass, run authenticated phone-browser and real-time status acceptance.
+
+## 9. Acceptance evidence required
+
+- Exact threat model and data-flow review.
+- Signed Mac prototype with expected peer accepted and unrelated same-UID peer rejected.
+- Direct HTTP attempts to every protected route group denied.
+- No secrets or reusable capability written to ordinary files, .env, browser storage, container environment, logs or Git.
+- XPC/broker service crash, restart, stale session, replay, revoked identity, malformed request, upgrade and rollback tests.
+- Docker socket, port publication, bind mounts, container identity and network exposure explicitly reviewed.
+- Real Keychain prompts/ACL, reauthorization, deletion and recovery tests on macOS.
+- Dashboard UX regression tests.
+- Status/roadmap/ADR/issue updates with exact commit, CI and live-Mac evidence.
+
+## 10. Current status
+
+- Founder decision: accepted YES.
+- Local caller isolation: NOT IMPLEMENTED; Phase 1 blocker (#119).
+- Docker-first local runtime packaging: NOT YET DESIGNED/IMPLEMENTED as a coherent protected architecture.
+- Phone-browser remote access: FUTURE / NOT IMPLEMENTED / NOT AUTHORIZED (#120).
+- Production release and client pilot: BLOCKED by all remaining Phase 1–6 acceptance gates.
