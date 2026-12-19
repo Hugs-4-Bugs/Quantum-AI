@@ -87,7 +87,7 @@ class AuthLifecycleTests(unittest.TestCase):
     def test_status_refuses_unapproved_backend_before_reading_credentials(self):
         with tempfile.TemporaryDirectory() as directory:
             reference = Path(directory) / "client-id"
-            reference.write_text("oaiapp_example\\n", encoding="utf-8")
+            reference.write_text("oaiapp_example\n", encoding="utf-8")
             reference.chmod(0o600)
             with (
                 patch("quantum_ai.siwc._client_id_path", return_value=reference),
@@ -101,7 +101,7 @@ class AuthLifecycleTests(unittest.TestCase):
     def test_logout_refuses_unapproved_backend_before_delete_or_pointer_removal(self):
         with tempfile.TemporaryDirectory() as directory:
             reference = Path(directory) / "client-id"
-            reference.write_text("oaiapp_example\\n", encoding="utf-8")
+            reference.write_text("oaiapp_example\n", encoding="utf-8")
             reference.chmod(0o600)
             with (
                 patch("quantum_ai.siwc._client_id_path", return_value=reference),
