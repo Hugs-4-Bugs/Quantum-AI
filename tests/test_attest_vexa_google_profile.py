@@ -23,6 +23,11 @@ class FakeProvider:
 
 
 class AttestVexaGoogleProfileTests(unittest.TestCase):
+    def setUp(self):
+        guard = patch("quantum_ai.siwc._assert_secure_keyring")
+        guard.start()
+        self.addCleanup(guard.stop)
+
     @patch.object(ATTEST.GoogleTokenProvider, "from_vault", return_value=FakeProvider())
     @patch.object(ATTEST, "_signing_key", return_value=b"test-hmac-key")
     def test_receipt_is_written_with_private_permissions_and_signed(self, _key, _provider):
