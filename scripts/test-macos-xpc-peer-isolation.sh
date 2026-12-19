@@ -11,7 +11,7 @@ for command in swiftc codesign security openssl python3 launchctl; do
 done
 
 readonly SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-readonly REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+readonly REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 readonly SOURCE_DIR="$REPO_ROOT/macos/CallerIsolationPrototype"
 readonly WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/quantum-ai-xpc-proof.XXXXXX")"
 readonly KEYCHAIN="$WORK_DIR/quantum-ai-test.keychain-db"
