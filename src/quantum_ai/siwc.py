@@ -374,10 +374,12 @@ def _save_credentials(result: OAuthResult, host_id: str) -> None:
     # pointer cannot be committed, restore an existing value rather than deleting
     # a valid connection that the founder already had.
     try:
+        _assert_secure_keyring()
         previous_raw = keyring.get_password(SERVICE_NAME, result.client_id)
     except Exception:
         raise SIWCError("Could not inspect the existing OS credential-vault entry safely.") from None
     try:
+        _assert_secure_keyring()
         keyring.set_password(SERVICE_NAME, result.client_id, json.dumps(record))
     except Exception:
         raise SIWCError("Could not store credentials in the OS credential vault.") from None
@@ -404,9 +406,11 @@ def _save_credentials(result: OAuthResult, host_id: str) -> None:
                 "Credential reference was replaced but directory durability could not be confirmed; the new vault entry was retained. Recheck connection status before retrying."
             ) from None
         try:
+            _assert_secure_keyring()
             if previous_raw is None:
                 keyring.delete_password(SERVICE_NAME, result.client_id)
             else:
+                _assert_secure_keyring()
                 keyring.set_password(SERVICE_NAME, result.client_id, previous_raw)
         except Exception:
             pass
@@ -546,7 +550,11 @@ def refresh_credentials(client_id: str) -> dict[str, Any]:
         "expires_at": int(time.time()) + expires_in,
         "scopes": list(scopes),
     })
-    keyring.set_password(SERVICE_NAME, client_id, json.dumps(refreshed))
+    try:
+        _assert_secure_keyring()
+        keyring.set_password(SERVICE_NAME, client_id, json.dumps(refreshed))
+    except Exception:
+        raise SIWCError("Could not persist refreshed credentials in the OS credential vault.") from None
     return refreshed
 
 
