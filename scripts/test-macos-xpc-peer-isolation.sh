@@ -31,6 +31,9 @@ fi
 
 cleanup() {
   launchctl bootout "$DOMAIN" "$PLIST_PATH" >/dev/null 2>&1 || true
+  for cert in "$WORK_DIR/Quantum-AI_XPC_Service_CI.crt" "$WORK_DIR/Quantum-AI_Trusted_Client_CI.crt" "$WORK_DIR/Quantum-AI_Untrusted_Client_CI.crt"; do
+    security remove-trusted-cert "$cert" >/dev/null 2>&1 || true
+  done
   security delete-keychain "$KEYCHAIN" >/dev/null 2>&1 || true
   rm -rf "$WORK_DIR"
 }
