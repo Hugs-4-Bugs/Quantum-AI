@@ -221,3 +221,14 @@
 - Strict symlink tests were kept. Two intermediate runs failed only diagnostic-message assertions due to OS-specific errno behavior; no-follow stat classification fixed this and the complete suite passed.
 - Do not merge PR #112 while Issue #110's historical high-severity CodeQL alert is untriaged at alert/rule/file/dataflow level, in accordance with AGENTS.md.
 - No merge, deployment, local Mac acceptance or product release is claimed.
+
+
+## ADR-0029 — same-user local processes included (2026-12-19)
+
+**Decision: YES.** The founder explicitly selected a threat model that includes malicious processes running under the same macOS user account. The previous proposed trust boundary that treated the entire macOS UID as trusted is rejected.
+
+**Consequence:** implement and adversarially validate an OS-backed caller-isolation boundary before the local dashboard is treated as an authorization boundary. Host/Origin headers, loopback binding, a bearer token in an ordinary file and Docker packaging alone are insufficient. The specific macOS mechanism remains subject to feasibility proof.
+
+**Deployment direction:** local-first Mac runtime with Docker where compatible; preserve Keychain and host-device access behind a trusted host component. The browser dashboard is the primary control surface and must work in a phone browser in the future; no separate mobile app is required. Remote Cloudflare access/deployment is future work and must not be exposed before local and remote authentication gates pass.
+
+**Status:** founder decision accepted; implementation, security testing and macOS acceptance OPEN.
