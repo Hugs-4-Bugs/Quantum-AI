@@ -199,3 +199,6 @@ PR #127 now also hardens the authenticated Vexa Compose preflight:
 - Regression tests cover missing/default/short/reused secrets, rendered-value shadowing and a moved release tag.
 
 The optional dashboard profile NEXTAUTH_SECRET/JWT configuration, Vexa upstream mutable base-image tags and non-frozen pnpm install remain explicit residual supply-chain items; no claim is made that the full upstream Compose stack is production-hardened by this preflight alone.
+
+
+The expanded PR #128 preflight now also rejects the pinned release's default `VEXA_DISPATCH_SIGNING_KEY=dev-dispatch-signing-key` and terminal `NEXTAUTH_SECRET=dev-nextauth-secret`. It checks rendered secrets in `admin-api`, `meeting-api`, `runtime`, `agent-api`, `gateway`, `terminal` and `postgres`, including shared admin/internal authority where services intentionally consume the same configured value. The dashboard/terminal session secret is no longer treated as a purely optional unverified default.
