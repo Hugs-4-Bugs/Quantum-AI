@@ -144,12 +144,23 @@ class GoogleTokenProvider:
         })
         token = result.get("access_token")
         expires = result.get("expires_in")
-        if not isinstance(token, str) or not isinstance(expires, int):
-            raise GoogleOAuthError("Google refresh response is incomplete.")
+        rotated_refresh = result.get("refresh_token", refresh)
+        if (
+            not isinstance(token, str) or not token.strip()
+            or not isinstance(expires, int) or isinstance(expires, bool) or expires <= 0
+            or not isinstance(rotated_refresh, str) or not rotated_refresh.strip()
+        ):
+            raise GoogleOAuthError("Google refresh response is incomplete or invalid.")
         identity = self.verify_identity(token)
         if identity["sub"] != saved["sub"] or identity["email"] != saved["email"]:
             raise GoogleOAuthError("Refreshed Google token identity does not match the connected account.")
-        saved.update(access_token=token, expires_at=int(time.time()) + expires)
+        # Google may rotate refresh tokens. Persist the replacement only after the
+        # new access token's stable account identity has been re-verified.
+        saved.update(
+            access_token=token,
+            refresh_token=rotated_refresh,
+            expires_at=int(time.time()) + expires,
+        )
         self._save(saved)
         return token
 
@@ -204,8 +215,12 @@ class GoogleTokenProvider:
             "redirect_uri": redirect, "grant_type": "authorization_code",
         })
         access, refresh, expires = result.get("access_token"), result.get("refresh_token"), result.get("expires_in")
-        if not isinstance(access, str) or not isinstance(refresh, str) or not isinstance(expires, int):
-            raise GoogleOAuthError("Google did not grant offline access; no credentials saved.")
+        if (
+            not isinstance(access, str) or not access.strip()
+            or not isinstance(refresh, str) or not refresh.strip()
+            or not isinstance(expires, int) or isinstance(expires, bool) or expires <= 0
+        ):
+            raise GoogleOAuthError("Google did not grant valid offline access; no credentials saved.")
         granted = set(str(result.get("scope", "")).split())
         required = {"https://www.googleapis.com/auth/meetings.space.readonly",
                     "https://www.googleapis.com/auth/calendar.events.readonly"}
