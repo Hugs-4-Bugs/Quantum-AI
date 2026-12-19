@@ -974,3 +974,17 @@ PR #115 branch follow-up: runtime delegation and meeting identity are now read-o
 - Full data-flow and egress/telemetry/developer-path acceptance remains open. See `docs/phase1/PHASE1_GATE_EVIDENCE_2026-12-19.md`.
 
 **Phase status:** Phase 0 COMPLETE; Phase 1 IN PROGRESS; product/release NOT READY. Phase 2 is not authorized by these CI results alone.
+
+## Authoritative Phase 1 status — 2026-12-19
+
+Verified against main `a0b0d55b864ab32581c7a7780085e4ed533be4fe`.
+
+- Phase 0 is COMPLETE. PR #111 is already merged as `16f43d0d34bd57dc4be72bdebc16a82fae67ac7f`.
+- Phase 1 remains IN PROGRESS and is BLOCKED by issue #119. The founder's ADR-0029 YES decision includes same-UID malicious processes in the threat model.
+- PR #122 (XPC peer-identity proof), PR #123 (App Group/SIP candidate evaluation), and PR #124 (synthetic WKWebView-to-XPC bridge proof) are merged. They are prototypes/feasibility evidence, not production dashboard caller isolation. The direct Python loopback HTTP routes remain a bypass for same-UID processes.
+- Issue #110 is CLOSED after alert-level triage. Alert #3 was narrowly dismissed as a false positive; #1/#2 remain historically dismissed as mitigated and their regex source was structurally hardened in PR #117. CodeQL is disabled at founder direction; no current scan or ongoing CodeQL coverage is claimed.
+- Latest exact-main Foundation (#50472220947), Vexa authenticated Compose (#50472220839) and macOS WKWebView/XPC bridge (#50472220770) workflows passed on `a0b0d55b864ab32581c7a7780085e4ed533be4fe`. These do not prove founder-Mac acceptance, production signing, Keychain ACL behavior or API route mediation.
+- Production delegation verification and authenticated founder approval UI/receipts remain unimplemented; consequential commitments stay fail-closed. Full egress/telemetry/developer-tool and Docker/host boundary review, provider revocation and live Keychain acceptance remain open.
+- Phone-browser access is a required product capability tracked by #120, but remains blocked from deployment until local isolation and remote identity gates pass.
+
+**Current phase disposition:** Phase 0 COMPLETE; Phase 1 IN PROGRESS / BLOCKED; Phases 2–6 NOT STARTED as phases. Product/release NOT READY. Do not infer Phase 1 completion from prototype or CI green status.
