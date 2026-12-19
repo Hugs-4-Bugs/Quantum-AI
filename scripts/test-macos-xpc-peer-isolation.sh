@@ -57,7 +57,7 @@ swiftc -warnings-as-errors -o "$SERVICE_PATH" \
   "$SOURCE_DIR/BrokerContract.swift" "$SOURCE_DIR/BrokerService.swift"
 swiftc -warnings-as-errors -o "$CLIENT_PATH" \
   "$SOURCE_DIR/BrokerContract.swift" "$SOURCE_DIR/BrokerClient.swift"
-swiftc -D ROGUE_CLIENT -warnings-as-errors -o "$ROGUE_PATH" \\
+swiftc -D ROGUE_CLIENT -warnings-as-errors -o "$ROGUE_PATH" \
   "$SOURCE_DIR/BrokerContract.swift" "$SOURCE_DIR/BrokerClient.swift"
 
 echo "[2/6] Ad-hoc sign three independent executables"
