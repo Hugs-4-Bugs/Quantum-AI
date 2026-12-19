@@ -55,11 +55,18 @@ final class DashboardBridge: NSObject, WKScriptMessageHandlerWithReply {
         connection.remoteObjectInterface = NSXPCInterface(with: QuantumXPCBrokerProtocol.self)
         connection.resume()
 
-        let proxy = connection.remoteObjectProxyWithErrorHandler { error in
+        var didReply = false
+        let complete: (Any?, String?) -> Void = { value, errorMessage in
             DispatchQueue.main.async {
-                replyHandler(nil, "XPC broker call failed: \(error.localizedDescription)")
+                guard !didReply else { return }
+                didReply = true
+                replyHandler(value, errorMessage)
                 connection.invalidate()
             }
+        }
+
+        let proxy = connection.remoteObjectProxyWithErrorHandler { error in
+            complete(nil, "XPC broker call failed: \(error.localizedDescription)")
         } as? QuantumXPCBrokerProtocol
 
         guard let proxy else {
@@ -69,10 +76,7 @@ final class DashboardBridge: NSObject, WKScriptMessageHandlerWithReply {
         }
 
         proxy.healthCheck { value in
-            DispatchQueue.main.async {
-                replyHandler(["status": "ok", "value": value], nil)
-                connection.invalidate()
-            }
+            complete(["status": "ok", "value": value], nil)
         }
     }
 }
@@ -152,23 +156,39 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
         decisionHandler(.allow)
     }
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        guard CommandLine.arguments.contains("--test") else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
-            webView.evaluateJavaScript("({bridge: document.body.dataset.bridgeResult, subframe: document.body.dataset.subframeResult, unsupported: document.body.dataset.unsupportedOperationResult})") { value, error in
-                guard error == nil,
-                      let results = value as? [String: Any],
-                      results["bridge"] as? String == "quantum-ai-xpc-peer-authorized",
-                      results["subframe"] as? String == "denied",
-                      results["unsupported"] as? String == "denied" else {
-                    fputs("WKWebView/XPC bridge acceptance failed: \(String(describing: error)); results=\(String(describing: value))\n", stderr)
-                    exit(1)
-                }
+        guard CommandLine.arguments.contains("--test"), !finished else { return }
+        verifyBridgeResult(in: webView, deadline: Date().addingTimeInterval(12))
+    }
+
+    private func verifyBridgeResult(in webView: WKWebView, deadline: Date) {
+        let expression = "({bridge: document.body.dataset.bridgeResult, subframe: document.body.dataset.subframeResult, unsupported: document.body.dataset.unsupportedOperationResult})"
+        webView.evaluateJavaScript(expression) { value, error in
+            guard error == nil, let results = value as? [String: Any] else {
+                fputs("WKWebView bridge result inspection failed: \(String(describing: error))\n", stderr)
+                exit(1)
+            }
+
+            let bridge = results["bridge"] as? String
+            let subframe = results["subframe"] as? String
+            let unsupported = results["unsupported"] as? String
+
+            if bridge == "quantum-ai-xpc-peer-authorized",
+               subframe == "denied",
+               unsupported == "denied" {
                 guard !self.finished else { return }
                 self.finished = true
                 print("PASS: bundled main-frame JavaScript reached the pinned XPC broker through WKWebView and received its reply")
                 print("PASS: subframe bridge call rejected")
                 print("PASS: unsupported native operation rejected")
                 exit(0)
+            }
+
+            guard Date() < deadline else {
+                fputs("WKWebView/XPC bridge acceptance timed out: \(String(describing: results))\n", stderr)
+                exit(1)
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+                self.verifyBridgeResult(in: webView, deadline: deadline)
             }
         }
     }
