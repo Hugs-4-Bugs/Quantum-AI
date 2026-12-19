@@ -6,6 +6,10 @@ on:
       - "macos/DashboardHostPrototype/**"
       - "scripts/test-macos-wkwebview-xpc-bridge.sh"
       - ".github/workflows/macos-wkwebview-xpc-bridge.yml"
+      - "docs/blueprints/LOCAL_CALLER_ISOLATION_AND_REMOTE_CONTROL.md"
+      - "docs/adr/ADR-0029-local-dashboard-trust-boundary.md"
+      - "docs/phase1/PHASE1_GATE_EVIDENCE_2026-12-19.md"
+      - "docs/PROJECT_STATUS.md"
   push:
     branches: [main]
     paths:
