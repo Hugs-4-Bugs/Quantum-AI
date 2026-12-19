@@ -15,10 +15,13 @@ final class DashboardBridge: NSObject, WKScriptMessageHandlerWithReply {
     }
 
     private func isTrustedLocalPage(_ frameInfo: WKFrameInfo) -> Bool {
-        guard let url = frameInfo.request.url, url.isFileURL else { return false }
-        let path = url.standardizedFileURL.path
-        let root = trustedWebRoot.path.hasSuffix("/") ? trustedWebRoot.path : trustedWebRoot.path + "/"
-        return path.hasPrefix(root)
+        let origin = frameInfo.securityOrigin
+        guard origin.protocol == "file", origin.host.isEmpty,
+              let url = frameInfo.request.url, url.isFileURL else { return false }
+        let path = url.resolvingSymlinksInPath().standardizedFileURL.path
+        let root = trustedWebRoot.resolvingSymlinksInPath().standardizedFileURL.path
+        let rootPrefix = root.hasSuffix("/") ? root : root + "/"
+        return path.hasPrefix(rootPrefix)
     }
 
     func userContentController(
@@ -143,9 +146,10 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
             return
         }
 
-        let path = url.standardizedFileURL.path
-        let root = webRoot.path.hasSuffix("/") ? webRoot.path : webRoot.path + "/"
-        guard path.hasPrefix(root) else {
+        let path = url.resolvingSymlinksInPath().standardizedFileURL.path
+        let root = webRoot.resolvingSymlinksInPath().standardizedFileURL.path
+        let rootPrefix = root.hasSuffix("/") ? root : root + "/"
+        guard path.hasPrefix(rootPrefix) else {
             decisionHandler(.cancel)
             return
         }
