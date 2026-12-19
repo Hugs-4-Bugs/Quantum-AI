@@ -58,3 +58,14 @@ Local Mac is for controlled testing only after resource validation. Prior report
 
 ## Resilience
 Use idempotent delegation/join IDs, bounded retries, transcript dedupe, reconnect gap markers, safe mode on model limit/auth failure, no alternate model, and explicit shutdown/leave. If speech delivery state is uncertain after reconnect, do not repeat automatically; require reconciliation.
+
+
+## Local-first deployment and remote dashboard direction (2026-12-19)
+
+**Target requirement, not implemented:** Quantum-AI should run locally on the founder's Mac, with a persistent Docker runtime for components that are container-compatible. The dashboard remains the single browser-based control surface, including eventual access from a phone browser; no separate mobile app is required.
+
+The existing OS credential vault and host-device integrations must not be moved into a Linux container by copying secrets into environment variables or shared files. A host-native trusted broker/agent must mediate macOS Keychain and any host-only resources. Container-to-host communication must use a narrowly scoped, authenticated interface and be covered by hostile-caller tests.
+
+ADR-0029 is ACCEPTED with same-user processes in scope. The current loopback HTTP dashboard is not yet a security boundary against malicious same-UID processes. Keep it loopback-only and do not expose it over LAN or a tunnel until the OS-backed local caller boundary and remote access controls have passed acceptance.
+
+Future phone-browser access may use Cloudflare Access + Tunnel to a still-running Mac agent, or a separately hosted Cloudflare control plane connected to the Mac agent. These are different deployment topologies and are not implemented or selected yet. If the Mac is the execution host, it must remain powered, awake as needed, connected and running the agent/tunnel for remote work. Cloudflare hosting does not remove the need to protect local Keychain and device access.

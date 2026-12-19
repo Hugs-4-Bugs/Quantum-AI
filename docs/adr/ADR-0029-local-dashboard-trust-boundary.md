@@ -1,26 +1,76 @@
 # ADR-0029: Local dashboard same-user trust boundary
 
-- **Status:** PROPOSED — founder/security-owner decision required; not accepted.
-- **Date:** 2026-12-18
+- **Status:** ACCEPTED — threat-model decision selected; technical implementation and macOS acceptance OPEN.
+- **Decision date:** 2026-12-19
 - **Phase:** 1 — Architecture and security
-- **Related:** ADR-0027, `docs/security/SECURITY_AND_PRIVACY.md`, `docs/phase1/PHASE1_ARCHITECTURE_SECURITY_REVIEW.md`.
+- **Decision owner:** Founder / security owner
+- **Related:** ADR-0027, ADR-0028, `docs/security/SECURITY_AND_PRIVACY.md`, `docs/phase1/PHASE1_ARCHITECTURE_SECURITY_REVIEW.md`, `docs/architecture/SYSTEM_ARCHITECTURE.md`, `docs/blueprints/LOCAL_CALLER_ISOLATION_AND_REMOTE_CONTROL.md`, GitHub issue #119.
 
 ## Context
 
-The dashboard is intended to run on the founder's Mac and bind to IPv4 loopback (`127.0.0.1`). It validates Host and Origin, requires JSON for POST, bounds request bodies, applies browser security headers and restricts report downloads to private files under the configured report directory.
+The dashboard currently runs as a local web application bound to IPv4 loopback (`127.0.0.1`). It validates Host and Origin, requires JSON for POST, bounds request bodies, applies browser security headers and restricts report downloads to private files under the configured report directory.
 
-These controls defend against remote-network access and ordinary cross-origin browser/CSRF requests. They do not authenticate a process running as the same macOS user. A same-user process can construct the accepted Host/Origin headers and call loopback endpoints. This includes endpoints that expose local mailbox/context snapshots or perform local integration/delegation setup.
+These controls defend against remote-network access and ordinary cross-origin browser/CSRF requests. They do not authenticate a process running as the same macOS user. A same-user process can construct the accepted Host/Origin headers and call loopback endpoints. Exposed operations include local mailbox/context snapshots and local integration/delegation setup.
 
-## Proposed trust boundary
+## Founder decision
 
-For the current single-founder local-only deployment, treat the macOS user account as the host security principal. Do not claim the app protects local data from malicious code already executing as that same user. Protect the account, keep the dashboard bound to loopback, keep private files owner-only, keep credentials in Keychain, avoid public tunnels, and keep outbound side effects disabled.
+**YES — malicious processes running under the same macOS user account are inside the threat model.**
 
-This is a scope proposal, not proof that same-user malware is harmless and not an acceptance of that risk by the founder. Any shared-host, multi-user or remote deployment is out of scope.
+Quantum-AI must not treat an arbitrary local process as trusted merely because it runs under the founder's macOS UID. The founder does not accept the same-user process as the application security boundary.
 
-## Alternative if same-user process attacks are in scope
+This decision rejects the previous proposal to treat every process under the macOS user account as trusted. It does not assert that the required mitigation already exists.
 
-The dashboard must not be used as an authorization boundary until a supported OS-backed mechanism can authenticate the calling local principal or the UI/API moves behind a dedicated OS process/account boundary. A random token in a world-readable/owner-readable file or a browser Origin check is insufficient against a hostile same-user process. No paid service or security bypass is permitted.
+## Required security outcome
 
-## Decision required
+Before the local dashboard is treated as an authorization boundary:
 
-The founder/security owner must explicitly choose whether same-user local processes are within the threat model. Until then, the item remains OPEN and Phase 1 cannot be marked complete. No code change in this ADR claims otherwise.
+1. A protected operation must be reachable only through an authenticated, OS-backed caller boundary or a demonstrably equivalent dedicated OS process/account boundary.
+2. Caller authorization must be verified by the trusted host-side component, not asserted by caller-supplied HTTP Host/Origin headers.
+3. A same-user untrusted process that can make direct loopback requests must be unable to read protected mailbox/context/report data or invoke integration, delegation or consequential-operation endpoints.
+4. Missing, malformed, stale, replayed, revoked or unverified caller identity must fail closed.
+5. The test suite must include adversarial same-UID callers and direct HTTP/API attempts, not only browser/CSRF tests.
+6. macOS acceptance must verify the signed production build, caller identity, startup/restart, Keychain access, authorization failures, revocation/update behavior and failure recovery.
+7. A random reusable token in an ordinary file, a browser Origin check, loopback binding alone, or Docker packaging alone is not an acceptable implementation.
+
+## Implementation investigation — not an architecture selection
+
+The detailed route inventory, candidate comparisons, data-flow boundaries, remote-control constraints and acceptance sequence are recorded in [LOCAL_CALLER_ISOLATION_AND_REMOTE_CONTROL.md](../blueprints/LOCAL_CALLER_ISOLATION_AND_REMOTE_CONTROL.md). Implementation is tracked in [issue #119](https://github.com/Hugs-4-Bugs/Quantum-AI/issues/119). Future phone-browser/Cloudflare architecture is tracked separately in [issue #120](https://github.com/Hugs-4-Bugs/Quantum-AI/issues/120).
+
+Apple's XPC APIs expose code-signing requirements for incoming connections, including listener-side rejection of connections whose peer does not match the configured code-signing requirement. This is a candidate for a signed native broker/helper boundary. It is not yet selected as the complete architecture: the browser UI, Python runtime, container boundary, Keychain access and host-device integrations must be designed and tested together.
+
+The implementation issue must compare at least:
+- signed native XPC broker/helper with strict peer code-signing requirements;
+- dedicated macOS service identity/account and narrowly scoped IPC;
+- a hybrid design in which a native host component mediates OS resources and a containerized worker handles only non-host-privileged work.
+
+No option may weaken the accepted threat model. No secrets may be copied into source, ordinary `.env` files, container environment variables, browser storage, logs or Git.
+
+## Local-first and future remote-control constraints
+
+- The immediate operating target remains local-first on the founder's Mac. Docker may host suitable application/worker components, but Docker alone does not satisfy this ADR and does not grant a Linux container direct access to macOS Keychain or host audio devices.
+- Preserve current databases, Docker volumes, Vexa/Whisper assets, browser profiles and local reports. No destructive migration or broad permission change is authorized.
+- The dashboard remains the primary control surface. Do not require a separate native app on the founder's phone; the eventual phone interface should be the authenticated responsive web dashboard.
+- The local service remains loopback-only until the complete caller and remote-access boundaries are implemented and accepted. Do not bind it to `0.0.0.0`, expose a raw port, or create an unauthenticated tunnel as a shortcut.
+- Future remote browser access may use Cloudflare Access with a Cloudflare Tunnel or a separately hosted authenticated control plane. That is a future deployment decision, not authorized by this ADR. Cloudflare Access identity must be validated at the origin/trusted edge; do not trust client-supplied identity headers.
+- If the Mac remains the execution host, it must be powered on, awake as required, connected to the network, and its local agent/tunnel must be healthy for remote commands to execute. A phone browser cannot execute work on a sleeping/offline Mac.
+- A future Cloudflare-hosted control plane must separate remote user authentication/command routing from the Mac-resident execution agent that owns Keychain and local device access.
+
+## Consequences
+
+- Phase 1 remains OPEN until the OS-backed boundary is implemented, adversarially tested and accepted on macOS.
+- The dashboard must not be described as protected from same-user malware until the required caller isolation is live.
+- Phase 2 integration work must not expose currently loopback-only endpoints remotely.
+- Remote phone operation is a browser-dashboard requirement; no standalone phone application is required.
+- Any design that cannot preserve existing Keychain and local-device behavior must be rejected or explicitly redesigned without weakening protections.
+
+## Acceptance checklist
+
+- [ ] Threat model includes hostile processes under the founder's macOS UID.
+- [ ] Candidate macOS isolation approach selected from evidence, not assumption.
+- [ ] Signed native/OS boundary implemented and reviewed.
+- [ ] Direct same-UID API access denied for protected operations.
+- [ ] Hostile caller, replay, revocation, restart and upgrade tests pass.
+- [ ] Real Mac acceptance is recorded on the exact release build.
+- [ ] Dashboard remains usable through its browser UI.
+- [ ] Local Docker/host-service separation preserves Keychain and device boundaries.
+- [ ] No public/remote exposure occurs before the remote-access security gate passes.

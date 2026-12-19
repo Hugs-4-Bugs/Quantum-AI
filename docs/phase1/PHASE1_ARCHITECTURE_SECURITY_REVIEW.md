@@ -38,11 +38,11 @@ ADR-0026 is now recorded as ACCEPTED for the architecture direction the founder 
 
 ### P1/P2 — Local dashboard trust boundary
 
-The proposed threat-boundary decision is recorded in [ADR-0029](../adr/ADR-0029-local-dashboard-trust-boundary.md). It remains PROPOSED pending founder/security-owner selection; this PR does not accept the same-user malware risk.
+The founder selected YES in [ADR-0029](../adr/ADR-0029-local-dashboard-trust-boundary.md): malicious processes under the same macOS user are in scope. The decision is accepted; the required OS-backed caller-isolation implementation is NOT implemented and remains a Phase 1 blocker.
 
 The dashboard binds to IPv4 loopback (`127.0.0.1`), validates Host on GET/POST, validates exact Origin on POST, requires JSON, limits request bodies to 16 KiB, and uses no-store/nosniff/frame/referrer/CSP headers. Report downloads add same-origin/fetch-metadata, basename, symlink, owner and private-file checks.
 
-**Residual boundary:** it has no independent per-request local-user authentication or session capability. A same-user local process can construct the accepted Host/Origin headers and call loopback APIs, including data-bearing message/snapshot endpoints and local integration/delegation operations. Browser-origin checks protect against ordinary cross-site browser requests, not malicious processes already running as the local user. The threat model must state whether all same-user local processes are trusted; otherwise add an ephemeral authenticated local session/capability before treating the dashboard as an authorization boundary. No such change is claimed in this patch.
+**Residual boundary:** it has no independent per-request local-process authentication or session capability. A same-user local process can construct the accepted Host/Origin headers and call loopback APIs, including data-bearing message/snapshot endpoints and local integration/delegation operations. Browser-origin checks protect against ordinary cross-site browser requests, not malicious processes already running as the local user. Same-user processes are explicitly untrusted under the accepted ADR-0029 decision. Add a verified OS-backed caller boundary before treating the dashboard as an authorization boundary. An ordinary-file bearer token, Host/Origin validation or loopback binding is insufficient. No such change is claimed in the current code.
 
 ### P1 — CodeQL issue #110
 
@@ -68,7 +68,7 @@ This hardens local metadata path handling; it does not defend against a maliciou
 - [x] Reconcile ADR-0025/ADR-0026 status and product capability boundary: browser profile automation remains blocked after Google's rejection; supported Meet artifact import is post-meeting only and does not prove live joining.
 - [ ] Reconcile remaining architecture/ADR contradictions with explicit decisions and source links.
 - [ ] Complete trust-boundary/data-flow and threat-model review for browser, local dashboard, mail, Calendar, Vexa/STT, reports, audit store and developer/telemetry paths.
-- [ ] Founder/security-owner decision on proposed ADR-0029: whether same-user local processes are in scope. Current Host/Origin controls are browser CSRF/network-origin defenses, not local-process authentication. If in scope, require OS-backed caller isolation; do not add a file token or claim loopback Origin checks are enough.
+- [ ] ADR-0029 founder decision recorded YES: hostile same-user local processes are in scope. Implement and adversarially test OS-backed caller isolation; Host/Origin controls remain browser CSRF/network-origin defenses, not local-process authentication. Do not add an ordinary-file token or claim loopback Origin checks are sufficient.
 - [ ] Bind MeetingRuntime mode to a validated, current, exact-event founder delegation; do not treat caller-supplied MeetingMode as proof of authority.
 - [ ] Implement a genuine authenticated founder approval verifier and explicit founder approval flow before enabling restricted commitment types. Until then, those actions remain blocked.
 - [ ] Inspect current CodeQL alert inventory, resolve or narrowly disposition every finding, and close #110 only with rule/file/dataflow evidence.
@@ -154,7 +154,7 @@ The validation entries above are historical evidence for the exact commits named
 - Exact-head Foundation #939 PASS on `8534f03a4becd8a2bf70316d721d5804181a4443`: 498 deterministic tests; traceability 69 normative FR IDs, 72 crosswalk rows, 221 test references resolved.
 - Exact-head CodeQL Advanced #58 PASS on the same SHA for Python, JavaScript/TypeScript and Actions.
 - This fixes the runtime-mode/delegation mismatch seam but does not provide a production authenticated delegation verifier or founder approval UI. Consequential commitments remain blocked in production.
-- Phase 1 remains IN PROGRESS. Issue #110 remains OPEN; ADR-0029 remains PROPOSED. Mac Keychain and live consented Meet acceptance remain outstanding.
+- Phase 1 remains IN PROGRESS. Issue #110 remains OPEN; ADR-0029 is ACCEPTED as a threat-model decision; implementation remains OPEN. Mac Keychain and live consented Meet acceptance remain outstanding.
 
 
 

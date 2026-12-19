@@ -4,6 +4,17 @@ The complete product must be delivered through the seven mandatory phases in `do
 
 This is the current authoritative execution order and supersedes older interim phase groupings. Scope is the complete documented Quantum-AI product; capture-only or post-meeting-only is not an accepted substitute. Resume from the first incomplete dependency. Every requirement needs exact implementation/test/CI evidence and live provider/hardware evidence where applicable. Preserve ₹0 incremental spend, existing user data, single-checkout workflow, transparent AI identity, exact-event founder delegation, consent, and all security/privacy constraints. No bypasses, fake completion, unauthorized inference/model substitution, automatic outbound email or Calendar mutation. Client pilot remains blocked until all release gates pass and the founder explicitly approves.
 
+## 2026-12-19 — Current execution state (authoritative update)
+
+- **Repository baseline:** local `main` was synchronized to `origin/main` at `d58a1aa5b5b2dc1dc0d0d62688781bf8bd4738a5`.
+- **Founder local verification on that exact main:** `python -m pytest -q` → **510 passed, 78 subtests passed in 8.78s**; `python scripts/check_requirement_traceability.py` → **PASS** (69 normative FR IDs, 70 source requirement identifiers including duplicates, 72 crosswalk rows, 222 cited test names resolved).
+- **Phase 0:** COMPLETE per the reconciled Phase 0 audit/crosswalk record. The local traceability validation above is additional current-main verification.
+- **Phase 1:** IN PROGRESS. PRs #115–#118 are merged and local automated validation passes. Founder selected **YES** for ADR-0029: malicious same-user local processes are in the threat model. The OS-backed caller-isolation implementation and adversarial macOS acceptance are NOT DONE. Production authenticated delegation verifier, founder approval UI/single-use receipts, full egress/telemetry/developer-tool review, Mac Keychain acceptance, provider revocation and live consented pilot remain open.
+- **Code scanning:** CodeQL is disabled / Default Setup is not configured. Zero open alerts in the stored API snapshot is not evidence of a fresh scan or continuous scanning.
+- **Phase 2:** substantial code and contract coverage already exists for Hostinger Inbox/Sent read-only monitoring, bounded backfill, metadata-only indexing, Google OAuth/Calendar read-only sync, dashboard integration configuration and LaunchAgent generation. Exact live Hostinger/Google/Calendar/LaunchAgent/sleep-wake acceptance on the founder Mac remains PENDING. Issue #108 remains open for exact acceptance evidence.
+- **Deployment direction:** local-first Mac runtime, persistent Docker for suitable components, host-native broker for Keychain/device access; one responsive browser dashboard as the future phone interface. No separate phone app. Cloudflare/Tunnel remote access is future work and must not be enabled before ADR-0029 local isolation and remote identity checks pass.
+- **Current release:** not production-ready; CAPTURE_ONLY and no automatic external side effects remain binding. Google automated-browser sign-in rejection still blocks the current Vexa browser-provisioning route; no evasion, guest fallback or fake live-meeting acceptance is permitted.
+
 ## 2026-12-18 — Dashboard-driven Hostinger and Google setup (IMPLEMENTED / EXACT-HEAD CI PENDING)
 
 - Related issue: #108; ADR-0027.

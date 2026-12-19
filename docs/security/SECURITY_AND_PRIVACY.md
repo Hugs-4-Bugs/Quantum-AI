@@ -54,7 +54,7 @@ The foreground capture CLI writes metadata-only events to the local append-only 
 
 The dashboard binds to IPv4 loopback and validates an exact loopback Host on GET. POST routes require one of the exact loopback Host/Origin pairs, JSON content type, a bounded body and no-store response headers. Report downloads additionally check Fetch Metadata/Origin/Referer and resolve a single private report basename with symlink and file-mode checks.
 
-**These controls protect against remote network access and ordinary cross-origin browser/CSRF requests; they do not authenticate an arbitrary local process running as the same macOS user.** A same-user process can forge HTTP headers and call loopback endpoints. The design must not claim to defend against same-user malware or a compromised local account. Whether same-user processes are in scope requires an explicit founder/security-owner decision; until that decision and any required mitigation/tests exist, this remains an OPEN Phase 1 risk. Do not treat this review note as acceptance of the residual risk.
+**These controls protect against remote network access and ordinary cross-origin browser/CSRF requests; they do not authenticate an arbitrary local process running as the same macOS user.** A same-user process can forge HTTP headers and call loopback endpoints. The design must not claim to defend against same-user malware or a compromised local account. Founder decision on 2026-12-19: YES, malicious same-user processes are in scope. The required OS-backed caller isolation and adversarial macOS acceptance have not been implemented; this remains an OPEN Phase 1 blocker. Do not treat this review note as acceptance of the residual risk.
 
 
 ## SIWC local credential metadata paths — Phase 1 hardening (2026-12-18)
@@ -67,9 +67,9 @@ OpenAI SIWC access, refresh and ID tokens are stored in the OS Keychain/credenti
 Credential save first writes OAuth material to the OS vault, then commits the metadata client-ID pointer through the hardened atomic writer. If the pointer write fails, the code attempts to delete the just-created vault record and returns a sanitized error; failure of the rollback itself is suppressed to avoid exposing backend details. The app directory's 0700 mode is applied using an opened O_DIRECTORY|O_NOFOLLOW descriptor and fchmod rather than a path-based chmod. Automated tests cover the rollback attempt; actual Keychain ACL, file-system race and cleanup behavior still need the founder's Mac acceptance.
 
 
-## Proposed local dashboard threat boundary — ADR-0029 (not accepted)
+## Accepted local dashboard threat boundary — ADR-0029 (implementation pending)
 
-The current single-founder deployment is proposed to trust the macOS user account as its host security principal. Loopback + Host/Origin controls do not authenticate a malicious process under the same UID. This is a documented limitation, not a claim of protection against local malware and not founder acceptance. ADR-0029 remains PROPOSED; shared-host, multi-user and remote dashboard deployments remain out of scope. If same-user processes are within scope, require an OS-backed caller isolation design before treating dashboard endpoints as an authorization boundary.
+Founder decision: malicious processes under the same macOS user are in scope. The macOS UID is not accepted as sufficient authorization for dashboard endpoints. Loopback + Host/Origin controls do not authenticate a malicious same-UID process. ADR-0029 is ACCEPTED as a threat-model decision, but its OS-backed caller-isolation implementation is outstanding. Do not expose the dashboard remotely until local caller authorization and remote identity validation are both implemented and accepted.
 
 
 ## SIWC reauthorization rollback preservation — 2026-12-19
@@ -79,7 +79,7 @@ Before overwriting an existing Keychain item during reauthorization, Quantum-AI 
 
 ## SIWC parent-directory trust checks — 2026-12-19
 
-The SIWC metadata-directory opener now validates the home directory and `.config` directory through file descriptors. Both must be owned by the current user and not group/world-writable. It creates/opens `.config` and `quantum-ai` relative to the validated parent descriptors using `O_NOFOLLOW`; the app directory is set to `0700` through its opened descriptor. This closes the cross-user parent-directory replacement gap. It does not defend against a hostile process running under the same user; ADR-0029 remains proposed and unaccepted.
+The SIWC metadata-directory opener now validates the home directory and `.config` directory through file descriptors. Both must be owned by the current user and not group/world-writable. It creates/opens `.config` and `quantum-ai` relative to the validated parent descriptors using `O_NOFOLLOW`; the app directory is set to `0700` through its opened descriptor. This closes the cross-user parent-directory replacement gap. It does not defend against a hostile process running under the same user; ADR-0029's YES threat-model decision is accepted; OS-backed isolation remains unimplemented.
 
 
 ## SIWC parent-directory trust checks — 2026-12-19
@@ -123,3 +123,7 @@ PR #115 follow-up hardens the runtime object itself: its delegation and meeting 
 - ADR-0029 remains PROPOSED; loopback Host/Origin validation does not authenticate malicious same-user local processes. Founder/security-owner decision is required.
 - Local Keychain deletion/logout is not remote OAuth grant revocation. Hostinger password removal is local-only; provider-side rotation/revocation was not performed.
 - No live macOS Keychain ACL, Google OAuth, Hostinger, Vexa/Meet, consented meeting, audio, retention or deletion acceptance is inferred from CI.
+
+## Founder decision — local caller isolation (2026-12-19)
+
+The founder selected YES: a malicious process running under the same macOS user account is inside the threat model. The prior proposal to trust all same-user processes is rejected. Until a verified OS-backed caller boundary exists, loopback dashboard endpoints are not an authorization boundary. Do not expose them via LAN binding, raw public port or Cloudflare Tunnel. Preserve Keychain-only secrets and existing local data while investigating a signed native IPC/broker design. Candidate Apple APIs and implementation details are tracked in ADR-0029; no specific implementation is accepted yet.

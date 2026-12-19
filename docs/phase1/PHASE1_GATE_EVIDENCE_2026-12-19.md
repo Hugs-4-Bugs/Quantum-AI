@@ -1,7 +1,7 @@
 # Phase 1 — Gate evidence and trust-boundary matrix
 
 **Snapshot:** 2026-12-19  
-**Current main:** `7e87546fb391ef6da4b0004345cc45970e9bf324`  
+**Current main baseline:** `d58a1aa5b5b2dc1dc0d0d62688781bf8bd4738a5`  
 **Disposition:** Phase 1 IN PROGRESS. This document distinguishes code/unit-test evidence from live acceptance.
 
 ## 1. Gate matrix
@@ -10,7 +10,7 @@
 |---|---|---|---|---|
 | Runtime authority and meeting identity | `policy.py`, `meeting_runtime.py`, `meeting_supervisor.py`, `capture_runner.py` | `test_runtime_mode_cannot_be_overridden_independently_of_delegation`; `test_runtime_delegation_and_meeting_identity_are_read_only`; `test_runtime_rejects_a_different_delegation_mode_before_join`; expired/revoked verifier tests | Exact-event frozen Delegation is the single source for runtime mode and meeting ID; mismatch rejected before join. PR #115 merged. | Production authenticated delegation verifier still unwired. |
 | Consequential founder commitments | `policy.py`, `meeting_runtime.py`, ADR-0028 | `test_restricted_commitment_requires_authenticated_meeting_scoped_approval`; `test_commitment_approval_cannot_cross_meetings_or_actions`; `test_approval_verifier_exception_fails_closed`; `test_approval_verifier_can_enforce_single_use_receipts`; runtime CAPTURE_ONLY/NOTES_ONLY tests | Fail-closed policy; caller boolean/default allow removed. No production verifier or approval UI/receipt service; consequential commitments remain blocked. | Authenticated founder identity/session, exact meeting/action binding, freshness, single-use/revocation and audit provenance must be implemented and tested before enabling. |
-| Local dashboard | `dashboard.py`, ADR-0029 | `test_dashboard_exposes_integration_setup_without_secret_echo`; `test_integration_status_contains_only_non_secret_metadata`; `test_google_connection_status_reads_keyring_but_never_returns_tokens`; report-path and redaction tests in `test_dashboard.py` | IPv4 loopback, Host/Origin checks, JSON/body bounds and non-secret status responses. No independent per-request local-process identity. | ADR-0029 founder decision: same-user local processes in/out of threat model. If in scope, OS-backed caller isolation required. |
+| Local dashboard | `dashboard.py`, ADR-0029 | `test_dashboard_exposes_integration_setup_without_secret_echo`; `test_integration_status_contains_only_non_secret_metadata`; `test_google_connection_status_reads_keyring_but_never_returns_tokens`; report-path and redaction tests in `test_dashboard.py` | IPv4 loopback, Host/Origin checks, JSON/body bounds and non-secret status responses. No independent per-request local-process identity. | Founder selected YES: malicious same-user processes are in scope. OS-backed caller isolation is a required Phase 1 implementation gate; dashboard is not yet an authorization boundary. |
 | OpenAI/SIWC credential storage | `siwc.py` | `test_secure_config_dir_rejects_symlinked_home_directory`; writable-parent and symlink tests; pointer rollback/preservation/unknown-state tests; callback state/issuer/duplicate tests | OS-vault-only tokens; secure config path, no-follow bounded metadata, atomic pointer update and rollback protections. | Run on actual macOS Keychain: ACL prompts, restart, reauthorization, deletion, backend behavior and failure recovery. |
 | Google OAuth identity and refresh | `google_oauth.py` | `test_accepts_only_expected_verified_google_identity`; wrong-account/unverified/missing-subject tests; PR #116 refresh-rotation, omitted-refresh, invalid-expiry, empty-token and identity-mismatch tests | PKCE installed-app flow; expected verified email and stable subject; read-only scopes; rotated refresh tokens are now persisted only after identity re-verification. Foundation #946 PASS (504 tests). | Live approved Google account/Keychain acceptance and an explicit remote revocation procedure. Local delete does not revoke the Google grant. |
 | Google Calendar / Meet artifacts | `google_calendar.py`, `google_meet_conference.py`, `google_meet_transcript_artifacts.py` | sync-token/cancellation/pagination tests; `test_discovers_exact_record_for_delegated_occurrence`; wrong-space/participant, expired auth, duplicate entry, 30-day age and malformed timestamp tests | Code path is read-only and binds artifacts to delegated occurrence/provenance. Meet REST artifact import is post-meeting, not live media. | Live account/API acceptance and retention/deletion verification. |
@@ -21,6 +21,15 @@
 | Reports and founder corrections | `report.py`, `report_export.py`, `evidence_report.py` | private-directory, no-overwrite, payload validation, evidence-classification and founder-correction history tests | Owner-private DOCX/PDF/JSON validation and evidence provenance are implemented/tested. | Retention schedule, deletion, backup expiry and actual filesystem acceptance. |
 | Audit ledger | `audit_ledger.py`, `audit.py` | hash-chain verification, tamper detection, malformed/corrupt chain, bounded minimal rows and private permissions | Local tamper-evident hash chain; not remote immutable storage, a digital signature or backup. | Backup/restore and deletion/retention operational acceptance. |
 | Logs, telemetry and developer tooling | security policy and integrations across modules | Sanitized adapter-error/redaction tests in dashboard and mailbox suites | Some error surfaces are redacted and audit payloads are minimized. | Full egress/telemetry/developer-tool inventory and verification remains OPEN; do not infer zero egress from unit tests. |
+
+## Founder decision — ADR-0029
+
+- Decision recorded 2026-12-19: **YES — include malicious processes running under the same macOS user account in the threat model.**
+- The former proposal to trust every process under the founder's UID is rejected.
+- No OS-backed caller-isolation implementation is claimed by this decision. The current loopback dashboard still uses Host/Origin validation only as browser/network controls.
+- A signed native XPC/IPC boundary is an investigation candidate, not an approved implementation. Direct same-UID callers must be denied by the final design and tested on macOS.
+- The local-first Docker target must preserve macOS Keychain and host-device boundaries. Docker packaging alone does not close ADR-0029.
+- Phone-browser access remains a future authenticated dashboard requirement; no raw port, public bind or tunnel is authorized before caller isolation and remote-origin authentication are accepted.
 
 ## 2. Code-scanning disposition
 
@@ -41,11 +50,11 @@
 
 **Still OPEN; do not mark 100% complete.**
 
-1. Founder/security-owner must decide ADR-0029's same-user process threat boundary.
+1. **ADR-0029 decision is made: YES.** Same-user malicious processes are in scope. OS-backed caller isolation remains unimplemented and blocks Phase 1 exit.
 2. Production authenticated delegation verification and founder approval UI/receipt are not implemented; consequential commitments remain fail-closed.
 3. Full data-flow, egress, telemetry and developer-tool review is not yet accepted.
 4. Actual macOS Keychain ACL/restart/reauthorization/deletion acceptance is outstanding.
 5. Google grant revocation, Hostinger server-side password rotation/revocation and retention/deletion operations have not been performed or accepted.
 6. No live provider, Vexa/Meet join, consented meeting, audio, remote-leave or founder pilot acceptance is claimed.
 
-No Phase 2 work is authorized by this evidence record alone.
+Phase 2 code work may continue only where it does not bypass the open Phase 1 security gates; live remote exposure and release remain blocked.
