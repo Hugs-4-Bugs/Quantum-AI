@@ -78,40 +78,6 @@ final class DashboardBridge: NSObject, WKScriptMessageHandlerWithReply {
 }
 
 @MainActor
-final class NavigationGuard: NSObject, WKNavigationDelegate {
-    private let trustedWebRoot: URL
-
-    init(webRoot: URL) {
-        self.trustedWebRoot = webRoot.standardizedFileURL
-    }
-
-    func webView(
-        _ webView: WKWebView,
-        decidePolicyFor navigationAction: WKNavigationAction,
-        decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
-    ) {
-        guard let targetFrame = navigationAction.targetFrame,
-              let url = navigationAction.request.url,
-              url.isFileURL else {
-            decisionHandler(.cancel)
-            return
-        }
-
-        let path = url.standardizedFileURL.path
-        let root = trustedWebRoot.path.hasSuffix("/") ? trustedWebRoot.path : trustedWebRoot.path + "/"
-        guard path.hasPrefix(root) else {
-            decisionHandler(.cancel)
-            return
-        }
-
-        // Local subframes may load bundled local assets, but the bridge itself
-        // independently rejects all subframe messages.
-        _ = targetFrame.isMainFrame
-        decisionHandler(.allow)
-    }
-}
-
-@MainActor
 final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDelegate {
     private let serviceName: String
     private let trustedServiceRequirement: String
@@ -119,7 +85,6 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
     private var window: NSWindow?
     private var webView: WKWebView?
     private var bridge: DashboardBridge?
-    private var navigationGuard: NavigationGuard?
     private var finished = false
 
     init(serviceName: String, trustedServiceRequirement: String, webRoot: URL) {
@@ -135,9 +100,7 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
             serviceName: serviceName,
             trustedServiceRequirement: trustedServiceRequirement
         )
-        let navigationGuard = NavigationGuard(webRoot: webRoot)
         self.bridge = bridge
-        self.navigationGuard = navigationGuard
         contentController.addScriptMessageHandler(bridge, contentWorld: .page, name: "quantumAI")
 
         let configuration = WKWebViewConfiguration()
@@ -145,7 +108,7 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
         configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
 
         let webView = WKWebView(frame: NSRect(x: 0, y: 0, width: 1024, height: 720), configuration: configuration)
-        webView.navigationDelegate = navigationGuard
+        webView.navigationDelegate = self
         self.webView = webView
 
         let window = NSWindow(
@@ -164,6 +127,30 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
         webView.loadFileURL(webRoot.appendingPathComponent("index.html"), allowingReadAccessTo: webRoot)
     }
 
+    func webView(
+        _ webView: WKWebView,
+        decidePolicyFor navigationAction: WKNavigationAction,
+        decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
+    ) {
+        guard let targetFrame = navigationAction.targetFrame,
+              let url = navigationAction.request.url,
+              url.isFileURL else {
+            decisionHandler(.cancel)
+            return
+        }
+
+        let path = url.standardizedFileURL.path
+        let root = webRoot.path.hasSuffix("/") ? webRoot.path : webRoot.path + "/"
+        guard path.hasPrefix(root) else {
+            decisionHandler(.cancel)
+            return
+        }
+
+        // Local subframes may load bundled assets, but the native bridge
+        // independently rejects all subframe messages.
+        _ = targetFrame.isMainFrame
+        decisionHandler(.allow)
+    }
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         guard CommandLine.arguments.contains("--test") else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
