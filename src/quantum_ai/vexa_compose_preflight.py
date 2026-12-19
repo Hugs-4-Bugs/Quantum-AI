@@ -88,6 +88,8 @@ def _validate_runtime_secrets(values: dict[str, str]) -> dict[str, str]:
         "DB_PASSWORD",
         "ADMIN_TOKEN",
         "INTERNAL_API_SECRET",
+        "VEXA_DISPATCH_SIGNING_KEY",
+        "NEXTAUTH_SECRET",
         "MINIO_ACCESS_KEY",
         "MINIO_SECRET_KEY",
         "BOT_S3_ACCESS_KEY",
@@ -101,6 +103,7 @@ def _validate_runtime_secrets(values: dict[str, str]) -> dict[str, str]:
 
     rejected = {
         "postgres", "dev-admin-token", "vexa-internal-secret",
+        "dev-dispatch-signing-key", "dev-nextauth-secret",
         "vexa-access-key", "vexa-secret-key", "changeme",
         "change-me", "password", "secret", "admin", "default",
     }
@@ -289,22 +292,38 @@ def verify_authenticated_compose(vexa_dir: str | Path, runner=subprocess.run) ->
     except json.JSONDecodeError:
         raise VexaComposePreflightError("Docker Compose returned invalid rendered configuration.") from None
     services = config.get("services", {})
-    required_services = ("storage", "storage-init", "meeting-api", "runtime", "gateway")
+    required_services = (
+        "postgres", "storage", "storage-init", "admin-api",
+        "meeting-api", "runtime", "agent-api", "gateway", "terminal",
+    )
     if any(name not in services for name in required_services):
         raise VexaComposePreflightError("Rendered Compose config is missing a required service.")
     meeting_env = _compose_env_map(services["meeting-api"])
     if meeting_env.get("BOT_AUTHENTICATED", "").lower() != "true":
         raise VexaComposePreflightError("Rendered meeting-api config does not enable authenticated mode.")
-    postgres_env = _compose_env_map(services.get("postgres", {}))
+    postgres_env = _compose_env_map(services["postgres"])
+    admin_env = _compose_env_map(services["admin-api"])
     runtime_env = _compose_env_map(services["runtime"])
+    agent_env = _compose_env_map(services["agent-api"])
+    gateway_env = _compose_env_map(services["gateway"])
+    terminal_env = _compose_env_map(services["terminal"])
     # Validate effective rendered values, not just .env text: Compose interpolation or
     # environment overrides can otherwise silently replace the secrets the operator reviewed.
     rendered_secret_checks = (
         (postgres_env, "POSTGRES_PASSWORD", "DB_PASSWORD"),
+        (admin_env, "DB_PASSWORD", "DB_PASSWORD"),
+        (admin_env, "ADMIN_API_TOKEN", "ADMIN_TOKEN"),
+        (admin_env, "INTERNAL_API_SECRET", "INTERNAL_API_SECRET"),
         (meeting_env, "DB_PASSWORD", "DB_PASSWORD"),
         (meeting_env, "ADMIN_TOKEN", "ADMIN_TOKEN"),
         (meeting_env, "INTERNAL_API_SECRET", "INTERNAL_API_SECRET"),
         (runtime_env, "INTERNAL_API_SECRET", "INTERNAL_API_SECRET"),
+        (agent_env, "VEXA_DISPATCH_SIGNING_KEY", "VEXA_DISPATCH_SIGNING_KEY"),
+        (agent_env, "VEXA_INTERNAL_API_SECRET", "INTERNAL_API_SECRET"),
+        (gateway_env, "INTERNAL_API_SECRET", "INTERNAL_API_SECRET"),
+        (terminal_env, "NEXTAUTH_SECRET", "NEXTAUTH_SECRET"),
+        (terminal_env, "VEXA_ADMIN_API_KEY", "ADMIN_TOKEN"),
+        (terminal_env, "VEXA_INTERNAL_API_SECRET", "INTERNAL_API_SECRET"),
     )
     for service_env, rendered_key, source_key in rendered_secret_checks:
         if service_env.get(rendered_key) != secrets_by_name[source_key]:
