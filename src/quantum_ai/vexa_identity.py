@@ -73,6 +73,8 @@ def verify_identity_receipt(
         raise VexaIdentityError("Vexa browser identity receipt signature is missing.")
 
     try:
+        from .siwc import _assert_secure_keyring
+        _assert_secure_keyring()
         key = keyring.get_password(KEYRING_SERVICE, KEYRING_ACCOUNT)
     except Exception:
         raise VexaIdentityError("Vexa identity signing key could not be read from macOS Keychain.") from None

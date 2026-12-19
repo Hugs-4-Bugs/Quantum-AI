@@ -161,3 +161,44 @@ The founder selected YES: a malicious process running under the same macOS user 
 Static search of checked-in source found no Sentry, PostHog, OpenTelemetry or analytics SDK references. This is not proof that third-party container images or transitive dependencies emit no telemetry. The complete egress/telemetry gate remains OPEN until container-level destinations, image provenance, DNS/network behavior, logs, Docker daemon access and the founder's actual runtime are inspected.
 
 Developer tooling observed in the checked-in paths invokes `docker inspect`, `docker exec` and `docker compose` through local subprocesses for preflight/provisioning. Treat Docker daemon/socket access, host path mounts, generated Compose `.env` files, S3 identity receipts and Vexa userdata volumes as privileged host/container boundaries. No evidence from GitHub CI establishes the founder Mac's actual daemon permissions or volume ACLs.
+
+
+## Credential-vault backend access revalidation — 2026-12-19
+
+A code change is under review to enforce the same supported OS credential-vault backend check before every SIWC, Google OAuth, Vexa API-key and Vexa identity-signing-key read/write/delete operation. The existing credential writer checks alone were insufficient because some read/delete methods did not re-check the active backend at the time of use. Regression tests now assert refusal occurs before the protected keyring operation when an unsupported backend is selected.
+
+This is an application invariant only. It does not demonstrate the user's actual macOS Keychain ACL prompts, code-signing identity, restart lifecycle or provider-side OAuth/password revocation. Those acceptance gates remain OPEN.
+
+
+
+## Pinned Vexa Compose privileged-boundary review — 2026-12-19
+
+**Upstream identity:** Vexa release tag `v0.12.28`, whose annotated tag resolves to commit `f1a62fbbdfd2c98cb162582d82c31fe8102acc89` (GitHub reports a verified commit signature). PR #127 now pins both the founder-side preparation script and CI checkout to this exact commit in addition to checking the release tag. This is source identity evidence, not founder-Mac deployment evidence.
+
+| Boundary | Source-visible fact | Security consequence / disposition |
+|---|---|---|
+| Docker daemon | Upstream `runtime` service mounts `/var/run/docker.sock` read/write and sets `group_add: "${DOCKER_GID:-0}"`; runtime uses DockerBackend to create meeting worker containers. | Docker socket access is effectively host-administration authority. A compromised runtime container or code path can control the Docker daemon and create privileged/mounted workloads. The default supplementary group is GID 0. This is a critical host trust boundary, not a normal application API. Must be explicitly accepted/mitigated before production. |
+| Host port binds | Upstream ports for runtime, meeting-api, admin-api, gateway, DB, storage, terminal and optional dashboard are bound to `127.0.0.1`. | Reduces direct LAN exposure, but does not protect against same-UID local processes, container-to-container lateral movement, or external egress from containers. Loopback binds are not equivalent to caller authentication. |
+| Compose network | Services attach to the ordinary bridge network `vexa`; it is not declared `internal: true`. | Services can reach one another and have network egress through Docker's bridge/NAT unless host policy constrains it. Full DNS/destination packet audit and allowlist/restrict egress design remain OPEN. |
+| Browser identity persistence | Authenticated-bot docs describe an auth-essential browser session subset including cookies and local/session storage. They state the S3 object layer does not encrypt the session at rest; Compose VersityGW writes files under `storage-data`. | Google session material is a credential. Prefix-scoped BOT_S3 policy limits the bot identity's S3 operations but does not encrypt data at rest, protect against storage/runtime administrators, or prove host volume encryption/ACLs. Volume encryption, backup exposure, filesystem permissions, deletion and rotation need founder-Mac acceptance. |
+| Host model credentials | Runtime optionally receives `HOST_CLAUDE_CREDENTIALS` via a read-only host-path bind mount; runtime brokers selected provider credentials into spawned workers. | Read-only mount prevents writes through that mount but still makes the credential readable to the runtime and any worker to which it is forwarded. This path must remain disabled unless explicitly required and scoped; audit the spawn allowlist and worker lifetime. |
+| Development secret defaults | Pinned upstream `.env.example` contains `DB_PASSWORD=postgres`, `MINIO_ACCESS_KEY=vexa-access-key`, `MINIO_SECRET_KEY=vexa-secret-key`, `ADMIN_TOKEN=dev-admin-token`. Compose runtime defaults `INTERNAL_API_SECRET=vexa-internal-secret`; optional dashboard defaults `NEXTAUTH_SECRET=dev-nextauth-secret`. | Current Quantum-AI preflight rejects the known storage credential defaults, but it does **not yet validate all DB/admin/internal/dashboard secrets or their rendered Compose values**. This remains a code-hardening item; do not start the full Compose stack using upstream defaults. |
+| Image/dependency provenance | The release commit is now immutable-pinned. Upstream Dockerfiles still reference mutable base image tags (for example `python:3.12-slim`); the Compose CI installs pnpm packages with `--no-frozen-lockfile`. | Pinning the Git source does not make the image/dependency build reproducible. Base image digests, dependency lockfile enforcement and build provenance remain open supply-chain controls. |
+
+**Do not infer live deployment or test results:** PR #127 CI builds selected upstream images and exercises a disposable Docker network. It does not inspect the founder's running containers, Docker Desktop socket permissions, host mount ACLs, local volume encryption, real DNS/egress policy, Google session data, or active credentials. No Vexa deployment, network attachment, profile provisioning, credential change or container mutation was performed by this audit.
+
+**Phase 1 blocking conclusion:** raw Docker socket authority, shared bridge egress/lateral reachability, plaintext-at-object-layer browser profile data, weak Compose defaults and mutable build inputs must be explicitly resolved or accepted with a documented compensating control before a production Compose deployment. They are separate from—and do not resolve—the production dashboard same-UID HTTP bypass in #119.
+
+
+### Follow-up hardening added in the current Phase 1 code PR
+
+PR #127 now also hardens the authenticated Vexa Compose preflight:
+- It requires non-empty, non-default, at-least-32-character and pairwise-distinct values for the database password, meeting admin token, runtime internal API secret, MinIO root access/secret pair and scoped BOT S3 access/secret pair.
+- It inspects the rendered Compose configuration and verifies that PostgreSQL, meeting-api and runtime receive the exact secret values validated from the protected .env; this prevents a Compose interpolation or ambient-shell override from silently shadowing the reviewed values.
+- Both storage and full-runtime preflights verify the pinned Vexa release tag and immutable commit SHA f1a62fbbdfd2c98cb162582d82c31fe8102acc89, not just a movable tag name.
+- Regression tests cover missing/default/short/reused secrets, rendered-value shadowing and a moved release tag.
+
+The optional dashboard profile NEXTAUTH_SECRET/JWT configuration, Vexa upstream mutable base-image tags and non-frozen pnpm install remain explicit residual supply-chain items; no claim is made that the full upstream Compose stack is production-hardened by this preflight alone.
+
+
+The expanded PR #128 preflight now also rejects the pinned release's default `VEXA_DISPATCH_SIGNING_KEY=dev-dispatch-signing-key` and terminal `NEXTAUTH_SECRET=dev-nextauth-secret`. It checks rendered secrets in `admin-api`, `meeting-api`, `runtime`, `agent-api`, `gateway`, `terminal` and `postgres`, including shared admin/internal authority where services intentionally consume the same configured value. The dashboard/terminal session secret is no longer treated as a purely optional unverified default.

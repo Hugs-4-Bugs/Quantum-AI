@@ -646,6 +646,7 @@ def save_mailbox_connection(mailbox: str, username: str, password: str) -> None:
     _assert_secure_keyring()
     normalized_mailbox = mailbox.strip()
     keyring.set_password(MAIL_KEYRING_SERVICE, normalized_mailbox.casefold(), password)
+    _assert_secure_keyring()
     keyring.set_password(
         MAIL_SETTINGS_SERVICE, MAIL_SETTINGS_ACCOUNT,
         json.dumps({"mailbox": normalized_mailbox, "username": username.strip()}, separators=(",", ":")),

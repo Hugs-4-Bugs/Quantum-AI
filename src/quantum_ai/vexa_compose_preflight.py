@@ -82,6 +82,73 @@ def validate_authenticated_env(values: dict[str, str]) -> tuple[str, str]:
     return prefix, endpoint
 
 
+def _validate_runtime_secrets(values: dict[str, str]) -> dict[str, str]:
+    """Reject missing, weak, default, or reused secrets before authenticated Compose starts."""
+    names = (
+        "DB_PASSWORD",
+        "ADMIN_TOKEN",
+        "INTERNAL_API_SECRET",
+        "VEXA_DISPATCH_SIGNING_KEY",
+        "NEXTAUTH_SECRET",
+        "MINIO_ACCESS_KEY",
+        "MINIO_SECRET_KEY",
+        "BOT_S3_ACCESS_KEY",
+        "BOT_S3_SECRET_KEY",
+    )
+    missing = [name for name in names if not values.get(name, "").strip()]
+    if missing:
+        raise VexaComposePreflightError(
+            "Missing required Compose service secrets: " + ", ".join(missing)
+        )
+
+    rejected = {
+        "postgres", "dev-admin-token", "vexa-internal-secret",
+        "dev-dispatch-signing-key", "dev-nextauth-secret",
+        "vexa-access-key", "vexa-secret-key", "changeme",
+        "change-me", "password", "secret", "admin", "default",
+    }
+    secrets_by_name = {name: values[name].strip() for name in names}
+    for name, value in secrets_by_name.items():
+        if len(value) < 32 or value.casefold() in rejected:
+            raise VexaComposePreflightError(
+                f"{name} must be a unique, non-default secret with at least 32 characters."
+            )
+    normalized = [value for value in secrets_by_name.values()]
+    if len(set(normalized)) != len(normalized):
+        raise VexaComposePreflightError(
+            "Compose service secrets must be distinct; do not reuse credentials across services."
+        )
+    return secrets_by_name
+
+
+PINNED_VEXA_TAG = "v0.12.28"
+PINNED_VEXA_SHA = "f1a62fbbdfd2c98cb162582d82c31fe8102acc89"
+
+
+def _verify_pinned_vexa_source(root: Path) -> None:
+    """Require both the expected annotated release tag and its immutable commit."""
+    try:
+        tag = subprocess.run(
+            ["git", "-C", str(root), "describe", "--tags", "--exact-match", "HEAD"],
+            text=True, capture_output=True, check=False, timeout=10,
+        )
+        revision = subprocess.run(
+            ["git", "-C", str(root), "rev-parse", "HEAD"],
+            text=True, capture_output=True, check=False, timeout=10,
+        )
+    except (FileNotFoundError, subprocess.TimeoutExpired):
+        raise VexaComposePreflightError("Could not verify the pinned Vexa source identity.") from None
+    if (
+        tag.returncode != 0
+        or tag.stdout.strip() != PINNED_VEXA_TAG
+        or revision.returncode != 0
+        or revision.stdout.strip() != PINNED_VEXA_SHA
+    ):
+        raise VexaComposePreflightError(
+            "Vexa source must be exactly v0.12.28 at the verified release commit."
+        )
+
+
 def _run(command: list[str], cwd: Path, runner=subprocess.run) -> str:
     try:
         result = runner(command, cwd=str(cwd), text=True, capture_output=True, check=False, timeout=25)
@@ -115,15 +182,7 @@ def verify_compose_storage_ready(vexa_dir: str | Path, runner=subprocess.run) ->
     compose_file = compose_dir / "docker-compose.yml"
     if not (root / ".git").exists() or not compose_file.is_file():
         raise VexaComposePreflightError("This is not the supported Vexa Compose checkout; Vexa Lite is not supported.")
-    try:
-        tag = subprocess.run(
-            ["git", "-C", str(root), "describe", "--tags", "--exact-match", "HEAD"],
-            text=True, capture_output=True, check=False, timeout=10,
-        )
-    except (FileNotFoundError, subprocess.TimeoutExpired):
-        raise VexaComposePreflightError("Could not verify the pinned Vexa source revision.") from None
-    if tag.returncode != 0 or tag.stdout.strip() != "v0.12.28":
-        raise VexaComposePreflightError("Vexa source must be pinned exactly to v0.12.28.")
+    _verify_pinned_vexa_source(root)
     values = parse_env_file(compose_dir / ".env")
     prefix, endpoint = validate_authenticated_env(values)
     rendered = _run(["docker", "compose", "config", "--format", "json"], compose_dir, runner)
@@ -216,17 +275,10 @@ def verify_authenticated_compose(vexa_dir: str | Path, runner=subprocess.run) ->
     compose_file = compose_dir / "docker-compose.yml"
     if not (root / ".git").exists() or not compose_file.is_file():
         raise VexaComposePreflightError("This is not the supported Vexa Compose checkout; Vexa Lite is not supported.")
-    try:
-        tag = subprocess.run(
-            ["git", "-C", str(root), "describe", "--tags", "--exact-match", "HEAD"],
-            text=True, capture_output=True, check=False, timeout=10,
-        )
-    except (FileNotFoundError, subprocess.TimeoutExpired):
-        raise VexaComposePreflightError("Could not verify the pinned Vexa source revision.") from None
-    if tag.returncode != 0 or tag.stdout.strip() != "v0.12.28":
-        raise VexaComposePreflightError("Vexa source must be pinned exactly to v0.12.28.")
+    _verify_pinned_vexa_source(root)
     values = parse_env_file(compose_dir / ".env")
     prefix, endpoint = validate_authenticated_env(values)
+    secrets_by_name = _validate_runtime_secrets(values)
 
     source = compose_file.read_text(encoding="utf-8")
     for token in ("storage-init:", "BOT_AUTHENTICATED", "BOT_USERDATA_S3_PATH",
@@ -240,12 +292,44 @@ def verify_authenticated_compose(vexa_dir: str | Path, runner=subprocess.run) ->
     except json.JSONDecodeError:
         raise VexaComposePreflightError("Docker Compose returned invalid rendered configuration.") from None
     services = config.get("services", {})
-    required_services = ("storage", "storage-init", "meeting-api", "runtime", "gateway")
+    required_services = (
+        "postgres", "storage", "storage-init", "admin-api",
+        "meeting-api", "runtime", "agent-api", "gateway", "terminal",
+    )
     if any(name not in services for name in required_services):
         raise VexaComposePreflightError("Rendered Compose config is missing a required service.")
     meeting_env = _compose_env_map(services["meeting-api"])
     if meeting_env.get("BOT_AUTHENTICATED", "").lower() != "true":
         raise VexaComposePreflightError("Rendered meeting-api config does not enable authenticated mode.")
+    postgres_env = _compose_env_map(services["postgres"])
+    admin_env = _compose_env_map(services["admin-api"])
+    runtime_env = _compose_env_map(services["runtime"])
+    agent_env = _compose_env_map(services["agent-api"])
+    gateway_env = _compose_env_map(services["gateway"])
+    terminal_env = _compose_env_map(services["terminal"])
+    # Validate effective rendered values, not just .env text: Compose interpolation or
+    # environment overrides can otherwise silently replace the secrets the operator reviewed.
+    rendered_secret_checks = (
+        (postgres_env, "POSTGRES_PASSWORD", "DB_PASSWORD"),
+        (admin_env, "DB_PASSWORD", "DB_PASSWORD"),
+        (admin_env, "ADMIN_API_TOKEN", "ADMIN_TOKEN"),
+        (admin_env, "INTERNAL_API_SECRET", "INTERNAL_API_SECRET"),
+        (meeting_env, "DB_PASSWORD", "DB_PASSWORD"),
+        (meeting_env, "ADMIN_TOKEN", "ADMIN_TOKEN"),
+        (meeting_env, "INTERNAL_API_SECRET", "INTERNAL_API_SECRET"),
+        (runtime_env, "INTERNAL_API_SECRET", "INTERNAL_API_SECRET"),
+        (agent_env, "VEXA_DISPATCH_SIGNING_KEY", "VEXA_DISPATCH_SIGNING_KEY"),
+        (agent_env, "VEXA_INTERNAL_API_SECRET", "INTERNAL_API_SECRET"),
+        (gateway_env, "INTERNAL_API_SECRET", "INTERNAL_API_SECRET"),
+        (terminal_env, "NEXTAUTH_SECRET", "NEXTAUTH_SECRET"),
+        (terminal_env, "VEXA_ADMIN_API_KEY", "ADMIN_TOKEN"),
+        (terminal_env, "VEXA_INTERNAL_API_SECRET", "INTERNAL_API_SECRET"),
+    )
+    for service_env, rendered_key, source_key in rendered_secret_checks:
+        if service_env.get(rendered_key) != secrets_by_name[source_key]:
+            raise VexaComposePreflightError(
+                f"Rendered Compose service secret does not match the validated {source_key} value."
+            )
     expected_email = meeting_env.get("QUANTUM_GOOGLE_EXPECTED_EMAIL", "").strip()
     expected_subject = meeting_env.get("QUANTUM_GOOGLE_EXPECTED_SUB", "").strip()
     expected_generation = meeting_env.get("QUANTUM_GOOGLE_EXPECTED_PROFILE_GENERATION", "").strip()
