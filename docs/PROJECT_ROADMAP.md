@@ -769,3 +769,19 @@ PR #115 follow-up: runtime delegation and meeting identity are immutable read-on
 - Full data-flow and egress/telemetry/developer-path acceptance remains open. See `docs/phase1/PHASE1_GATE_EVIDENCE_2026-12-19.md`.
 
 **Phase status:** Phase 0 COMPLETE; Phase 1 IN PROGRESS; product/release NOT READY. Phase 2 is not authorized by these CI results alone.
+
+## Founder execution order — authoritative status snapshot (2026-12-19)
+
+The founder-approved execution order remains unchanged: Phase 0 repository audit → Phase 1 architecture/security → Phase 2 core integrations → Phase 3 meeting runtime → Phase 4 intelligence/conversation → Phase 5 reports/governance → Phase 6 full acceptance. Do not reorder the phases or report a later phase complete as a side effect of an earlier phase's prototype.
+
+**Verified main:** `a0b0d55b864ab32581c7a7780085e4ed533be4fe`.
+
+- **Phase 0:** COMPLETE. PR #111 is already merged as `16f43d0d34bd57dc4be72bdebc16a82fae67ac7f`.
+- **Phase 1:** IN PROGRESS / BLOCKED by #119. ADR-0029 founder decision is YES (same-UID malicious processes are in scope). PR #122 and #124 prove narrow XPC/WebKit primitives only; PR #123 documents App Group/SIP as an unselected candidate. The production Python dashboard's protected HTTP routes remain directly reachable to same-UID callers using forged Host/Origin headers. Production caller isolation is not implemented.
+- **CodeQL #110:** CLOSED after alert-level triage. Alert #3 is documented as false positive; #1/#2 remain historically dismissed as mitigated, with the regex ambiguity structurally fixed in PR #117. CodeQL is disabled at founder direction; do not claim fresh scans or current CodeQL coverage.
+- **Exact-main CI:** Foundation `50472220947`, Vexa authenticated Compose `50472220839`, and macOS WKWebView/XPC bridge `50472220770` passed on the exact main head. Prototype CI is not production API mediation or founder-Mac acceptance.
+- Production delegation verifier and founder approval UI remain absent; consequential commitments remain fail-closed. Full trust/data-flow/egress/telemetry/developer-tool and Docker/host boundary review, founder-Mac Keychain acceptance, provider-side revocation and production signing/update proof remain open.
+- Phone-browser access is now a required product capability tracked by #120, but remote exposure remains blocked pending local isolation and remote identity validation.
+
+**Gate:** Do not start Phase 2 until Phase 1 implementation and acceptance gates are complete. A Mac prototype, unit tests or green CI alone do not close the same-UID threat.
+

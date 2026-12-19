@@ -99,19 +99,26 @@ The capture CLI writes a local, hash-chained metadata-only audit ledger. See `do
 
 The optional mail integration reads `contact@prabhat.online` through Hostinger
 IMAPS using read-only `EXAMINE` and `BODY.PEEK`. It cannot send, reply, move,
-delete or flag mail. Set `QUANTUM_MAIL_ADDRESS`,
-`QUANTUM_MAIL_IMAP_USERNAME` and `QUANTUM_MAIL_IMAP_PASSWORD` in the current
-shell, then run:
+delete or flag mail. Configure the mailbox and username (non-secret settings),
+then store the password through the hidden prompt into the macOS Keychain:
 
 ```bash
+export QUANTUM_MAIL_ADDRESS="contact@prabhat.online"
+export QUANTUM_MAIL_IMAP_USERNAME="contact@prabhat.online"
+quantum-ai mail auth-save
 quantum-ai mail status
 quantum-ai mail test --limit 1
 quantum-ai mail brief --since 01-Dec-2026 --limit 25 --meeting-title "Client discovery"
+unset QUANTUM_MAIL_ADDRESS QUANTUM_MAIL_IMAP_USERNAME
 ```
 
-Install `.[mail]` to enable optional local PDF/DOCX extraction. No email body or
-attachment text is sent to a model or written to the audit ledger. See
-`docs/integrations/HOSTINGER_MAIL_READ_ONLY.md`.
+Do not export the password for normal operation or place it in `.env`. The
+`QUANTUM_MAIL_IMAP_PASSWORD` process-environment override exists only for a
+deliberate one-process diagnostic; read it with a hidden prompt and unset it
+immediately afterward. The normal credential path reads the password from the
+OS credential vault. Install `.[mail]` to enable optional local PDF/DOCX
+extraction. No email body or attachment text is sent to a model or written to the
+audit ledger. See `docs/integrations/HOSTINGER_MAIL_READ_ONLY.md`.
 
 A virtual audio route candidate can be checked after the founder installs a
 trusted loopback device:
