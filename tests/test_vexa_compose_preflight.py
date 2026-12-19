@@ -240,6 +240,25 @@ class VexaComposePreflightTests(unittest.TestCase):
                 with self.assertRaisesRegex(VexaComposePreflightError, "storage-init"):
                     verify_authenticated_compose(root, runner=runner)
 
+    def test_full_preflight_rejects_moved_release_tag_commit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / ".git").mkdir()
+            compose_dir = root / "deploy" / "compose"
+            compose_dir.mkdir(parents=True)
+            (compose_dir / "docker-compose.yml").write_text(
+                "storage-init: BOT_AUTHENTICATED BOT_USERDATA_S3_PATH BOT_S3_ACCESS_KEY BOT_S3_SECRET_KEY",
+                encoding="utf-8",
+            )
+            (compose_dir / ".env").write_text(
+                "\n".join(f"{k}={v}" for k, v in valid_env().items()), encoding="utf-8"
+            )
+            tag = SimpleNamespace(returncode=0, stdout="v0.12.28\n", stderr="")
+            moved = SimpleNamespace(returncode=0, stdout="0" * 40 + "\n", stderr="")
+            with patch("quantum_ai.vexa_compose_preflight.subprocess.run", side_effect=[tag, moved]):
+                with self.assertRaisesRegex(VexaComposePreflightError, "verified release commit"):
+                    verify_authenticated_compose(root)
+
     def test_full_preflight_rejects_unpinned_source(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -251,7 +270,7 @@ class VexaComposePreflightTests(unittest.TestCase):
             tag = SimpleNamespace(returncode=0, stdout="main\n", stderr="")
             revision = SimpleNamespace(returncode=0, stdout="f1a62fbbdfd2c98cb162582d82c31fe8102acc89\n", stderr="")
             with patch("quantum_ai.vexa_compose_preflight.subprocess.run", side_effect=[tag, revision]):
-                with self.assertRaisesRegex(VexaComposePreflightError, "pinned exactly"):
+                with self.assertRaisesRegex(VexaComposePreflightError, "exactly v0.12.28"):
                     verify_authenticated_compose(root)
 
 
