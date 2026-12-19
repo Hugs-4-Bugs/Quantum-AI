@@ -4,7 +4,7 @@
 - **Decision date:** 2026-12-19
 - **Phase:** 1 — Architecture and security
 - **Decision owner:** Founder / security owner
-- **Related:** ADR-0027, ADR-0028, `docs/security/SECURITY_AND_PRIVACY.md`, `docs/phase1/PHASE1_ARCHITECTURE_SECURITY_REVIEW.md`, `docs/architecture/SYSTEM_ARCHITECTURE.md`.
+- **Related:** ADR-0027, ADR-0028, `docs/security/SECURITY_AND_PRIVACY.md`, `docs/phase1/PHASE1_ARCHITECTURE_SECURITY_REVIEW.md`, `docs/architecture/SYSTEM_ARCHITECTURE.md`, `docs/blueprints/LOCAL_CALLER_ISOLATION_AND_REMOTE_CONTROL.md`, GitHub issue #119.
 
 ## Context
 
@@ -33,6 +33,8 @@ Before the local dashboard is treated as an authorization boundary:
 7. A random reusable token in an ordinary file, a browser Origin check, loopback binding alone, or Docker packaging alone is not an acceptable implementation.
 
 ## Implementation investigation — not an architecture selection
+
+The detailed route inventory, candidate comparisons, data-flow boundaries, remote-control constraints and acceptance sequence are recorded in [LOCAL_CALLER_ISOLATION_AND_REMOTE_CONTROL.md](../blueprints/LOCAL_CALLER_ISOLATION_AND_REMOTE_CONTROL.md). Implementation is tracked in [issue #119](https://github.com/Hugs-4-Bugs/Quantum-AI/issues/119). Future phone-browser/Cloudflare architecture is tracked separately in [issue #120](https://github.com/Hugs-4-Bugs/Quantum-AI/issues/120).
 
 Apple's XPC APIs expose code-signing requirements for incoming connections, including listener-side rejection of connections whose peer does not match the configured code-signing requirement. This is a candidate for a signed native broker/helper boundary. It is not yet selected as the complete architecture: the browser UI, Python runtime, container boundary, Keychain access and host-device integrations must be designed and tested together.
 
