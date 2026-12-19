@@ -112,6 +112,11 @@ if ! "$ROGUE_PATH" "$SERVICE_NAME" "$SERVICE_REQUIREMENT" deny; then
   exit 1
 fi
 
-echo "[6/6] Confirm peer identity mismatch is not confused with a transport failure"
-echo "PASS: XPC accepted the pinned client CDHash and rejected a different same-user executable."
+echo "[6/7] Confirm broker remains healthy after rejecting the rogue client"
+if ! "$CLIENT_PATH" "$SERVICE_NAME" "$SERVICE_REQUIREMENT" allow; then
+  cat "$WORK_DIR/service.stdout.log" "$WORK_DIR/service.stderr.log" 2>/dev/null || true
+  exit 1
+fi
+
+echo "PASS: XPC accepted the pinned client CDHash, rejected a different same-user executable, and remained healthy for a subsequent trusted call."
 echo "LIMITATION: this proves only XPC peer code-identity matching; it does not protect HTTP dashboard routes until all bypasses are removed."
