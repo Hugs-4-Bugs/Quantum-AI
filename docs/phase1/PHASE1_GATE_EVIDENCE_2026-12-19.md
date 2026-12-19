@@ -79,3 +79,27 @@ PR #124 provides synthetic native UI bridge evidence on exact head `30793decaa86
 6. No live provider, Vexa/Meet join, consented meeting, audio, remote-leave or founder pilot acceptance is claimed.
 
 Phase 2 code work may continue only where it does not bypass the open Phase 1 security gates; live remote exposure and release remain blocked.
+
+
+## Credential-vault backend revalidation — code fix under review (2026-12-19)
+
+Source hardening on branch `phase1/guard-every-keyring-credential-access` revalidates the active `keyring` backend immediately before each credential access:
+- SIWC saved-token reads, connection status and logout/delete.
+- Google OAuth credential load, save and logout.
+- Vexa API-key read.
+- Vexa browser identity receipt HMAC-key read.
+- Vexa Google-profile attestation signing-key read/write.
+
+The guard allows only the supported OS credential-vault backend modules already defined by `_assert_secure_keyring()`; an unsupported backend fails closed before the operation. This prevents an application path that was initially written through a supported backend from later silently reading/deleting through an insecure backend selected at runtime.
+
+Regression tests added:
+- `test_status_refuses_unapproved_backend_before_reading_credentials`
+- `test_logout_refuses_unapproved_backend_before_delete_or_pointer_removal`
+- `test_load_credentials_refuses_unapproved_backend_before_reading`
+- `test_credential_read_write_and_delete_each_revalidate_the_vault`
+- `test_unapproved_backend_blocks_google_secret_read_write_and_delete`
+- `test_local_vexa_key_read_refuses_unapproved_backend_before_access`
+- `test_unapproved_backend_blocks_signing_key_read`
+- `test_signing_key_refuses_unapproved_backend_before_read_or_write`
+
+This is application-level backend selection hardening, not a substitute for macOS Keychain ACL, code-signing or founder-Mac restart/reauthorization acceptance. Exact-head CI and review are pending; this section must not be read as merged evidence until the PR merges.
