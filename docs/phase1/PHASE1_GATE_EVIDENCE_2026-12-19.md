@@ -131,3 +131,6 @@ These findings are open Phase 1 exit gates and must be carried into the eventual
 - New negative tests cover weak/default/missing/reused secrets, environment shadowing, unapproved credential backends and mutable release-tag identity.
 
 All these controls are under review in PR #127, not merged evidence. They do not mitigate raw Docker-socket authority, plaintext-at-object-layer profile persistence, mutable upstream base-image/dependency inputs, or the same-UID dashboard HTTP bypass.
+
+
+PR #128 further includes `VEXA_DISPATCH_SIGNING_KEY` and `NEXTAUTH_SECRET` in the required strong/distinct secret set, and verifies the corresponding effective values in agent-api, terminal, admin-api and gateway in addition to postgres, meeting-api and runtime. The final required-service/config assertions are under review, not yet merged.
