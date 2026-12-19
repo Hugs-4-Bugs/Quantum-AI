@@ -24,7 +24,7 @@ jobs:
         run: |
           sw_vers
           swift --version
-          codesign --version
+          command -v codesign
       - name: Validate test harness syntax
         run: bash -n scripts/test-macos-xpc-peer-isolation.sh
       - name: Test pinned XPC caller and server identities
