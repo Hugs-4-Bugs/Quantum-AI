@@ -38,7 +38,7 @@ trap cleanup EXIT
 
 make_identity() {
   local name="$1"
-  local stem="$WORK_DIR/$name"
+  local stem="$WORK_DIR/${name// /_}"
   openssl req -x509 -newkey rsa:2048 -nodes -days 2 \
     -keyout "$stem.key" -out "$stem.crt" \
     -subj "/CN=$name/O=Paragonel Technologies/OU=Quantum-AI CI" \
