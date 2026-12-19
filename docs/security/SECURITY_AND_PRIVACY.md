@@ -84,18 +84,18 @@ The SIWC metadata-directory opener now validates the home directory and `.config
 
 ## SIWC parent-directory trust checks — 2026-12-19
 
-The SIWC metadata-directory opener validates the home and `.config` directories through descriptors. Both must be current-user-owned and not group/world-writable. It creates and opens `.config` and `quantum-ai` relative to validated parent descriptors with `O_NOFOLLOW`; app-directory permissions are set to `0700` through the opened descriptor. Symlinked home/config/app entries are rejected after a no-follow metadata check; the implementation does not depend on Linux-specific `ELOOP` versus `ENOTDIR` behavior. This mitigates cross-user parent-directory replacement, not malicious processes executing under the same UID; ADR-0029 remains proposed and unaccepted.
+The SIWC metadata-directory opener validates the home and `.config` directories through descriptors. Both must be current-user-owned and not group/world-writable. It creates and opens `.config` and `quantum-ai` relative to validated parent descriptors with `O_NOFOLLOW`; app-directory permissions are set to `0700` through the opened descriptor. Symlinked home/config/app entries are rejected after a no-follow metadata check; the implementation does not depend on Linux-specific `ELOOP` versus `ENOTDIR` behavior. This mitigates cross-user parent-directory replacement, not malicious processes executing under the same UID. The ADR-0029 threat-model decision was subsequently ACCEPTED as YES; production same-UID isolation remains outstanding.
 
 
 
-## Current-main security evidence — 2026-12-19
+## Historical current-main security evidence — 2026-12-19 (superseded by the final disposition below)
 
 - Main commit: `3fa2e7b318b1c9406d488fbd998b28e1f84855cb`.
 - Foundation #934 passed on exact main: 494 deterministic tests and requirement traceability (69 normative FR IDs, 72 crosswalk rows, 217 cited test names).
 - CodeQL Advanced #53 passed on exact main for Python, JavaScript/TypeScript and Actions.
-- The successful analysis does not prove that the repository code-scanning alert inventory is empty. Issue #110 remains OPEN pending retrieval of the alert's rule ID, alert number/state, affected file/range and source-to-sink dataflow.
+- At this earlier snapshot, issue #110 remained OPEN. It was subsequently closed after alert-level rule/file/source-to-sink triage; its dispositions and the current disabled-scanner state are recorded in the final disposition below.
 - PR #112's merge while #110 remained open was a founder-directed one-time exception recorded in the merge commit and issue #110. No alert was suppressed or closed.
-- ADR-0029 remains PROPOSED; same-user local process access is not authenticated by loopback Host/Origin checks. This is not accepted residual risk.
+- At this earlier snapshot, ADR-0029 was PROPOSED. The founder subsequently accepted YES: same-user processes are in scope. The implementation remains open; this is not accepted residual risk.
 - No live Mac Keychain, provider, browser profile, Meet, audio, retention or deletion acceptance is inferred from CI.
 
 
@@ -106,7 +106,7 @@ PR #114 removes the independent runtime mode argument. MeetingRuntime now derive
 
 Exact PR-head Foundation #939 passed 498 deterministic tests and traceability validation (69 normative FR IDs, 72 crosswalk rows, 221 test references). CodeQL Advanced #58 passed on the same SHA across Python, JavaScript/TypeScript and Actions.
 
-This does not provide a production delegation verifier or founder approval UI. Consequential commitments remain blocked in production. Issue #110 remains open; ADR-0029 remains proposed; live Mac/Meet acceptance is not inferred from CI.
+This does not provide a production delegation verifier or founder approval UI. Consequential commitments remain blocked in production. At the time of this PR #114 snapshot, issue #110 and ADR-0029 had not yet reached their later dispositions; issue #110 is now closed after alert-level triage and ADR-0029 is ACCEPTED YES. Live Mac/Meet acceptance is not inferred from CI.
 
 
 
@@ -120,10 +120,24 @@ PR #115 follow-up hardens the runtime object itself: its delegation and meeting 
 - PR #117 removes overlapping alternatives from the IMAP LIST quoted-string regex, preserving the 4 KiB input bound. Foundation #948 and post-merge #949: 506 tests each; requirement traceability passed (69 normative FR IDs, 70 source identifiers including duplicates, 72 crosswalk rows, 222 cited test names).
 - CodeQL alerts: #3 was dismissed as a narrow false positive after inspecting its source/sink (non-secret mailbox metadata to deterministic event-key hash); #1 and #2 were previously dismissed by the owner as mitigated, and the source regex overlap was subsequently removed by PR #117. Issue #110 is CLOSED. Current API snapshot shows zero open alerts.
 - CodeQL is intentionally disabled at founder direction: Default Setup is `not-configured` and the Advanced workflow file is absent. Zero open alerts is therefore not a current security scan result and no ongoing CodeQL coverage is configured.
-- ADR-0029 remains PROPOSED; loopback Host/Origin validation does not authenticate malicious same-user local processes. Founder/security-owner decision is required.
+- ADR-0029's status in this 7e87546 snapshot was PROPOSED; it was subsequently accepted YES by the founder. Loopback Host/Origin validation still does not authenticate malicious same-user local processes.
 - Local Keychain deletion/logout is not remote OAuth grant revocation. Hostinger password removal is local-only; provider-side rotation/revocation was not performed.
 - No live macOS Keychain ACL, Google OAuth, Hostinger, Vexa/Meet, consented meeting, audio, retention or deletion acceptance is inferred from CI.
 
 ## Founder decision — local caller isolation (2026-12-19)
 
 The founder selected YES: a malicious process running under the same macOS user account is inside the threat model. The prior proposal to trust all same-user processes is rejected. Until a verified OS-backed caller boundary exists, loopback dashboard endpoints are not an authorization boundary. Do not expose them via LAN binding, raw public port or Cloudflare Tunnel. Preserve Keychain-only secrets and existing local data while investigating a signed native IPC/broker design. Candidate Apple APIs and implementation details are tracked in ADR-0029; no specific implementation is accepted yet.
+
+
+## Current-main security disposition — 2026-12-19 (after PR #125)
+
+**Verified main:** `4bea5c067b5d0e58488b0ef0bda1081ad35e7344`.
+
+- PR #125 reconciled active status references in the Phase 1 review, gate evidence, project status, roadmap and README. It merged as `4bea5c067b5d0e58488b0ef0bda1081ad35e7344`.
+- Post-merge Foundation run `50473427787` passed on that exact main SHA. This does not prove founder-Mac acceptance.
+- ADR-0029 is ACCEPTED as a threat-model decision: malicious processes under the same macOS UID are in scope. Production implementation and Mac adversarial acceptance remain OPEN in issue #119.
+- CodeQL issue #110 is CLOSED after alert-level review: alert #3 narrowly dismissed as a false positive (mailbox/username metadata hashed into an event key, not the IMAP password); alerts #1/#2 historically dismissed as mitigated and their parser regex ambiguity was later structurally removed in PR #117. CodeQL is disabled at founder direction; this is not a fresh scan or continuous coverage.
+- PRs #122/#124 are prototypes, not production API mediation. The live Python dashboard routes still accept direct same-UID loopback requests with forged Host/Origin headers.
+- PR #115 immutable event-delegation binding is implemented. Production authenticated delegation verification and founder approval receipts/UI remain absent; consequential commitments remain fail-closed.
+- Hostinger password storage normally uses the OS credential vault through 'quantum-ai mail auth-save'; the process-environment override is diagnostic-only. Google OAuth and SIWC credentials are in the secure OS keyring. Actual founder-Mac Keychain ACL/restart/reauthorization/deletion tests and provider-side revocation remain outstanding.
+- Do not expose the dashboard through LAN, a tunnel or Cloudflare before #119 and remote identity controls are implemented and accepted. Phase 2 remains gated behind Phase 1.
