@@ -10,6 +10,7 @@
 
 2. **Phase 1 — Architecture and security**
    - Reconcile architecture and ADR conflicts without weakening accepted constraints.
+   - ADR-0029 founder decision (2026-12-19): YES — malicious processes running under the same macOS user are inside the threat model. Implement and adversarially validate OS-backed local caller isolation before treating the dashboard as an authorization boundary. This is a Phase 1 blocker, not yet implemented.
    - Verify trust boundaries, identity, delegation, consent, tenant/data isolation, secrets, privacy, auditability, prompt-injection resistance, threat model and security findings.
    - Resolve open security work (including CodeQL issue #110) with evidence.
    - Record any external platform/policy constraint explicitly; never bypass it.
@@ -34,6 +35,15 @@
    - Run exact-head Foundation/Vexa/CodeQL and all prescribed static, unit, contract, integration, adversarial and regression tests.
    - Complete founder-Mac acceptance for integrations, identity, consent, live meeting lifecycle, audio audibility/latency/echo/barge-in, transcript, speech/reasoning authorization, handover, remote leave, private report, zero-cost operation and failure recovery.
    - Verify all mandatory release gates on the exact deployment configuration; resolve severity-1/2 security/privacy issues; record evidence and obtain explicit founder pilot approval.
+
+## Founder deployment and security decisions — 2026-12-19
+
+- ADR-0029 decision: **YES**. Malicious processes under the same macOS user account are in scope. OS-backed local caller isolation is a Phase 1 exit gate; it is not implemented yet.
+- Immediate operating target: local-first on the founder's Mac. The founder requested a persistent Docker-based local runtime where containerization is appropriate; retain macOS-native host services for Keychain and host-device capabilities until a secure broker boundary is implemented. Docker packaging alone is not a security boundary for same-user host processes.
+- Dashboard requirement: the browser dashboard is the single primary control surface. The eventual mobile experience is the responsive web dashboard in the phone browser; no separate native phone app is required.
+- Remote-access requirement is future work. Do not bind the current local dashboard to `0.0.0.0`, publish its raw port, or start a tunnel until local caller isolation, remote identity validation, origin-side token validation, command authorization and audit controls are designed and accepted.
+- Cloudflare Tunnel + Access is a candidate for secure browser access to a Mac-hosted local service; it is not the same as deploying the application into Cloudflare Containers. A future cloud-hosted control plane must be separated from the Mac-resident execution agent where Keychain/local-device access is required.
+- No change to current product authority is implied: exact-event delegation, explicit consent, CAPTURE_ONLY, no automatic email/Calendar mutation, no unapproved model/inference and no false claim of live Vexa/Meet join remain binding.
 
 ## Execution governance
 
