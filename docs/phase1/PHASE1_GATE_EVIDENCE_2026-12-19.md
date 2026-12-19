@@ -103,3 +103,21 @@ Regression tests added:
 - `test_signing_key_refuses_unapproved_backend_before_read_or_write`
 
 This is application-level backend selection hardening, not a substitute for macOS Keychain ACL, code-signing or founder-Mac restart/reauthorization acceptance. Exact-head CI and review are pending; this section must not be read as merged evidence until the PR merges.
+
+
+
+## Vexa Compose host/container trust boundary audit — 2026-12-19
+
+Reviewed the pinned upstream release source at Vexa `v0.12.28`, exact verified commit `f1a62fbbdfd2c98cb162582d82c31fe8102acc89`. PR #127 adds that immutable commit assertion to both preparation and CI paths.
+
+Findings requiring closure before Phase 1 production acceptance:
+1. **Critical Docker daemon authority:** upstream runtime mounts the read/write Docker socket and defaults supplementary group to GID 0. The runtime can create spawned bot containers; compromise of this service/runtime code is effectively host Docker-administrator authority.
+2. **Network exposure:** all inspected host-published ports bind to loopback, but all services share a normal non-internal `vexa` bridge. Loopback binding does not constrain container egress or lateral service access.
+3. **Session persistence:** authenticated browser profile material includes cookies/local/session storage. Upstream docs state the Compose S3-compatible storage persists these as plain files in `storage-data`; prefix-scoped credentials are not encryption-at-rest or protection from runtime/storage administrators.
+4. **Credential forwarding:** optional host Claude credentials are mounted read-only into runtime and selected credentials can be forwarded into worker containers. Read-only is not unreadable; disable unless required and audit recipient scope/lifetime.
+5. **Weak service defaults:** upstream example values include default DB, MinIO root and admin credentials; runtime internal secret also has a development fallback; optional dashboard has a development session/JWT secret. Current preflight validates BOT_S3 and MINIO storage secrets but does not yet validate every service's effective rendered secret. Do not deploy with defaults.
+6. **Supply chain:** exact Vexa source commit is pinned, but upstream Docker base image tags remain mutable and the CI dependency install uses `--no-frozen-lockfile`. Source pinning alone is not reproducible image provenance.
+
+Current evidence boundary: GitHub CI's Docker socket mount/network fixture is a disposable CI host proof only. It does not prove founder-Mac daemon policy, volume ACL/encryption, DNS/egress, credential presence, or running deployment behavior. No local Docker resources or credentials were changed.
+
+These findings are open Phase 1 exit gates and must be carried into the eventual production architecture review. They do not imply that Vexa can currently join authenticated Google Meet: ADR-0026 remains controlling and live joining is blocked.
