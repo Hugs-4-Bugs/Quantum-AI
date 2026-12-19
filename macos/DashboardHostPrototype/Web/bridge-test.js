@@ -5,6 +5,10 @@ document.body.dataset.subframeResult = "pending";
 document.body.dataset.unsupportedOperationResult = "pending";
 
 const frame = document.getElementById("rogue");
+const externalFrame = document.createElement("iframe");
+externalFrame.src = "https://blocked.invalid/navigation-probe";
+externalFrame.title = "external navigation must be blocked";
+document.body.appendChild(externalFrame);
 window.addEventListener("message", (event) => {
   if (event.source !== frame.contentWindow) return;
   if (event.data && event.data.type === "quantum-ai-subframe-rejected") {
