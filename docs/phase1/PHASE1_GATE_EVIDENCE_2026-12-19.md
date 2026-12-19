@@ -121,3 +121,13 @@ Findings requiring closure before Phase 1 production acceptance:
 Current evidence boundary: GitHub CI's Docker socket mount/network fixture is a disposable CI host proof only. It does not prove founder-Mac daemon policy, volume ACL/encryption, DNS/egress, credential presence, or running deployment behavior. No local Docker resources or credentials were changed.
 
 These findings are open Phase 1 exit gates and must be carried into the eventual production architecture review. They do not imply that Vexa can currently join authenticated Google Meet: ADR-0026 remains controlling and live joining is blocked.
+
+
+### Additional code controls in PR #127 — under review
+
+- Runtime credential access revalidates the approved OS credential-vault backend before every SIWC, Google OAuth, Vexa API-key and Vexa identity-signing-key operation.
+- Authenticated Vexa Compose preflight now requires strong, non-default, pairwise-distinct secrets for DB, meeting admin, runtime internal API, MinIO root and scoped bot userdata, and verifies effective rendered environment values for PostgreSQL, meeting-api and runtime.
+- Vexa source acceptance checks both release tag v0.12.28 and the exact verified commit f1a62fbbdfd2c98cb162582d82c31fe8102acc89 during preparation, preflight and CI.
+- New negative tests cover weak/default/missing/reused secrets, environment shadowing, unapproved credential backends and mutable release-tag identity.
+
+All these controls are under review in PR #127, not merged evidence. They do not mitigate raw Docker-socket authority, plaintext-at-object-layer profile persistence, mutable upstream base-image/dependency inputs, or the same-UID dashboard HTTP bypass.
