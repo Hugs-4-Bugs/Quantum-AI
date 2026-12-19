@@ -6,6 +6,8 @@ This is the current authoritative execution order and supersedes older interim p
 
 ## 2026-12-19 — Current execution state (authoritative update)
 
+- **ADR-0029 prototype evidence:** PR #122's narrow macOS XPC peer-code-identity test passed on macOS workflow #13 and Foundation #967 at exact head `cd331268a83109998d916f28548d95b23badcfc1`. Trusted caller accepted; distinct rogue same-user binary rejected; trusted caller accepted again after the denial. This is only a proof of the XPC primitive using ad-hoc CI signing; it does not secure the current HTTP dashboard, prove production signing/update policy, secure browser UI bridging, Keychain/Docker integration or establish operation-level user intent. Issue #119 remains OPEN.
+
 - **Repository baseline:** local `main` was synchronized to `origin/main` at `d58a1aa5b5b2dc1dc0d0d62688781bf8bd4738a5`.
 - **Founder local verification on that exact main:** `python -m pytest -q` → **510 passed, 78 subtests passed in 8.78s**; `python scripts/check_requirement_traceability.py` → **PASS** (69 normative FR IDs, 70 source requirement identifiers including duplicates, 72 crosswalk rows, 222 cited test names resolved).
 - **Phase 0:** COMPLETE per the reconciled Phase 0 audit/crosswalk record. The local traceability validation above is additional current-main verification.
