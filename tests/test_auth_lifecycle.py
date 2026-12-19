@@ -16,6 +16,11 @@ from quantum_ai.siwc import (
 
 
 class AuthLifecycleTests(unittest.TestCase):
+    def setUp(self):
+        guard = patch("quantum_ai.siwc._assert_secure_keyring")
+        guard.start()
+        self.addCleanup(guard.stop)
+
     def test_status_reports_disconnected_without_saved_reference(self):
         with tempfile.TemporaryDirectory() as directory:
             reference = Path(directory) / "client-id"
@@ -78,6 +83,46 @@ class AuthLifecycleTests(unittest.TestCase):
             reference = Path(directory) / "client-id"
             with patch("quantum_ai.siwc._client_id_path", return_value=reference):
                 self.assertFalse(logout())
+
+    def test_status_refuses_unapproved_backend_before_reading_credentials(self):
+        with tempfile.TemporaryDirectory() as directory:
+            reference = Path(directory) / "client-id"
+            reference.write_text("oaiapp_example\n", encoding="utf-8")
+            reference.chmod(0o600)
+            with (
+                patch("quantum_ai.siwc._client_id_path", return_value=reference),
+                patch("quantum_ai.siwc._assert_secure_keyring", side_effect=RuntimeError("unapproved backend")),
+                patch("quantum_ai.siwc.keyring.get_password") as get_password,
+            ):
+                with self.assertRaises(SIWCError):
+                    connection_status()
+            get_password.assert_not_called()
+
+    def test_logout_refuses_unapproved_backend_before_delete_or_pointer_removal(self):
+        with tempfile.TemporaryDirectory() as directory:
+            reference = Path(directory) / "client-id"
+            reference.write_text("oaiapp_example\n", encoding="utf-8")
+            reference.chmod(0o600)
+            with (
+                patch("quantum_ai.siwc._client_id_path", return_value=reference),
+                patch("quantum_ai.siwc._assert_secure_keyring", side_effect=RuntimeError("unapproved backend")),
+                patch("quantum_ai.siwc.keyring.delete_password") as delete_password,
+            ):
+                with self.assertRaises(SIWCError):
+                    logout()
+            delete_password.assert_not_called()
+            self.assertTrue(reference.exists())
+
+    def test_load_credentials_refuses_unapproved_backend_before_reading(self):
+        from quantum_ai.siwc import load_credentials
+
+        with (
+            patch("quantum_ai.siwc._assert_secure_keyring", side_effect=RuntimeError("unapproved backend")),
+            patch("quantum_ai.siwc.keyring.get_password") as get_password,
+        ):
+            with self.assertRaises(SIWCError):
+                load_credentials("oaiapp_example")
+        get_password.assert_not_called()
 
 
 if __name__ == "__main__":
