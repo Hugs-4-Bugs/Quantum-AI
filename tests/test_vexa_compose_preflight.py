@@ -31,6 +31,8 @@ def valid_env():
         "DB_PASSWORD": "database-password-" + "e" * 32,
         "ADMIN_TOKEN": "meeting-admin-token-" + "f" * 32,
         "INTERNAL_API_SECRET": "runtime-internal-secret-" + "g" * 32,
+        "VEXA_DISPATCH_SIGNING_KEY": "agent-dispatch-signing-" + "h" * 32,
+        "NEXTAUTH_SECRET": "terminal-nextauth-secret-" + "i" * 32,
     }
 
 
@@ -52,14 +54,29 @@ def compose_config():
         "QUANTUM_GOOGLE_EXPECTED_SUB": "google-subject-123",
         "QUANTUM_GOOGLE_EXPECTED_PROFILE_GENERATION": "profile-generation-1",
     }
+    internal = values["INTERNAL_API_SECRET"]
     return {
         "services": {
             "postgres": {"environment": {"POSTGRES_PASSWORD": values["DB_PASSWORD"]}},
             "storage": {},
             "storage-init": {"environment": storage_env},
+            "admin-api": {"environment": {
+                "DB_PASSWORD": values["DB_PASSWORD"],
+                "ADMIN_API_TOKEN": values["ADMIN_TOKEN"],
+                "INTERNAL_API_SECRET": internal,
+            }},
             "meeting-api": {"environment": meeting_env},
-            "runtime": {"environment": {"INTERNAL_API_SECRET": values["INTERNAL_API_SECRET"]}},
-            "gateway": {},
+            "runtime": {"environment": {"INTERNAL_API_SECRET": internal}},
+            "agent-api": {"environment": {
+                "VEXA_DISPATCH_SIGNING_KEY": values["VEXA_DISPATCH_SIGNING_KEY"],
+                "VEXA_INTERNAL_API_SECRET": internal,
+            }},
+            "gateway": {"environment": {"INTERNAL_API_SECRET": internal}},
+            "terminal": {"environment": {
+                "NEXTAUTH_SECRET": values["NEXTAUTH_SECRET"],
+                "VEXA_ADMIN_API_KEY": values["ADMIN_TOKEN"],
+                "VEXA_INTERNAL_API_SECRET": internal,
+            }},
         }
     }
 
@@ -84,7 +101,10 @@ class VexaComposePreflightTests(unittest.TestCase):
 
     def test_runtime_secret_policy_rejects_missing_default_short_and_reused_values(self):
         base = valid_env()
-        for name in ("DB_PASSWORD", "ADMIN_TOKEN", "INTERNAL_API_SECRET"):
+        for name in (
+            "DB_PASSWORD", "ADMIN_TOKEN", "INTERNAL_API_SECRET",
+            "VEXA_DISPATCH_SIGNING_KEY", "NEXTAUTH_SECRET",
+        ):
             values = dict(base)
             values.pop(name)
             with self.subTest(name=name), self.assertRaisesRegex(VexaComposePreflightError, "Missing required"):
@@ -113,6 +133,13 @@ class VexaComposePreflightTests(unittest.TestCase):
             ("meeting-api", "ADMIN_TOKEN"),
             ("meeting-api", "INTERNAL_API_SECRET"),
             ("runtime", "INTERNAL_API_SECRET"),
+            ("admin-api", "ADMIN_API_TOKEN"),
+            ("admin-api", "DB_PASSWORD"),
+            ("agent-api", "VEXA_DISPATCH_SIGNING_KEY"),
+            ("agent-api", "VEXA_INTERNAL_API_SECRET"),
+            ("gateway", "INTERNAL_API_SECRET"),
+            ("terminal", "NEXTAUTH_SECRET"),
+            ("terminal", "VEXA_ADMIN_API_KEY"),
         ):
             with self.subTest(service=service, key=key), tempfile.TemporaryDirectory() as tmp:
                 root = Path(tmp)
