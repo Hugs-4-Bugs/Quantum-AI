@@ -34,6 +34,11 @@ Before the local dashboard is treated as an authorization boundary:
 
 ## Implementation investigation — not an architecture selection
 
+Apple's macOS 15+ App Group container System Integrity Protection is now an additional candidate to evaluate alongside XPC peer requirements and a dedicated service identity. App Group data containers can restrict access from apps outside the group even without the App Sandbox capability, subject to platform authorization and signing/entitlement setup. See [LOCAL_CALLER_ISOLATION_AND_REMOTE_CONTROL.md](../blueprints/LOCAL_CALLER_ISOLATION_AND_REMOTE_CONTROL.md#6a-additional-candidate--app-group-container-sip--private-xpc-macos-15).
+
+This candidate is not selected. It must be validated using the founder's actual macOS version, a properly signed App Group member and an unrelated same-user executable. It also requires a tested migration of existing sensitive files into the protected group container, a minimal member list, Keychain access-group review and a no-bypass design for the current HTTP routes. Do not assume that the CI CDHash XPC proof tests App Group SIP.
+
+
 The detailed route inventory, candidate comparisons, data-flow boundaries, remote-control constraints and acceptance sequence are recorded in [LOCAL_CALLER_ISOLATION_AND_REMOTE_CONTROL.md](../blueprints/LOCAL_CALLER_ISOLATION_AND_REMOTE_CONTROL.md). Implementation is tracked in [issue #119](https://github.com/Hugs-4-Bugs/Quantum-AI/issues/119). Future phone-browser/Cloudflare architecture is tracked separately in [issue #120](https://github.com/Hugs-4-Bugs/Quantum-AI/issues/120).
 
 Apple's XPC APIs expose code-signing requirements for incoming connections, including listener-side rejection of connections whose peer does not match the configured code-signing requirement. This is a candidate for a signed native broker/helper boundary. It is not yet selected as the complete architecture: the browser UI, Python runtime, container boundary, Keychain access and host-device integrations must be designed and tested together.
