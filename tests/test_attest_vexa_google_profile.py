@@ -96,6 +96,17 @@ class AttestVexaGoogleProfileTests(unittest.TestCase):
                 with self.assertRaisesRegex(VexaIdentityError, "could not be revalidated"):
                     verify_identity_receipt(receipt, provider=revoked_provider)
 
+    def test_signing_key_refuses_unapproved_backend_before_read_or_write(self):
+        with (
+            patch.object(ATTEST, "_assert_secure_keyring", side_effect=RuntimeError("unapproved backend")),
+            patch.object(ATTEST.keyring, "get_password") as get_password,
+            patch.object(ATTEST.keyring, "set_password") as set_password,
+        ):
+            with self.assertRaisesRegex(RuntimeError, "unapproved backend"):
+                ATTEST._signing_key()
+        get_password.assert_not_called()
+        set_password.assert_not_called()
+
     def test_compose_env_expected_identity_is_updated_without_printing_values(self):
         with tempfile.TemporaryDirectory() as tmp:
             compose = Path(tmp) / "deploy" / "compose"
