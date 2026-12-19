@@ -1,8 +1,21 @@
 # Phase 1 — Gate evidence and trust-boundary matrix
 
 **Snapshot:** 2026-12-19  
-**Current main baseline:** `d58a1aa5b5b2dc1dc0d0d62688781bf8bd4738a5`  
+**Current main baseline:** `a0b0d55b864ab32581c7a7780085e4ed533be4fe`  
 **Disposition:** Phase 1 IN PROGRESS. This document distinguishes code/unit-test evidence from live acceptance.
+
+## Current-main verification addendum — 2026-12-19
+
+**Exact main head:** `a0b0d55b864ab32581c7a7780085e4ed533be4fe` (PR #124 merge).
+
+- PR #122 XPC peer-code-identity prototype is merged; its documented macOS CI proof is limited to a trusted ad-hoc-signed client accepted and a different same-UID executable rejected by the XPC listener.
+- PR #123 adds the macOS 15+ App Group/SIP feasibility candidate. It is not an architecture selection and has not been tested on the founder's Mac.
+- PR #124 WKWebView/XPC bridge prototype is merged. It proves only a synthetic bundled main-frame page calling an allowlisted `health` operation; subframes, unsupported operations and external navigation are rejected.
+- Latest exact-main workflows on `a0b0d55b864ab32581c7a7780085e4ed533be4fe`: Foundation run `50472220947` PASS; Vexa authenticated Compose run `50472220839` PASS; macOS WKWebView/XPC bridge run `50472220770` PASS.
+- The production Python dashboard still binds `127.0.0.1` and accepts protected GET/POST routes after Host/Origin checks. No caller authentication is performed on those routes; a hostile same-UID process can forge those headers. Neither native prototype mediates these routes. Direct same-UID HTTP is therefore still a demonstrated open bypass.
+- ADR-0029 founder decision is YES; issue #119 remains OPEN and blocks Phase 1. No production architecture candidate has been selected.
+- Issue #110 is CLOSED after alert-level triage. Alert #3 was narrowly classified false positive; #1/#2 remain historically dismissed as mitigated and PR #117 structurally fixed their regex ambiguity. CodeQL is disabled by founder direction, so the empty open-alert snapshot is not a fresh scan or current coverage guarantee.
+- The documented one-process Hostinger password diagnostic override remains in `mailbox_from_environment()`; ordinary `.env`/container use is prohibited. The long-lived path stores the Hostinger password in its own Keychain entry and mailbox settings separately. Google OAuth and SIWC credential records are stored via the secure OS keyring backend. Provider-side revocation and founder-Mac Keychain ACL acceptance remain unverified.
 
 ## 1. Gate matrix
 
