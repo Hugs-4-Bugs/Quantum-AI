@@ -27,6 +27,7 @@ def _signing_key() -> bytes:
     value = keyring.get_password(KEYRING_SERVICE, KEYRING_ACCOUNT)
     if not value:
         value = secrets.token_urlsafe(48)
+        _assert_secure_keyring()
         keyring.set_password(KEYRING_SERVICE, KEYRING_ACCOUNT, value)
     return value.encode("utf-8")
 
