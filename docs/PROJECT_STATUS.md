@@ -988,3 +988,16 @@ Verified against main `a0b0d55b864ab32581c7a7780085e4ed533be4fe`.
 - Phone-browser access is a required product capability tracked by #120, but remains blocked from deployment until local isolation and remote identity gates pass.
 
 **Current phase disposition:** Phase 0 COMPLETE; Phase 1 IN PROGRESS / BLOCKED; Phases 2–6 NOT STARTED as phases. Product/release NOT READY. Do not infer Phase 1 completion from prototype or CI green status.
+
+
+## Post-PR #125 current-main verification — 2026-12-19
+
+- Main: `4bea5c067b5d0e58488b0ef0bda1081ad35e7344` (PR #125 merged).
+- Post-merge Foundation validation run `50473427787` passed on the exact merge commit.
+- Phase 0 COMPLETE. Phase 1 IN PROGRESS / BLOCKED by issue #119. Phases 2–6 remain in the founder-prescribed sequence; Phase 2 is not started.
+- ADR-0029 threat-model decision: ACCEPTED YES. Same-UID malicious processes remain in scope. Production isolation is not implemented.
+- CodeQL #110 CLOSED after alert-level triage; CodeQL disabled at founder direction (no fresh or continuous scan claim).
+- PR #115 immutable delegation binding and PR #116/#117 OAuth/parser fixes are merged. Production delegation verifier and founder approval UI/receipts remain missing, keeping consequential commitments fail-closed.
+- PR #122/#123/#124 remain prototype/candidate evidence only; production Python dashboard routes remain directly reachable to same-UID HTTP callers.
+- Hostinger password default path is macOS Keychain; documented process-env override is diagnostic-only. Founder-Mac Keychain ACL/restart/deletion acceptance and provider-side revocation remain pending.
+- No LAN/Cloudflare phone access is exposed. The remote browser capability is required but blocked until the local caller and remote identity gates pass.

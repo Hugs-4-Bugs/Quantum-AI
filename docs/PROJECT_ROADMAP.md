@@ -12,7 +12,7 @@
    - Reconcile architecture and ADR conflicts without weakening accepted constraints.
    - ADR-0029 founder decision (2026-12-19): YES — malicious processes running under the same macOS user are inside the threat model. Implement and adversarially validate OS-backed local caller isolation before treating the dashboard as an authorization boundary. This is a Phase 1 blocker, not yet implemented.
    - Verify trust boundaries, identity, delegation, consent, tenant/data isolation, secrets, privacy, auditability, prompt-injection resistance, threat model and security findings.
-   - Resolve open security work (including CodeQL issue #110) with evidence.
+   - Resolve remaining security work with evidence. CodeQL issue #110 is CLOSED after alert-level triage; CodeQL is disabled at founder direction, and issue #119 (production same-user caller isolation) is the active Phase 1 blocker.
    - Record any external platform/policy constraint explicitly; never bypass it.
 
 3. **Phase 2 — Core integrations**
@@ -785,3 +785,13 @@ The founder-approved execution order remains unchanged: Phase 0 repository audit
 
 **Gate:** Do not start Phase 2 until Phase 1 implementation and acceptance gates are complete. A Mac prototype, unit tests or green CI alone do not close the same-UID threat.
 
+
+
+## Post-PR #125 current-main verification — 2026-12-19
+
+- Main: `4bea5c067b5d0e58488b0ef0bda1081ad35e7344` (PR #125 merged).
+- Foundation validation run `50473427787` passed on the exact merge commit.
+- Current execution remains Phase 0 COMPLETE; Phase 1 IN PROGRESS / BLOCKED by #119; Phases 2–6 remain in founder-prescribed order and are not authorized to start ahead of the Phase 1 exit.
+- CodeQL #110 is CLOSED after alert-level disposition; CodeQL remains disabled at founder direction and no current scan coverage is claimed.
+- ADR-0029 is ACCEPTED YES; production same-UID caller isolation is still not implemented. Prototypes #122/#124 do not mediate the production dashboard API routes.
+- Production delegation verifier/founder approval UI, full egress/telemetry/developer-tool and Docker/host review, founder-Mac Keychain acceptance and provider-side revocation remain open.
