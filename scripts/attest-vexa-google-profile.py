@@ -16,12 +16,14 @@ from pathlib import Path
 import keyring
 
 from quantum_ai.google_oauth import EXPECTED_GOOGLE_EMAIL, GoogleTokenProvider
+from quantum_ai.siwc import _assert_secure_keyring
 
 KEYRING_SERVICE = "quantum-ai-vexa-profile"
 KEYRING_ACCOUNT = "founder-receipt-hmac-key"
 
 
 def _signing_key() -> bytes:
+    _assert_secure_keyring()
     value = keyring.get_password(KEYRING_SERVICE, KEYRING_ACCOUNT)
     if not value:
         value = secrets.token_urlsafe(48)
