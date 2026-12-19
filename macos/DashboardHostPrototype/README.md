@@ -15,6 +15,7 @@ Prove that a native macOS dashboard host can render bundled local web UI in WKWe
 - Routes that named operation through an NSXPCConnection pinned to the broker CDHash.
 - Rejects subframe messages and unsupported operations, including `run-shell`.
 - Test broker itself requires the host's exact code-directory hash; service and host are ad-hoc signed in CI.
+- The macOS acceptance test also asserts that the external-navigation policy rejects a reserved `.invalid` HTTPS target.
 - No HTTP server, network listener, shell invocation, arbitrary file read, arbitrary URL fetch or generic RPC method exists in this prototype.
 
 ## Run on macOS
