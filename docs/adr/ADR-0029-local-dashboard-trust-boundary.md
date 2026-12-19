@@ -51,6 +51,12 @@ A narrow NSXPC peer-code-identity proof passes on a GitHub-hosted macOS 15 ARM64
 
 This is **prototype evidence only**. It uses ad-hoc signatures and CDHash pinning in ephemeral CI. It does not prove production signing/update policy, trusted browser UI bridging, per-operation authorization, Keychain/Docker integration, protection against launch/automation of the legitimate client, or the full current dashboard route surface. The existing HTTP dashboard remains unprotected against direct same-UID requests. Issue #119 remains OPEN; Phase 1 is not complete.
 
+## WebKit bridge prototype evidence (2026-12-19)
+
+PR #124 demonstrates a native AppKit/WKWebView shell routing a single allowlisted main-frame local-file message to the code-pinned XPC broker. macOS workflow #4 and Foundation #978 passed on exact head `30793decaa86e83eb75c2eade7d3a9f815da38f2`. The test rejects subframe calls, unsupported operations and external navigation.
+
+This remains synthetic UI evidence only. It does not replace the production dashboard, mediate current Python HTTP routes or close the direct same-user API bypass. It does not validate production signing, App Group SIP, Keychain, human/action intent or per-operation authorization. Issue #119 remains OPEN and Phase 1 remains IN PROGRESS.
+
 ## Local-first and future remote-control constraints
 
 - The immediate operating target remains local-first on the founder's Mac. Docker may host suitable application/worker components, but Docker alone does not satisfy this ADR and does not grant a Linux container direct access to macOS Keychain or host audio devices.
