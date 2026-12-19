@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; frame-src 'self' https://blocked.invalid; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Quantum-AI Native Dashboard Bridge Test</title>
+</head>
+<body>
+  <main>
+    <h1>Quantum-AI native dashboard bridge</h1>
+    <output id="bridge">pending</output>
+    <iframe id="rogue" src="rogue-frame.html" title="untrusted subframe"></iframe>
+  </main>
+  <script src="bridge-test.js"></script>
+</body>
+</html>

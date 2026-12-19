@@ -1,0 +1,37 @@
+name: macOS WKWebView XPC dashboard bridge
+on:
+  pull_request:
+    paths:
+      - "macos/CallerIsolationPrototype/**"
+      - "macos/DashboardHostPrototype/**"
+      - "scripts/test-macos-wkwebview-xpc-bridge.sh"
+      - ".github/workflows/macos-wkwebview-xpc-bridge.yml"
+      - "docs/blueprints/LOCAL_CALLER_ISOLATION_AND_REMOTE_CONTROL.md"
+      - "docs/adr/ADR-0029-local-dashboard-trust-boundary.md"
+      - "docs/phase1/PHASE1_GATE_EVIDENCE_2026-12-19.md"
+      - "docs/PROJECT_STATUS.md"
+  push:
+    branches: [main]
+    paths:
+      - "macos/CallerIsolationPrototype/**"
+      - "macos/DashboardHostPrototype/**"
+      - "scripts/test-macos-wkwebview-xpc-bridge.sh"
+      - ".github/workflows/macos-wkwebview-xpc-bridge.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  webkit-xpc-bridge:
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Show macOS and Swift runtime
+        run: |
+          sw_vers
+          swift --version
+          command -v codesign
+      - name: Validate test harness syntax
+        run: bash -n scripts/test-macos-wkwebview-xpc-bridge.sh
+      - name: Test trusted WKWebView message to pinned XPC broker
+        run: bash scripts/test-macos-wkwebview-xpc-bridge.sh

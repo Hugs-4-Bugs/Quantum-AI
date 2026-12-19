@@ -210,6 +210,24 @@ A deliberately narrow XPC peer-identity proof now passes on GitHub-hosted macOS 
 
 The prototype files live under `macos/CallerIsolationPrototype/`; test harness: `scripts/test-macos-xpc-peer-isolation.sh`; workflow: `.github/workflows/macos-caller-isolation-prototype.yml`. PR #122 is a prototype/evidence contribution only. Issue #119 remains open and blocks Phase 1 exit.
 
+## 11. WKWebView-to-XPC bridge prototype evidence (2026-12-19)
+
+A second narrow prototype demonstrates the native browser bridge layer:
+
+- PR #124 current validated head: `30793decaa86e83eb75c2eade7d3a9f815da38f2`.
+- macOS workflow #4: PASS.
+- Foundation #978: PASS.
+- The test bundles local static page assets in a WKWebView hosted by a native AppKit process.
+- A main-frame local-file message using the exact `{operation: "health"}` schema is forwarded over a code-pinned XPC connection and receives the expected response.
+- A same-origin subframe message is rejected.
+- An unsupported operation (`run-shell`) is rejected.
+- An external HTTPS iframe navigation to a reserved `.invalid` target is cancelled by the native navigation delegate before the page leaves the bundled local content.
+- File URLs are canonicalized through symlink resolution and constrained to the approved bundled web root.
+
+**Not proven:** this prototype loads synthetic static test UI, not the production dashboard; it does not route any Python dashboard API/resource operation through XPC or remove the existing HTTP bypasses. The current dashboard remains directly reachable by same-UID loopback requests. The test uses ad-hoc CDHash signing, not production Developer ID/Team ID/App Group entitlements. Main-frame XSS, production asset integrity, per-operation user/agent authority, Keychain, App Group SIP, Docker host boundaries, audio, Vexa and provider integrations remain unaccepted.
+
+The sample host and test page are under `macos/DashboardHostPrototype/`; the harness is `scripts/test-macos-wkwebview-xpc-bridge.sh`; workflow is `.github/workflows/macos-wkwebview-xpc-bridge.yml`. PR #124 is prototype evidence only. Issue #119 remains OPEN and blocks Phase 1.
+
 ## 10. Current status
 
 - Founder decision: accepted YES.
