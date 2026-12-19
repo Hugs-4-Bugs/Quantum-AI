@@ -31,9 +31,7 @@ fi
 
 cleanup() {
   launchctl bootout "$DOMAIN" "$PLIST_PATH" >/dev/null 2>&1 || true
-  for cert in "$WORK_DIR/Quantum-AI_XPC_Service_CI.crt" "$WORK_DIR/Quantum-AI_Trusted_Client_CI.crt" "$WORK_DIR/Quantum-AI_Untrusted_Client_CI.crt"; do
-    security remove-trusted-cert "$cert" >/dev/null 2>&1 || true
-  done
+  security remove-trusted-cert "$WORK_DIR/quantum-ai-ci-root.crt" >/dev/null 2>&1 || true
   security delete-keychain "$KEYCHAIN" >/dev/null 2>&1 || true
   rm -rf "$WORK_DIR"
 }
@@ -41,14 +39,25 @@ trap cleanup EXIT
 
 make_identity() {
   local name="$1"
-  local stem="$WORK_DIR/${name// /_}"
-  openssl req -x509 -newkey rsa:2048 -nodes -days 2 \
-    -keyout "$stem.key" -out "$stem.crt" \
-    -subj "/CN=$name/O=Paragonel Technologies/OU=Quantum-AI CI" \
-    -addext "keyUsage=critical,digitalSignature" \
-    -addext "extendedKeyUsage=codeSigning" >/dev/null 2>&1
+  local safe_name
+  safe_name="$(printf '%s' "$name" | tr ' /' '__')"
+  local stem="$WORK_DIR/$safe_name"
+  openssl req -new -newkey rsa:2048 -nodes \
+    -keyout "$stem.key" -out "$stem.csr" \
+    -subj "/CN=$name/O=Paragonel Technologies/OU=Quantum-AI CI" >/dev/null 2>&1
+  cat > "$stem.ext" <<'EOF'
+basicConstraints=critical,CA:FALSE
+keyUsage=critical,digitalSignature
+extendedKeyUsage=critical,codeSigning
+subjectKeyIdentifier=hash
+authorityKeyIdentifier=keyid,issuer
+EOF
+  openssl x509 -req -in "$stem.csr" -CA "$WORK_DIR/quantum-ai-ci-root.crt" \
+    -CAkey "$WORK_DIR/quantum-ai-ci-root.key" -CAcreateserial \
+    -out "$stem.crt" -days 2 -sha256 -extfile "$stem.ext" >/dev/null 2>&1
   openssl pkcs12 -export -out "$stem.p12" -inkey "$stem.key" \
-    -in "$stem.crt" -passout "pass:$P12_PASSWORD" -name "$name" >/dev/null 2>&1
+    -in "$stem.crt" -certfile "$WORK_DIR/quantum-ai-ci-root.crt" \
+    -passout "pass:$P12_PASSWORD" -name "$name" >/dev/null 2>&1
   openssl x509 -in "$stem.crt" -noout -fingerprint -sha1 |
     sed 's/.*=//; s/://g' | tr '[:lower:]' '[:upper:]'
 }
@@ -74,7 +83,15 @@ security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
 security set-keychain-settings -lut 3600 "$KEYCHAIN"
 security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
 
-echo "[3/7] Create three independent test code-signing identities"
+echo "[3/7] Create a temporary code-signing root and three independent leaf identities"
+openssl req -x509 -newkey rsa:2048 -nodes -days 2 \
+  -keyout "$WORK_DIR/quantum-ai-ci-root.key" -out "$WORK_DIR/quantum-ai-ci-root.crt" \
+  -subj "/CN=Quantum-AI Ephemeral CI Code Signing Root/O=Paragonel Technologies/OU=CI" \
+  -addext "basicConstraints=critical,CA:TRUE" \
+  -addext "keyUsage=critical,keyCertSign,cRLSign" \
+  -addext "subjectKeyIdentifier=hash" >/dev/null 2>&1
+security add-trusted-cert -r trustRoot -p codeSign -k "$KEYCHAIN" \
+  "$WORK_DIR/quantum-ai-ci-root.crt" >/dev/null
 SERVICE_CERT_HASH="$(make_identity "Quantum-AI XPC Service CI")"
 CLIENT_CERT_HASH="$(make_identity "Quantum-AI Trusted Client CI")"
 ROGUE_CERT_HASH="$(make_identity "Quantum-AI Untrusted Client CI")"
@@ -83,7 +100,11 @@ for name in "Quantum-AI XPC Service CI" "Quantum-AI Trusted Client CI" "Quantum-
   security import "$WORK_DIR/$safe_name.p12" -k "$KEYCHAIN" \
     -P "$P12_PASSWORD" -T /usr/bin/codesign >/dev/null
 done
-security find-identity -v -p codesigning "$KEYCHAIN"
+security find-identity -p codesigning "$KEYCHAIN"
+if ! security find-identity -v -p codesigning "$KEYCHAIN" | grep -q "3 valid identities found"; then
+  echo "Expected exactly three valid temporary code-signing identities." >&2
+  exit 1
+fi
 
 echo "[4/7] Sign broker, trusted client and rogue client"
 sign_binary "$SERVICE_PATH" "$SERVICE_CERT_HASH" "com.paragonel.quantumai.xpc-service"
