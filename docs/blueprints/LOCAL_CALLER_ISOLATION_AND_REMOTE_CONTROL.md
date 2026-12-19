@@ -111,6 +111,36 @@ Apple references:
 9. Retain the browser dashboard as the primary interface. The future phone experience is the same responsive web dashboard, not a separate native app.
 10. CAPTURE_ONLY, exact-event founder delegation, explicit participant consent, manual admission, no automated outbound mail/Calendar mutation and no unauthorized inference/speech remain unchanged.
 
+## 6A. Additional candidate — App Group container SIP + private XPC (macOS 15+)
+
+Apple's current macOS documentation describes System Integrity Protection for App Group containers on macOS 15 and later, including apps that do not enable the App Sandbox capability. Apps outside the App Group that attempt to access protected container data trigger a macOS authorization prompt. Apple recommends using the App Group container as the primary local-storage location for apps without App Sandbox where local data needs this protection.
+
+References:
+- https://developer.apple.com/documentation/xcode/protecting-local-app-data-using-containers
+- https://developer.apple.com/documentation/xcode/accessing-app-group-containers
+- https://developer.apple.com/documentation/BundleResources/Entitlements/com.apple.security.application-groups
+- https://developer.apple.com/documentation/XPC
+
+Potential topology to prototype:
+- A signed native Quantum-AI app owns the dashboard window and embeds the current browser UI in WKWebView.
+- A private embedded XPC service is the only trusted entry to protected local operations and validates the caller's code-signing requirement.
+- The app and private helper share a narrowly scoped App Group entitlement. Sensitive app state, metadata index, private reports and protected local configuration are migrated into the App Group container, subject to a tested migration/rollback procedure.
+- Keychain secrets use the app's explicit application/keychain access group. Do not migrate token bytes into files or Docker environment variables.
+- Docker remains limited to components that do not need direct protected App Group/Keychain access; do not bind-mount the protected App Group container into Linux containers.
+- The browser UI can issue only a finite, schema-validated set of named operations through a native WebKit message handler. The native host validates main-frame status, allowed origin/navigation, operation name, request shape, size and authorization; it forwards to the private XPC service. No generic shell, arbitrary file, arbitrary HTTP or reflection method is exposed.
+- Remove the existing protected HTTP API surface from direct loopback use before this architecture is considered complete. Keeping the same unauthenticated HTTP routes as a parallel path would leave the bypass open.
+
+Critical caveats:
+- This candidate requires an exact macOS 15+ founder-device test and a production signing identity/provisioning setup that can authorize the App Group. The current GitHub-hosted ad-hoc CDHash XPC proof is not an App Group/SIP proof.
+- macOS prompting external applications is a security boundary only when the user denies the unauthorized access prompt. Do not instruct the founder to authorize unknown applications.
+- An App Group is a group boundary, not a per-operation user-intent mechanism. Any binary legitimately entitled to the App Group can access group data; therefore keep the membership list minimal and the XPC API narrow.
+- A code-signing requirement authenticates an executable identity, not a human's intent. Do not expose a generic privileged API that a trusted app or injected page could misuse.
+- The WKWebView bridge must bind to the exact trusted local content, reject cross-origin/subframe calls and keep a restrictive Content Security Policy. A content-world bridge must be evaluated carefully: the page world and isolated content world have different reachability semantics; do not treat isolation alone as authorization.
+- Existing files currently outside the App Group remain exposed to same-UID processes until moved. A migration must be additive, verified, reversible and must not delete the originals until post-migration Mac acceptance is complete.
+- Docker Desktop, bind mounts, Docker socket access, Keychain prompts, LaunchAgent lifecycle, audio permissions and host-device integrations must each be tested. App Group SIP does not automatically sandbox Docker or all same-user processes.
+
+Feasibility decision: **Candidate only — not selected.** Compare with the other candidates using a real signed prototype, list exact entitlements and trust relationships, and record the macOS compatibility floor. Do not claim protection until a rogue same-user app is denied by macOS and all dashboard API bypasses are removed.
+
 ## 7. Future remote control — separate from local caller isolation
 
 Remote phone access is NOT part of the current implementation and must not be enabled until issue #119 and the remote identity gates pass.
