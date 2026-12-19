@@ -5,6 +5,12 @@ enum ExpectedResult {
     case deny
 }
 
+#if ROGUE_CLIENT
+private let callerBuildVariant = "rogue"
+#else
+private let callerBuildVariant = "trusted"
+#endif
+
 func fail(_ message: String, code: Int32 = 1) -> Never {
     fputs("Quantum-AI XPC client: \(message)\n", stderr)
     exit(code)
@@ -61,7 +67,7 @@ struct BrokerClientMain {
                 guard response == "quantum-ai-xpc-peer-authorized" else {
                     fail("trusted client did not receive the broker response; error=\(String(describing: connectionError))")
                 }
-                print("PASS: trusted signed client was accepted by the XPC broker")
+                print("PASS: \(callerBuildVariant) signed client was accepted by the XPC broker")
                 exit(0)
             case .deny:
                 guard response == nil, let error = connectionError else {
@@ -70,7 +76,7 @@ struct BrokerClientMain {
                 guard error.code == NSXPCConnectionCodeSigningRequirementFailure else {
                     fail("connection failed for an unexpected reason (domain=\(error.domain), code=\(error.code), error=\(error.localizedDescription))")
                 }
-                print("PASS: untrusted same-user client was rejected by the XPC code-signing requirement")
+                print("PASS: \(callerBuildVariant) same-user client was rejected by the XPC code-signing requirement")
                 exit(0)
             }
         } else {
