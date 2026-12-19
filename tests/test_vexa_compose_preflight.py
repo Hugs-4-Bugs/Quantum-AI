@@ -138,7 +138,8 @@ class VexaComposePreflightTests(unittest.TestCase):
                 def runner(command, **kwargs):
                     return SimpleNamespace(returncode=0, stdout=next(outputs), stderr="")
                 tag = SimpleNamespace(returncode=0, stdout="v0.12.28\n", stderr="")
-                with patch("quantum_ai.vexa_compose_preflight.subprocess.run", return_value=tag):
+                revision = SimpleNamespace(returncode=0, stdout="f1a62fbbdfd2c98cb162582d82c31fe8102acc89\n", stderr="")
+                with patch("quantum_ai.vexa_compose_preflight.subprocess.run", side_effect=[tag, revision]):
                     with self.assertRaisesRegex(VexaComposePreflightError, "does not match"):
                         verify_authenticated_compose(root, runner=runner)
 
