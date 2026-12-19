@@ -163,6 +163,21 @@ Cloudflare references:
 - Dashboard UX regression tests.
 - Status/roadmap/ADR/issue updates with exact commit, CI and live-Mac evidence.
 
+## 10. Prototype evidence — macOS CI (2026-12-19)
+
+A deliberately narrow XPC peer-identity proof now passes on GitHub-hosted macOS 15 ARM64:
+
+- PR #122 head: `cd331268a83109998d916f28548d95b23badcfc1`.
+- macOS workflow run #13: PASS.
+- Foundation workflow run #967 on the same exact head: PASS.
+- Test broker is pinned to a trusted caller CDHash. A distinct rogue executable uses the same bundle identifier but a different signed code-directory hash.
+- Logs show: trusted caller accepted; rogue same-user process received no XPC response and was rejected (macOS reports a generic `NSCocoaErrorDomain` 4097 transport wrapper); a subsequent trusted caller was accepted, confirming the broker remained available.
+- Test uses ad-hoc signatures and CDHash pinning in an ephemeral CI job. This proves only the XPC peer code-identity matching primitive.
+
+**Not proven:** production Developer ID / Team ID identity and update rotation; signed app distribution/notarization; a complete trusted browser UI bridge; protection against a malicious process that launches or automates the legitimate signed client; per-operation human/agent authorization; Keychain access; Docker/container boundaries; every current HTTP route; founder-Mac acceptance. An XPC connection authorizes a code identity, not a human's intent. Production must keep the exported API narrow and independently enforce the authorization policy.
+
+The prototype files live under `macos/CallerIsolationPrototype/`; test harness: `scripts/test-macos-xpc-peer-isolation.sh`; workflow: `.github/workflows/macos-caller-isolation-prototype.yml`. PR #122 is a prototype/evidence contribution only. Issue #119 remains open and blocks Phase 1 exit.
+
 ## 10. Current status
 
 - Founder decision: accepted YES.
