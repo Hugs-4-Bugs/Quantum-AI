@@ -26,18 +26,23 @@ func fail(_ message: String, code: Int32 = 1) -> Never {
     exit(code)
 }
 
-guard CommandLine.arguments.count == 3 else {
-    fail("expected MACH_SERVICE_NAME and TRUSTED_CLIENT_REQUIREMENT")
-}
+@main
+struct BrokerServiceMain {
+    static func main() {
+        guard CommandLine.arguments.count == 3 else {
+            fail("expected MACH_SERVICE_NAME and TRUSTED_CLIENT_REQUIREMENT")
+        }
 
-if #available(macOS 13.0, *) {
-    let serviceName = CommandLine.arguments[1]
-    let trustedClientRequirement = CommandLine.arguments[2]
-    let listener = NSXPCListener(machServiceName: serviceName)
-    listener.setConnectionCodeSigningRequirement(trustedClientRequirement)
-    listener.delegate = ListenerDelegate()
-    listener.resume()
-    RunLoop.current.run()
-} else {
-    fail("macOS 13 or newer is required for peer code-signing enforcement", code: 78)
+        if #available(macOS 13.0, *) {
+            let serviceName = CommandLine.arguments[1]
+            let trustedClientRequirement = CommandLine.arguments[2]
+            let listener = NSXPCListener(machServiceName: serviceName)
+            listener.setConnectionCodeSigningRequirement(trustedClientRequirement)
+            listener.delegate = ListenerDelegate()
+            listener.resume()
+            RunLoop.current.run()
+        } else {
+            fail("macOS 13 or newer is required for peer code-signing enforcement", code: 78)
+        }
+    }
 }
