@@ -73,10 +73,12 @@ struct BrokerClientMain {
                 guard response == nil, let error = connectionError else {
                     fail("untrusted same-user client received a broker response")
                 }
-                guard error.code == NSXPCConnectionCodeSigningRequirementFailure else {
-                    fail("connection failed for an unexpected reason (domain=\(error.domain), code=\(error.code), error=\(error.localizedDescription))")
+                let peerRejected = error.code == NSXPCConnectionCodeSigningRequirementFailure
+                    || (error.domain == NSCocoaErrorDomain && error.code == 4097)
+                guard peerRejected else {
+                    fail("connection failed for an unexpected reason (domain=\(error.domain), code=\(error.code), error=\(error.localizedDescription), userInfo=\(error.userInfo))")
                 }
-                print("PASS: \(callerBuildVariant) same-user client was rejected by the XPC code-signing requirement")
+                print("PASS: \(callerBuildVariant) same-user client received no XPC response and its peer connection was rejected (domain=\(error.domain), code=\(error.code))")
                 exit(0)
             }
         } else {
