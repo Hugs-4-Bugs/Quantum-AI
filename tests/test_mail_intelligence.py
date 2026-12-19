@@ -195,6 +195,32 @@ END:VCALENDAR""",
         self.assertEqual(sent.name, "INBOX.Sent")
         self.assertEqual(archive.role, "other")
 
+    def test_folder_row_parser_handles_escaped_quoted_name(self):
+        row = b'(\\HasNoChildren \\Sent) "/" "INBOX.Sent\\"Archive"'
+        parsed = HostingerReadOnlyMailbox._parse_folder_row(row)
+        self.assertIsNotNone(parsed)
+        self.assertEqual(parsed.name, 'INBOX.Sent"Archive')
+        self.assertEqual(parsed.role, "sent")
+
+    def test_folder_row_parser_rejects_adversarial_ambiguous_escape_sequence_quickly(self):
+        import subprocess
+        import sys
+
+        # The old overlapping alternatives backtracked exponentially for this
+        # malformed row. Isolate it with a deadline to prevent a hung test worker.
+        row = b'() "' + (b"\\!" * 24) + b'X INBOX'
+        script = (
+            "from quantum_ai.mail_intelligence import HostingerReadOnlyMailbox; "
+            f"row = {row!r}; "
+            "assert HostingerReadOnlyMailbox._parse_folder_row(row) is None"
+        )
+        subprocess.run(
+            [sys.executable, "-c", script],
+            check=True,
+            capture_output=True,
+            timeout=2,
+        )
+
     def test_list_relevant_folders_requires_a_discovered_sent_folder(self):
         fake = Mock()
         fake.login.return_value = ("OK", [])

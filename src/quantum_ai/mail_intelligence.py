@@ -255,7 +255,9 @@ class HostingerReadOnlyMailbox:
         if not isinstance(row, bytes) or len(row) > 4096:
             return None
         match = re.match(
-            rb'^\((?P<attrs>[^)]*)\)\s+(?:NIL|"(?:\\.|[^"])*")\s+(?P<name>"(?:\\.|[^"])*"|[^\s]+)\s*$',
+            # Escaped characters and ordinary characters must be disjoint;
+            # overlapping alternatives can cause exponential backtracking.
+            rb'^\((?P<attrs>[^)]*)\)\s+(?:NIL|"(?:\\.|[^"\\])*")\s+(?P<name>"(?:\\.|[^"\\])*"|[^\s]+)\s*$',
             row.strip(),
         )
         if not match:
