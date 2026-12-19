@@ -118,6 +118,34 @@ def _validate_runtime_secrets(values: dict[str, str]) -> dict[str, str]:
     return secrets_by_name
 
 
+PINNED_VEXA_TAG = "v0.12.28"
+PINNED_VEXA_SHA = "f1a62fbbdfd2c98cb162582d82c31fe8102acc89"
+
+
+def _verify_pinned_vexa_source(root: Path) -> None:
+    """Require both the expected annotated release tag and its immutable commit."""
+    try:
+        tag = subprocess.run(
+            ["git", "-C", str(root), "describe", "--tags", "--exact-match", "HEAD"],
+            text=True, capture_output=True, check=False, timeout=10,
+        )
+        revision = subprocess.run(
+            ["git", "-C", str(root), "rev-parse", "HEAD"],
+            text=True, capture_output=True, check=False, timeout=10,
+        )
+    except (FileNotFoundError, subprocess.TimeoutExpired):
+        raise VexaComposePreflightError("Could not verify the pinned Vexa source identity.") from None
+    if (
+        tag.returncode != 0
+        or tag.stdout.strip() != PINNED_VEXA_TAG
+        or revision.returncode != 0
+        or revision.stdout.strip() != PINNED_VEXA_SHA
+    ):
+        raise VexaComposePreflightError(
+            "Vexa source must be exactly v0.12.28 at the verified release commit."
+        )
+
+
 def _run(command: list[str], cwd: Path, runner=subprocess.run) -> str:
     try:
         result = runner(command, cwd=str(cwd), text=True, capture_output=True, check=False, timeout=25)
@@ -151,15 +179,7 @@ def verify_compose_storage_ready(vexa_dir: str | Path, runner=subprocess.run) ->
     compose_file = compose_dir / "docker-compose.yml"
     if not (root / ".git").exists() or not compose_file.is_file():
         raise VexaComposePreflightError("This is not the supported Vexa Compose checkout; Vexa Lite is not supported.")
-    try:
-        tag = subprocess.run(
-            ["git", "-C", str(root), "describe", "--tags", "--exact-match", "HEAD"],
-            text=True, capture_output=True, check=False, timeout=10,
-        )
-    except (FileNotFoundError, subprocess.TimeoutExpired):
-        raise VexaComposePreflightError("Could not verify the pinned Vexa source revision.") from None
-    if tag.returncode != 0 or tag.stdout.strip() != "v0.12.28":
-        raise VexaComposePreflightError("Vexa source must be pinned exactly to v0.12.28.")
+    _verify_pinned_vexa_source(root)
     values = parse_env_file(compose_dir / ".env")
     prefix, endpoint = validate_authenticated_env(values)
     rendered = _run(["docker", "compose", "config", "--format", "json"], compose_dir, runner)
@@ -252,15 +272,7 @@ def verify_authenticated_compose(vexa_dir: str | Path, runner=subprocess.run) ->
     compose_file = compose_dir / "docker-compose.yml"
     if not (root / ".git").exists() or not compose_file.is_file():
         raise VexaComposePreflightError("This is not the supported Vexa Compose checkout; Vexa Lite is not supported.")
-    try:
-        tag = subprocess.run(
-            ["git", "-C", str(root), "describe", "--tags", "--exact-match", "HEAD"],
-            text=True, capture_output=True, check=False, timeout=10,
-        )
-    except (FileNotFoundError, subprocess.TimeoutExpired):
-        raise VexaComposePreflightError("Could not verify the pinned Vexa source revision.") from None
-    if tag.returncode != 0 or tag.stdout.strip() != "v0.12.28":
-        raise VexaComposePreflightError("Vexa source must be pinned exactly to v0.12.28.")
+    _verify_pinned_vexa_source(root)
     values = parse_env_file(compose_dir / ".env")
     prefix, endpoint = validate_authenticated_env(values)
     secrets_by_name = _validate_runtime_secrets(values)
