@@ -159,3 +159,28 @@ The validation entries above are historical evidence for the exact commits named
 
 
 Additional hardening in the current PR #115 branch: the runtime's Delegation and meeting ID are read-only properties backed by the frozen Delegation. This prevents reassignment of the authority object or meeting identity after construction. Regression: `test_runtime_delegation_and_meeting_identity_are_read_only`.
+
+## Current-main Phase 1 security reconciliation — 2026-12-19
+
+**Current main:** `7e87546fb391ef6da4b0004345cc45970e9bf324`.
+
+### Merged code-level remediations
+- **PR #115** merged as `f26caad7e84b204ae1f37e098adf179c55d8f9d1`: runtime mode and meeting identity are derived from the exact immutable Delegation; the supervisor rejects a mismatched delegation before join. Consequential commitments require a current, valid delegation and trusted verifier; production remains fail-closed. Exact-head Foundation #943 passed 499 deterministic tests.
+- **PR #116** merged as `7e759202f77cf27d9b80772e5eeeaf1d8b9d5773`: Google OAuth refresh now persists a rotated refresh token only after stable subject/email verification, retains the old token when no replacement is returned, rejects empty tokens and invalid expiry values (including bool/zero/negative). Foundation #946 passed 504 tests; traceability passed with 69 normative FR IDs, 70 source identifiers including duplicates, 72 crosswalk rows and 222 cited test names.
+- **PR #117** merged as `7e87546fb391ef6da4b0004345cc45970e9bf324`: IMAP LIST quoted-string parsing uses disjoint escaped/ordinary byte alternatives; the 4 KiB bound remains. Added valid escaped-quote and adversarial repeated-escape regressions. Foundation #948 passed 506 tests; the post-merge Foundation #949 also passed 506 tests and the same traceability validation.
+
+### Code-scanning alert disposition
+- Issue #110 is CLOSED after exact alert-level triage.
+- Alert #3 (`py/weak-sensitive-data-hashing`, former source at `meeting_invitations.py:266`) was dismissed as a narrow false positive: its taint source was Keychain metadata containing mailbox address and IMAP username, while the IMAP password is stored in a separate Keychain item; the SHA-256 sink produces a deterministic event key, not a password verifier.
+- Alerts #1 and #2 (`py/redos`) had previously been dismissed by the repository owner as mitigated. PR #117 now structurally removes the ambiguous regex overlap that those historical instances identified.
+- The current API inventory contains zero OPEN alerts. This is not a fresh scan result: CodeQL Default Setup is `not-configured`, and `.github/workflows/codeql.yml` was removed at the founder's request in commit `8ca024ba6b5097627ee5895069b8c4edbec832f0`. No automatic CodeQL analyses are currently configured. No current-head CodeQL pass or “zero vulnerabilities” claim is made.
+
+### Remaining Phase 1 exit gates
+1. **ADR-0029 remains PROPOSED.** The founder/security owner must decide whether malicious processes under the same macOS user are in scope. Loopback Host/Origin checks do not authenticate same-user processes. No decision is inferred.
+2. **Production founder authority is not implemented.** The production authenticated delegation verifier and explicit authenticated founder-approval UI/receipt are not wired. Consequential commitments remain blocked; test-injected verifiers are not production identity proof.
+3. **Full trust-boundary/data-flow review is not fully accepted.** The boundary evidence matrix is recorded in `docs/phase1/PHASE1_GATE_EVIDENCE_2026-12-19.md`; unverified egress, telemetry/developer paths, cross-process local access and live provider behavior remain explicit gaps.
+4. **Credential lifecycle is not fully accepted.** Google/SIWC local logout removes local credential records but is not proof of remote grant revocation. Hostinger password removal deletes the local Keychain value only; provider-side password rotation/revocation requires the account owner. No remote revocation was performed.
+5. **Actual Mac acceptance is outstanding.** No live macOS Keychain ACL/prompt/restart/reauthorization/deletion test was performed by CI. The founder's Mac and connected Google/Hostinger accounts were not accessed in this run.
+6. **Meet/Vexa live join remains blocked by design.** ADR-0026 keeps the rejected automated browser sign-in/evasion path retired and prioritizes post-meeting Meet REST artifacts. No live consented Meet, live audio or remote-join acceptance is claimed.
+
+**Disposition:** Phase 0 COMPLETE; Phase 1 remains IN PROGRESS; product/release NOT READY. Phase 2 must not begin until the remaining Phase 1 acceptance gates are explicitly resolved.

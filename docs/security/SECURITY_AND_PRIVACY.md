@@ -111,3 +111,15 @@ This does not provide a production delegation verifier or founder approval UI. C
 
 
 PR #115 follow-up hardens the runtime object itself: its delegation and meeting ID are read-only properties backed by the frozen Delegation. Callers cannot reassign runtime authority/identity independently after construction. Exact-head CI is required for this additional regression.
+
+## Latest security disposition — 2026-12-19
+
+- Current main: `7e87546fb391ef6da4b0004345cc45970e9bf324`.
+- PR #115 binds runtime mode and meeting identity to an immutable exact-event Delegation; mismatched supervisor authority fails before remote join. Production consequential commitments still fail closed until a trusted production delegation and founder approval verifier/UI exist.
+- PR #116 fixes Google OAuth refresh-token rotation persistence and rejects malformed token/expiry responses. Foundation #946: 504 tests.
+- PR #117 removes overlapping alternatives from the IMAP LIST quoted-string regex, preserving the 4 KiB input bound. Foundation #948 and post-merge #949: 506 tests each; requirement traceability passed (69 normative FR IDs, 70 source identifiers including duplicates, 72 crosswalk rows, 222 cited test names).
+- CodeQL alerts: #3 was dismissed as a narrow false positive after inspecting its source/sink (non-secret mailbox metadata to deterministic event-key hash); #1 and #2 were previously dismissed by the owner as mitigated, and the source regex overlap was subsequently removed by PR #117. Issue #110 is CLOSED. Current API snapshot shows zero open alerts.
+- CodeQL is intentionally disabled at founder direction: Default Setup is `not-configured` and the Advanced workflow file is absent. Zero open alerts is therefore not a current security scan result and no ongoing CodeQL coverage is configured.
+- ADR-0029 remains PROPOSED; loopback Host/Origin validation does not authenticate malicious same-user local processes. Founder/security-owner decision is required.
+- Local Keychain deletion/logout is not remote OAuth grant revocation. Hostinger password removal is local-only; provider-side rotation/revocation was not performed.
+- No live macOS Keychain ACL, Google OAuth, Hostinger, Vexa/Meet, consented meeting, audio, retention or deletion acceptance is inferred from CI.
