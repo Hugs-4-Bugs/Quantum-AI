@@ -45,6 +45,12 @@ The implementation issue must compare at least:
 
 No option may weaken the accepted threat model. No secrets may be copied into source, ordinary `.env` files, container environment variables, browser storage, logs or Git.
 
+## Prototype evidence — XPC peer identity (2026-12-19)
+
+A narrow NSXPC peer-code-identity proof passes on a GitHub-hosted macOS 15 ARM64 runner (PR #122; macOS run #13 and Foundation run #967 on head `cd331268a83109998d916f28548d95b23badcfc1`). The trusted client was accepted; a distinct rogue same-user executable with the same bundle identifier but a different code-directory hash received no XPC response; a subsequent trusted client was accepted.
+
+This is **prototype evidence only**. It uses ad-hoc signatures and CDHash pinning in ephemeral CI. It does not prove production signing/update policy, trusted browser UI bridging, per-operation authorization, Keychain/Docker integration, protection against launch/automation of the legitimate client, or the full current dashboard route surface. The existing HTTP dashboard remains unprotected against direct same-UID requests. Issue #119 remains OPEN; Phase 1 is not complete.
+
 ## Local-first and future remote-control constraints
 
 - The immediate operating target remains local-first on the founder's Mac. Docker may host suitable application/worker components, but Docker alone does not satisfy this ADR and does not grant a Linux container direct access to macOS Keychain or host audio devices.
