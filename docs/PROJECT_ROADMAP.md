@@ -740,3 +740,21 @@ The earlier `0a6ee8c` / Foundation #929 / CodeQL #48 entries above are historica
 
 
 PR #115 follow-up: runtime delegation and meeting identity are immutable read-only properties backed by the frozen Delegation object; the FR-13 traceability matrix includes the new regression. Fresh exact-head CI is required.
+
+## Current-main Phase 1 execution record — 2026-12-19
+
+- Current main: `7e87546fb391ef6da4b0004345cc45970e9bf324`.
+- PRs #115, #116 and #117 are merged.
+- PR #115 exact-head Foundation #943: PASS, 499 tests (exact-event immutable runtime delegation binding).
+- PR #116 exact-head Foundation #946: PASS, 504 tests; traceability PASS (69 normative FR IDs, 70 source identifiers including duplicates, 72 crosswalk rows, 222 cited test names). Google OAuth refresh-token rotation and strict token/expiry validation are covered.
+- PR #117 exact-head Foundation #948: PASS, 506 tests; traceability PASS (same 69/70/72/222 counts). Post-merge Foundation #949 on current main: PASS, 506 tests and traceability PASS.
+- IMAP LIST folder parsing now uses disjoint escaped-character and ordinary-character alternatives; adversarial malformed input is tested in an isolated process with a deadline.
+- CodeQL issue #110 is CLOSED after alert-level review. Alert #3 is dismissed as a documented false positive; historical alerts #1/#2 remain dismissed as previously mitigated, and their source regex ambiguity is now structurally removed by PR #117.
+- Current open CodeQL alert API result: zero open alerts. **CodeQL is currently disabled**, not green: Default Setup is `not-configured`, and `.github/workflows/codeql.yml` was deleted by founder direction in commit `8ca024ba6b5097627ee5895069b8c4edbec832f0`. No ongoing CodeQL coverage is configured.
+- ADR-0029 remains PROPOSED pending founder/security-owner decision on same-user local processes.
+- Production authenticated delegation verification and founder approval UI/receipts remain unimplemented; consequential commitments remain fail-closed.
+- Google/SIWC local disconnect is not remote OAuth-grant revocation. Hostinger local password deletion is not remote provider password rotation/revocation.
+- Actual macOS Keychain ACL/restart/reauthorization/deletion and live Google/Hostinger acceptance remain outstanding; no founder Mac credentials or live provider accounts were accessed.
+- Full data-flow and egress/telemetry/developer-path acceptance remains open. See `docs/phase1/PHASE1_GATE_EVIDENCE_2026-12-19.md`.
+
+**Phase status:** Phase 0 COMPLETE; Phase 1 IN PROGRESS; product/release NOT READY. Phase 2 is not authorized by these CI results alone.
