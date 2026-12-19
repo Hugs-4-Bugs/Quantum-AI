@@ -1,7 +1,36 @@
 # Phase 1 — Architecture and security review
 
-**Baseline:** main merge commit `16f43d0d34bd57dc4be72bdebc16a82fae67ac7f` (PR #111).  
-**Status:** IN PROGRESS — one targeted authorization hardening change implemented; broader architecture/security acceptance remains open.
+**Verified baseline:** `a0b0d55b864ab32581c7a7780085e4ed533be4fe` (PR #124 merge; 2026-12-19).  
+**Status:** IN PROGRESS — prototypes and prior code hardening are merged, but production caller isolation is not implemented; Phase 1 remains blocked by #119.
+
+## Current verified disposition — 2026-12-19
+
+This section is authoritative for current status. Dated execution records later in this file are retained as history; when they state that ADR-0029 is undecided or #110 is open, those statements describe earlier snapshots and are superseded here.
+
+- **Main:** `a0b0d55b864ab32581c7a7780085e4ed533be4fe` (PR #124 merge).
+- **PR #111:** already merged as `16f43d0d34bd57dc4be72bdebc16a82fae67ac7f`; Phase 0 remains COMPLETE. There are no open PRs at this snapshot.
+- **Phase 1:** IN PROGRESS / BLOCKED by issue #119. Phase 2 has not started.
+- **ADR-0029:** ACCEPTED threat-model decision. Founder selected YES: malicious processes running under the same macOS user are in scope. This decision is not implementation evidence.
+- **#110 / CodeQL:** alert-level triage is complete and #110 is CLOSED. Alert #3 (`py/weak-sensitive-data-hashing`) was narrowly dismissed as a false positive because the tainted Keychain item contains mailbox address and IMAP username, while the password is stored separately; the SHA-256 sink creates a deterministic event key. Alerts #1/#2 (`py/redos`) were previously dismissed as mitigated; PR #117 later removed the ambiguous regex overlap and added adversarial regression tests. CodeQL is currently disabled at the founder's direction (`Default Setup: not-configured`, Advanced workflow removed); zero open alerts is not a current scan result and no current-head CodeQL pass is claimed.
+- **Caller-isolation prototypes:** PR #122 proves a narrow XPC peer code-signing primitive; PR #124 proves a synthetic WKWebView main-frame-to-XPC bridge. Both are prototypes. Neither routes production dashboard operations through XPC, removes the Python HTTP surface, proves production signing/App Group/SIP, or provides operation-level authorization. Existing routes still accept direct same-UID loopback requests with forged Host/Origin headers.
+- **App Group/SIP:** PR #123 documents a macOS 15+ candidate. It remains unselected and unproven on the founder's Mac. No production signing identity, provisioning profile, entitlement, group identifier or migration design is assumed.
+- **Delegation and founder authority:** runtime authority is now bound to immutable exact-event Delegation, and the supervisor rejects mismatches before joining. Consequential commitments remain fail-closed because the production authenticated delegation verifier and founder approval UI/receipt service are not wired.
+- **Credential storage:** Hostinger password is stored separately in the OS credential vault from mailbox-selection metadata; Google OAuth client secret/access/refresh tokens and SIWC tokens are stored in the OS credential vault. The repository retains a documented, explicit one-process `QUANTUM_MAIL_IMAP_PASSWORD` diagnostic override; it is not a persistent `.env`/container credential path and must be unset immediately. Actual founder-Mac Keychain ACL, prompt, restart, reauthorization, deletion and recovery acceptance has not been performed. Local Google credential deletion does not revoke Google's remote grant; local Hostinger password deletion does not rotate/revoke it at the provider.
+- **Trust/data-flow:** the endpoint inventory is documented in the local caller isolation blueprint. Full source-to-sink, egress, telemetry, developer-tool, Docker socket/volume/network and process-boundary acceptance remains open.
+- **Latest main CI:** Foundation run `50472220947`, Vexa authenticated Compose run `50472220839`, and macOS WKWebView/XPC bridge run `50472220770` all report success on exact main head `a0b0d55b864ab32581c7a7780085e4ed533be4fe`. They validate repository CI/prototypes, not production route mediation or founder-Mac acceptance.
+- **Remote phone access:** product requirement recorded in #120, but no LAN/internet exposure, Cloudflare Tunnel or control plane is authorized until local isolation and remote identity gates pass. The Mac remains the execution host; offline/asleep Mac means unavailable, not completed.
+
+### Remaining Phase 1 exit gates
+
+1. Founder-directed architecture selection and production design for the same-UID boundary, using the existing candidate comparison; do not infer a chosen architecture or macOS compatibility floor.
+2. Implement production caller isolation and mediate every protected dashboard operation; remove or disable direct unauthenticated HTTP bypasses.
+3. Production signing/entitlements/update policy, narrow operation schema, authenticated per-operation authority, replay/revocation and crash/restart behavior.
+4. Actual founder-Mac adversarial tests for a hostile same-UID executable, direct HTTP attempts, Keychain ACL/prompts, restart, reauthorization, deletion and recovery.
+5. Complete data-flow/egress/telemetry/developer-tool and Docker/host-boundary review with exact source/test evidence.
+6. Implement a production authenticated delegation verifier and founder approval UI/receipt path, or keep consequential commitments permanently blocked.
+7. Explicit credential lifecycle evidence for remote Google grant revocation and Hostinger provider-side password rotation/revocation; no remote action has been performed here.
+
+**Exit decision:** Phase 1 is NOT complete. Do not start Phase 2, expose remote access, or mark the product production-ready until the blocking gates have actual implementation and acceptance evidence.
 
 ## 1. Scope and rules
 
@@ -48,7 +77,7 @@ The dashboard binds to IPv4 loopback (`127.0.0.1`), validates Host on GET/POST, 
 
 PR #111's exact-head CodeQL run #10 passed all configured JavaScript/TypeScript, Python and Actions analyses; post-merge CodeQL #11 also passed on the merge commit. Earlier PR #109 SARIF upload/configuration failure was documented as the default-setup/advanced-configuration conflict and subsequently corrected.
 
-Issue #110 remains open because the available GitHub connection did not expose the active CodeQL alert inventory/alert-level annotations. A green analysis workflow is not proof of zero open high/critical alerts. Do not close #110 until rule IDs, affected files/ranges, dataflows and current alert states are inspected.
+Alert-level triage is complete and issue #110 is closed. The exact finding dispositions and current CodeQL-disabled status are recorded in the authoritative disposition above. Do not treat historical successful runs or the zero-open-alert API snapshot as a fresh security scan.
 
 ### P1/P2 — SIWC local credential-reference filesystem hardening
 
@@ -68,10 +97,10 @@ This hardens local metadata path handling; it does not defend against a maliciou
 - [x] Reconcile ADR-0025/ADR-0026 status and product capability boundary: browser profile automation remains blocked after Google's rejection; supported Meet artifact import is post-meeting only and does not prove live joining.
 - [ ] Reconcile remaining architecture/ADR contradictions with explicit decisions and source links.
 - [ ] Complete trust-boundary/data-flow and threat-model review for browser, local dashboard, mail, Calendar, Vexa/STT, reports, audit store and developer/telemetry paths.
-- [ ] ADR-0029 founder decision recorded YES: hostile same-user local processes are in scope. Implement and adversarially test OS-backed caller isolation; Host/Origin controls remain browser CSRF/network-origin defenses, not local-process authentication. Do not add an ordinary-file token or claim loopback Origin checks are sufficient.
+- [x] ADR-0029 threat-model decision recorded YES: hostile same-user local processes are in scope. [ ] Implement and adversarially test production OS-backed caller isolation; prototypes #122/#124 do not mediate production routes. Host/Origin controls remain browser CSRF/network-origin defenses, not local-process authentication. Do not add an ordinary-file token or claim loopback Origin checks are sufficient.
 - [ ] Bind MeetingRuntime mode to a validated, current, exact-event founder delegation; do not treat caller-supplied MeetingMode as proof of authority.
 - [ ] Implement a genuine authenticated founder approval verifier and explicit founder approval flow before enabling restricted commitment types. Until then, those actions remain blocked.
-- [ ] Inspect current CodeQL alert inventory, resolve or narrowly disposition every finding, and close #110 only with rule/file/dataflow evidence.
+- [x] Inspect and narrowly disposition the alert inventory: #110 closed after alert-level source-to-sink triage. CodeQL is currently disabled at founder direction; no fresh scan or ongoing scan coverage is claimed.
 - [x] Harden SIWC local metadata paths: home and `.config` must be current-user-owned and not group/world-writable; child directories are created/opened by validated dir_fd with O_NOFOLLOW; app dir is 0700; metadata files have owner/mode/size checks, O_NOFOLLOW bounded reads, exclusive random temp writes and atomic replace. Regression tests cover writable parent rejection and symlinked home/config/app entries.
 - [ ] Complete remaining secret lifecycle review: Keychain backend validation on Mac, OAuth refresh/revocation/error handling, redacted logs, credential deletion behavior and real Keychain ACL acceptance.
 - [ ] Reconcile PRD/ADR requirements and add positive/negative tests where architecture/security claims lack exact references.
@@ -176,7 +205,7 @@ Additional hardening in the current PR #115 branch: the runtime's Delegation and
 - The current API inventory contains zero OPEN alerts. This is not a fresh scan result: CodeQL Default Setup is `not-configured`, and `.github/workflows/codeql.yml` was removed at the founder's request in commit `8ca024ba6b5097627ee5895069b8c4edbec832f0`. No automatic CodeQL analyses are currently configured. No current-head CodeQL pass or “zero vulnerabilities” claim is made.
 
 ### Remaining Phase 1 exit gates
-1. **ADR-0029 remains PROPOSED.** The founder/security owner must decide whether malicious processes under the same macOS user are in scope. Loopback Host/Origin checks do not authenticate same-user processes. No decision is inferred.
+1. **ADR-0029 decision is ACCEPTED: YES.** Malicious same-user processes are in scope. The production OS-backed implementation remains open; XPC and WKWebView proof-of-concept PRs do not mediate current dashboard APIs. No decision is inferred.
 2. **Production founder authority is not implemented.** The production authenticated delegation verifier and explicit authenticated founder-approval UI/receipt are not wired. Consequential commitments remain blocked; test-injected verifiers are not production identity proof.
 3. **Full trust-boundary/data-flow review is not fully accepted.** The boundary evidence matrix is recorded in `docs/phase1/PHASE1_GATE_EVIDENCE_2026-12-19.md`; unverified egress, telemetry/developer paths, cross-process local access and live provider behavior remain explicit gaps.
 4. **Credential lifecycle is not fully accepted.** Google/SIWC local logout removes local credential records but is not proof of remote grant revocation. Hostinger password removal deletes the local Keychain value only; provider-side password rotation/revocation requires the account owner. No remote revocation was performed.
