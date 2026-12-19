@@ -161,3 +161,10 @@ The founder selected YES: a malicious process running under the same macOS user 
 Static search of checked-in source found no Sentry, PostHog, OpenTelemetry or analytics SDK references. This is not proof that third-party container images or transitive dependencies emit no telemetry. The complete egress/telemetry gate remains OPEN until container-level destinations, image provenance, DNS/network behavior, logs, Docker daemon access and the founder's actual runtime are inspected.
 
 Developer tooling observed in the checked-in paths invokes `docker inspect`, `docker exec` and `docker compose` through local subprocesses for preflight/provisioning. Treat Docker daemon/socket access, host path mounts, generated Compose `.env` files, S3 identity receipts and Vexa userdata volumes as privileged host/container boundaries. No evidence from GitHub CI establishes the founder Mac's actual daemon permissions or volume ACLs.
+
+
+## Credential-vault backend access revalidation — 2026-12-19
+
+A code change is under review to enforce the same supported OS credential-vault backend check before every SIWC, Google OAuth, Vexa API-key and Vexa identity-signing-key read/write/delete operation. The existing credential writer checks alone were insufficient because some read/delete methods did not re-check the active backend at the time of use. Regression tests now assert refusal occurs before the protected keyring operation when an unsupported backend is selected.
+
+This is an application invariant only. It does not demonstrate the user's actual macOS Keychain ACL prompts, code-signing identity, restart lifecycle or provider-side OAuth/password revocation. Those acceptance gates remain OPEN.
