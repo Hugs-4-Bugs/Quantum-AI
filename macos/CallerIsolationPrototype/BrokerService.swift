@@ -38,9 +38,12 @@ struct BrokerServiceMain {
             let trustedClientRequirement = CommandLine.arguments[2]
             let listener = NSXPCListener(machServiceName: serviceName)
             listener.setConnectionCodeSigningRequirement(trustedClientRequirement)
-            listener.delegate = ListenerDelegate()
+            let delegate = ListenerDelegate()
+            listener.delegate = delegate
             listener.resume()
-            RunLoop.current.run()
+            withExtendedLifetime(delegate) {
+                RunLoop.current.run()
+            }
         } else {
             fail("macOS 13 or newer is required for peer code-signing enforcement", code: 78)
         }
