@@ -726,3 +726,17 @@ The earlier `0a6ee8c` / Foundation #929 / CodeQL #48 entries above are historica
 - Remaining Phase 1 gates: production delegation-bound runtime mode; authenticated founder approval verifier/UI; full trust-boundary/data-flow review; Google/Hostinger credential lifecycle and revocation; actual Mac Keychain acceptance.
 - Phases 2–6 remain in the founder-prescribed order. No phase is marked complete from unit tests alone; live acceptance remains a separate requirement.
 - Product/release: NOT READY.
+
+
+
+## Current Phase 1 implementation update — 2026-12-19
+
+- PR #114 binds MeetingRuntime mode and meeting identity to the exact immutable Delegation object; supervisor rejects a mismatched delegation before remote join.
+- Consequential commitments require a current active delegation and a trusted verifier returning literal True. Production verifier is not wired; consequential commitments remain blocked.
+- Exact-head Foundation #939 passed 498 tests and traceability validation (69 normative FR IDs, 72 crosswalk rows, 221 test references). CodeQL #58 passed all configured languages on the same head.
+- Phase 1 remains IN PROGRESS: Issue #110 is open, ADR-0029 is proposed, production founder approval/delegation verifiers are not wired, and live Mac/Meet acceptance is outstanding.
+- Product release remains NOT READY.
+
+
+
+PR #115 follow-up: runtime delegation and meeting identity are immutable read-only properties backed by the frozen Delegation object; the FR-13 traceability matrix includes the new regression. Fresh exact-head CI is required.

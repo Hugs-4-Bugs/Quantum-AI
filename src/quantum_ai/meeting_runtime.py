@@ -6,7 +6,10 @@ from datetime import datetime, timezone
 from enum import StrEnum
 from typing import Callable
 
-from .policy import GateDecision, FounderApprovalEvidence, MeetingMode, PolicyResult, may_make_commitment
+from .policy import (
+    Delegation, DelegationStatus, GateDecision, FounderApprovalEvidence,
+    MeetingMode, PolicyResult, may_make_commitment,
+)
 
 
 class SessionState(StrEnum):
@@ -53,19 +56,23 @@ class MeetingRuntime:
     """
     def __init__(
         self,
-        meeting_id: str,
+        delegation: Delegation,
         *,
         now: Callable[[], datetime] | None = None,
-        mode: MeetingMode = MeetingMode.CAPTURE_ONLY,
+        delegation_verifier: Callable[[Delegation], bool] | None = None,
         founder_approval_verifier: Callable[[FounderApprovalEvidence], bool] | None = None,
     ) -> None:
-        if not meeting_id.strip():
-            raise ValueError("meeting_id is required")
-        if not isinstance(mode, MeetingMode):
-            raise ValueError("mode must be an explicit MeetingMode")
-        self.meeting_id = meeting_id
-        self._mode = mode
+        if not isinstance(delegation, Delegation):
+            raise ValueError("an exact-event Delegation object is required")
+        if not isinstance(delegation.meeting_id, str) or not delegation.meeting_id.strip():
+            raise ValueError("delegation meeting_id is required")
+        if not isinstance(delegation.mode, MeetingMode):
+            raise ValueError("delegation must contain an explicit MeetingMode")
+        self._delegation = delegation
+        # Authority-bearing values are read-only properties of the frozen event
+        # delegation; callers cannot mutate runtime identity or mode independently.
         self._now = now or (lambda: datetime.now(timezone.utc))
+        self._delegation_verifier = delegation_verifier
         self._founder_approval_verifier = founder_approval_verifier
         self._state = SessionState.CREATED
         self._consent = ConsentState.UNKNOWN
@@ -74,6 +81,14 @@ class MeetingRuntime:
         self._founder_present = False
         self._handover_reason: str | None = None
         self._events: list[RuntimeEvent] = []
+
+    @property
+    def delegation(self) -> Delegation:
+        return self._delegation
+
+    @property
+    def meeting_id(self) -> str:
+        return self._delegation.meeting_id
 
     def _event(self, kind: str, detail: str) -> None:
         self._events.append(RuntimeEvent(kind, self._now(), detail))
@@ -168,10 +183,18 @@ class MeetingRuntime:
     def request_commitment(
         self, kind: str, approval: FounderApprovalEvidence | None = None,
     ) -> PolicyResult:
-        if self._mode not in (MeetingMode.FULL_DELEGATION, MeetingMode.LATE_ARRIVAL_COVER):
+        if self.delegation.mode not in (MeetingMode.FULL_DELEGATION, MeetingMode.LATE_ARRIVAL_COVER):
             result = PolicyResult(
                 GateDecision.BLOCK,
                 "CAPTURE_ONLY and NOTES_ONLY modes cannot authorize commitments",
+            )
+            self._event("commitment_blocked", result.reason)
+            return result
+        now = self._now()
+        if not self._delegation_is_current_and_verified(now):
+            result = PolicyResult(
+                GateDecision.BLOCK,
+                "a current exact-event delegation could not be authenticated",
             )
             self._event("commitment_blocked", result.reason)
             return result
@@ -187,13 +210,38 @@ class MeetingRuntime:
             meeting_id=self.meeting_id,
             founder_approval=approval,
             approval_verifier=self._founder_approval_verifier,
-            now=self._now(),
+            now=now,
         )
         if result.decision is GateDecision.BLOCK:
             self._event("commitment_blocked", result.reason)
         else:
             self._event("commitment_authorized", "verified founder approval accepted")
         return result
+
+    def _delegation_is_current_and_verified(self, now: datetime) -> bool:
+        delegation = self.delegation
+        if delegation.status is not DelegationStatus.ACTIVE:
+            return False
+        issued_at, expires_at = delegation.issued_at, delegation.expires_at
+        if any(
+            not isinstance(value, datetime)
+            or value.tzinfo is None
+            or value.utcoffset() is None
+            for value in (now, issued_at, expires_at)
+        ):
+            return False
+        current = now.astimezone(timezone.utc)
+        issued = issued_at.astimezone(timezone.utc)
+        expires = expires_at.astimezone(timezone.utc)
+        if issued > current or expires <= issued or current >= expires:
+            return False
+        verifier = self._delegation_verifier
+        if verifier is None or not callable(verifier):
+            return False
+        try:
+            return verifier(delegation) is True
+        except Exception:
+            return False
 
     def stop(self) -> None:
         self._capture = False

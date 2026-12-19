@@ -235,7 +235,7 @@ def run_capture_command(
         "founder",
         "capture-only-no-inference-no-speech",
     )
-    runtime = MeetingRuntime(ref.native_meeting_id)
+    runtime = MeetingRuntime(delegation)
     runtime.begin_disclosure()
     runtime.disclosure_delivered()
     runtime.record_consent(ConsentState.GRANTED)

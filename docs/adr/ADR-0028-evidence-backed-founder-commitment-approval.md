@@ -41,3 +41,23 @@ The code-level policy tests cover missing/false/true injected verifier, wrong me
 ## Rollback
 
 Do not restore the previous caller-supplied boolean or unknown-action default-allow behavior. If the new integration has defects, keep consequential commitments blocked while fixing or removing the incomplete verifier path.
+
+
+
+## Runtime delegation-binding amendment — 2026-12-19
+
+PR #114 binds runtime authority to the exact event delegation:
+
+- `MeetingRuntime` now requires a `Delegation` object and derives meeting ID and mode from that immutable object. A separate caller-supplied mode argument is no longer accepted.
+- `MeetingCaptureSupervisor.start` rejects any delegation that differs from the runtime-bound delegation before invoking the remote join adapter.
+- Consequential commitment authorization additionally requires the delegation to remain ACTIVE, have valid timezone-aware issue/expiry times, be unexpired, and pass a trusted injected verifier that returns literal `True`.
+- Missing, false, throwing, expired or revoked delegation verification fails closed.
+- Regression tests: `test_runtime_mode_cannot_be_overridden_independently_of_delegation`, `test_full_delegation_commitment_requires_trusted_delegation_verifier`, `test_expired_or_revoked_delegation_blocks_even_when_verifier_accepts`, and `test_runtime_rejects_a_different_delegation_mode_before_join`.
+
+Foundation #939 passed on exact PR head `8534f03a4becd8a2bf70316d721d5804181a4443`: 498 tests; traceability validator passed with 69 normative FR IDs, 72 crosswalk rows and 221 cited test names. CodeQL Advanced #58 passed on the same head for Python, JavaScript/TypeScript and Actions.
+
+This closes the constructor-mode divergence finding for the current runtime/supervisor seam. It does **not** implement a production authenticated delegation verifier or founder approval UI. No production FULL_DELEGATION commitment path is enabled; consequential commitments remain blocked without those trusted integrations. Live Mac/Vexa/Meet acceptance remains pending.
+
+
+
+Runtime identity is now immutable at the object boundary as well: `delegation` and `meeting_id` are read-only properties backed by the frozen Delegation. The mutable runtime cannot independently replace its authority object or meeting identity. Regression: `test_runtime_delegation_and_meeting_identity_are_read_only`.
