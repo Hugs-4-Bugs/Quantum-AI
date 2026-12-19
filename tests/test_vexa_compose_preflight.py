@@ -210,7 +210,8 @@ class VexaComposePreflightTests(unittest.TestCase):
             def runner(command, **kwargs):
                 return SimpleNamespace(returncode=0, stdout=next(outputs), stderr="")
             tag = SimpleNamespace(returncode=0, stdout="v0.12.28\n", stderr="")
-            with patch("quantum_ai.vexa_compose_preflight.subprocess.run", return_value=tag):
+            revision = SimpleNamespace(returncode=0, stdout="f1a62fbbdfd2c98cb162582d82c31fe8102acc89\n", stderr="")
+            with patch("quantum_ai.vexa_compose_preflight.subprocess.run", side_effect=[tag, revision]):
                 result = verify_authenticated_compose(root, runner=runner)
         self.assertEqual(result.revision, "v0.12.28")
         self.assertEqual(result.storage_init, "PASS")
@@ -234,7 +235,8 @@ class VexaComposePreflightTests(unittest.TestCase):
             def runner(command, **kwargs):
                 return SimpleNamespace(returncode=0, stdout=next(outputs), stderr="")
             tag = SimpleNamespace(returncode=0, stdout="v0.12.28\n", stderr="")
-            with patch("quantum_ai.vexa_compose_preflight.subprocess.run", return_value=tag):
+            revision = SimpleNamespace(returncode=0, stdout="f1a62fbbdfd2c98cb162582d82c31fe8102acc89\n", stderr="")
+            with patch("quantum_ai.vexa_compose_preflight.subprocess.run", side_effect=[tag, revision]):
                 with self.assertRaisesRegex(VexaComposePreflightError, "storage-init"):
                     verify_authenticated_compose(root, runner=runner)
 
@@ -247,7 +249,8 @@ class VexaComposePreflightTests(unittest.TestCase):
             (compose_dir / "docker-compose.yml").write_text("storage-init: BOT_AUTHENTICATED BOT_USERDATA_S3_PATH BOT_S3_ACCESS_KEY BOT_S3_SECRET_KEY", encoding="utf-8")
             (compose_dir / ".env").write_text("\n".join(f"{k}={v}" for k, v in valid_env().items()), encoding="utf-8")
             tag = SimpleNamespace(returncode=0, stdout="main\n", stderr="")
-            with patch("quantum_ai.vexa_compose_preflight.subprocess.run", return_value=tag):
+            revision = SimpleNamespace(returncode=0, stdout="f1a62fbbdfd2c98cb162582d82c31fe8102acc89\n", stderr="")
+            with patch("quantum_ai.vexa_compose_preflight.subprocess.run", side_effect=[tag, revision]):
                 with self.assertRaisesRegex(VexaComposePreflightError, "pinned exactly"):
                     verify_authenticated_compose(root)
 
