@@ -188,3 +188,14 @@ This is an application invariant only. It does not demonstrate the user's actual
 **Do not infer live deployment or test results:** PR #127 CI builds selected upstream images and exercises a disposable Docker network. It does not inspect the founder's running containers, Docker Desktop socket permissions, host mount ACLs, local volume encryption, real DNS/egress policy, Google session data, or active credentials. No Vexa deployment, network attachment, profile provisioning, credential change or container mutation was performed by this audit.
 
 **Phase 1 blocking conclusion:** raw Docker socket authority, shared bridge egress/lateral reachability, plaintext-at-object-layer browser profile data, weak Compose defaults and mutable build inputs must be explicitly resolved or accepted with a documented compensating control before a production Compose deployment. They are separate from—and do not resolve—the production dashboard same-UID HTTP bypass in #119.
+
+
+### Follow-up hardening added in the current Phase 1 code PR
+
+PR #127 now also hardens the authenticated Vexa Compose preflight:
+- It requires non-empty, non-default, at-least-32-character and pairwise-distinct values for the database password, meeting admin token, runtime internal API secret, MinIO root access/secret pair and scoped BOT S3 access/secret pair.
+- It inspects the rendered Compose configuration and verifies that PostgreSQL, meeting-api and runtime receive the exact secret values validated from the protected .env; this prevents a Compose interpolation or ambient-shell override from silently shadowing the reviewed values.
+- Both storage and full-runtime preflights verify the pinned Vexa release tag and immutable commit SHA f1a62fbbdfd2c98cb162582d82c31fe8102acc89, not just a movable tag name.
+- Regression tests cover missing/default/short/reused secrets, rendered-value shadowing and a moved release tag.
+
+The optional dashboard profile NEXTAUTH_SECRET/JWT configuration, Vexa upstream mutable base-image tags and non-frozen pnpm install remain explicit residual supply-chain items; no claim is made that the full upstream Compose stack is production-hardened by this preflight alone.
