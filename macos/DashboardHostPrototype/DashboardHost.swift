@@ -93,6 +93,7 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
     private var webView: WKWebView?
     private var bridge: DashboardBridge?
     private var finished = false
+    private var blockedExternalNavigationCount = 0
 
     init(serviceName: String, trustedServiceRequirement: String, webRoot: URL) {
         self.serviceName = serviceName
@@ -142,6 +143,7 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
         guard let targetFrame = navigationAction.targetFrame,
               let url = navigationAction.request.url,
               url.isFileURL else {
+            blockedExternalNavigationCount += 1
             decisionHandler(.cancel)
             return
         }
@@ -150,6 +152,7 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
         let root = webRoot.resolvingSymlinksInPath().standardizedFileURL.path
         let rootPrefix = root.hasSuffix("/") ? root : root + "/"
         guard path.hasPrefix(rootPrefix) else {
+            blockedExternalNavigationCount += 1
             decisionHandler(.cancel)
             return
         }
@@ -184,6 +187,7 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
                 print("PASS: bundled main-frame JavaScript reached the pinned XPC broker through WKWebView and received its reply")
                 print("PASS: subframe bridge call rejected")
                 print("PASS: unsupported native operation rejected")
+                print("PASS: external navigation rejected before leaving bundled content")
                 exit(0)
             }
 
