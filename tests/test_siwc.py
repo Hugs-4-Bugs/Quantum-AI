@@ -141,7 +141,7 @@ class SIWCTests(unittest.TestCase):
             expires_at=1234567890,
         )
         with (
-            patch("quantum_ai.siwc._assert_secure_keyring", side_effect=RuntimeError("backend changed")),
+            patch("quantum_ai.siwc._assert_secure_keyring", side_effect=SIWCError("backend changed")),
             patch("quantum_ai.siwc.keyring.get_password") as get_password,
             patch("quantum_ai.siwc.keyring.set_password") as set_password,
         ):
