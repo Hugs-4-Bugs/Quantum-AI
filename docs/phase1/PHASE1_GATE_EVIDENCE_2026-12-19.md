@@ -31,6 +31,10 @@
 - The local-first Docker target must preserve macOS Keychain and host-device boundaries. Docker packaging alone does not close ADR-0029.
 - Phone-browser access remains a future authenticated dashboard requirement; no raw port, public bind or tunnel is authorized before caller isolation and remote-origin authentication are accepted.
 
+## ADR-0029 prototype evidence
+
+PR #122 adds an isolated macOS XPC peer-identity prototype. On exact PR head `cd331268a83109998d916f28548d95b23badcfc1`, macOS workflow run #13 PASS and Foundation workflow #967 PASS. The signed trusted test executable was accepted, a distinct same-user executable with a different code-directory hash was rejected (generic NSCocoaErrorDomain 4097 transport wrapper), and a subsequent trusted call succeeded. This validates only a narrow XPC peer identity primitive. It does not mediate current dashboard HTTP routes, prove browser/native UI bridging or complete same-user authorization. Issue #119 remains OPEN and Phase 1 remains IN PROGRESS.
+
 ## 2. Code-scanning disposition
 
 - Alert #3 (`py/weak-sensitive-data-hashing`) was inspected at source-to-sink level and dismissed as a false positive. The tainted value was a Keychain record containing mailbox address and IMAP username; the IMAP password is in a different Keychain item. SHA-256 at the sink derives a deterministic event key, not a password verifier.
