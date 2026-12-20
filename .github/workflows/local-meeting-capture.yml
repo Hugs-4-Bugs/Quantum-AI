@@ -1,0 +1,49 @@
+name: Local meeting capture (macOS)
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/local-meeting-capture.yml"
+      - "src/quantum_ai/local_capture.py"
+      - "scripts/import-vexa-desktop-session.py"
+      - "scripts/build-vexa-desktop-macos.sh"
+      - "scripts/configure-vexa-desktop-local.py"
+      - "scripts/check-local-whisper-transcription.py"
+      - "tests/test_local_capture.py"
+      - "docs/integrations/LOCAL_MEETING_CAPTURE.md"
+
+permissions:
+  contents: read
+
+jobs:
+  build-vexa-desktop-macos:
+    name: Build pinned Vexa Desktop with ScreenCaptureKit
+    runs-on: macos-15
+    timeout-minutes: 35
+    steps:
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: /tmp/vexa-desktop/package-lock.json
+
+      - name: Set up stable Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Clone pinned Vexa Desktop source
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --no-checkout https://github.com/Vexa-ai/vexa-desktop.git /tmp/vexa-desktop
+          git -C /tmp/vexa-desktop checkout --detach 1dfc9dad32ea5b5148a56df1f0eb0f04bd64d9f3
+          test "$(git -C /tmp/vexa-desktop rev-parse HEAD)" = "1dfc9dad32ea5b5148a56df1f0eb0f04bd64d9f3"
+          test -f /tmp/vexa-desktop/src-tauri/Cargo.lock
+
+      - name: Install locked npm dependencies
+        working-directory: /tmp/vexa-desktop
+        run: npm ci
+
+      - name: Build macOS app with ScreenCaptureKit
+        working-directory: /tmp/vexa-desktop
+        run: npm run mac:build
