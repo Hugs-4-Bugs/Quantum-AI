@@ -101,7 +101,7 @@ class LocalCaptureImportTests(unittest.TestCase):
         self.assertTrue(all("Unverified speaker" in row for row in report.summary))
         self.assertEqual(report.decisions, ())
         self.assertEqual(report.action_items, ())
-        self.assertIn("manually", report.ai_disclosure)
+        self.assertIn("human-operated", report.ai_disclosure)
         self.assertIn("unverified", report.ai_disclosure.lower())
         self.assertEqual(report.participant_context, ())
 
