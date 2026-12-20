@@ -6,6 +6,7 @@ import argparse
 import importlib.util
 import json
 import os
+import re
 import stat
 import sys
 from datetime import datetime, timedelta, timezone
@@ -88,17 +89,22 @@ def main() -> int:
         report = build_local_capture_report(
             session, meeting_id=delegation["meeting_id"], meeting_title=delegation["title"]
         )
+        safe_session_id = re.sub(r"[^A-Za-z0-9_-]", "_", session.id)[:100]
+        if not safe_session_id or safe_session_id in {".", ".."}:
+            raise LocalCaptureError("The Vexa Desktop session ID cannot be used as an artifact filename.")
         output = Path(args.output).expanduser() if args.output else (
             Path.home() / ".local/share/quantum-ai/reports/local-capture" /
-            (session.id + ".json")
+            (safe_session_id + ".json")
         )
         if output.parent.is_symlink():
             raise LocalCaptureError("The JSON artifact directory must not be a symlink.")
         output.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        resolved_parent = output.parent.resolve(strict=True)
+        parent_info = resolved_parent.stat()
         if (
-            not output.parent.is_dir()
-            or stat.S_IMODE(output.parent.stat().st_mode) & 0o077
-            or (hasattr(os, "getuid") and output.parent.stat().st_uid != os.getuid())
+            not resolved_parent.is_dir()
+            or stat.S_IMODE(parent_info.st_mode) & 0o077
+            or (hasattr(os, "getuid") and parent_info.st_uid != os.getuid())
         ):
             raise LocalCaptureError("The JSON artifact directory must be owned by the current user and owner-only.")
         payload = {
@@ -130,7 +136,7 @@ def main() -> int:
             ],
         }
         try:
-            fd = os.open(output, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            fd = os.open(resolved_parent / output.name, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
             with os.fdopen(fd, "w", encoding="utf-8") as handle:
                 handle.write(json.dumps(payload, ensure_ascii=False, indent=2))
                 handle.write("\n")
