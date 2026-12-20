@@ -46,35 +46,42 @@ identity. Individual speakers must not be inferred from these channels.
 
 ## Build Vexa Desktop on macOS
 
-Vexa Desktop currently documents source builds rather than a downloadable
-signed release. It requires Rust stable, Node 18+, npm and Xcode Command Line
-Tools. The macOS system-audio implementation is enabled by the sck feature.
+Vexa Desktop does not currently publish a signed macOS release in its
+repository; build it from reviewed source instead. Quantum-AI provides a
+builder pinned to upstream commit
+1dfc9dad32ea5b5148a56df1f0eb0f04bd64d9f3:
 
-    git clone https://github.com/Vexa-ai/vexa-desktop.git "$HOME/Downloads/vexa-desktop"
-    cd "$HOME/Downloads/vexa-desktop"
-    npm install
-    npm run mac:build
+    cd "$HOME/Downloads/Quantum-AI"
+    bash scripts/build-vexa-desktop-macos.sh
 
-The macOS installer is emitted under src-tauri/target/release/bundle/.
-Install the resulting .dmg/.app only after reviewing it. On first capture,
-macOS requests Screen & System Audio Recording and Microphone permissions.
-Grant those permissions intentionally.
+The script checks macOS, Rust, Node 18+, npm and Xcode Command Line Tools. It
+clones into ~/.local/share/quantum-ai/vexa-desktop, refuses to overwrite an
+existing nonmatching or dirty checkout, verifies the pinned commit, runs
+npm ci, and builds with ScreenCaptureKit enabled. It does not launch the
+application or open the microphone/screen capture permissions. Review the
+generated .app/.dmg under src-tauri/target/release/bundle/ before installation.
+
+On first recording, macOS requests Screen & System Audio Recording and
+Microphone permissions. Grant those permissions intentionally.
 
 ## Configure Vexa Desktop
 
-In Vexa Desktop Settings:
+Quit Vexa Desktop, then configure its local settings using the Quantum-AI helper:
 
-- Endpoint URL: http://127.0.0.1:8083 (only after the local endpoint probe passes).
-- API token: leave empty only if the local transcription service is configured
-  without authentication; otherwise use the local service token.
-- Capture microphone: enabled.
-- Capture system audio: enabled.
-- Capture frames: disabled for this audio-only workflow.
-- Diarization: disabled; no additional model or Claude Code workflow is needed.
+    cd "$HOME/Downloads/Quantum-AI"
+    .venv/bin/python scripts/configure-vexa-desktop-local.py
 
-The app's settings may include a token in its local settings JSON. Do not put
-hosted credentials in that file. Do not enable optional Claude processing,
-screen-frame capture or optional diarization for this path.
+This sets the endpoint to http://127.0.0.1:8083, enables microphone and
+system audio, and disables screen-frame capture and the optional diarization
+sidecar. It preserves the existing API token and unrelated settings without
+printing them. Open Vexa Desktop Settings and review the token: clear it if it
+belongs to a hosted service; enter a token only if your local endpoint requires
+one. The app stores its settings locally, so do not put hosted credentials
+there. Do not enable optional Claude processing, screen-frame capture or
+diarization for this workflow.
+
+In Vexa Desktop Settings, leave Language empty for automatic detection unless
+you have a specific language requirement.
 
 Before a meeting, verify the configured endpoint is loopback-only and responds
 to the Vexa transcription contract. A healthy /health response alone is not
