@@ -9,6 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 import math
+import re
 from pathlib import Path
 import sqlite3
 from urllib.parse import quote
@@ -123,7 +124,7 @@ def load_local_capture_session(
     session_id: str, database: str | Path = DEFAULT_DATABASE
 ) -> LocalCaptureSession:
     """Read one completed capture and its transcript using a strictly read-only DB."""
-    if not isinstance(session_id, str) or not session_id.strip() or len(session_id) > 100:
+    if not isinstance(session_id, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,99}", session_id):
         raise LocalCaptureError("A valid Vexa Desktop session ID is required.")
     db_path = Path(database).expanduser()
     connection = _readonly_connection(db_path)
