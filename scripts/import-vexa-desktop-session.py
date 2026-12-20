@@ -8,6 +8,7 @@ import json
 import os
 import stat
 import sys
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -70,13 +71,18 @@ def main() -> int:
         if delegation["meeting_id"] is None:
             raise LocalCaptureError("The delegated Calendar event has no valid Google Meet identity.")
         # Bind the local recording to the exact delegated Calendar occurrence.
-        start_delta = (session.started_at - __import__("datetime").datetime.fromisoformat(
+        event_start = datetime.fromisoformat(
             delegation["starts_at"].replace("Z", "+00:00")
-        ).astimezone(session.started_at.tzinfo)).total_seconds()
-        end_delta = (session.ended_at - __import__("datetime").datetime.fromisoformat(
+        ).astimezone(timezone.utc)
+        event_end = datetime.fromisoformat(
             delegation["ends_at"].replace("Z", "+00:00")
-        ).astimezone(session.ended_at.tzinfo)).total_seconds()
-        if start_delta < -15 * 60 or start_delta > 0 or end_delta > 4 * 60 * 60:
+        ).astimezone(timezone.utc)
+        if (
+            session.started_at < event_start - timedelta(minutes=15)
+            or session.started_at > event_end
+            or session.ended_at < event_start - timedelta(minutes=15)
+            or session.ended_at > event_end + timedelta(hours=4)
+        ):
             raise LocalCaptureError("The local recording does not fit the exact delegated Calendar time window.")
 
         report = build_local_capture_report(
