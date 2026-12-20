@@ -66,6 +66,23 @@ Microphone permissions. Grant those permissions intentionally.
 
 ## Configure Vexa Desktop
 
+Before building the desktop app, verify the Whisper container exposes the
+exact transcription API. The probe synthesizes a short phrase locally using
+macOS `say`, sends only that synthetic WAV to loopback, and requires a
+non-empty JSON transcript:
+
+    cd "$HOME/Downloads/Quantum-AI"
+    .venv/bin/python scripts/check-local-whisper-transcription.py
+
+If your local transcription service requires authentication, use the hidden
+prompt:
+
+    .venv/bin/python scripts/check-local-whisper-transcription.py --prompt-token
+
+The helper refuses non-loopback hosts. It never reads a microphone, meeting,
+recording or user transcript. A passing `/health` endpoint alone does not meet
+this gate; this synthetic POST probe must pass first.
+
 Quit Vexa Desktop, then configure its local settings using the Quantum-AI helper:
 
     cd "$HOME/Downloads/Quantum-AI"
