@@ -12,7 +12,7 @@ from .evidence_report import build_report_draft
 from .meeting_runtime import MeetingRuntime, SessionState, ConsentState
 from .policy import Delegation, RuntimeReadiness
 from .report import MeetingReport
-from .report_export import export_report
+from .report_export import export_report, report_to_dict, save_report_json, default_report_output_path
 from .audit import AuditEventType, new_audit_event
 from .vexa import VexaClient, VexaError, parse_google_meet_url
 from .vexa_transcript import VexaTranscriptBridge, VexaTranscriptError
@@ -188,8 +188,10 @@ class MeetingCaptureSupervisor:
             meeting_title=meeting_title, ended_at=ended_at,
             ai_disclosure=ai_disclosure, platform_roster=platform_roster,
         )
+        source_path = default_report_output_path(meeting_title, "json")
+        save_report_json(report_to_dict(report), source_path)
         result = export_report(report, output_path, file_format)
-        self._audit(AuditEventType.REPORT_CREATED, "founder_report_exported")
+        self._audit(AuditEventType.REPORT_CREATED, "founder_report_exported_with_structured_source")
         return result
 
     def _abort(self) -> None:
