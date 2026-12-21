@@ -93,14 +93,18 @@ swift build --package-path "$PACKAGE_DIR" --build-path "$TEMP_DIR/swift-build" \
   --configuration release --product QuantumAIBroker
 swift build --package-path "$PACKAGE_DIR" --build-path "$TEMP_DIR/swift-build" \
   --configuration release --product QuantumAIKeychainClient
+swift build --package-path "$PACKAGE_DIR" --build-path "$TEMP_DIR/swift-build" \
+  --configuration release --product QuantumAIContract
 
 readonly SWIFT_BIN="$TEMP_DIR/swift-build/release"
 [[ -x "$SWIFT_BIN/QuantumAIHost" && -x "$SWIFT_BIN/QuantumAIBroker" && -x "$SWIFT_BIN/QuantumAIKeychainClient" ]] || {
   echo "Swift package did not produce all three native executables." >&2
   exit 1
 }
-[[ -f "$SWIFT_BIN/libQuantumAIContract.dylib" ]] || {
-  echo "Swift package did not produce the shared XPC contract library." >&2
+readonly CONTRACT_LIBRARY="$(find "$SWIFT_BIN" -maxdepth 2 -type f -name 'libQuantumAIContract.dylib' -print -quit)"
+[[ -n "$CONTRACT_LIBRARY" && -f "$CONTRACT_LIBRARY" ]] || {
+  echo "Swift package did not produce the shared XPC contract library under $SWIFT_BIN." >&2
+  find "$TEMP_DIR/swift-build" -maxdepth 5 -iname '*QuantumAIContract*' -print >&2
   exit 1
 }
 
@@ -111,7 +115,7 @@ mkdir -p "$CONTENTS/MacOS" "$CONTENTS/Helpers" "$CONTENTS/Frameworks" \
   "$CONTENTS/Resources" "$XPC_PATH/Contents/MacOS"
 cp "$SWIFT_BIN/QuantumAIHost" "$CONTENTS/MacOS/QuantumAIHost"
 cp "$SWIFT_BIN/QuantumAIBroker" "$XPC_PATH/Contents/MacOS/QuantumAIBroker"
-cp "$SWIFT_BIN/libQuantumAIContract.dylib" "$CONTENTS/Frameworks/libQuantumAIContract.dylib"
+cp "$CONTRACT_LIBRARY" "$CONTENTS/Frameworks/libQuantumAIContract.dylib"
 cp "$SWIFT_BIN/QuantumAIKeychainClient" "$CONTENTS/Helpers/QuantumAIKeychainClient"
 cp "$TEMP_DIR/python-dist/QuantumAIBackend" "$CONTENTS/Helpers/QuantumAIBackend"
 chmod 755 "$CONTENTS/MacOS/QuantumAIHost" "$XPC_PATH/Contents/MacOS/QuantumAIBroker" \
