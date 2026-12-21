@@ -62,8 +62,11 @@ final class Broker: NSObject, QuantumXPCBrokerProtocol {
     func beginDashboardSession(reply: @escaping (Data) -> Void) {
         // Each host/backend session receives a fresh key. Any request proof
         // from an older dashboard process becomes invalid after restart.
+        signingKeyLock.lock()
         signingKey = Curve25519.Signing.PrivateKey()
-        reply(signingKey.publicKey.rawRepresentation)
+        let publicKey = signingKey.publicKey.rawRepresentation
+        signingKeyLock.unlock()
+        reply(publicKey)
     }
 
     func authorizeRequest(
@@ -92,9 +95,14 @@ final class Broker: NSObject, QuantumXPCBrokerProtocol {
             String(issuedAt),
             base64URL(nonce),
         ].joined(separator: "\n")
-        guard let message = canonical.data(using: .utf8),
-              let signature = try? signingKey.signature(for: message)
-        else {
+        guard let message = canonical.data(using: .utf8) else {
+            reply(nil)
+            return
+        }
+        signingKeyLock.lock()
+        let activeKey = signingKey
+        signingKeyLock.unlock()
+        guard let signature = try? activeKey.signature(for: message) else {
             reply(nil)
             return
         }
