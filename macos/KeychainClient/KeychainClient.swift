@@ -133,7 +133,7 @@ struct QuantumAIKeychainClientMain {
             value = nil
         }
 
-        let connection = NSXPCConnection(machServiceName: serviceName, options: [])
+        let connection = NSXPCConnection(serviceName: serviceName)
         if #available(macOS 13.0, *) {
             connection.setCodeSigningRequirement(brokerRequirement)
         } else {
