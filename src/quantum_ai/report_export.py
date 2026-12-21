@@ -240,6 +240,16 @@ def report_to_dict(report: MeetingReport) -> dict[str, Any]:
             "confidence": item.confidence, "kind": item.kind.value,
             "speaker": item.speaker, "verified_by_founder": item.verified_by_founder,
         }
+    # Every decision shown in the rendered report must also appear in the
+    # founder-review register. Older report producers may have populated the
+    # decisions projection without duplicating those rows in evidence_register.
+    register_by_ref = {item.source_ref: item for item in report.evidence_register}
+    for item in report.decisions:
+        existing = register_by_ref.get(item.source_ref)
+        if existing is not None and existing != item:
+            raise ReportExportError("Decision and evidence-register rows disagree for the same source reference.")
+        register_by_ref[item.source_ref] = item
+    complete_register = tuple(register_by_ref.values())
     return {
         "meeting_title": report.meeting_title,
         "platform": report.platform,
@@ -262,8 +272,13 @@ def report_to_dict(report: MeetingReport) -> dict[str, Any]:
         "risks": list(report.risks),
         "open_questions": list(report.open_questions),
         "transcript_limitations": list(report.transcript_limitations),
-        "evidence_register": [evidence(item) for item in report.evidence_register],
-        "review_status": report.review_status,
+        "evidence_register": [evidence(item) for item in complete_register],
+        "review_status": (
+            "FOUNDER_REVIEWED"
+            if report.review_status == "FOUNDER_REVIEWED"
+            and all(item.verified_by_founder for item in complete_register)
+            else "PENDING_FOUNDER_REVIEW"
+        ),
         "review_history": list(report.review_history),
     }
 
