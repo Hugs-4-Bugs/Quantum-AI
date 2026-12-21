@@ -1,3 +1,17 @@
+# 2026-12-22 implementation addendum — PR #131
+
+This addendum supersedes stale implementation descriptions below where they conflict with the current work-branch source; it does not declare product completion.
+
+- The sensitive loopback dashboard route bypass is now addressed in source by per-request Ed25519 proofs, the existing WKWebView main-frame bridge and fail-closed route verification. Exact unauthenticated GET/POST denial and proof replay/tamper tests are in Foundation.
+- Keychain access is no longer exposed by the approval/request XPC broker. The single `Quantum-AI.app` build now embeds two different XPC services: the native-host-only approval/request broker, and a helper-only Keychain broker. The signed helper independently validates the backend → host process chain. Static regression tests protect this separation.
+- Founder approval receipt signing now follows a native confirmation dialog in the existing app. The XPC broker signs an exact meeting/type/action-bound short-lived receipt; the Python verifier checks the current broker session key, macOS UID, signature, action digest, freshness and nonce. Receipt consumption is atomically recorded by a hash-chain-verified append-once event, including replay denial after verifier reconstruction.
+- This receipt flow is not an external-action executor. The current capture runner remains CAPTURE_ONLY; the supervisor returns only a policy decision and does not send mail, mutate Calendar, make payments, commit legal terms or execute hiring/resource actions. No consequential action adapter or participant-facing reasoning/speech is enabled.
+- The existing Reports tab includes private structured JSON sources, evidence-linked founder correction as a new immutable 0600 artifact, reviewed-only local DOCX/PDF export, and metadata-only audit events.
+- Foundation run #1187 passed **588 deterministic tests** and traceability passed for **70 normative FR IDs, 73 crosswalk rows and 239 resolved test references** on tested code head `26b653435dbe7ee18593bf4256c23bbbb6255d5f`; GitGuardian passed on that head. Vexa #615 was still building the worker image. macOS bundle #99, caller-isolation #146, WKWebView bridge #200 and local-capture #84 were queued. The newest ADR/crosswalk docs trigger a fresh exact-head CI cycle.
+- **Phase 1 remains BLOCKED by issue #119.** The two-XPC bundle's exact macOS build/launch and CryptoKit-to-Python approval interoperability have not yet been reported green on the current head. Production signing/App Group entitlement, founder-Mac SIP denial, real Keychain ACL/process chain, Docker boundary, crash/restart/upgrade recovery, data preservation and accessibility/adversarial acceptance remain outstanding. No client/pilot readiness is claimed.
+
+---
+
 # Quantum-AI requirement completion audit — 2026-12-21
 
 ## Executive disposition
