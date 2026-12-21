@@ -1,0 +1,76 @@
+from __future__ import annotations
+
+import unittest
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class XPCServiceSeparationContractTests(unittest.TestCase):
+    def read(self, relative: str) -> str:
+        return (ROOT / relative).read_text(encoding="utf-8")
+
+    def test_approval_broker_does_not_export_keychain_operations(self):
+        source = self.read("macos/CallerIsolationPrototype/BrokerService.swift")
+        self.assertIn("final class Broker: NSObject, QuantumXPCBrokerProtocol", source)
+        self.assertIn("func issueFounderApproval(", source)
+        self.assertIn("func authorizeRequest(", source)
+        self.assertNotIn("func keychainGet(", source)
+        self.assertNotIn("func keychainSet(", source)
+        self.assertNotIn("func keychainDelete(", source)
+        self.assertNotIn("isApprovedKeychainRecord", source)
+
+    def test_keychain_broker_exports_only_the_keychain_protocol_and_requires_signed_client(self):
+        source = self.read("macos/CallerIsolationPrototype/KeychainBrokerService.swift")
+        self.assertIn("final class KeychainBroker: NSObject, QuantumAIKeychainBrokerProtocol", source)
+        self.assertIn("NSXPCInterface(with: QuantumAIKeychainBrokerProtocol.self)", source)
+        self.assertIn('Bundle.main.infoDictionary?["QuantumAITrustedClientRequirement"]', source)
+        self.assertIn("listener.setConnectionCodeSigningRequirement(requirement)", source)
+        self.assertNotIn("issueFounderApproval", source)
+        self.assertNotIn("authorizeRequest", source)
+
+    def test_signed_keychain_helper_validates_parent_process_chain_before_connecting(self):
+        source = self.read("macos/KeychainClient/KeychainClient.swift")
+        validate_at = source.index("guard validateQuantumAIProcessChain(")
+        connect_at = source.index("let connection = NSXPCConnection(serviceName: serviceName)")
+        self.assertLess(validate_at, connect_at)
+        self.assertIn("NSXPCInterface(with: QuantumAIKeychainBrokerProtocol.self)", source)
+        self.assertIn("as? QuantumAIKeychainBrokerProtocol", source)
+        self.assertNotIn("as? QuantumXPCBrokerProtocol", source)
+
+    def test_embedded_bundle_assigns_disjoint_native_host_and_helper_requirements(self):
+        builder = self.read("scripts/build-quantum-ai-app.sh")
+        self.assertIn('KEYCHAIN_SERVICE_BUNDLE_ID="${APP_BUNDLE_ID}.keychain-broker"', builder)
+        self.assertIn("QuantumAIKeychainBroker", builder)
+        self.assertIn('"QuantumAITrustedClientRequirement": host_requirement', builder)
+        self.assertIn('"QuantumAITrustedClientRequirement": keychain_client_requirement', builder)
+        self.assertIn('"QuantumAITrustedKeychainBrokerRequirement": keychain_service_requirement', builder)
+        self.assertIn('"QuantumAIKeychainServiceName": keychain_service_id', builder)
+        self.assertIn('"$KEYCHAIN_XPC_PATH/Contents/MacOS/QuantumAIKeychainBroker"', builder)
+        self.assertGreaterEqual(builder.count('codesign --force'), 8)
+
+    def test_native_host_passes_keychain_helper_only_the_dedicated_service_contract(self):
+        host = self.read("macos/DashboardHostPrototype/DashboardHost.swift")
+        self.assertIn('"QUANTUM_AI_KEYCHAIN_XPC_SERVICE_NAME": keychainServiceName', host)
+        self.assertIn('"QUANTUM_AI_XPC_TRUSTED_KEYCHAIN_BROKER_REQUIREMENT": keychainBrokerRequirement', host)
+        self.assertNotIn('"QUANTUM_AI_XPC_SERVICE_NAME": serviceName', host)
+        self.assertNotIn('"QUANTUM_AI_XPC_TRUSTED_BROKER_REQUIREMENT": trustedServiceRequirement', host)
+
+    def test_python_keyring_adapter_uses_dedicated_service_names_only(self):
+        proxy = self.read("src/quantum_ai/mac_keychain_proxy.py")
+        self.assertIn('os.environ.get("QUANTUM_AI_KEYCHAIN_XPC_SERVICE_NAME", "")', proxy)
+        self.assertIn('os.environ.get("QUANTUM_AI_XPC_TRUSTED_KEYCHAIN_BROKER_REQUIREMENT", "")', proxy)
+        self.assertNotIn('os.environ.get("QUANTUM_AI_XPC_SERVICE_NAME", "")', proxy)
+        self.assertNotIn('os.environ.get("QUANTUM_AI_XPC_TRUSTED_BROKER_REQUIREMENT", "")', proxy)
+
+    def test_swift_package_builds_two_distinct_xpc_service_executables(self):
+        package = self.read("macos/Package.swift")
+        self.assertIn('.executable(name: "QuantumAIBroker", targets: ["QuantumAIBroker"])', package)
+        self.assertIn('.executable(name: "QuantumAIKeychainBroker", targets: ["QuantumAIKeychainBroker"])', package)
+        self.assertIn('sources: ["BrokerService.swift"]', package)
+        self.assertIn('sources: ["KeychainBrokerService.swift"]', package)
+
+
+if __name__ == "__main__":
+    unittest.main()
