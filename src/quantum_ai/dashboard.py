@@ -853,8 +853,8 @@ class LocalDashboardServer:
     def __init__(self, *, mail_monitor=None, meeting_registry=None, attendance_store=None,
                  calendar_db_path=None, reports_dir=None, mailbox=None, port=8765,
                  authorization_verifier=None):
-        if isinstance(port, bool) or not 1024 <= port <= 65535:
-            raise ValueError("Dashboard port must be between 1024 and 65535.")
+        if isinstance(port, bool) or not isinstance(port, int) or not (port == 0 or 1024 <= port <= 65535):
+            raise ValueError("Dashboard port must be zero (ephemeral) or between 1024 and 65535.")
         self.mail_monitor = mail_monitor or HostingerMailboxMonitor()
         self.meeting_registry = meeting_registry or MeetingRegistry()
         self.calendar_db_path = Path(calendar_db_path or _default_calendar_db())
@@ -1409,7 +1409,8 @@ class LocalDashboardServer:
 
         server = ThreadingHTTPServer(("127.0.0.1", self.port), Handler)
         self._http_server = server
-        print(f"Quantum-AI local dashboard: http://127.0.0.1:{self.port}")
+        self.port = int(server.server_address[1])
+        print(f"Quantum-AI local dashboard: http://127.0.0.1:{self.port}", flush=True)
         print("Loopback only; read-only Calendar/mail sync runs every {} seconds while this process is open.".format(outer.sync_interval_seconds))
         print("Attendance controls only record/revoke intents and never start a bot. Stop with Ctrl-C.")
         worker = threading.Thread(target=outer._background_sync_loop, name="quantum-ai-dashboard-sync", daemon=True)
