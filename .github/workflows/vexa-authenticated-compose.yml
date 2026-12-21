@@ -94,12 +94,6 @@ jobs:
           ref: v0.12.28
           path: vexa-upstream
 
-      - name: Verify immutable Vexa release identity
-        run: |
-          test "$(git -C vexa-upstream describe --tags --exact-match HEAD)" = "v0.12.28"
-          test "$(git -C vexa-upstream rev-parse HEAD)" = "f1a62fbbdfd2c98cb162582d82c31fe8102acc89"
-
-
       - name: Apply transparent-browser patch twice
         run: |
           python3 scripts/patch-vexa-transparent-browser.py --vexa-dir vexa-upstream

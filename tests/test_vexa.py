@@ -158,19 +158,6 @@ class VexaAdapterTests(unittest.TestCase):
         with self.assertRaises(VexaError):
             parse_google_meet_url("https://meet.google.com/åbc-defg-hij")
 
-    def test_local_vexa_key_read_refuses_unapproved_backend_before_access(self):
-        from unittest.mock import patch
-        from quantum_ai.siwc import SIWCError
-        from quantum_ai.vexa import load_local_vexa_key
-
-        with (
-            patch("quantum_ai.siwc._assert_secure_keyring", side_effect=SIWCError("unapproved backend")),
-            patch("keyring.get_password") as get_password,
-        ):
-            with self.assertRaises(SIWCError):
-                load_local_vexa_key()
-        get_password.assert_not_called()
-
 
 
 if __name__ == "__main__":

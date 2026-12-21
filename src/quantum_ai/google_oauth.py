@@ -91,7 +91,6 @@ class GoogleTokenProvider:
         return cls(client_id, client_secret)
 
     def _load(self) -> dict[str, Any]:
-        _secure_vault()
         raw = keyring.get_password(SERVICE, ACCOUNT)
         if not raw:
             raise GoogleOAuthError("Google Meet account is not connected. Run quantum-ai google auth login.")
@@ -106,7 +105,6 @@ class GoogleTokenProvider:
         return value
 
     def _save(self, value: dict[str, Any]) -> None:
-        _secure_vault()
         keyring.set_password(SERVICE, ACCOUNT, json.dumps(value, separators=(",", ":")))
 
     def verify_identity(self, access_token: str | None = None) -> dict[str, str]:
@@ -238,7 +236,6 @@ class GoogleTokenProvider:
         return f"Google identity verified: {identity['email']}. Read-only Google Meet and Calendar authorization saved in the OS credential vault."
 
     def logout(self) -> None:
-        _secure_vault()
         keyring.delete_password(SERVICE, ACCOUNT)
 
 

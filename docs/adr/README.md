@@ -17,3 +17,4 @@ Current implementation blueprint: [Authenticated Vexa Runtime](../blueprints/AUT
 - [ADR-0028 Evidence-backed founder approval for consequential commitments](ADR-0028-evidence-backed-founder-commitment-approval.md)
 - [ADR-0029 Local dashboard same-user trust boundary (ACCEPTED threat model; implementation pending)](ADR-0029-local-dashboard-trust-boundary.md)
 - [ADR-0031 Do not treat local recorder capture as the Quantum-AI meeting representative](ADR-0031-no-vexa-desktop-as-meeting-runtime.md)
+- [ADR-0032 Single-application native host, XPC authorization and protected local data](ADR-0032-single-app-xpc-appgroup-local-isolation.md)

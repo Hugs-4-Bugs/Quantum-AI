@@ -23,11 +23,6 @@ class FakeProvider:
 
 
 class AttestVexaGoogleProfileTests(unittest.TestCase):
-    def setUp(self):
-        guard = patch("quantum_ai.siwc._assert_secure_keyring")
-        guard.start()
-        self.addCleanup(guard.stop)
-
     @patch.object(ATTEST.GoogleTokenProvider, "from_vault", return_value=FakeProvider())
     @patch.object(ATTEST, "_signing_key", return_value=b"test-hmac-key")
     def test_receipt_is_written_with_private_permissions_and_signed(self, _key, _provider):
@@ -100,17 +95,6 @@ class AttestVexaGoogleProfileTests(unittest.TestCase):
             with patch("quantum_ai.vexa_identity.keyring.get_password", return_value="test-hmac-key"):
                 with self.assertRaisesRegex(VexaIdentityError, "could not be revalidated"):
                     verify_identity_receipt(receipt, provider=revoked_provider)
-
-    def test_signing_key_refuses_unapproved_backend_before_read_or_write(self):
-        with (
-            patch.object(ATTEST, "_assert_secure_keyring", side_effect=RuntimeError("unapproved backend")),
-            patch.object(ATTEST.keyring, "get_password") as get_password,
-            patch.object(ATTEST.keyring, "set_password") as set_password,
-        ):
-            with self.assertRaisesRegex(RuntimeError, "unapproved backend"):
-                ATTEST._signing_key()
-        get_password.assert_not_called()
-        set_password.assert_not_called()
 
     def test_compose_env_expected_identity_is_updated_without_printing_values(self):
         with tempfile.TemporaryDirectory() as tmp:

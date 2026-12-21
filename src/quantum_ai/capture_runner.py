@@ -259,10 +259,11 @@ def run_capture_command(
     from .speaker_attribution import SpeakerAttributionRegistry
     speaker_registry = SpeakerAttributionRegistry()
     prompted_speakers: set[str] = set()
-    audit_path = os.environ.get(
-        "QUANTUM_AUDIT_PATH",
-        str(Path.home() / ".local" / "share" / "quantum-ai" / "audit.jsonl"),
-    )
+    if "QUANTUM_AUDIT_PATH" in os.environ:
+        audit_path = os.environ["QUANTUM_AUDIT_PATH"]
+    else:
+        from .storage import data_path
+        audit_path = str(data_path("audit.jsonl"))
     supervisor = MeetingCaptureSupervisor(
         client=client,
         runtime=runtime,

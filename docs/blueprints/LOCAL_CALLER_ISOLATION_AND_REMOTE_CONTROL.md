@@ -1,6 +1,6 @@
 # Local caller isolation and remote dashboard control blueprint
 
-**Status:** DESIGN INVESTIGATION — no implementation architecture selected.
+**Status:** SELECTED DIRECTION — PARTIALLY IMPLEMENTED IN SOURCE / NOT RELEASE-ACCEPTED. ADR-0032 is authoritative for the selected architecture. Sections 9–11 below are dated historical prototype snapshots; section 12 records the current implementation and remaining gates.
 **Decision:** ADR-0029 YES, 2026-12-19. Hostile processes under the same macOS user are in scope.
 **Tracking:** GitHub issues #119 (Phase 1 local caller isolation) and #120 (future phone-browser remote control).
 
@@ -8,7 +8,7 @@
 
 Define the security and deployment work needed to keep Quantum-AI local-first on the founder's Mac, use Docker only for suitable components, preserve macOS Keychain and host-device access, and eventually operate the same browser dashboard from a phone without installing a native phone application.
 
-This blueprint is a requirements and investigation record. It does not assert that the controls exist or choose an XPC/account/container design.
+The accepted implementation direction is documented in ADR-0032. This blueprint remains the detailed requirement/acceptance source; it does not assert that controls exist.
 
 ## 2. Current baseline
 
@@ -141,7 +141,7 @@ Critical caveats:
 - Existing files currently outside the App Group remain exposed to same-UID processes until moved. A migration must be additive, verified, reversible and must not delete the originals until post-migration Mac acceptance is complete.
 - Docker Desktop, bind mounts, Docker socket access, Keychain prompts, LaunchAgent lifecycle, audio permissions and host-device integrations must each be tested. App Group SIP does not automatically sandbox Docker or all same-user processes.
 
-Feasibility decision: **Candidate only — not selected.** Compare with the other candidates using a real signed prototype, list exact entitlements and trust relationships, and record the macOS compatibility floor. Do not claim protection until a rogue same-user app is denied by macOS and all dashboard API bypasses are removed.
+Historical feasibility note (2026-12-21, before ADR-0032): App Group SIP was a candidate at this point. **This candidate was subsequently selected by ADR-0032.** Its code path is now present in the one-bundle build and host migration implementation, but production signing, authorized entitlement, macOS outside-group denial and founder-Mac acceptance remain mandatory before protection can be claimed.
 
 ## 7. Future remote control — separate from local caller isolation
 
@@ -224,14 +224,38 @@ A second narrow prototype demonstrates the native browser bridge layer:
 - An external HTTPS iframe navigation to a reserved `.invalid` target is cancelled by the native navigation delegate before the page leaves the bundled local content.
 - File URLs are canonicalized through symlink resolution and constrained to the approved bundled web root.
 
-**Not proven:** this prototype loads synthetic static test UI, not the production dashboard; it does not route any Python dashboard API/resource operation through XPC or remove the existing HTTP bypasses. The current dashboard remains directly reachable by same-UID loopback requests. The test uses ad-hoc CDHash signing, not production Developer ID/Team ID/App Group entitlements. Main-frame XSS, production asset integrity, per-operation user/agent authority, Keychain, App Group SIP, Docker host boundaries, audio, Vexa and provider integrations remain unaccepted.
+Historical prototype limitation recorded on 2026-12-19: this synthetic UI did not route Python dashboard API operations through XPC. This is superseded by the later production-facing implementation described in section 12 below. Production Developer ID/Team ID/App Group entitlement acceptance, main-frame XSS and asset integrity review, per-operation user/agent authority, live Keychain, App Group SIP, Docker host boundaries, audio, Vexa and provider integrations remain unaccepted.
 
 The sample host and test page are under `macos/DashboardHostPrototype/`; the harness is `scripts/test-macos-wkwebview-xpc-bridge.sh`; workflow is `.github/workflows/macos-wkwebview-xpc-bridge.yml`. PR #124 is prototype evidence only. Issue #119 remains OPEN and blocks Phase 1.
 
-## 10. Current status
+## 10. Current status — historical snapshot, superseded by section 12
+
+This status snapshot was written before the production route-proof, single-app packaging and Keychain/App Group integration work described in section 12. Do not use it as the current implementation inventory.
 
 - Founder decision: accepted YES.
-- Local caller isolation: NOT IMPLEMENTED; Phase 1 blocker (#119).
-- Docker-first local runtime packaging: NOT YET DESIGNED/IMPLEMENTED as a coherent protected architecture.
+- At the time of this snapshot, local caller isolation was not implemented; issue #119 remains open today because the production signing, OS boundary and founder-Mac acceptance gates below still have not passed.
+- Docker isolation review remains incomplete; no claim that Docker alone is a same-UID security boundary is made.
 - Phone-browser remote access: FUTURE / NOT IMPLEMENTED / NOT AUTHORIZED (#120).
-- Production release and client pilot: BLOCKED by all remaining Phase 1–6 acceptance gates.
+- Production release and client pilot: BLOCKED by remaining Phase 1–6 acceptance gates.
+
+
+## 12. Selected implementation direction and current code evidence — 2026-12-21
+
+ADR-0032 selects a single signed Quantum-AI macOS application bundle hosting the existing dashboard in WKWebView, a narrow XPC broker using OS peer code-signing requirements, and macOS 15+ App Group SIP for sensitive local files. Docker remains a least-privileged worker only. No second user-facing app or duplicate dashboard is permitted.
+
+The current work branch wires `src/quantum_ai/dashboard_auth.py` into the production dashboard GET/POST route dispatch. The XPC broker issues one-use Ed25519 proofs bound to method, raw target/query, body digest, timestamp and nonce; the host WKWebView bridge supplies the proof for the existing dashboard's `quantumFetch` calls. Ordinary browser use without the native bridge is denied. Direct unauthenticated GET/POST integration tests exercise the HTTP boundary. The branch also contains the one-bundle macOS build script/workflow, embedded XPC service package, XPC-owned Keychain get/set/delete API with a signed helper and Python keyring adapter, and App Group copy-and-verify migration. This is implementation and deterministic/CI test evidence, not production release acceptance.
+
+The macOS CI workflows for the earlier synthetic XPC and WKWebView proofs pass, but they use ad-hoc signing and synthetic UI. They are not founder-Mac release acceptance. Issue #119 stays OPEN and Phase 1 stays BLOCKED until the issue's full acceptance checklist passes.
+
+
+## 12. Production HTTP mediation and native session proof implementation — 2026-12-21
+
+The first production-facing code slice is now integrated into the existing Quantum-AI dashboard. It does not add another user-facing app.
+
+- `src/quantum_ai/dashboard_auth.py` implements a strict Ed25519 proof verifier. Each proof is bound to the exact HTTP method, raw request target including query, SHA-256 of exact body bytes, timestamp and 16-byte nonce. It rejects expired/future proofs, malformed/duplicate-key envelopes, non-canonical base64url, wrong routes/methods, body/query tampering, replay and replay-cache exhaustion.
+- `macos/CallerIsolationPrototype/BrokerService.swift` signs proofs inside the code-signing-verified XPC service. The broker exposes a main-frame-approved finite operation API; every dashboard process startup rotates the session signing key, so proofs from a previous host/backend session are not accepted by the new Python verifier.
+- `macos/DashboardHostPrototype/DashboardHost.swift` validates the native WebKit message schema, obtains a new XPC session key, starts the existing `quantum-ai dashboard --port 0` backend as a child process, injects only the public verification key via its process environment, reads the server-selected ephemeral loopback port, and terminates the product host if the child exits or fails to become ready. The executable path must be inside the signed application bundle. The broker must be registered by the signed/protected app bundle; a writable temporary LaunchAgent plist is explicitly rejected as unsafe.
+- `src/quantum_ai/dashboard.py` now fails closed on every enumerated sensitive GET/POST route before data access or side effects if there is no valid one-use native proof. The dashboard's JavaScript uses only its main-frame native bridge for those API calls; non-native browser access has no direct-fetch fallback. Private report downloads are routed through the same authorization path.
+- A real loopback HTTP integration test checks unauthenticated `GET /api/snapshot` and `POST /api/attendance/delegate` return 403, and proves the snapshot/delegation side effects are not executed. A route parity test keeps the Swift signer and Python verifier allowlists identical.
+
+**Still not accepted / blocked:** production signing under the founder's real Apple identity and its authorized App Group entitlement; macOS 15+ outside-group access-denial prompt; real Keychain ACL and host/backend/helper/XPC process-chain acceptance; exhaustive Docker socket/ports/mounts/credential boundary audit; broker/service crash, restart, revocation, update and rollback recovery; exact founder-Mac usability/accessibility and preservation/rollback acceptance. CI ad-hoc signatures/CDHash pinning prove only component test paths, not production identity or App Group SIP. Issue #119 remains OPEN and Phase 1 remains BLOCKED until all eight issue acceptance points are evidenced. No remote endpoint is enabled.

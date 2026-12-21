@@ -141,7 +141,7 @@ The source PRD currently defines FR-01–FR-27, FR-31–FR-27 etc.; FR-42–FR-4
 
 ## Canonical PRD source-line map
 
-The following links identify the exact normative source line in `docs/PRODUCT_REQUIREMENTS.md` for each requirement. FR-42–FR-48 intentionally have two rows each because the source PRD reuses those identifiers in two distinct ADR contexts; the identifiers must remain context-qualified. FR-28–FR-30 are reserved gaps and have no source requirement.
+The following links identify the exact normative source line in `docs/PRODUCT_REQUIREMENTS.md` for each requirement. FR-42–FR-48 intentionally have two rows each because the source PRD reuses those identifiers in two distinct ADR contexts; the identifiers must remain context-qualified. FR-28–FR-30 are reserved gaps and have no source requirement. FR-73 records the founder's single-application boundary.
 
 | Requirement | Source context | Exact PRD line |
 |---|---|---|
@@ -179,51 +179,52 @@ The following links identify the exact normative source line in `docs/PRODUCT_RE
 | FR-70 | Participant intelligence | [PRODUCT_REQUIREMENTS.md#L53](PRODUCT_REQUIREMENTS.md#L53) |
 | FR-71 | Participant intelligence | [PRODUCT_REQUIREMENTS.md#L54](PRODUCT_REQUIREMENTS.md#L54) |
 | FR-72 | Participant intelligence | [PRODUCT_REQUIREMENTS.md#L55](PRODUCT_REQUIREMENTS.md#L55) |
-| FR-31 | ADR-0017 — capture-only operation | [PRODUCT_REQUIREMENTS.md#L71](PRODUCT_REQUIREMENTS.md#L71) |
-| FR-32 | ADR-0017 — capture-only operation | [PRODUCT_REQUIREMENTS.md#L72](PRODUCT_REQUIREMENTS.md#L72) |
-| FR-33 | ADR-0017 — capture-only operation | [PRODUCT_REQUIREMENTS.md#L73](PRODUCT_REQUIREMENTS.md#L73) |
-| FR-34 | ADR-0018 — foreground capture | [PRODUCT_REQUIREMENTS.md#L77](PRODUCT_REQUIREMENTS.md#L77) |
-| FR-35 | ADR-0018 — foreground capture | [PRODUCT_REQUIREMENTS.md#L78](PRODUCT_REQUIREMENTS.md#L78) |
-| FR-36 | ADR-0018 — foreground capture | [PRODUCT_REQUIREMENTS.md#L79](PRODUCT_REQUIREMENTS.md#L79) |
-| FR-37 | ADR-0019 — local audio host | [PRODUCT_REQUIREMENTS.md#L83](PRODUCT_REQUIREMENTS.md#L83) |
-| FR-38 | ADR-0019 — local audio host | [PRODUCT_REQUIREMENTS.md#L84](PRODUCT_REQUIREMENTS.md#L84) |
-| FR-39 | ADR-0019 — local audio host | [PRODUCT_REQUIREMENTS.md#L85](PRODUCT_REQUIREMENTS.md#L85) |
-| FR-40 | Audit persistence | [PRODUCT_REQUIREMENTS.md#L88](PRODUCT_REQUIREMENTS.md#L88) |
-| FR-41 | ADR-0023 — Calendar | [PRODUCT_REQUIREMENTS.md#L93](PRODUCT_REQUIREMENTS.md#L93) |
-| FR-42 | ADR-0023 — Mail/Calendar | [PRODUCT_REQUIREMENTS.md#L94](PRODUCT_REQUIREMENTS.md#L94) |
-| FR-43 | ADR-0023 — Mail/Calendar | [PRODUCT_REQUIREMENTS.md#L95](PRODUCT_REQUIREMENTS.md#L95) |
-| FR-44 | ADR-0023 — Mail/Calendar | [PRODUCT_REQUIREMENTS.md#L96](PRODUCT_REQUIREMENTS.md#L96) |
-| FR-45 | ADR-0023 — Mail/Calendar | [PRODUCT_REQUIREMENTS.md#L97](PRODUCT_REQUIREMENTS.md#L97) |
-| FR-46 | ADR-0023 — Mail/Calendar | [PRODUCT_REQUIREMENTS.md#L98](PRODUCT_REQUIREMENTS.md#L98) |
-| FR-47 | ADR-0023 — Mail/Calendar | [PRODUCT_REQUIREMENTS.md#L99](PRODUCT_REQUIREMENTS.md#L99) |
-| FR-48 | ADR-0023 — Mail/Calendar | [PRODUCT_REQUIREMENTS.md#L100](PRODUCT_REQUIREMENTS.md#L100) |
-| FR-49 | ADR-0024 — Mail monitoring / queue | [PRODUCT_REQUIREMENTS.md#L105](PRODUCT_REQUIREMENTS.md#L105) |
-| FR-50 | ADR-0024 — Mail monitoring / queue | [PRODUCT_REQUIREMENTS.md#L106](PRODUCT_REQUIREMENTS.md#L106) |
-| FR-51 | ADR-0024 — Mail monitoring / queue | [PRODUCT_REQUIREMENTS.md#L107](PRODUCT_REQUIREMENTS.md#L107) |
-| FR-52 | ADR-0024 — Mail monitoring / queue | [PRODUCT_REQUIREMENTS.md#L108](PRODUCT_REQUIREMENTS.md#L108) |
-| FR-53 | ADR-0024 — Mail monitoring / queue | [PRODUCT_REQUIREMENTS.md#L109](PRODUCT_REQUIREMENTS.md#L109) |
-| FR-54 | ADR-0024 — Mail monitoring / queue | [PRODUCT_REQUIREMENTS.md#L110](PRODUCT_REQUIREMENTS.md#L110) |
-| FR-55 | ADR-0024 — Mail monitoring / queue | [PRODUCT_REQUIREMENTS.md#L111](PRODUCT_REQUIREMENTS.md#L111) |
-| FR-56 | ADR-0024 — Mail monitoring / queue | [PRODUCT_REQUIREMENTS.md#L112](PRODUCT_REQUIREMENTS.md#L112) |
-| FR-57 | ADR-0024 — Mail monitoring / queue | [PRODUCT_REQUIREMENTS.md#L113](PRODUCT_REQUIREMENTS.md#L113) |
-| FR-58 | ADR-0025 — Authenticated Vexa browser | [PRODUCT_REQUIREMENTS.md#L118](PRODUCT_REQUIREMENTS.md#L118) |
-| FR-59 | ADR-0025 — Authenticated Vexa browser | [PRODUCT_REQUIREMENTS.md#L119](PRODUCT_REQUIREMENTS.md#L119) |
-| FR-60 | ADR-0025 — Authenticated Vexa browser | [PRODUCT_REQUIREMENTS.md#L120](PRODUCT_REQUIREMENTS.md#L120) |
-| FR-61 | ADR-0025 — Authenticated Vexa browser | [PRODUCT_REQUIREMENTS.md#L121](PRODUCT_REQUIREMENTS.md#L121) |
-| FR-62 | ADR-0025 — Authenticated Vexa browser | [PRODUCT_REQUIREMENTS.md#L122](PRODUCT_REQUIREMENTS.md#L122) |
-| FR-63 | ADR-0025 — Authenticated Vexa browser | [PRODUCT_REQUIREMENTS.md#L123](PRODUCT_REQUIREMENTS.md#L123) |
-| FR-64 | ADR-0024 — Mail-only attendance | [PRODUCT_REQUIREMENTS.md#L128](PRODUCT_REQUIREMENTS.md#L128) |
-| FR-65 | ADR-0024 — Mail-only attendance | [PRODUCT_REQUIREMENTS.md#L129](PRODUCT_REQUIREMENTS.md#L129) |
-| FR-66 | ADR-0024 — Mail-only attendance | [PRODUCT_REQUIREMENTS.md#L130](PRODUCT_REQUIREMENTS.md#L130) |
-| FR-67 | ADR-0024 — Mail-only attendance | [PRODUCT_REQUIREMENTS.md#L131](PRODUCT_REQUIREMENTS.md#L131) |
-| FR-68 | ADR-0024 — Mail-only attendance | [PRODUCT_REQUIREMENTS.md#L132](PRODUCT_REQUIREMENTS.md#L132) |
-| FR-42 | ADR-0025 — Authenticated Google Meet browser | [PRODUCT_REQUIREMENTS.md#L137](PRODUCT_REQUIREMENTS.md#L137) |
-| FR-43 | ADR-0025 — Authenticated Google Meet browser | [PRODUCT_REQUIREMENTS.md#L138](PRODUCT_REQUIREMENTS.md#L138) |
-| FR-44 | ADR-0025 — Authenticated Google Meet browser | [PRODUCT_REQUIREMENTS.md#L139](PRODUCT_REQUIREMENTS.md#L139) |
-| FR-45 | ADR-0025 — Authenticated Google Meet browser | [PRODUCT_REQUIREMENTS.md#L140](PRODUCT_REQUIREMENTS.md#L140) |
-| FR-46 | ADR-0025 — Authenticated Google Meet browser | [PRODUCT_REQUIREMENTS.md#L141](PRODUCT_REQUIREMENTS.md#L141) |
-| FR-47 | ADR-0025 — Authenticated Google Meet browser | [PRODUCT_REQUIREMENTS.md#L142](PRODUCT_REQUIREMENTS.md#L142) |
-| FR-48 | ADR-0025 — Authenticated Google Meet browser | [PRODUCT_REQUIREMENTS.md#L143](PRODUCT_REQUIREMENTS.md#L143) |
+| FR-73 | Single Quantum-AI application boundary | [PRODUCT_REQUIREMENTS.md#L56](PRODUCT_REQUIREMENTS.md#L56) |
+| FR-31 | ADR-0017 — capture-only operation | [PRODUCT_REQUIREMENTS.md#L104](PRODUCT_REQUIREMENTS.md#L104) |
+| FR-32 | ADR-0017 — capture-only operation | [PRODUCT_REQUIREMENTS.md#L105](PRODUCT_REQUIREMENTS.md#L105) |
+| FR-33 | ADR-0017 — capture-only operation | [PRODUCT_REQUIREMENTS.md#L106](PRODUCT_REQUIREMENTS.md#L106) |
+| FR-34 | ADR-0018 — foreground capture | [PRODUCT_REQUIREMENTS.md#L110](PRODUCT_REQUIREMENTS.md#L110) |
+| FR-35 | ADR-0018 — foreground capture | [PRODUCT_REQUIREMENTS.md#L111](PRODUCT_REQUIREMENTS.md#L111) |
+| FR-36 | ADR-0018 — foreground capture | [PRODUCT_REQUIREMENTS.md#L112](PRODUCT_REQUIREMENTS.md#L112) |
+| FR-37 | ADR-0019 — local audio host | [PRODUCT_REQUIREMENTS.md#L116](PRODUCT_REQUIREMENTS.md#L116) |
+| FR-38 | ADR-0019 — local audio host | [PRODUCT_REQUIREMENTS.md#L117](PRODUCT_REQUIREMENTS.md#L117) |
+| FR-39 | ADR-0019 — local audio host | [PRODUCT_REQUIREMENTS.md#L118](PRODUCT_REQUIREMENTS.md#L118) |
+| FR-40 | Audit persistence | [PRODUCT_REQUIREMENTS.md#L121](PRODUCT_REQUIREMENTS.md#L121) |
+| FR-41 | ADR-0023 — Calendar | [PRODUCT_REQUIREMENTS.md#L126](PRODUCT_REQUIREMENTS.md#L126) |
+| FR-42 | ADR-0023 — Mail/Calendar | [PRODUCT_REQUIREMENTS.md#L127](PRODUCT_REQUIREMENTS.md#L127) |
+| FR-43 | ADR-0023 — Mail/Calendar | [PRODUCT_REQUIREMENTS.md#L128](PRODUCT_REQUIREMENTS.md#L128) |
+| FR-44 | ADR-0023 — Mail/Calendar | [PRODUCT_REQUIREMENTS.md#L129](PRODUCT_REQUIREMENTS.md#L129) |
+| FR-45 | ADR-0023 — Mail/Calendar | [PRODUCT_REQUIREMENTS.md#L130](PRODUCT_REQUIREMENTS.md#L130) |
+| FR-46 | ADR-0023 — Mail/Calendar | [PRODUCT_REQUIREMENTS.md#L131](PRODUCT_REQUIREMENTS.md#L131) |
+| FR-47 | ADR-0023 — Mail/Calendar | [PRODUCT_REQUIREMENTS.md#L132](PRODUCT_REQUIREMENTS.md#L132) |
+| FR-48 | ADR-0023 — Mail/Calendar | [PRODUCT_REQUIREMENTS.md#L133](PRODUCT_REQUIREMENTS.md#L133) |
+| FR-49 | ADR-0024 — Mail monitoring / queue | [PRODUCT_REQUIREMENTS.md#L138](PRODUCT_REQUIREMENTS.md#L138) |
+| FR-50 | ADR-0024 — Mail monitoring / queue | [PRODUCT_REQUIREMENTS.md#L139](PRODUCT_REQUIREMENTS.md#L139) |
+| FR-51 | ADR-0024 — Mail monitoring / queue | [PRODUCT_REQUIREMENTS.md#L140](PRODUCT_REQUIREMENTS.md#L140) |
+| FR-52 | ADR-0024 — Mail monitoring / queue | [PRODUCT_REQUIREMENTS.md#L141](PRODUCT_REQUIREMENTS.md#L141) |
+| FR-53 | ADR-0024 — Mail monitoring / queue | [PRODUCT_REQUIREMENTS.md#L142](PRODUCT_REQUIREMENTS.md#L142) |
+| FR-54 | ADR-0024 — Mail monitoring / queue | [PRODUCT_REQUIREMENTS.md#L143](PRODUCT_REQUIREMENTS.md#L143) |
+| FR-55 | ADR-0024 — Mail monitoring / queue | [PRODUCT_REQUIREMENTS.md#L144](PRODUCT_REQUIREMENTS.md#L144) |
+| FR-56 | ADR-0024 — Mail monitoring / queue | [PRODUCT_REQUIREMENTS.md#L145](PRODUCT_REQUIREMENTS.md#L145) |
+| FR-57 | ADR-0024 — Mail monitoring / queue | [PRODUCT_REQUIREMENTS.md#L146](PRODUCT_REQUIREMENTS.md#L146) |
+| FR-58 | ADR-0025 — Authenticated Vexa browser | [PRODUCT_REQUIREMENTS.md#L151](PRODUCT_REQUIREMENTS.md#L151) |
+| FR-59 | ADR-0025 — Authenticated Vexa browser | [PRODUCT_REQUIREMENTS.md#L152](PRODUCT_REQUIREMENTS.md#L152) |
+| FR-60 | ADR-0025 — Authenticated Vexa browser | [PRODUCT_REQUIREMENTS.md#L153](PRODUCT_REQUIREMENTS.md#L153) |
+| FR-61 | ADR-0025 — Authenticated Vexa browser | [PRODUCT_REQUIREMENTS.md#L154](PRODUCT_REQUIREMENTS.md#L154) |
+| FR-62 | ADR-0025 — Authenticated Vexa browser | [PRODUCT_REQUIREMENTS.md#L155](PRODUCT_REQUIREMENTS.md#L155) |
+| FR-63 | ADR-0025 — Authenticated Vexa browser | [PRODUCT_REQUIREMENTS.md#L156](PRODUCT_REQUIREMENTS.md#L156) |
+| FR-64 | ADR-0024 — Mail-only attendance | [PRODUCT_REQUIREMENTS.md#L161](PRODUCT_REQUIREMENTS.md#L161) |
+| FR-65 | ADR-0024 — Mail-only attendance | [PRODUCT_REQUIREMENTS.md#L162](PRODUCT_REQUIREMENTS.md#L162) |
+| FR-66 | ADR-0024 — Mail-only attendance | [PRODUCT_REQUIREMENTS.md#L163](PRODUCT_REQUIREMENTS.md#L163) |
+| FR-67 | ADR-0024 — Mail-only attendance | [PRODUCT_REQUIREMENTS.md#L164](PRODUCT_REQUIREMENTS.md#L164) |
+| FR-68 | ADR-0024 — Mail-only attendance | [PRODUCT_REQUIREMENTS.md#L165](PRODUCT_REQUIREMENTS.md#L165) |
+| FR-42 | ADR-0025 — Authenticated Google Meet browser | [PRODUCT_REQUIREMENTS.md#L170](PRODUCT_REQUIREMENTS.md#L170) |
+| FR-43 | ADR-0025 — Authenticated Google Meet browser | [PRODUCT_REQUIREMENTS.md#L171](PRODUCT_REQUIREMENTS.md#L171) |
+| FR-44 | ADR-0025 — Authenticated Google Meet browser | [PRODUCT_REQUIREMENTS.md#L172](PRODUCT_REQUIREMENTS.md#L172) |
+| FR-45 | ADR-0025 — Authenticated Google Meet browser | [PRODUCT_REQUIREMENTS.md#L173](PRODUCT_REQUIREMENTS.md#L173) |
+| FR-46 | ADR-0025 — Authenticated Google Meet browser | [PRODUCT_REQUIREMENTS.md#L174](PRODUCT_REQUIREMENTS.md#L174) |
+| FR-47 | ADR-0025 — Authenticated Google Meet browser | [PRODUCT_REQUIREMENTS.md#L175](PRODUCT_REQUIREMENTS.md#L175) |
+| FR-48 | ADR-0025 — Authenticated Google Meet browser | [PRODUCT_REQUIREMENTS.md#L176](PRODUCT_REQUIREMENTS.md#L176) |
 | NFRs | Non-functional requirements (unnumbered in the PRD) | [PRODUCT_REQUIREMENTS.md#L58](PRODUCT_REQUIREMENTS.md#L58) |
 
 ## Requirement-by-requirement positive/negative test crosswalk (automatically checked)
@@ -304,6 +305,8 @@ Each non-reserved FR has a positive/implementation reference and a negative/fail
 | FR-70 | `test_reads_platform_labels_without_claiming_speaker_attribution`; `test_capture_displays_roster_and_includes_it_in_private_report`; `test_platform_roster_is_rendered_as_metadata_not_speaker_attribution` | `test_from_vault_rejects_google_identity_mismatch`; `test_platform_roster_is_rendered_as_metadata_not_speaker_attribution` rejects caller-supplied JSON provenance | Live Meet roster and report consistency pending. |
 | FR-71 | `test_uses_meeting_timezone_not_host_timezone`; `test_afternoon_and_evening_are_time_aware`; `test_late_night_uses_neutral_hello` | `test_naive_time_is_rejected`; `test_invalid_timezone_is_rejected` | Live meeting timezone source pending. |
 | FR-72 | No positive conversational speech test by design; helper only formats greeting when approved | `test_capture_only_and_notes_only_cannot_greet`; `test_missing_consent_or_inference_entitlement_blocks_greeting`; `test_unknown_or_unverified_identity_is_rejected` | Blocked pending provider authorization and Go eligibility; no speech enabled. |
+| FR-73 | Existing Quantum-AI dashboard and local runtime are the only founder-facing product surface; internal host/broker/worker components must be packaged and operated as components of the same Quantum-AI product. | `DashboardHost.swift` embeds the existing dashboard in WKWebView; `_PAGE.quantumFetch` sends protected fetches through the main-frame native bridge; the host starts the bundled backend and fails closed when the bridge or protected storage is unavailable. | **IMPLEMENTED IN SOURCE / RELEASE ACCEPTANCE PENDING** — the current branch contains the one-bundle builder and embedded XPC service. Production signing/App Group entitlement, exact signed bundle launch, protected dashboard usability and founder-Mac accessibility acceptance remain open. No second user-facing application may be introduced. |
+| FR-73 | Existing Quantum-AI dashboard and local runtime remain the only founder-facing product surface; internal host/broker/worker components must be packaged and operated as components of the same Quantum-AI product. | `DashboardHost.swift` and the existing `_PAGE` implement the same dashboard surface through WKWebView and XPC-backed request authorization; ADR-0031 keeps Vexa Desktop out of the product runtime. | **IMPLEMENTED IN SOURCE / RELEASE ACCEPTANCE PENDING** — signed production bundle, authorized App Group, Mac accessibility and release acceptance remain unproven. No second user-facing application may be introduced. |
 
 ### Crosswalk limitations
 - This first pass maps the repository's currently named positive and negative test functions. It does not yet contain exact source line ranges or a full assertion-by-assertion audit.
@@ -370,3 +373,27 @@ These tests cover local parent directory ownership/mode enforcement. They are de
 - `tests/test_siwc.py::test_secure_config_dir_rejects_group_world_writable_config_parent`
 - `tests/test_siwc.py::test_secure_config_dir_rejects_group_world_writable_home`
 - `tests/test_siwc.py::test_secure_config_dir_opens_app_directory_with_private_mode`
+
+
+## Non-functional requirements — stable identifiers and Phase 1 traceability
+
+| NFR | Required evidence / current mapping | Current disposition |
+|---|---|---|
+| NFR-REL-01 | Runtime authorization/consent guards; existing fail-closed tests across delegation, capture and provider entitlement. | PARTIAL — not yet assertion-by-assertion audited. |
+| NFR-PRIV-01 | `src/quantum_ai/participant_roster_state.py`, report/mail index privacy controls and their positive/negative tests. | PARTIAL — full resource-retention/deletion acceptance pending. |
+| NFR-SEC-01 | `macos/CallerIsolationPrototype/BrokerService.swift`, `BrokerClient.swift`, `macos/DashboardHostPrototype/DashboardHost.swift`; `src/quantum_ai/dashboard.py`. | PARTIAL — XPC code-signing peer check, main-frame bridge and per-request route authorization are implemented and CI-tested. Signed app-bundle service registration and founder-Mac validation remain absent. |
+| NFR-SEC-02 | `src/quantum_ai/dashboard.py` GET/POST dispatch; `src/quantum_ai/dashboard_auth.py::PROTECTED_ROUTES`; `tests/test_dashboard.py::DashboardNativeAuthorizationTests`. | IMPLEMENTED AT HTTP BOUNDARY — all enumerated protected GET/POST routes fail closed before data access or side effects; direct loopback GET/POST integration test returns 403; Swift/Python route parity is CI-tested. Non-API legacy/root shell remains non-sensitive. |
+| NFR-SEC-03 | `src/quantum_ai/dashboard_auth.py::DashboardRequestVerifier`; `macos/CallerIsolationPrototype/BrokerService.swift::beginDashboardSession/authorizeRequest`; `DashboardHost.swift`; `tests/test_dashboard_auth.py`. | IMPLEMENTED / CI-TESTED — native Ed25519 proofs bind method, exact target/query, body digest, timestamp and nonce; short expiry, replay cache, session key rotation and request tampering are tested. Full app restart/crash/revocation acceptance remains pending. |
+| NFR-SEC-04 | `macos/CallerIsolationPrototype/BrokerService.swift::keychainGet/keychainSet/keychainDelete`; `macos/KeychainClient/KeychainClient.swift`; `src/quantum_ai/mac_keychain_proxy.py`; `src/quantum_ai/mail_intelligence.py`; `src/quantum_ai/google_oauth.py`. | IMPLEMENTED IN CODE / NOT MAC-ACCEPTED — the embedded XPC broker exposes an allowlisted Keychain get/set/delete contract; the bundled helper validates the signed host/backend process chain and invokes the broker; the Python keyring adapter sends values over stdin, not argv/environment. Real signing identity, Keychain ACL, process-chain and credential-preservation tests on the founder's Mac remain pending. |
+| NFR-SEC-05 | ADR-0032; `scripts/build-quantum-ai-app.sh`; `macos/DashboardHostPrototype/DashboardHost.swift`; `src/quantum_ai/storage.py`; App Group migration tests. | IMPLEMENTED IN CODE / NOT MAC-ACCEPTED — the release builder wires the macOS App Group identifier/entitlement, the host resolves the container and gates dashboard startup, and storage migration is copy-and-verify with originals preserved. Actual macOS 15+ outside-group authorization-denial behavior, entitlement validation under the founder's signing identity and rollback acceptance remain pending. |
+| NFR-SEC-06 | Compose manifests, Dockerfiles and runtime preflight sources. | GAP — Docker socket, port exposure, bind mounts and host-credential reachability have not been exhaustively audited/accepted. |
+| NFR-SEC-07 | Repository preservation rules in `AGENTS.md`; future migration/rollback tests. | POLICY RECORDED / IMPLEMENTATION GAP. |
+| NFR-SEC-08 | `tests/test_dashboard_auth.py`; `scripts/test-macos-xpc-peer-isolation.sh`; `tests/test_dashboard.py::DashboardNativeAuthorizationTests`. | PARTIAL — malformed proof, expiry, replay, concurrency, tampering, cache exhaustion, session key rotation and direct HTTP fail-closed tests exist. Broker crash/restart recovery, signed upgrade/rollback and founder-Mac acceptance remain missing. |
+| NFR-SEC-09 | FR-73; `AGENTS.md`; `scripts/build-quantum-ai-app.sh`; `.github/workflows/macos-app-bundle.yml`; `DashboardHost.swift`; Python dashboard `_PAGE`; ADR-0032. | IMPLEMENTED IN SOURCE / NOT RELEASE-ACCEPTED — the single `.app` builder embeds the existing dashboard host, backend, Keychain helper and XPC service; the dashboard requires the WKWebView main-frame bridge for protected APIs and denies ordinary-browser access. Ad-hoc CI is not production signing or proof of founder-Mac operation. |
+| NFR-SEC-10 | macOS CI prototypes and future signed founder-Mac release evidence. | GAP — CI ad-hoc signing is not release acceptance. |
+| NFR-SEC-11 | ADR-0029 and issue #120. | POLICY RECORDED / no remote exposure authorized. |
+| NFR-SEC-12 | ADR-0032 residual risk section. | DOCUMENTED / runtime and Mac acceptance pending. |
+| NFR-OBS-01 | `src/quantum_ai/audit.py`, redacted adapters and log controls. | PARTIAL — exhaustive log/egress review pending. |
+| NFR-MAINT-01 | ADR inventory, adapter ports and typed contracts. | PARTIAL — full module-level architecture audit pending. |
+| NFR-COST-01 | `AGENTS.md`, ADR-0005, signing feasibility gate in ADR-0032. | POLICY RECORDED / zero-cost entitlement feasibility unproven. |
+| NFR-ACC-01 | Existing dashboard UI and future accessibility test suite. | GAP — actual supported UI accessibility test evidence incomplete. |

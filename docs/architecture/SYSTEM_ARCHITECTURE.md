@@ -1,5 +1,9 @@
 # System Architecture
 
+## Single application boundary (FR-73)
+
+Quantum-AI is one product and one founder-facing application. The existing responsive Quantum-AI dashboard is the primary control surface for integrations, meeting preparation, delegation, consent, runtime status, reports and governance. Do not create or require a second recorder, meeting client, companion application or replacement UI to satisfy a requirement. Internal macOS-native host/XPC broker and container workers are permitted only as implementation components of the same Quantum-AI package/runtime, with one setup and lifecycle. The local recorder experiment in ADR-0030 is not the product runtime and is not an acceptance substitute.
+
 ## Architectural direction
 Start with a modular monolith and strict ports/adapters for a single-founder prototype. Avoid premature microservices, Kubernetes, queues and multi-tenant SaaS. External media and all third-party content are separate trust zones. Runtime coding is gated by proof of official Go inference entitlement and a compliant meeting/media path.
 

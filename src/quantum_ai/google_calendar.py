@@ -96,7 +96,10 @@ class GoogleCalendarSync:
         if not 1 <= timeout <= 60:
             raise ValueError("timeout must be between 1 and 60 seconds.")
         self.token_provider, self.opener, self.timeout = token_provider, opener, timeout
-        self.database_path = Path(database_path or Path.home() / ".local/share/quantum-ai/calendar.sqlite3").expanduser()
+        if database_path is None:
+            from .storage import data_path
+            database_path = data_path("calendar.sqlite3")
+        self.database_path = Path(database_path).expanduser()
         self.database_path.parent.mkdir(parents=True, exist_ok=True)
         with self._connect() as db:
             db.execute("""CREATE TABLE IF NOT EXISTS calendar_sync (

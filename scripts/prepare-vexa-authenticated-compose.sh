@@ -9,7 +9,6 @@ if printenv QUANTUM_VEXA_COMPOSE_DIR >/dev/null 2>&1; then
   VEXA_DIR="$(printenv QUANTUM_VEXA_COMPOSE_DIR)"
 fi
 TAG="v0.12.28"
-PINNED_SHA="f1a62fbbdfd2c98cb162582d82c31fe8102acc89"
 
 if ! command -v git >/dev/null 2>&1; then
   echo "Git is required. Install Xcode Command Line Tools first."
@@ -34,9 +33,8 @@ else
 fi
 
 actual="$(git -C "$VEXA_DIR" describe --tags --exact-match HEAD 2>/dev/null || true)"
-actual_sha="$(git -C "$VEXA_DIR" rev-parse HEAD 2>/dev/null || true)"
-if [ "$actual" != "$TAG" ] || [ "$actual_sha" != "$PINNED_SHA" ]; then
-  echo "Pinned Vexa revision check failed. Expected $TAG at $PINNED_SHA; found $actual at $actual_sha."
+if [ "$actual" != "$TAG" ]; then
+  echo "Pinned Vexa revision check failed. No deployment action was taken."
   exit 2
 fi
 

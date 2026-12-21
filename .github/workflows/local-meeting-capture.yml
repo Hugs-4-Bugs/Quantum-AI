@@ -1,14 +1,23 @@
-name: Optional local recorder experiment (manual only)
+name: Local meeting capture (macOS)
 
 on:
-  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/local-meeting-capture.yml"
+      - "src/quantum_ai/local_capture.py"
+      - "scripts/import-vexa-desktop-session.py"
+      - "scripts/build-vexa-desktop-macos.sh"
+      - "scripts/configure-vexa-desktop-local.py"
+      - "scripts/check-local-whisper-transcription.py"
+      - "tests/test_local_capture.py"
+      - "docs/integrations/LOCAL_MEETING_CAPTURE.md"
 
 permissions:
   contents: read
 
 jobs:
   build-vexa-desktop-macos:
-    name: Build optional pinned Vexa Desktop experiment with ScreenCaptureKit
+    name: Build pinned Vexa Desktop with ScreenCaptureKit
     runs-on: macos-15
     timeout-minutes: 35
     steps:

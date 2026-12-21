@@ -1,7 +1,4 @@
-# Local Google Meet capture — optional experiment only
-
-> **Superseded as the primary product path by ADR-0031.** The founder does not want Vexa Desktop as the Quantum-AI meeting solution. Do not use this runbook as a substitute for the AI Meeting Representative, and do not ask the founder to install/configure the separate recorder for product acceptance. This document describes optional legacy/internal capture code only.
-
+# Local Google Meet capture — no browser bot
 
 Status: PROPOSED INTEGRATION / founder-Mac acceptance required.
 

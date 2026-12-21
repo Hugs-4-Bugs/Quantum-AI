@@ -19,12 +19,13 @@ from .attendance_intents import AttendanceIntentStore, AttendanceIntentError
 
 
 def _default_calendar_db() -> Path:
-    return Path.home() / ".local/share/quantum-ai/calendar.sqlite3"
+    from .storage import data_path
+    return data_path("calendar.sqlite3")
 
 
 def _default_reports_dir() -> Path:
-    configured = os.environ.get("QUANTUM_REPORTS_DIR", "").strip()
-    return Path(configured).expanduser() if configured else Path.home() / ".local/share/quantum-ai/reports"
+    from .storage import reports_dir
+    return reports_dir()
 
 
 def list_report_metadata(directory: str | Path) -> list[dict]:
@@ -556,6 +557,19 @@ a{color:#175da8;text-decoration:none}a:hover{text-decoration:underline}
 <div id="health" class="section"><div class="cards" id="health-cards"></div><div class="panel"><h3>System details</h3><div id="health-details"></div></div></div>
 </main></div>
 <script>
+async function quantumFetch(input, options={}){
+ const url=new URL(typeof input==="string"?input:input.url,window.location.href);
+ if(url.origin!==window.location.origin)throw new Error("Cross-origin dashboard requests are blocked.");
+ const method=String(options.method||"GET").toUpperCase();
+ const body=options.body==null?"":(typeof options.body==="string"?options.body:String(options.body));
+ const bridge=window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.quantumAI;
+ if(!bridge)throw new Error("Native Quantum-AI authorization bridge is unavailable; protected API access is disabled.");
+ const proof=await bridge.postMessage({operation:"authorize",method,target:url.pathname+url.search,body});
+ if(!proof||typeof proof.authorization!=="string"||!proof.authorization)throw new Error("Native authorization was denied.");
+ const headers=new Headers(options.headers||{});
+ headers.set("X-Quantum-AI-Authorization",proof.authorization);
+ return window.fetch(url.href,{...options,headers});
+}
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const date=v=>{if(!v)return "Time unavailable";const d=new Date(v);return Number.isNaN(d.getTime())?esc(v):d.toLocaleString()};
@@ -564,7 +578,7 @@ const mailPages={inbox:1,sent:1};
 async function loadMailPage(folder){
  const query=$(folder+"-search").value.trim();
  const params=new URLSearchParams({folder,page:String(mailPages[folder]),q:query});
- const response=await fetch("/api/messages?"+params.toString(),{cache:"no-store"});
+ const response=await quantumFetch("/api/messages?"+params.toString(),{cache:"no-store"});
  if(!response.ok)throw Error("Mailbox page unavailable");
  const result=await response.json();
  const cols=[["date","Date",date],["sender","From"],["recipients","To",v=>esc((v||[]).join(", "))],["subject","Subject"],["folder","Folder"],["attachments","Attachments",v=>esc((v||[]).map(a=>a.filename).join(", ")||"—")],["meeting_candidate","Meeting",v=>v?'<span class="tag">Candidate</span>':'—'],["uid","",(_,row)=>'<button data-view-mail="1" data-folder="'+esc(row.folder)+'" data-uid="'+esc(row.uid)+'">View</button>']];
@@ -578,11 +592,11 @@ async function loadMailPage(folder){
 async function loadReports(){
  const target=$("reports-list");
  try{
-  const response=await fetch("/api/reports",{cache:"no-store"});
+  const response=await quantumFetch("/api/reports",{cache:"no-store"});
   if(!response.ok)throw Error("Report index unavailable");
   const data=await response.json();
   const rows=data.reports||[];
-  target.innerHTML=rows.length?'<table><thead><tr><th>Report</th><th>Format</th><th>Size</th><th>Modified</th><th>Download</th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+esc(x.format.toUpperCase())+'</td><td>'+esc((x.size_bytes/1024).toFixed(1))+' KB</td><td>'+date(x.modified_at)+'</td><td><a href="/api/reports/download?name='+encodeURIComponent(x.name)+'" rel="noopener">Download '+esc(x.format.toUpperCase())+'</a></td></tr>').join('')+'</tbody></table>':'<div class="empty">No private DOCX/PDF reports found in the configured reports folder.</div>';
+  target.innerHTML=rows.length?'<table><thead><tr><th>Report</th><th>Format</th><th>Size</th><th>Modified</th><th>Download</th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+esc(x.format.toUpperCase())+'</td><td>'+esc((x.size_bytes/1024).toFixed(1))+' KB</td><td>'+date(x.modified_at)+'</td><td><a href="/api/reports/download?name='+encodeURIComponent(x.name)+'" data-native-report-download="'+esc(x.name)+'" rel="noopener">Download '+esc(x.format.toUpperCase())+'</a></td></tr>').join('')+'</tbody></table>':'<div class="empty">No private DOCX/PDF reports found in the configured reports folder.</div>';
  }catch(_){target.innerHTML='<div class="empty">Local report index is unavailable.</div>';}
 }
 function render(d){
@@ -682,7 +696,7 @@ $("health-cards").innerHTML='<div class="card"><div class="muted">Indexed mailbo
 
 async function loadIntegrations(){
  try{
-  const r=await fetch("/api/integrations/status",{cache:"no-store"});
+  const r=await quantumFetch("/api/integrations/status",{cache:"no-store"});
   if(!r.ok)throw Error("integration status unavailable");
   const d=await r.json(),mail=d.mail||{},google=d.google_calendar||{};
   $("hostinger-state").textContent=mail.status||(mail.credential_saved?"credential saved":"not connected");
@@ -694,7 +708,7 @@ async function loadIntegrations(){
  }catch(_){$("hostinger-state").textContent="unavailable";$("google-state").textContent="unavailable";}
 }
 async function postIntegration(path,payload){
- const r=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+ const r=await quantumFetch(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
  const d=await r.json().catch(()=>({}));
  if(!r.ok)throw Error(d.error||"Integration request failed");
  return d;
@@ -735,8 +749,8 @@ for(const folder of ["inbox","sent"]){
  $(folder+"-next").addEventListener("click",()=>{mailPages[folder]++;loadMailPage(folder).catch(()=>{});});
 }
 
-async function refresh(){try{const response=await fetch("/api/snapshot",{cache:"no-store"});if(!response.ok)throw Error("snapshot unavailable");render(await response.json());const sr=await fetch("/api/sync-status",{cache:"no-store"});if(sr.ok){const state=await sr.json();const detail=Object.entries(state.sources||{}).map(([k,v])=>k+": "+(v.status==="ok"?"healthy":(v.code?v.code+": ":"")+(v.message||v.status))).join(" · ");$("refresh-status").textContent=(state.status==="complete"?"Last sync "+date(state.updated_at):"Sync "+state.status)+(detail?" — "+detail:"");}else $("refresh-status").textContent="Snapshot updated; sync status unavailable.";}catch(error){$("updated").textContent="Dashboard data unavailable";$("refresh-status").textContent="Refresh failed: "+esc(error.message);}}
-async function runRefresh(scope="all"){const b=$("refresh-all");if(b)b.disabled=true;$("refresh-status").textContent="Synchronizing "+scope+"…";try{const r=await fetch("/api/refresh",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({scope})});const d=await r.json();if(!r.ok)throw Error(d.error||"Refresh failed");$("refresh-status").textContent=Object.entries(d.sources||{}).map(([k,v])=>k+": "+(v.status==="ok"?"updated":(v.code?v.code+": ":"")+(v.message||v.status))).join(" · ");await refresh();}catch(e){$("refresh-status").textContent="Refresh blocked: "+esc(e.message);}finally{if(b)b.disabled=false;}}
+async function refresh(){try{const response=await quantumFetch("/api/snapshot",{cache:"no-store"});if(!response.ok)throw Error("snapshot unavailable");render(await response.json());const sr=await quantumFetch("/api/sync-status",{cache:"no-store"});if(sr.ok){const state=await sr.json();const detail=Object.entries(state.sources||{}).map(([k,v])=>k+": "+(v.status==="ok"?"healthy":(v.code?v.code+": ":"")+(v.message||v.status))).join(" · ");$("refresh-status").textContent=(state.status==="complete"?"Last sync "+date(state.updated_at):"Sync "+state.status)+(detail?" — "+detail:"");}else $("refresh-status").textContent="Snapshot updated; sync status unavailable.";}catch(error){$("updated").textContent="Dashboard data unavailable";$("refresh-status").textContent="Refresh failed: "+esc(error.message);}}
+async function runRefresh(scope="all"){const b=$("refresh-all");if(b)b.disabled=true;$("refresh-status").textContent="Synchronizing "+scope+"…";try{const r=await quantumFetch("/api/refresh",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({scope})});const d=await r.json();if(!r.ok)throw Error(d.error||"Refresh failed");$("refresh-status").textContent=Object.entries(d.sources||{}).map(([k,v])=>k+": "+(v.status==="ok"?"updated":(v.code?v.code+": ":"")+(v.message||v.status))).join(" · ");await refresh();}catch(e){$("refresh-status").textContent="Refresh blocked: "+esc(e.message);}finally{if(b)b.disabled=false;}}
 $("refresh-all").addEventListener("click",()=>runRefresh("all"));
 document.addEventListener("click",e=>{const b=e.target.closest("[data-refresh-scope]");if(b){b.disabled=true;runRefresh(b.dataset.refreshScope).finally(()=>b.disabled=false);}});
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let voice=null;
@@ -754,7 +768,7 @@ async function refreshRoster(){
  const target=$("live-roster");
  if(!target)return;
  try{
-  const response=await fetch("/api/participant-roster",{cache:"no-store"});
+  const response=await quantumFetch("/api/participant-roster",{cache:"no-store"});
   if(!response.ok)throw Error("roster unavailable");
   const data=await response.json();
   if(!data.active){target.innerHTML='<div class="empty">No active consented meeting capture.</div>';return;}
@@ -781,7 +795,7 @@ document.addEventListener("click",async event=>{
   $("message-detail").scrollIntoView({behavior:"smooth",block:"start"});
   try{
    const params=new URLSearchParams({folder:view.dataset.folder,uid:view.dataset.uid});
-   const response=await fetch("/api/message?"+params.toString(),{cache:"no-store"});
+   const response=await quantumFetch("/api/message?"+params.toString(),{cache:"no-store"});
    const message=await response.json();
    if(!response.ok)throw Error(message.error||"Message is unavailable");
    const attachments=(message.attachments||[]).map(item=>
@@ -812,20 +826,36 @@ document.addEventListener("click",async event=>{
   }
  );
  try{
-  const response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+  const response=await quantumFetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
   const result=await response.json();
   if(!response.ok)throw Error(result.error||"Action rejected");
   await refresh();
  }catch(error){alert("Attendance instruction was not changed: "+error.message);button.disabled=false;}
+});
+
+document.addEventListener("click",async event=>{
+ const link=event.target.closest("a[data-native-report-download]");
+ if(!link)return;
+ event.preventDefault();
+ try{
+  const response=await quantumFetch(link.getAttribute("href"),{cache:"no-store"});
+  if(!response.ok)throw Error("Private report download was denied.");
+  const blob=await response.blob(),objectUrl=URL.createObjectURL(blob);
+  const download=document.createElement("a");
+  download.href=objectUrl;download.download=link.dataset.nativeReportDownload||"quantum-ai-report";
+  document.body.appendChild(download);download.click();download.remove();
+  URL.revokeObjectURL(objectUrl);
+ }catch(error){alert("Report download blocked: "+error.message);}
 });
 </script></body></html>"""
 
 
 class LocalDashboardServer:
     def __init__(self, *, mail_monitor=None, meeting_registry=None, attendance_store=None,
-                 calendar_db_path=None, reports_dir=None, mailbox=None, port=8765):
-        if isinstance(port, bool) or not 1024 <= port <= 65535:
-            raise ValueError("Dashboard port must be between 1024 and 65535.")
+                 calendar_db_path=None, reports_dir=None, mailbox=None, port=8765,
+                 authorization_verifier=None):
+        if isinstance(port, bool) or not isinstance(port, int) or not (port == 0 or 1024 <= port <= 65535):
+            raise ValueError("Dashboard port must be zero (ephemeral) or between 1024 and 65535.")
         self.mail_monitor = mail_monitor or HostingerMailboxMonitor()
         self.meeting_registry = meeting_registry or MeetingRegistry()
         self.calendar_db_path = Path(calendar_db_path or _default_calendar_db())
@@ -837,6 +867,17 @@ class LocalDashboardServer:
             saved_mail_settings = {"mailbox": "contact@prabhat.online", "username": "contact@prabhat.online"}
         self.mailbox = mailbox or os.environ.get("QUANTUM_MAIL_ADDRESS", "").strip() or saved_mail_settings["mailbox"]
         self.port = port
+        self.authorization_verifier = authorization_verifier
+        if self.authorization_verifier is None:
+            encoded_verification_key = os.environ.get("QUANTUM_DASHBOARD_VERIFICATION_KEY", "").strip()
+            if encoded_verification_key:
+                from .dashboard_auth import DashboardRequestVerifier, decode_public_key
+                try:
+                    self.authorization_verifier = DashboardRequestVerifier(
+                        decode_public_key(encoded_verification_key)
+                    )
+                except (ValueError, TypeError) as exc:
+                    raise ValueError("Native dashboard verification key is invalid; refusing to start.") from exc
         self._sync_lock = threading.Lock()
         self._sync_stop = threading.Event()
         self._integration_connect_lock = threading.Lock()
@@ -850,6 +891,19 @@ class LocalDashboardServer:
             interval = 300
         self.sync_interval_seconds = max(60, min(interval, 3600))
 
+
+    def _request_is_authorized(self, *, method, target, body, authorization):
+        """Fail closed for every protected request unless a native broker proof verifies."""
+        if self.authorization_verifier is None:
+            return False
+        from .dashboard_auth import DashboardAuthorizationError
+        try:
+            self.authorization_verifier.verify(
+                method=method, target=target, body=body, authorization=authorization or "",
+            )
+            return True
+        except DashboardAuthorizationError:
+            return False
 
     def _integration_status(self):
         from .mail_intelligence import mailbox_credential_is_configured, mailbox_settings_from_vault
@@ -1023,6 +1077,11 @@ class LocalDashboardServer:
                                  "script-src 'unsafe-inline'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'")
                 self.end_headers()
 
+            def _native_authorization_header(self):
+                from .dashboard_auth import AUTHORIZATION_HEADER
+                values = self.headers.get_all(AUTHORIZATION_HEADER, [])
+                return values[0] if len(values) == 1 else ""
+
             def _json_response(self, status, value):
                 body = json.dumps(value, ensure_ascii=False).encode("utf-8")
                 self.send_response(status)
@@ -1035,11 +1094,22 @@ class LocalDashboardServer:
                 self.wfile.write(body)
 
             def do_GET(self):
+                if self.headers.get("Transfer-Encoding") or self.headers.get("Content-Length", "0") not in {"0", ""}:
+                    self.send_error(400)
+                    return
                 host = self.headers.get("Host", "")
                 if host not in {f"127.0.0.1:{outer.port}", f"localhost:{outer.port}"}:
                     self.send_error(403)
                     return
-                if urlsplit(self.path).path == "/":
+                request_path = urlsplit(self.path).path
+                from .dashboard_auth import PROTECTED_ROUTES, AUTHORIZATION_HEADER
+                if request_path in PROTECTED_ROUTES["GET"] and not outer._request_is_authorized(
+                    method="GET", target=self.path, body=b"",
+                    authorization=self._native_authorization_header(),
+                ):
+                    self.send_error(403, "Native Quantum-AI authorization required")
+                    return
+                if request_path == "/":
                     self._headers("text/html; charset=utf-8")
                     self.wfile.write(_PAGE.encode("utf-8"))
                     return
@@ -1195,14 +1265,25 @@ class LocalDashboardServer:
                     self.send_error(415)
                     return
                 raw_length = self.headers.get("Content-Length", "")
-                if not raw_length.isdigit() or int(raw_length) > 16384:
+                if self.headers.get("Transfer-Encoding") or not raw_length.isdigit() or int(raw_length) > 16384:
                     self.send_error(413)
                     return
                 try:
-                    payload = json.loads(self.rfile.read(int(raw_length)).decode("utf-8"))
+                    raw_body = self.rfile.read(int(raw_length))
+                    if len(raw_body) != int(raw_length):
+                        self.send_error(400)
+                        return
+                    path = urlsplit(self.path).path
+                    from .dashboard_auth import PROTECTED_ROUTES, AUTHORIZATION_HEADER
+                    if path in PROTECTED_ROUTES["POST"] and not outer._request_is_authorized(
+                        method="POST", target=self.path, body=raw_body,
+                        authorization=self._native_authorization_header(),
+                    ):
+                        self.send_error(403, "Native Quantum-AI authorization required")
+                        return
+                    payload = json.loads(raw_body.decode("utf-8"))
                     if not isinstance(payload, dict):
                         raise ValueError()
-                    path = urlsplit(self.path).path
 
                     if path == "/api/integrations/hostinger/connect":
                         if set(payload) != {"mailbox", "username", "password"}:
@@ -1328,7 +1409,9 @@ class LocalDashboardServer:
                 return
 
         server = ThreadingHTTPServer(("127.0.0.1", self.port), Handler)
-        print(f"Quantum-AI local dashboard: http://127.0.0.1:{self.port}")
+        self._http_server = server
+        self.port = int(server.server_address[1])
+        print(f"Quantum-AI local dashboard: http://127.0.0.1:{self.port}", flush=True)
         print("Loopback only; read-only Calendar/mail sync runs every {} seconds while this process is open.".format(outer.sync_interval_seconds))
         print("Attendance controls only record/revoke intents and never start a bot. Stop with Ctrl-C.")
         worker = threading.Thread(target=outer._background_sync_loop, name="quantum-ai-dashboard-sync", daemon=True)

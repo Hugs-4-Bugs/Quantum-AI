@@ -482,7 +482,7 @@ class DashboardSnapshotTests(unittest.TestCase):
             self.assertEqual(list_report_metadata(root), [])
 
     def test_dashboard_wires_mail_view_and_mail_only_attendance_controls(self):
-        self.assertIn('fetch("/api/message?"', _PAGE)
+        self.assertIn('quantumFetch("/api/message?"', _PAGE)
         self.assertIn('data-view-mail="1"', _PAGE)
         self.assertIn('data-delegate-email-mode="WITH_FOUNDER"', _PAGE)
         self.assertIn("d.upcoming.filter(event=>!event.all_day&&event.delegation_allowed!==false)", _PAGE)
@@ -863,6 +863,153 @@ class DashboardSnapshotTests(unittest.TestCase):
                 server._run_google_connection("desktop-client-id.apps.googleusercontent.com", "client-secret")
         self.assertEqual(server._google_connect_status["status"], "failed")
         self.assertNotIn("private", json.dumps(server._google_connect_status))
+
+
+
+class DashboardNativeAuthorizationTests(unittest.TestCase):
+    def _server(self, tmp, verifier=None):
+        return LocalDashboardServer(
+            mail_monitor=FakeMonitor(),
+            calendar_db_path=Path(tmp) / "calendar.sqlite3",
+            reports_dir=Path(tmp) / "reports",
+            authorization_verifier=verifier,
+        )
+
+    def test_protected_dashboard_request_fails_closed_without_native_broker(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            server = self._server(tmp)
+            self.assertFalse(server._request_is_authorized(
+                method="GET", target="/api/snapshot", body=b"", authorization="",
+            ))
+            self.assertFalse(server._request_is_authorized(
+                method="POST", target="/api/attendance/delegate",
+                body=b'{"event_id":"event","mode":"WITH_FOUNDER"}', authorization="",
+            ))
+
+    def test_dashboard_authorization_accepts_one_exact_request_and_rejects_replay(self):
+        import time
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+        from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+        from quantum_ai.dashboard_auth import (
+            DashboardRequestVerifier, canonical_request_bytes, encode_authorization_envelope,
+        )
+
+        private_key = Ed25519PrivateKey.generate()
+        public_key = private_key.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
+        verifier = DashboardRequestVerifier(public_key)
+        body = b'{"scope":"mail"}'
+        target = "/api/refresh?source=dashboard-test"
+        issued_at = int(time.time())
+        nonce = bytes.fromhex("00112233445566778899aabbccddeeff")
+        signature = private_key.sign(canonical_request_bytes(
+            "POST", target, body, issued_at, nonce,
+        ))
+        authorization = encode_authorization_envelope(
+            issued_at=issued_at, nonce=nonce, signature=signature,
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            server = self._server(tmp, verifier)
+            args = dict(
+                method="POST", target=target, body=body, authorization=authorization,
+            )
+            self.assertTrue(server._request_is_authorized(**args))
+            self.assertFalse(server._request_is_authorized(**args))
+
+    def test_dashboard_authorization_rejects_request_body_or_query_changes(self):
+        import time
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+        from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+        from quantum_ai.dashboard_auth import (
+            DashboardRequestVerifier, canonical_request_bytes, encode_authorization_envelope,
+        )
+
+        private_key = Ed25519PrivateKey.generate()
+        public_key = private_key.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
+        body = b'{"scope":"mail"}'
+        target = "/api/refresh?source=dashboard-test"
+        issued_at = int(time.time())
+        nonce = bytes.fromhex("10112233445566778899aabbccddeeff")
+        signature = private_key.sign(canonical_request_bytes(
+            "POST", target, body, issued_at, nonce,
+        ))
+        authorization = encode_authorization_envelope(
+            issued_at=issued_at, nonce=nonce, signature=signature,
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            server = self._server(tmp, DashboardRequestVerifier(public_key))
+            self.assertFalse(server._request_is_authorized(
+                method="POST", target=target, body=b'{"scope":"all"}',
+                authorization=authorization,
+            ))
+            self.assertFalse(server._request_is_authorized(
+                method="POST", target="/api/refresh?source=other", body=body,
+                authorization=authorization,
+            ))
+
+
+    def test_real_loopback_http_routes_deny_direct_get_and_post_before_data_or_side_effects(self):
+        import http.client
+        import threading
+        import time
+        from unittest.mock import Mock, patch
+
+        with tempfile.TemporaryDirectory() as tmp:
+            server = self._server(tmp)
+            server.port = 0
+            delegate = Mock(return_value={"status": "delegated"})
+            server.attendance_store.delegate = delegate
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            with patch("quantum_ai.dashboard.build_dashboard_snapshot",
+                       side_effect=AssertionError("snapshot must not execute before authorization")):
+                thread.start()
+                try:
+                    deadline = time.monotonic() + 5
+                    while not hasattr(server, "_http_server") and time.monotonic() < deadline:
+                        time.sleep(0.01)
+                    self.assertTrue(hasattr(server, "_http_server"), "loopback server did not start")
+                    port = server.port
+                    self.assertGreaterEqual(port, 1024)
+
+                    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=3)
+                    connection.request(
+                        "GET", "/api/snapshot",
+                        headers={"Host": f"127.0.0.1:{port}"},
+                    )
+                    get_response = connection.getresponse()
+                    get_response.read()
+                    self.assertEqual(get_response.status, 403)
+
+                    body = b'{"event_id":"unapproved-event","mode":"WITH_FOUNDER"}'
+                    connection.request(
+                        "POST", "/api/attendance/delegate", body=body,
+                        headers={
+                            "Host": f"127.0.0.1:{port}",
+                            "Origin": f"http://127.0.0.1:{port}",
+                            "Content-Type": "application/json",
+                            "Content-Length": str(len(body)),
+                        },
+                    )
+                    post_response = connection.getresponse()
+                    post_response.read()
+                    self.assertEqual(post_response.status, 403)
+                    connection.close()
+                    delegate.assert_not_called()
+                finally:
+                    if hasattr(server, "_http_server"):
+                        server._http_server.shutdown()
+                        server._http_server.server_close()
+                    thread.join(timeout=3)
+                    self.assertFalse(thread.is_alive(), "loopback dashboard server failed to stop")
+
+    def test_native_authorization_route_inventory_matches_dashboard_dispatch(self):
+        import inspect
+        from quantum_ai.dashboard_auth import PROTECTED_ROUTES
+
+        source = inspect.getsource(LocalDashboardServer.serve_forever)
+        for method, routes in PROTECTED_ROUTES.items():
+            for route in routes:
+                with self.subTest(method=method, route=route):
+                    self.assertIn(route, source)
 
 
 

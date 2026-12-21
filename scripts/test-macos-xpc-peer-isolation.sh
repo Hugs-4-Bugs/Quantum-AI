@@ -13,6 +13,7 @@ done
 readonly SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 readonly SOURCE_DIR="$REPO_ROOT/macos/CallerIsolationPrototype"
+readonly SHARED_DIR="$REPO_ROOT/macos/Shared"
 readonly WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/quantum-ai-xpc-proof.XXXXXX")"
 readonly SERVICE_NAME="com.paragonel.quantumai.xpc-proof.$RANDOM.$RANDOM"
 readonly LABEL="$SERVICE_NAME"
@@ -53,12 +54,18 @@ code_directory_hash() {
 }
 
 echo "[1/6] Compile native XPC broker and clients"
-swiftc -warnings-as-errors -o "$SERVICE_PATH" \
-  "$SOURCE_DIR/BrokerContract.swift" "$SOURCE_DIR/BrokerService.swift"
-swiftc -warnings-as-errors -o "$CLIENT_PATH" \
-  "$SOURCE_DIR/BrokerContract.swift" "$SOURCE_DIR/BrokerClient.swift"
-swiftc -D ROGUE_CLIENT -warnings-as-errors -o "$ROGUE_PATH" \
-  "$SOURCE_DIR/BrokerContract.swift" "$SOURCE_DIR/BrokerClient.swift"
+swiftc -emit-library -emit-module -module-name QuantumAIContract \
+  -Xlinker -install_name -Xlinker @rpath/libQuantumAIContract.dylib \
+  -o "$WORK_DIR/libQuantumAIContract.dylib" "$SHARED_DIR/BrokerContract.swift"
+swiftc -parse-as-library -warnings-as-errors -I "$WORK_DIR" -L "$WORK_DIR" -lQuantumAIContract \
+  -Xlinker -rpath -Xlinker "$WORK_DIR" -o "$SERVICE_PATH" \
+  "$SOURCE_DIR/BrokerService.swift"
+swiftc -parse-as-library -warnings-as-errors -I "$WORK_DIR" -L "$WORK_DIR" -lQuantumAIContract \
+  -Xlinker -rpath -Xlinker "$WORK_DIR" -o "$CLIENT_PATH" \
+  "$SOURCE_DIR/BrokerClient.swift"
+swiftc -parse-as-library -D ROGUE_CLIENT -warnings-as-errors -I "$WORK_DIR" -L "$WORK_DIR" \
+  -lQuantumAIContract -Xlinker -rpath -Xlinker "$WORK_DIR" -o "$ROGUE_PATH" \
+  "$SOURCE_DIR/BrokerClient.swift"
 
 echo "[2/6] Ad-hoc sign three independent executables"
 sign_binary "$SERVICE_PATH" "com.paragonel.quantumai.xpc-service"
@@ -106,17 +113,46 @@ if ! "$CLIENT_PATH" "$SERVICE_NAME" "$SERVICE_REQUIREMENT" allow; then
   exit 1
 fi
 
-echo "[5/6] Confirm a different same-user executable is rejected"
+echo "[5/7] Confirm the XPC broker issues an Ed25519 proof bound to a dashboard request"
+PROOF_OUTPUT="$("$CLIENT_PATH" "$SERVICE_NAME" "$SERVICE_REQUIREMENT" proof)" || {
+  cat "$WORK_DIR/service.stdout.log" "$WORK_DIR/service.stderr.log" 2>/dev/null || true
+  exit 1
+}
+printf '%s\n' "$PROOF_OUTPUT"
+PROOF_JSON="$(printf '%s\n' "$PROOF_OUTPUT" | sed -n 's/^PROOF_JSON://p' | tail -n 1)"
+if [[ -z "$PROOF_JSON" ]]; then
+  echo "XPC client did not emit the proof interoperability fixture." >&2
+  exit 1
+fi
+
+echo "[6/7] Verify the exact XPC proof with the production Python verifier"
+PYTHONPATH="$REPO_ROOT/src" "${QUANTUM_TEST_PYTHON:-python3}" - "$PROOF_JSON" <<'PY'
+import json
+import sys
+from quantum_ai.dashboard_auth import DashboardRequestVerifier, decode_public_key
+
+fixture = json.loads(sys.argv[1])
+verifier = DashboardRequestVerifier(decode_public_key(fixture["public_key"]))
+verifier.verify(
+    method="POST",
+    target="/api/refresh?source=bridge-proof-test",
+    body=b'{"scope":"mail"}',
+    authorization=fixture["authorization"],
+)
+print("PASS: Python production verifier accepted the exact native XPC proof")
+PY
+
+echo "[7/8] Confirm a different same-user executable is rejected"
 if ! "$ROGUE_PATH" "$SERVICE_NAME" "$SERVICE_REQUIREMENT" deny; then
   cat "$WORK_DIR/service.stdout.log" "$WORK_DIR/service.stderr.log" 2>/dev/null || true
   exit 1
 fi
 
-echo "[6/7] Confirm broker remains healthy after rejecting the rogue client"
+echo "[8/8] Confirm broker remains healthy after rejecting the rogue client"
 if ! "$CLIENT_PATH" "$SERVICE_NAME" "$SERVICE_REQUIREMENT" allow; then
   cat "$WORK_DIR/service.stdout.log" "$WORK_DIR/service.stderr.log" 2>/dev/null || true
   exit 1
 fi
 
-echo "PASS: XPC accepted the pinned client CDHash, rejected a different same-user executable, and remained healthy for a subsequent trusted call."
-echo "LIMITATION: this proves only XPC peer code-identity matching; it does not protect HTTP dashboard routes until all bypasses are removed."
+echo "PASS: XPC accepted the pinned client CDHash, issued a request-bound Ed25519 proof, rejected a different same-user executable, and remained healthy for a subsequent trusted call."
+echo "LIMITATION: CI ad-hoc code signatures are a primitive proof; signed app packaging, App Group SIP, Keychain, Docker and founder-Mac acceptance remain separate gates."

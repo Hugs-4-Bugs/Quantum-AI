@@ -25,6 +25,11 @@ jobs:
           sw_vers
           swift --version
           command -v codesign
+      - name: Install runtime proof verifier dependency
+        run: |
+          python3 -m venv .ci-proof-venv
+          .ci-proof-venv/bin/python -m pip install "cryptography>=42,<47"
+          echo "QUANTUM_TEST_PYTHON=$PWD/.ci-proof-venv/bin/python" >> "$GITHUB_ENV"
       - name: Validate test harness syntax
         run: bash -n scripts/test-macos-xpc-peer-isolation.sh
       - name: Test pinned XPC caller and server identities

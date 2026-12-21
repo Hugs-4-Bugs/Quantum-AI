@@ -1,0 +1,95 @@
+name: macOS Quantum-AI single-app bundle validation
+
+on:
+  pull_request:
+    paths:
+      - "macos/**"
+      - "scripts/build-quantum-ai-app.sh"
+      - "scripts/quantum_ai_backend_entrypoint.py"
+      - "pyproject.toml"
+      - ".github/workflows/macos-app-bundle.yml"
+  push:
+    branches: [main]
+    paths:
+      - "macos/**"
+      - "scripts/build-quantum-ai-app.sh"
+      - "scripts/quantum_ai_backend_entrypoint.py"
+      - "pyproject.toml"
+      - ".github/workflows/macos-app-bundle.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-single-app-bundle:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Show target platform
+        run: |
+          sw_vers
+          swift --version
+          python3 --version
+          command -v codesign
+      - name: Install the declared app build extra
+        run: |
+          python3 -m venv .venv
+          .venv/bin/python -m pip install --upgrade pip
+          .venv/bin/python -m pip install -e ".[app,mail,reports]"
+      - name: Validate shell syntax
+        run: |
+          bash -n scripts/build-quantum-ai-app.sh
+          bash -n scripts/test-macos-xpc-peer-isolation.sh
+          bash -n scripts/test-macos-wkwebview-xpc-bridge.sh
+      - name: Build one validation-only Quantum-AI app bundle
+        env:
+          QUANTUM_AI_BUILD_MODE: validation
+          QUANTUM_AI_OUTPUT_DIR: ${{ runner.temp }}/quantum-ai-bundle
+          QUANTUM_AI_PYTHON: ${{ github.workspace }}/.venv/bin/python
+        run: bash scripts/build-quantum-ai-app.sh
+      - name: Verify the single-app package and bundled backend
+        run: |
+          APP="${{ runner.temp }}/quantum-ai-bundle/Quantum-AI.app"
+          test -x "$APP/Contents/MacOS/QuantumAIHost"
+          test -x "$APP/Contents/Helpers/QuantumAIBackend"
+          test -x "$APP/Contents/Helpers/QuantumAIKeychainClient"
+          test -x "$APP/Contents/XPCServices/com.paragonel.quantumai.broker.xpc/Contents/MacOS/QuantumAIBroker"
+          test -f "$APP/Contents/Frameworks/libQuantumAIContract.dylib"
+          plutil -lint "$APP/Contents/Info.plist"
+          plutil -lint "$APP/Contents/XPCServices/com.paragonel.quantumai.broker.xpc/Contents/Info.plist"
+          codesign --verify --deep --strict "$APP"
+          "$APP/Contents/Helpers/QuantumAIBackend" --help >/dev/null
+      - name: Launch the embedded XPC service from the single app bundle
+        env:
+          APP_PATH: ${{ runner.temp }}/quantum-ai-bundle/Quantum-AI.app
+          WEB_ROOT: ${{ github.workspace }}/macos/DashboardHostPrototype/Web
+        run: |
+          SERVICE_NAME="com.paragonel.quantumai.broker"
+          SERVICE_REQUIREMENT='identifier "com.paragonel.quantumai.broker"'
+          python3 - <<'PY'
+          import os
+          import subprocess
+          import sys
+
+          command = [
+              os.path.join(os.environ["APP_PATH"], "Contents", "MacOS", "QuantumAIHost"),
+              "com.paragonel.quantumai.broker",
+              'identifier "com.paragonel.quantumai.broker"',
+              os.environ["WEB_ROOT"],
+              "--test-embedded-service",
+          ]
+          try:
+              result = subprocess.run(command, check=False, timeout=45)
+          except subprocess.TimeoutExpired:
+              print("Embedded XPC/WKWebView acceptance timed out after 45 seconds.", file=sys.stderr)
+              raise SystemExit(124)
+          raise SystemExit(result.returncode)
+          PY
+
+      - name: Explicitly classify CI package evidence
+        run: |
+          echo "PASS: one Quantum-AI.app bundle contains the existing dashboard host, embedded XPC broker, Keychain helper and Python backend."
+          echo "PASS: the embedded XPC service launched through NSXPCConnection(serviceName:) and served the real WKWebView bridge acceptance test."
+          echo "LIMITATION: validation signing does not provision App Group SIP, Keychain ACL, Developer ID identity or founder-Mac acceptance."

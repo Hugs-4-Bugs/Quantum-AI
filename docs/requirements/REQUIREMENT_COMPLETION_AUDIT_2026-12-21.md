@@ -1,0 +1,64 @@
+# Quantum-AI requirement completion audit — 2026-12-21
+
+## Executive disposition
+
+**Product requirements are not 100% complete.** The repository contains substantial implementation and deterministic tests, but several mandatory release requirements remain blocked, partially implemented, or unverified against the founder's real Mac and live providers. This audit records that truth; it does not lower the requirements or call a prototype complete.
+
+**Single-application rule (FR-73):** Quantum-AI remains one product and one founder-facing application. The existing Quantum-AI dashboard is the primary control surface. No separate recorder, meeting client, companion app, or replacement UI may be required to satisfy any product requirement. Internal native host/XPC and container components are implementation details of the same Quantum-AI package/runtime, not separate user-facing products. Vexa Desktop is optional experiment code only and is not the Quantum-AI meeting runtime.
+
+## Canonical phase disposition
+
+| Phase | Required outcome | Audit result | Exit blocker |
+|---|---|---|---|
+| 0 — Repository audit | Complete source/ADR/test/CI/live-evidence mapping; contradictions and requirement gaps reconciled | **PARTIAL — NOT COMPLETE** | The current traceability matrix maps FRs to source locations and test names and now contains stable NFR identifiers, but it is not a complete assertion-by-assertion audit and does not yet record exact implementation/test line ranges for every clause. FR-42–FR-48 intentionally have duplicate meanings across two PRD contexts; FR-28–FR-30 are reserved without source requirements; historical status entries still conflict and need a controlled reconciliation. |
+| 1 — Architecture/security | Protect every sensitive operation from hostile same-UID processes; secrets, identity, delegation, consent, egress and data boundaries proven | **IN PROGRESS — BLOCKED** | HTTP direct-call bypass is closed at the enumerated sensitive route boundary in this branch: Ed25519 proof verification, XPC proof issuance, session-key rotation, WKWebView bridge and host-managed backend lifecycle have code and deterministic/CI test evidence. The branch also contains a one-bundle app packaging script/workflow, embedded XPC service packaging, XPC Keychain get/set/delete methods plus a bundled helper/keyring adapter, and App Group copy-and-verify migration code. These are implementation artifacts, not release acceptance. Still blocked by proving the package with the founder's real signing identity and authorized App Group entitlement, actual macOS 15+ SIP denial behavior, full Keychain process/access-group behavior, exhaustive Docker boundary review, crash/restart/upgrade recovery, and founder-Mac adversarial acceptance. Issue #119 remains open. |
+| 2 — Core integrations | Live Calendar, OAuth identity, Hostinger, optional Gmail, mailbox monitor, dashboard and event-specific context | **CODE EXISTS — LIVE ACCEPTANCE PENDING** | Real Mac Keychain, OAuth, Calendar recurrence/timezone, Hostinger backfill, LaunchAgent login/sleep-wake, cross-client isolation and live egress acceptance. Issue #108 and founder acceptance issue #27 remain relevant. |
+| 3 — Meeting runtime | Supported authenticated platform join/lobby/participants/reconnect/leave, disclosure/consent, audio and streaming transcript | **BLOCKED / NOT END-TO-END-VERIFIED** | Current authenticated browser provisioning was rejected by Google; no compliant, supported live media/join route has been demonstrated. Meet REST post-meeting artifacts are not live meeting transport. No host admission, live speech or participant conversation claim. |
+| 4 — Intelligence/conversation | Authorized reasoning, adaptive discovery, turn-taking, barge-in, identity-aware handover and bounded authority | **BLOCKED / PARTIAL PRIMITIVES ONLY** | Official ChatGPT Go plan-usage entitlement for this app/use is not established; current SIWC Terms prohibit participant activity from triggering requests to the authenticated user's account. FR-08/09/33/72 remain blocked; no alternate model/API is allowed. |
+| 5 — Reports/governance | Evidence normalization, founder review/correction, private exports, audit, retention, redaction and provenance | **PARTIAL — CODE/TESTS EXIST** | Live transcript/report validation, dashboard correction UX, cross-client redaction/isolation, operational audit backup/tamper acceptance, retention/deletion and founder-Mac acceptance remain. |
+| 6 — Full acceptance | Exact deployment configuration passes all security, integration, live meeting, audio, reasoning, report and recovery gates | **NOT READY / BLOCKED** | Phase 1–5 exit evidence incomplete; no founder-approved pilot. |
+
+## Requirement inventory
+
+- The PRD contains 70 unique normative FR identifiers after excluding reserved FR-28–FR-30; FR-42–FR-48 are intentionally duplicated across two source contexts, so their context labels are mandatory. FR-73 now records the founder's single-application boundary.
+- FR-28–FR-30 are reserved identifiers with no source requirement. They are not missing implementation tasks and must not be invented to make a count look complete. A product-owner source decision is needed only if the founder intends to define them.
+- The traceability matrix now assigns stable identifiers to the PRD's non-functional requirements (NFR-REL-01, NFR-PRIV-01, NFR-SEC-01 through NFR-SEC-12, NFR-OBS-01, NFR-MAINT-01, NFR-COST-01 and NFR-ACC-01). This is an inventory improvement, not exhaustive assertion-level coverage; the PRD prose still needs clause-level normalization and test mapping.
+- The current traceability checker validates source-line pointers, requirement row presence, and that cited Python test names exist. It does not prove that the tests assert every clause or that the feature works on the target Mac/live provider.
+- Existing positive/negative tests are useful implementation evidence, not live acceptance. See the requirement-by-requirement matrix for each FR's current evidence and residual gap.
+
+## High-priority unmet requirements
+
+1. **FR-05 / FR-58–FR-63:** supported authenticated live Meet join, identity binding, lobby/host control and actual meeting lifecycle. Current browser profile path is blocked; no substitute recorder satisfies this.
+2. **FR-06 / FR-25 / FR-27 / FR-37–FR-39:** real Mac capture/playback, verified Meet media route, AEC, barge-in and speaker source/identity acceptance. Hardware tests remain outstanding.
+3. **FR-08 / FR-09 / FR-33 / FR-72:** officially authorized participant-facing reasoning and speech. Current Go/SIWC path is not authorized for this third-party-triggered use. Do not implement a proxy or substitute.
+4. **FR-12 / FR-26 / FR-69 / FR-70:** authenticated founder presence and live platform participant-to-speaker mapping. Unit primitives exist; real Meet signals and handover are not accepted.
+5. **FR-13:** production authenticated founder approval verifier/UI and single-use receipts are missing; restricted commitments remain fail-closed.
+6. **FR-18 / FR-19 / FR-23:** cross-client isolation, source-driven founder review and client-safe redaction require full dashboard/live evidence. CLI correction exists; dedicated dashboard review is incomplete.
+7. **FR-16 / FR-40:** operational audit integrity, backup/recovery and adversarial same-user acceptance remain.
+8. **FR-51:** macOS LaunchAgent install/login/sleep-wake behavior has deterministic tests but no founder-Mac acceptance.
+9. **FR-73:** keep every founder-facing feature in the existing Quantum-AI app/dashboard; internal broker/worker only. The branch includes the existing dashboard hosted in WKWebView, native XPC authorization bridge, backend supervisor, `scripts/build-quantum-ai-app.sh`, the macOS app-bundle workflow and embedded XPC service packaging. The remaining gate is a correctly signed release bundle with the founder's actual authorized App Group configuration, verified Keychain/XPC peer behavior and live Mac acceptance.
+
+## Required execution discipline
+
+- Continue strictly from the first incomplete dependency in the canonical Phase 0–6 order. Phase 1 issue #119 blocks Phase 1 exit and therefore blocks production rollout of later protected surfaces.
+- Work in the existing Quantum-AI repository and existing product. Do not create a second user-facing application or require a separate recorder.
+- Preserve the founder's single checkout, all local databases, reports, models, Keychain items, Docker volumes and existing services. No destructive cleanup or new clone/worktree.
+- Preserve ₹0 incremental spend, ChatGPT Go-only policy, transparent AI identity, exact event delegation, participant consent, no outbound email, no Calendar mutation, and no external report sharing.
+- For every requirement: implement the behavior in the existing app, add positive and adversarial negative tests, update source-line and test traceability, update ADR/status/roadmap, pass exact-head CI, and obtain live Mac/provider evidence where required.
+- Never label DESIGNED, IMPLEMENTED, UNIT-TESTED or CI-PASSED as END-TO-END-VERIFIED. Never close a blocker from a prototype or synthetic fixture.
+
+## Immediate first dependency
+
+Issue #119 remains the first active engineering blocker. The branch now requires a broker-signed one-use proof before every enumerated sensitive GET/POST route; direct loopback HTTP requests are rejected before protected data access or side effects. The XPC signer, session-key rotation, WebKit authorization bridge, and host-managed backend startup are integrated in source and CI-tested. Remaining release blockers are founder-identity release signing and App Group entitlement acceptance, macOS SIP outside-group denial proof, end-to-end validation of broker-owned Keychain access through the actual bundled process chain, Docker boundary review, broker/service crash-restart-upgrade recovery evidence and founder-Mac adversarial acceptance. The same Quantum-AI dashboard remains the only user-facing app; no second app is introduced.
+
+## Evidence pointers
+
+- [Product requirements](../PRODUCT_REQUIREMENTS.md)
+- [Requirement traceability matrix](TRACEABILITY_MATRIX.md)
+- [Canonical roadmap](../PROJECT_ROADMAP.md)
+- [Project status](../PROJECT_STATUS.md)
+- [Local caller isolation blueprint](../blueprints/LOCAL_CALLER_ISOLATION_AND_REMOTE_CONTROL.md)
+- [ADR-0029](../adr/ADR-0029-local-dashboard-trust-boundary.md)
+- [ADR-0031](../adr/ADR-0031-no-vexa-desktop-as-meeting-runtime.md)
+- [Blocking Phase 1 issue #119](https://github.com/Hugs-4-Bugs/Quantum-AI/issues/119)
+- [Founder live acceptance issue #27](https://github.com/Hugs-4-Bugs/Quantum-AI/issues/27)
