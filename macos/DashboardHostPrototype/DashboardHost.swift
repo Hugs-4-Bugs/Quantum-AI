@@ -308,25 +308,21 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
         process.arguments = ["dashboard", "--port", "0"]
         // Do not inherit developer shells, Python injection hooks, dynamic
         // library overrides, or unrelated API/model credentials into the app.
+        guard let appGroupContainerURL else {
+            failStartup("the protected Quantum-AI App Group container is unavailable")
+            return
+        }
         process.environment = [
             "HOME": NSHomeDirectory(),
             "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
             "LANG": "en_US.UTF-8",
             "TMPDIR": NSTemporaryDirectory(),
             "QUANTUM_DASHBOARD_VERIFICATION_KEY": base64URL(publicKey),
-            "QUANTUM_AI_KEYCHAIN_HELPER": Bundle.main.bundleURL
-                .appendingPathComponent("Contents/Helpers/QuantumAIKeychainClient", isDirectory: false).path,
+            "QUANTUM_AI_APP_GROUP_CONTAINER": appGroupContainerURL.path,
+            "QUANTUM_AI_KEYCHAIN_HELPER": keychainHelperPath,
             "QUANTUM_AI_XPC_SERVICE_NAME": serviceName,
             "QUANTUM_AI_XPC_TRUSTED_BROKER_REQUIREMENT": trustedServiceRequirement,
         ]
-        guard let appGroupContainerURL else {
-            failStartup("the protected Quantum-AI App Group container is unavailable")
-            return
-        }
-        process.environment?["QUANTUM_AI_APP_GROUP_CONTAINER"] = appGroupContainerURL.path
-        process.environment?["QUANTUM_AI_KEYCHAIN_HELPER"] = keychainHelperPath
-        process.environment?["QUANTUM_AI_XPC_SERVICE_NAME"] = serviceName
-        process.environment?["QUANTUM_AI_XPC_TRUSTED_BROKER_REQUIREMENT"] = trustedServiceRequirement
 
         let pipe = Pipe()
         process.standardOutput = pipe
