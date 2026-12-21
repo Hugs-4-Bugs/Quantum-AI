@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import hashlib
 from datetime import datetime, timedelta, timezone
 from enum import StrEnum
 from typing import Callable
@@ -58,16 +59,16 @@ class PolicyResult:
 
 @dataclass(frozen=True, slots=True)
 class FounderApprovalEvidence:
-    """Opaque approval receipt; it is evidence only after a trusted verifier accepts it.
-
-    Constructing this dataclass is not itself authorization. Callers must provide a
-    verifier backed by an authenticated founder-control path and an auditable record.
-    """
+    """Native-signed approval receipt; the dataclass alone is never authorization."""
 
     approval_id: str
     meeting_id: str
     commitment_type: str
     approved_at: datetime
+    founder_principal: str = ""
+    action_digest: str = ""
+    nonce: bytes = b""
+    signature: bytes = b""
 
 
 FOUNDER_APPROVAL_MAX_AGE = timedelta(minutes=5)
@@ -127,6 +128,7 @@ def may_make_commitment(
     meeting_id: str,
     founder_approval: FounderApprovalEvidence | None = None,
     approval_verifier: Callable[[FounderApprovalEvidence], bool] | None = None,
+    action_summary: str | None = None,
     now: datetime | None = None,
 ) -> PolicyResult:
     """Authorize only registered commitments with verified, meeting-scoped approval.
@@ -161,6 +163,14 @@ def may_make_commitment(
         or founder_approval.commitment_type != kind
     ):
         return PolicyResult(GateDecision.BLOCK, "founder approval evidence does not match this meeting and action")
+    if action_summary is not None:
+        if not isinstance(action_summary, str) or not action_summary.strip() or len(action_summary) > 2000:
+            return PolicyResult(GateDecision.BLOCK, "a bounded founder-reviewed action summary is required")
+        expected_digest = hashlib.sha256(action_summary.strip().encode("utf-8")).hexdigest()
+        if founder_approval.action_digest != expected_digest:
+            return PolicyResult(GateDecision.BLOCK, "founder approval evidence does not match the exact action summary")
+    elif founder_approval.action_digest:
+        return PolicyResult(GateDecision.BLOCK, "the approved action summary is required to consume this receipt")
 
     current_time = now or datetime.now(timezone.utc)
     approved_at = founder_approval.approved_at
