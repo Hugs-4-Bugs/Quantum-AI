@@ -1,8 +1,111 @@
+import CryptoKit
 import Foundation
 
+private let protectedRoutes: [String: Set<String>] = [
+    "GET": [
+        "/api/sync-status",
+        "/api/integrations/status",
+        "/api/participant-roster",
+        "/api/message",
+        "/api/messages",
+        "/api/reports",
+        "/api/reports/download",
+        "/api/snapshot",
+    ],
+    "POST": [
+        "/api/integrations/hostinger/connect",
+        "/api/integrations/hostinger/disconnect",
+        "/api/integrations/google/connect",
+        "/api/integrations/google/disconnect",
+        "/api/refresh",
+        "/api/attendance/delegate",
+        "/api/attendance/delegate-email",
+        "/api/attendance/revoke",
+    ],
+]
+
+private func base64URL(_ data: Data) -> String {
+    data.base64EncodedString()
+        .replacingOccurrences(of: "+", with: "-")
+        .replacingOccurrences(of: "/", with: "_")
+        .replacingOccurrences(of: "=", with: "")
+}
+
+private func hexString(_ data: Data) -> String {
+    data.map { String(format: "%02x", $0) }.joined()
+}
+
+private func validRequestTarget(_ target: String, method: String) -> Bool {
+    guard let routes = protectedRoutes[method],
+          !target.isEmpty,
+          target.utf8.count <= 4096,
+          target.first == "/",
+          !target.hasPrefix("//"),
+          !target.contains("#"),
+          !target.contains("\\\\"),
+          !target.contains("%"),
+          !target.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) })
+    else { return false }
+
+    let path = target.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false).first.map(String.init) ?? ""
+    return routes.contains(path)
+}
+
 final class Broker: NSObject, QuantumXPCBrokerProtocol {
+    private let signingKey = Curve25519.Signing.PrivateKey()
+
     func healthCheck(reply: @escaping (String) -> Void) {
         reply("quantum-ai-xpc-peer-authorized")
+    }
+
+    func verificationPublicKey(reply: @escaping (Data) -> Void) {
+        reply(signingKey.publicKey.rawRepresentation)
+    }
+
+    func authorizeRequest(
+        method: String,
+        target: String,
+        body: Data,
+        reply: @escaping (String?) -> Void
+    ) {
+        guard validRequestTarget(target, method: method),
+              body.count <= 16_384,
+              (method != "GET" || body.isEmpty)
+        else {
+            reply(nil)
+            return
+        }
+
+        let issuedAt = Int(Date().timeIntervalSince1970)
+        var generator = SystemRandomNumberGenerator()
+        let nonce = Data((0..<16).map { _ in UInt8.random(in: 0...255, using: &generator) })
+        let digest = hexString(Data(SHA256.hash(data: body)))
+        let canonical = [
+            "quantum-ai-dashboard-request-v1",
+            method,
+            target,
+            digest,
+            String(issuedAt),
+            base64URL(nonce),
+        ].joined(separator: "\\n")
+        guard let message = canonical.data(using: .utf8),
+              let signature = try? signingKey.signature(for: message)
+        else {
+            reply(nil)
+            return
+        }
+
+        let envelope: [String: Any] = [
+            "v": 1,
+            "ts": issuedAt,
+            "nonce": base64URL(nonce),
+            "sig": base64URL(signature),
+        ]
+        guard let json = try? JSONSerialization.data(withJSONObject: envelope, options: [.sortedKeys]) else {
+            reply(nil)
+            return
+        }
+        reply(base64URL(json))
     }
 }
 
@@ -22,7 +125,7 @@ final class ListenerDelegate: NSObject, NSXPCListenerDelegate {
 }
 
 func fail(_ message: String, code: Int32 = 1) -> Never {
-    fputs("Quantum-AI XPC broker: \(message)\n", stderr)
+    fputs("Quantum-AI XPC broker: \(message)\\n", stderr)
     exit(code)
 }
 
