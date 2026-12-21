@@ -56,7 +56,7 @@ echo "[1/5] Compile the XPC service and native WKWebView dashboard host"
 swiftc -emit-library -emit-module -module-name QuantumAIContract \
   -Xlinker -install_name -Xlinker @rpath/libQuantumAIContract.dylib \
   -o "$WORK_DIR/libQuantumAIContract.dylib" "$SHARED_SOURCE"
-swiftc -warnings-as-errors -I "$WORK_DIR" -L "$WORK_DIR" -lQuantumAIContract \
+swiftc -parse-as-library -warnings-as-errors -I "$WORK_DIR" -L "$WORK_DIR" -lQuantumAIContract \
   -Xlinker -rpath -Xlinker "$WORK_DIR" -framework Foundation \
   -o "$SERVICE_PATH" "$XPC_SOURCE/BrokerService.swift"
 swiftc -warnings-as-errors -I "$WORK_DIR" -L "$WORK_DIR" -lQuantumAIContract \
