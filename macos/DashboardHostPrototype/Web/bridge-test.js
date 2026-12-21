@@ -23,8 +23,9 @@ window.webkit.messageHandlers.quantumAI.postMessage({ operation: "health" })
       ? result.value
       : "unexpected-response";
   })
-  .catch(() => {
+  .catch((error) => {
     document.body.dataset.bridgeResult = "failed";
+    document.body.dataset.bridgeError = String(error && error.message ? error.message : error).slice(0, 500);
   });
 
 const proofBody = JSON.stringify({ scope: "mail" });
@@ -38,8 +39,9 @@ window.webkit.messageHandlers.quantumAI.postMessage({
     result && typeof result.authorization === "string" && result.authorization.length > 20
       ? "issued"
       : "invalid";
-}).catch(() => {
+}).catch((error) => {
   document.body.dataset.authorizationProofResult = "denied";
+  document.body.dataset.authorizationError = String(error && error.message ? error.message : error).slice(0, 500);
 });
 
 window.webkit.messageHandlers.quantumAI.postMessage({ operation: "run-shell" })
