@@ -39,6 +39,7 @@ if [[ "$BUILD_MODE" == "release" ]]; then
   readonly TEAM_ID="${QUANTUM_AI_TEAM_ID:-}"
   readonly APP_GROUP_ID="${QUANTUM_AI_APP_GROUP_ID:-}"
   readonly SIGNING_IDENTITY="${QUANTUM_AI_SIGNING_IDENTITY:-}"
+  readonly PROVISIONING_PROFILE="${QUANTUM_AI_PROVISIONING_PROFILE:-}"
   [[ "$(sw_vers -productVersion | cut -d. -f1)" -ge 15 ]] || {
     echo "The protected App Group release path requires macOS 15 or newer." >&2
     exit 78
@@ -51,14 +52,34 @@ if [[ "$BUILD_MODE" == "release" ]]; then
     echo "QUANTUM_AI_APP_GROUP_ID must be an App Group owned by QUANTUM_AI_TEAM_ID." >&2
     exit 64
   }
-  [[ -n "$SIGNING_IDENTITY" && "$SIGNING_IDENTITY" != "-" ]] || {
-    echo "A real Apple signing identity is required for a release bundle." >&2
+  [[ "$SIGNING_IDENTITY" == "Developer ID Application:"* ]] || {
+    echo "A Developer ID Application signing identity is required for a release bundle." >&2
     exit 64
   }
   security find-identity -v -p codesigning | grep -Fq "$SIGNING_IDENTITY" || {
-    echo "The requested signing identity is not present in the local Keychain." >&2
+    echo "The requested Developer ID Application identity is not present in the local Keychain." >&2
     exit 78
   }
+  [[ -f "$PROVISIONING_PROFILE" ]] || {
+    echo "A matching macOS provisioning profile is required to authorize the App Group entitlement. Refusing release signing." >&2
+    exit 78
+  }
+  security cms -D -i "$PROVISIONING_PROFILE" > "$TEMP_DIR/provisioning-profile.plist"
+  "$PYTHON" - "$TEMP_DIR/provisioning-profile.plist" "$TEAM_ID" "$APP_GROUP_ID" <<'PY'
+import plistlib, sys
+from pathlib import Path
+profile = plistlib.loads(Path(sys.argv[1]).read_bytes())
+team, group = sys.argv[2:]
+if team not in profile.get("TeamIdentifier", []):
+    raise SystemExit("Provisioning profile TeamIdentifier does not match the selected Team ID.")
+entitlements = profile.get("Entitlements", {})
+groups = entitlements.get("com.apple.security.application-groups", [])
+if group not in groups:
+    raise SystemExit("Provisioning profile does not authorize the requested App Group.")
+if entitlements.get("com.apple.developer.team-identifier") != team:
+    raise SystemExit("Provisioning profile application team entitlement does not match.")
+print("Provisioning profile authorizes the exact App Group and Team ID.")
+PY
 else
   TEAM_ID=""
   APP_GROUP_ID=""
@@ -165,6 +186,10 @@ service = {
 app_info_path.write_bytes(plistlib.dumps(app, fmt=plistlib.FMT_XML, sort_keys=True))
 service_info_path.write_bytes(plistlib.dumps(service, fmt=plistlib.FMT_XML, sort_keys=True))
 PY
+
+if [[ "$BUILD_MODE" == "release" ]]; then
+  cp "$PROVISIONING_PROFILE" "$CONTENTS/embedded.provisionprofile"
+fi
 
 echo "[5/7] Create least-privilege signing entitlements"
 python3 - "$TEMP_DIR/quantum-ai.entitlements.plist" "$APP_GROUP_ID" "$BUILD_MODE" <<'PY'
