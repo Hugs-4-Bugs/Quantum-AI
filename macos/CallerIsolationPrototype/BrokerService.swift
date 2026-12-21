@@ -289,9 +289,10 @@ struct BrokerServiceMain {
         if #available(macOS 13.0, *) {
             let listener: NSXPCListener
             let trustedClientRequirement: String
-            if CommandLine.arguments.count == 3 {
-                // Isolated CI proof only: the temporary launchd job passes the
-                // expected code hash on the command line.
+            if CommandLine.arguments.count == 4, CommandLine.arguments[3] == "--test-launchd" {
+                // Isolated CI proof only: an explicit test flag selects the
+                // temporary launchd service. Production always uses the
+                // embedded XPC service and its sealed bundle metadata.
                 listener = NSXPCListener(machServiceName: CommandLine.arguments[1])
                 trustedClientRequirement = CommandLine.arguments[2]
             } else {
