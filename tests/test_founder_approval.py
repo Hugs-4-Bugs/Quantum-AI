@@ -18,7 +18,12 @@ from quantum_ai.founder_approval import (
     canonical_approval_bytes,
     evidence_from_receipt,
 )
-from quantum_ai.policy import FounderApprovalEvidence, GateDecision, may_make_commitment
+from quantum_ai.policy import (
+    Delegation, FounderApprovalEvidence, GateDecision, MeetingMode, may_make_commitment,
+)
+from quantum_ai.evidence_pipeline import MeetingEvidencePipeline
+from quantum_ai.meeting_runtime import ConsentState, MeetingRuntime
+from quantum_ai.meeting_supervisor import MeetingCaptureSupervisor
 
 
 class FounderApprovalVerifierTests(unittest.TestCase):
@@ -148,6 +153,66 @@ class FounderApprovalVerifierTests(unittest.TestCase):
         invalid = dict(payload, nonce=payload["nonce"] + "A")
         with self.assertRaises(FounderApprovalReceiptError):
             evidence_from_receipt(invalid)
+
+    def test_capture_only_supervisor_never_authorizes_even_a_valid_native_receipt(self):
+        summary = "Offer up to USD 500 discount."
+        evidence = self.evidence(summary=summary)
+        import base64
+        def enc(value):
+            return base64.urlsafe_b64encode(value).decode("ascii").rstrip("=")
+        receipt = {
+            "approval_id": evidence.approval_id,
+            "meeting_id": evidence.meeting_id,
+            "commitment_type": evidence.commitment_type,
+            "action_digest": evidence.action_digest,
+            "founder_principal": evidence.founder_principal,
+            "approved_at": int(evidence.approved_at.timestamp()),
+            "nonce": enc(evidence.nonce),
+            "signature": enc(evidence.signature),
+        }
+        delegation = Delegation(
+            delegation_id="capture-only-approval-test",
+            meeting_id="meet-123",
+            platform="google_meet",
+            mode=MeetingMode.CAPTURE_ONLY,
+            issued_at=self.now - timedelta(seconds=1),
+            expires_at=self.now + timedelta(minutes=30),
+            founder_principal="founder",
+            authority_profile="capture-only",
+        )
+        runtime = MeetingRuntime(
+            delegation,
+            now=lambda: self.now,
+            founder_approval_verifier=self.verifier,
+        )
+        runtime.begin_disclosure()
+        runtime.disclosure_delivered()
+        runtime.record_consent(ConsentState.GRANTED)
+        pipeline = MeetingEvidencePipeline("meet-123")
+        pipeline.grant_consent()
+        supervisor = MeetingCaptureSupervisor(
+            client=object(),
+            runtime=runtime,
+            pipeline=pipeline,
+            meeting_url="https://meet.google.com/abc-defg-hij",
+            meeting_started_at=self.now,
+            audit_ledger=self.audit,
+            delegation_id=delegation.delegation_id,
+        )
+        supervisor._started = True
+        supervisor._remote_joined = True
+        result = supervisor.request_commitment(
+            commitment_type="pricing",
+            action_summary=summary,
+            native_receipt=receipt,
+        )
+        self.assertEqual(result.decision, GateDecision.BLOCK)
+        self.assertIn("capture-only", result.reason)
+        count, _, events = self.audit.read_recent(limit=10)
+        self.assertEqual(count, 1)
+        self.assertEqual(events[0]["event_type"], "commitment.blocked")
+        # The policy rejects before consuming the receipt or executing any action.
+        self.assertEqual(supervisor.runtime.snapshot().state.value, "active")
 
     def test_missing_public_key_or_audit_ledger_fails_closed(self):
         evidence = self.evidence()
