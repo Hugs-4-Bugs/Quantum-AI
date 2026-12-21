@@ -9,4 +9,20 @@ import Foundation
         body: Data,
         reply: @escaping (String?) -> Void
     )
+    func keychainGet(
+        service: String,
+        account: String,
+        reply: @escaping (String?, String?) -> Void
+    )
+    func keychainSet(
+        service: String,
+        account: String,
+        value: String,
+        reply: @escaping (Bool, String?) -> Void
+    )
+    func keychainDelete(
+        service: String,
+        account: String,
+        reply: @escaping (Bool, String?) -> Void
+    )
 }
