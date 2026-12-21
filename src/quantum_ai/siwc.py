@@ -58,7 +58,13 @@ def _b64url(data: bytes) -> str:
 
 
 def _secure_config_dir() -> Path:
-    """Open a private app directory through validated, non-writable parent descriptors."""
+    """Open the protected App Group metadata directory or the legacy owner-only config directory."""
+    from .storage import app_group_required, config_dir
+    if app_group_required():
+        try:
+            return config_dir()
+        except Exception:
+            raise SIWCError("The protected App Group credential-metadata directory is unavailable.") from None
     home = Path.home()
     directory_flags = (
         os.O_RDONLY
