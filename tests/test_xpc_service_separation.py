@@ -120,6 +120,21 @@ class XPCServiceSeparationContractTests(unittest.TestCase):
         self.assertNotIn('os.environ.get("QUANTUM_AI_XPC_SERVICE_NAME", "")', proxy)
         self.assertNotIn('os.environ.get("QUANTUM_AI_XPC_TRUSTED_BROKER_REQUIREMENT", "")', proxy)
 
+    def test_peer_isolation_harness_selects_its_explicit_launchd_listener_mode(self):
+        harness = self.read("scripts/test-macos-xpc-peer-isolation.sh")
+        broker = self.read("macos/CallerIsolationPrototype/BrokerService.swift")
+        self.assertIn('"ProgramArguments": [executable, service_name, requirement, "--test-launchd"]', harness)
+        self.assertIn('CommandLine.arguments[3] == "--test-launchd"', broker)
+        self.assertIn("listener = NSXPCListener(machServiceName: CommandLine.arguments[1])", broker)
+
+    def test_pyinstaller_entrypoint_keeps_cli_discoverable_and_keychain_probe_read_only(self):
+        entrypoint = self.read("scripts/quantum_ai_backend_entrypoint.py")
+        self.assertIn("from quantum_ai.cli import main", entrypoint)
+        self.assertIn("raise SystemExit(main())", entrypoint)
+        self.assertIn('backend.get_password("quantum-ai-google-meet", "founder")', entrypoint)
+        self.assertNotIn("backend.set_password(", entrypoint)
+        self.assertNotIn("backend.delete_password(", entrypoint)
+
     def test_bundle_workflow_executes_signed_helper_to_keychain_read_only_probe(self):
         workflow = self.read(".github/workflows/macos-app-bundle.yml")
         host = self.read("macos/DashboardHostPrototype/DashboardHost.swift")
