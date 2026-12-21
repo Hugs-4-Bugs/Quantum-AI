@@ -27,6 +27,7 @@ from quantum_ai.dashboard_auth import (
     canonical_request_bytes,
     encode_authorization_envelope,
 )
+from quantum_ai.audit import AuditEventType
 from quantum_ai.report import Evidence, EvidenceKind, MeetingReport
 from quantum_ai.report_export import (
     ReportExportError,
@@ -131,6 +132,37 @@ class ReportReviewContractTests(unittest.TestCase):
             shared.chmod(0o644)
             self.assertIsNone(resolve_private_json_report(root, shared.name))
             self.assertIsNone(load_private_report_json(root, shared.name))
+
+    def test_report_review_audit_fails_closed_on_corrupt_or_symlinked_ledger(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            reports = root / "reports"
+            reports.mkdir(mode=0o700)
+            reports.chmod(0o700)
+            corrupt = root / "corrupt-audit.jsonl"
+            corrupt.write_text("{malformed\\n", encoding="utf-8")
+            corrupt.chmod(0o600)
+            server = LocalDashboardServer(
+                reports_dir=reports, audit_path=corrupt,
+                mailbox="founder@example.com", port=0,
+            )
+            self.assertFalse(server._append_report_audit_event(
+                AuditEventType.REPORT_CORRECTED, "opaque-source.json", "founder_report_evidence_corrected",
+            ))
+
+            target = root / "target.jsonl"
+            target.write_text("", encoding="utf-8")
+            target.chmod(0o600)
+            linked = root / "linked-audit.jsonl"
+            linked.symlink_to(target)
+            symlink_server = LocalDashboardServer(
+                reports_dir=reports, audit_path=linked,
+                mailbox="founder@example.com", port=0,
+            )
+            self.assertFalse(symlink_server._append_report_audit_event(
+                AuditEventType.REPORT_EXPORTED, "opaque-source.json", "founder_reviewed_report_exported",
+            ))
+            self.assertEqual(target.read_text(encoding="utf-8"), "")
 
     def test_native_protected_report_review_correction_and_export_work_end_to_end(self):
         private_key = Ed25519PrivateKey.generate()
