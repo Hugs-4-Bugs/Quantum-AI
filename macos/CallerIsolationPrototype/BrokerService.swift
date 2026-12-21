@@ -42,12 +42,13 @@ private func validRequestTarget(_ target: String, method: String) -> Bool {
           target.first == "/",
           !target.hasPrefix("//"),
           !target.contains("#"),
-          !target.contains("\\\\"),
-          !target.contains("%"),
+          !target.contains("\\"),
+          
           !target.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) })
     else { return false }
 
     let path = target.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false).first.map(String.init) ?? ""
+    guard !path.contains("%") else { return false }
     return routes.contains(path)
 }
 
