@@ -823,7 +823,8 @@ document.addEventListener("click",async event=>{
 
 class LocalDashboardServer:
     def __init__(self, *, mail_monitor=None, meeting_registry=None, attendance_store=None,
-                 calendar_db_path=None, reports_dir=None, mailbox=None, port=8765):
+                 calendar_db_path=None, reports_dir=None, mailbox=None, port=8765,
+                 authorization_verifier=None):
         if isinstance(port, bool) or not 1024 <= port <= 65535:
             raise ValueError("Dashboard port must be between 1024 and 65535.")
         self.mail_monitor = mail_monitor or HostingerMailboxMonitor()
@@ -837,6 +838,17 @@ class LocalDashboardServer:
             saved_mail_settings = {"mailbox": "contact@prabhat.online", "username": "contact@prabhat.online"}
         self.mailbox = mailbox or os.environ.get("QUANTUM_MAIL_ADDRESS", "").strip() or saved_mail_settings["mailbox"]
         self.port = port
+        self.authorization_verifier = authorization_verifier
+        if self.authorization_verifier is None:
+            encoded_verification_key = os.environ.get("QUANTUM_DASHBOARD_VERIFICATION_KEY", "").strip()
+            if encoded_verification_key:
+                from .dashboard_auth import DashboardRequestVerifier, decode_public_key
+                try:
+                    self.authorization_verifier = DashboardRequestVerifier(
+                        decode_public_key(encoded_verification_key)
+                    )
+                except (ValueError, TypeError) as exc:
+                    raise ValueError("Native dashboard verification key is invalid; refusing to start.") from exc
         self._sync_lock = threading.Lock()
         self._sync_stop = threading.Event()
         self._integration_connect_lock = threading.Lock()
@@ -850,6 +862,19 @@ class LocalDashboardServer:
             interval = 300
         self.sync_interval_seconds = max(60, min(interval, 3600))
 
+
+    def _request_is_authorized(self, *, method, target, body, authorization):
+        """Fail closed for every protected request unless a native broker proof verifies."""
+        if self.authorization_verifier is None:
+            return False
+        from .dashboard_auth import DashboardAuthorizationError
+        try:
+            self.authorization_verifier.verify(
+                method=method, target=target, body=body, authorization=authorization or "",
+            )
+            return True
+        except DashboardAuthorizationError:
+            return False
 
     def _integration_status(self):
         from .mail_intelligence import mailbox_credential_is_configured, mailbox_settings_from_vault
@@ -1039,7 +1064,15 @@ class LocalDashboardServer:
                 if host not in {f"127.0.0.1:{outer.port}", f"localhost:{outer.port}"}:
                     self.send_error(403)
                     return
-                if urlsplit(self.path).path == "/":
+                request_path = urlsplit(self.path).path
+                from .dashboard_auth import PROTECTED_ROUTES, AUTHORIZATION_HEADER
+                if request_path in PROTECTED_ROUTES["GET"] and not outer._request_is_authorized(
+                    method="GET", target=self.path, body=b"",
+                    authorization=self.headers.get(AUTHORIZATION_HEADER, ""),
+                ):
+                    self.send_error(403, "Native Quantum-AI authorization required")
+                    return
+                if request_path == "/":
                     self._headers("text/html; charset=utf-8")
                     self.wfile.write(_PAGE.encode("utf-8"))
                     return
@@ -1199,10 +1232,21 @@ class LocalDashboardServer:
                     self.send_error(413)
                     return
                 try:
-                    payload = json.loads(self.rfile.read(int(raw_length)).decode("utf-8"))
+                    raw_body = self.rfile.read(int(raw_length))
+                    if len(raw_body) != int(raw_length):
+                        self.send_error(400)
+                        return
+                    path = urlsplit(self.path).path
+                    from .dashboard_auth import PROTECTED_ROUTES, AUTHORIZATION_HEADER
+                    if path in PROTECTED_ROUTES["POST"] and not outer._request_is_authorized(
+                        method="POST", target=self.path, body=raw_body,
+                        authorization=self.headers.get(AUTHORIZATION_HEADER, ""),
+                    ):
+                        self.send_error(403, "Native Quantum-AI authorization required")
+                        return
+                    payload = json.loads(raw_body.decode("utf-8"))
                     if not isinstance(payload, dict):
                         raise ValueError()
-                    path = urlsplit(self.path).path
 
                     if path == "/api/integrations/hostinger/connect":
                         if set(payload) != {"mailbox", "username", "password"}:
