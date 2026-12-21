@@ -7,7 +7,9 @@ final class DashboardBridge: NSObject, WKScriptMessageHandlerWithReply {
     private let trustedWebRoot: URL
     private let serviceName: String
     private let trustedServiceRequirement: String
-    private let dashboardPort: Int
+    private var dashboardPort: Int
+
+    func setDashboardPort(_ port: Int) { self.dashboardPort = port }
 
     init(webRoot: URL, serviceName: String, trustedServiceRequirement: String, dashboardPort: Int) {
         self.trustedWebRoot = webRoot.standardizedFileURL
@@ -141,7 +143,10 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
     private let serviceName: String
     private let trustedServiceRequirement: String
     private let webRoot: URL
-    private let dashboardPort: Int
+    private var dashboardPort: Int
+    private var dashboardProcess: Process?
+    private var backendOutputPipe: Pipe?
+    private var isTerminating = false
     private var window: NSWindow?
     private var webView: WKWebView?
     private var bridge: DashboardBridge?
@@ -189,11 +194,147 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
 
         if CommandLine.arguments.contains("--test") {
             webView.loadFileURL(webRoot.appendingPathComponent("index.html"), allowingReadAccessTo: webRoot)
-        } else if let dashboardURL = URL(string: "http://127.0.0.1:\(dashboardPort)/") {
-            webView.load(URLRequest(url: dashboardURL))
+        } else if CommandLine.arguments.count > 5 {
+            let executable = URL(fileURLWithPath: CommandLine.arguments[5])
+            startDashboardBackend(executableURL: executable, webView: webView)
         } else {
-            fputs("Quantum-AI dashboard URL is invalid\n", stderr)
+            fputs("Quantum-AI host requires the bundled dashboard executable argument\n", stderr)
             NSApp.terminate(nil)
+        }
+    }
+
+
+    private func base64URL(_ data: Data) -> String {
+        data.base64EncodedString()
+            .replacingOccurrences(of: "+", with: "-")
+            .replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "=", with: "")
+    }
+
+    private func failStartup(_ message: String) {
+        fputs("Quantum-AI startup failed: \(message)\\n", stderr)
+        isTerminating = true
+        dashboardProcess?.terminate()
+        NSApp.terminate(nil)
+    }
+
+    private func startDashboardBackend(executableURL: URL, webView: WKWebView) {
+        guard executableURL.isFileURL,
+              FileManager.default.isExecutableFile(atPath: executableURL.path) else {
+            failStartup("the bundled dashboard executable is missing or not executable")
+            return
+        }
+
+        let connection = NSXPCConnection(machServiceName: serviceName, options: [])
+        if #available(macOS 13.0, *) {
+            connection.setCodeSigningRequirement(trustedServiceRequirement)
+        } else {
+            failStartup("macOS 13 or newer is required for XPC peer authentication")
+            return
+        }
+        connection.remoteObjectInterface = NSXPCInterface(with: QuantumXPCBrokerProtocol.self)
+        connection.resume()
+
+        var completed = false
+        let proxy = connection.remoteObjectProxyWithErrorHandler { [weak self] error in
+            DispatchQueue.main.async {
+                guard !completed else { return }
+                completed = true
+                connection.invalidate()
+                self?.failStartup("XPC broker could not be reached: \(error.localizedDescription)")
+            }
+        } as? QuantumXPCBrokerProtocol
+        guard let proxy else {
+            connection.invalidate()
+            failStartup("XPC broker proxy is unavailable")
+            return
+        }
+
+        proxy.verificationPublicKey { [weak self] publicKey in
+            DispatchQueue.main.async {
+                guard !completed else { return }
+                completed = true
+                connection.invalidate()
+                guard publicKey.count == 32, let self else {
+                    self?.failStartup("XPC broker returned an invalid Ed25519 public key")
+                    return
+                }
+                self.launchDashboardProcess(
+                    executableURL: executableURL,
+                    publicKey: publicKey,
+                    webView: webView
+                )
+            }
+        }
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self] in
+            guard !completed else { return }
+            completed = true
+            connection.invalidate()
+            self?.failStartup("timed out while obtaining the broker verification key")
+        }
+    }
+
+    private func launchDashboardProcess(
+        executableURL: URL,
+        publicKey: Data,
+        webView: WKWebView
+    ) {
+        let process = Process()
+        process.executableURL = executableURL
+        process.arguments = ["dashboard", "--port", "0"]
+        var environment = ProcessInfo.processInfo.environment
+        environment["QUANTUM_DASHBOARD_VERIFICATION_KEY"] = base64URL(publicKey)
+        process.environment = environment
+
+        let pipe = Pipe()
+        process.standardOutput = pipe
+        process.standardError = FileHandle.nullDevice
+        process.standardInput = FileHandle.nullDevice
+        dashboardProcess = process
+        backendOutputPipe = pipe
+        do {
+            try process.run()
+        } catch {
+            failStartup("could not launch the bundled dashboard process: \(error.localizedDescription)")
+            return
+        }
+
+        process.terminationHandler = { [weak self] child in
+            DispatchQueue.main.async {
+                guard let self, !self.isTerminating else { return }
+                self.failStartup("the protected dashboard process exited (status \(child.terminationStatus))")
+            }
+        }
+
+        pipe.fileHandleForReading.readabilityHandler = { [weak self] handle in
+            let data = handle.availableData
+            guard !data.isEmpty, let output = String(data: data, encoding: .utf8) else { return }
+            let marker = "Quantum-AI local dashboard: http://127.0.0.1:"
+            guard let start = output.range(of: marker) else { return }
+            let portText = output[start.upperBound...].prefix(while: { $0.isNumber })
+            guard let port = Int(portText), (1024...65535).contains(port) else {
+                DispatchQueue.main.async { self?.failStartup("dashboard reported an invalid loopback port") }
+                return
+            }
+            DispatchQueue.main.async {
+                guard let self, let dashboardURL = URL(string: "http://127.0.0.1:\(port)/") else {
+                    self?.failStartup("dashboard loopback URL is invalid")
+                    return
+                }
+                self.dashboardPort = port
+                self.bridge?.setDashboardPort(port)
+                webView.load(URLRequest(url: dashboardURL))
+            }
+        }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        isTerminating = true
+        backendOutputPipe?.fileHandleForReading.readabilityHandler = nil
+        if let process = dashboardProcess, process.isRunning {
+            process.terminate()
+            process.waitUntilExit()
         }
     }
 
