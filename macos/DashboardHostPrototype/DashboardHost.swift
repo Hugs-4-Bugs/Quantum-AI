@@ -125,7 +125,11 @@ final class DashboardBridge: NSObject, WKScriptMessageHandlerWithReply {
         }
 
         let proxy = connection.remoteObjectProxyWithErrorHandler { error in
-            complete(nil, "XPC broker call failed: \(error.localizedDescription)")
+            let detail = error as NSError
+            complete(
+                nil,
+                "XPC broker call failed [\(detail.domain):\(detail.code)]: \(detail.localizedDescription)"
+            )
         } as? QuantumXPCBrokerProtocol
 
         guard let proxy else {
@@ -405,11 +409,14 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
 
         var completed = false
         let proxy = connection.remoteObjectProxyWithErrorHandler { [weak self] error in
+            let detail = error as NSError
             DispatchQueue.main.async {
                 guard !completed else { return }
                 completed = true
                 connection.invalidate()
-                self?.failStartup("XPC broker could not be reached: \(error.localizedDescription)")
+                self?.failStartup(
+                    "XPC broker could not be reached [\(detail.domain):\(detail.code)]: \(detail.localizedDescription)"
+                )
             }
         } as? QuantumXPCBrokerProtocol
         guard let proxy else {
