@@ -88,7 +88,7 @@ final class Broker: NSObject, QuantumXPCBrokerProtocol {
             digest,
             String(issuedAt),
             base64URL(nonce),
-        ].joined(separator: "\\n")
+        ].joined(separator: "\n")
         guard let message = canonical.data(using: .utf8),
               let signature = try? signingKey.signature(for: message)
         else {
@@ -126,7 +126,7 @@ final class ListenerDelegate: NSObject, NSXPCListenerDelegate {
 }
 
 func fail(_ message: String, code: Int32 = 1) -> Never {
-    fputs("Quantum-AI XPC broker: \(message)\\n", stderr)
+    fputs("Quantum-AI XPC broker: \(message)\n", stderr)
     exit(code)
 }
 
