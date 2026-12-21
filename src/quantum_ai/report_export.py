@@ -200,7 +200,8 @@ def validated_roster(value: Any) -> tuple[dict[str, str | bool | None], ...]:
         raise ReportExportError("platform_roster must be a list with at most 500 entries.")
     allowed_roster_fields = {
         "participant_resource_name", "display_label", "identity_kind",
-        "identity_verified", "google_user_resource_id", "speaker_attribution_confirmed",
+        "identity_verified", "google_user_resource_id",
+        "signed_in_user_resource_present", "speaker_attribution_confirmed",
         "attribution_basis",
     }
     result = []
