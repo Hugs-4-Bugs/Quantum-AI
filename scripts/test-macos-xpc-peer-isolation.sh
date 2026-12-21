@@ -107,10 +107,33 @@ if ! "$CLIENT_PATH" "$SERVICE_NAME" "$SERVICE_REQUIREMENT" allow; then
 fi
 
 echo "[5/7] Confirm the XPC broker issues an Ed25519 proof bound to a dashboard request"
-if ! "$CLIENT_PATH" "$SERVICE_NAME" "$SERVICE_REQUIREMENT" proof; then
+PROOF_OUTPUT="$("$CLIENT_PATH" "$SERVICE_NAME" "$SERVICE_REQUIREMENT" proof)" || {
   cat "$WORK_DIR/service.stdout.log" "$WORK_DIR/service.stderr.log" 2>/dev/null || true
   exit 1
+}
+printf '%s\n' "$PROOF_OUTPUT"
+PROOF_JSON="$(printf '%s\n' "$PROOF_OUTPUT" | sed -n 's/^PROOF_JSON://p' | tail -n 1)"
+if [[ -z "$PROOF_JSON" ]]; then
+  echo "XPC client did not emit the proof interoperability fixture." >&2
+  exit 1
 fi
+
+echo "[6/7] Verify the exact XPC proof with the production Python verifier"
+PYTHONPATH="$REPO_ROOT/src" python3 - "$PROOF_JSON" <<'PY'
+import json
+import sys
+from quantum_ai.dashboard_auth import DashboardRequestVerifier, decode_public_key
+
+fixture = json.loads(sys.argv[1])
+verifier = DashboardRequestVerifier(decode_public_key(fixture["public_key"]))
+verifier.verify(
+    method="POST",
+    target="/api/refresh?source=bridge-proof-test",
+    body=b'{"scope":"mail"}',
+    authorization=fixture["authorization"],
+)
+print("PASS: Python production verifier accepted the exact native XPC proof")
+PY
 
 echo "[6/7] Confirm a different same-user executable is rejected"
 if ! "$ROGUE_PATH" "$SERVICE_NAME" "$SERVICE_REQUIREMENT" deny; then
@@ -125,4 +148,4 @@ if ! "$CLIENT_PATH" "$SERVICE_NAME" "$SERVICE_REQUIREMENT" allow; then
 fi
 
 echo "PASS: XPC accepted the pinned client CDHash, issued a request-bound Ed25519 proof, rejected a different same-user executable, and remained healthy for a subsequent trusted call."
-echo "LIMITATION: this proves only XPC peer code-identity matching; it does not protect HTTP dashboard routes until all bypasses are removed."
+echo "LIMITATION: CI ad-hoc code signatures are a primitive proof; signed app packaging, App Group SIP, Keychain, Docker and founder-Mac acceptance remain separate gates."
