@@ -232,3 +232,13 @@
 **Deployment direction:** local-first Mac runtime with Docker where compatible; preserve Keychain and host-device access behind a trusted host component. The browser dashboard is the primary control surface and must work in a phone browser in the future; no separate mobile app is required. Remote Cloudflare access/deployment is future work and must not be exposed before local and remote authentication gates pass.
 
 **Status:** founder decision accepted; implementation, security testing and macOS acceptance OPEN.
+
+
+## 2026-12-21 — ADR-0031: Vexa Desktop is not the Quantum-AI meeting representative
+
+- Founder direction: do not use Vexa Desktop as the product solution or continue asking the founder to build/install/configure it. PR #129's local recorder adapter remains optional experimental code only; preserve its files and user data, but exclude it from product acceptance.
+- Google Meet feasibility: the Meet Media API Developer Preview is closed to new sign-ups and scheduled for permanent endpoint shutdown on 2027-01-15 (Google announcement 2026-10-28). The GA Meet REST API exposes spaces, conference/participant metadata, lifecycle events and post-meeting artifacts, not a general live audio bot-join/media injection path.
+- SIWC feasibility: the current OpenAI Quickstart eligibility examples list Plus and Pro, not Go. The SIWC Terms effective 2026-11-04 prohibit another user's activity from triggering requests to the authenticated user's account. Participant-utterance-triggered autonomous Go inference is not authorized under the current design.
+- Keep CAPTURE_ONLY. Do not add unofficial API endpoints, model substitutions, paid API billing, browser evasion, cookie reuse, fake media or proxying.
+- Phase 1 issue #119 remains the first repository implementation blocker; actual autonomous Google Meet attendance/conversation additionally remains externally blocked until a supported live meeting media/join interface and compatible authorized inference path exist.
+- Evidence: official Google Workspace release notes https://developers.google.com/workspace/release-notes ; Meet REST API overview https://developers.google.com/workspace/meet/api/guides/overview ; OpenAI SIWC Quickstart https://developers.openai.com/siwc/quickstart ; SIWC Terms https://openai.com/policies/sign-in-with-chatgpt-terms/ .
