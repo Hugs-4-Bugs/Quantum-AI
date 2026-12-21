@@ -13,6 +13,7 @@ done
 readonly SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 readonly SOURCE_DIR="$REPO_ROOT/macos/CallerIsolationPrototype"
+readonly SHARED_DIR="$REPO_ROOT/macos/Shared"
 readonly WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/quantum-ai-xpc-proof.XXXXXX")"
 readonly SERVICE_NAME="com.paragonel.quantumai.xpc-proof.$RANDOM.$RANDOM"
 readonly LABEL="$SERVICE_NAME"
@@ -53,12 +54,18 @@ code_directory_hash() {
 }
 
 echo "[1/6] Compile native XPC broker and clients"
-swiftc -warnings-as-errors -o "$SERVICE_PATH" \
-  "$SOURCE_DIR/BrokerContract.swift" "$SOURCE_DIR/BrokerService.swift"
-swiftc -warnings-as-errors -o "$CLIENT_PATH" \
-  "$SOURCE_DIR/BrokerContract.swift" "$SOURCE_DIR/BrokerClient.swift"
-swiftc -D ROGUE_CLIENT -warnings-as-errors -o "$ROGUE_PATH" \
-  "$SOURCE_DIR/BrokerContract.swift" "$SOURCE_DIR/BrokerClient.swift"
+swiftc -emit-library -emit-module -module-name QuantumAIContract \
+  -install_name @rpath/libQuantumAIContract.dylib \
+  -o "$WORK_DIR/libQuantumAIContract.dylib" "$SHARED_DIR/BrokerContract.swift"
+swiftc -warnings-as-errors -I "$WORK_DIR" -L "$WORK_DIR" -lQuantumAIContract \
+  -Xlinker -rpath -Xlinker "$WORK_DIR" -o "$SERVICE_PATH" \
+  "$SOURCE_DIR/BrokerService.swift"
+swiftc -warnings-as-errors -I "$WORK_DIR" -L "$WORK_DIR" -lQuantumAIContract \
+  -Xlinker -rpath -Xlinker "$WORK_DIR" -o "$CLIENT_PATH" \
+  "$SOURCE_DIR/BrokerClient.swift"
+swiftc -D ROGUE_CLIENT -warnings-as-errors -I "$WORK_DIR" -L "$WORK_DIR" \
+  -lQuantumAIContract -Xlinker -rpath -Xlinker "$WORK_DIR" -o "$ROGUE_PATH" \
+  "$SOURCE_DIR/BrokerClient.swift"
 
 echo "[2/6] Ad-hoc sign three independent executables"
 sign_binary "$SERVICE_PATH" "com.paragonel.quantumai.xpc-service"
