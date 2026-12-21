@@ -1,6 +1,6 @@
 # Local caller isolation and remote dashboard control blueprint
 
-**Status:** SELECTED IMPLEMENTATION DIRECTION — NOT IMPLEMENTED / NOT ACCEPTED. See [ADR-0032](../adr/ADR-0032-single-app-xpc-appgroup-local-isolation.md).
+**Status:** SELECTED DIRECTION — PARTIALLY IMPLEMENTED IN SOURCE / NOT RELEASE-ACCEPTED. ADR-0032 is authoritative for the selected architecture. Sections 9–11 below are dated historical prototype snapshots; section 12 records the current implementation and remaining gates.
 **Decision:** ADR-0029 YES, 2026-12-19. Hostile processes under the same macOS user are in scope.
 **Tracking:** GitHub issues #119 (Phase 1 local caller isolation) and #120 (future phone-browser remote control).
 
@@ -141,7 +141,7 @@ Critical caveats:
 - Existing files currently outside the App Group remain exposed to same-UID processes until moved. A migration must be additive, verified, reversible and must not delete the originals until post-migration Mac acceptance is complete.
 - Docker Desktop, bind mounts, Docker socket access, Keychain prompts, LaunchAgent lifecycle, audio permissions and host-device integrations must each be tested. App Group SIP does not automatically sandbox Docker or all same-user processes.
 
-Feasibility decision: **Candidate only — not selected.** Compare with the other candidates using a real signed prototype, list exact entitlements and trust relationships, and record the macOS compatibility floor. Do not claim protection until a rogue same-user app is denied by macOS and all dashboard API bypasses are removed.
+Historical feasibility note (2026-12-21, before ADR-0032): App Group SIP was a candidate at this point. **This candidate was subsequently selected by ADR-0032.** Its code path is now present in the one-bundle build and host migration implementation, but production signing, authorized entitlement, macOS outside-group denial and founder-Mac acceptance remain mandatory before protection can be claimed.
 
 ## 7. Future remote control — separate from local caller isolation
 
@@ -241,7 +241,7 @@ The sample host and test page are under `macos/DashboardHostPrototype/`; the har
 
 ADR-0032 selects a single signed Quantum-AI macOS application bundle hosting the existing dashboard in WKWebView, a narrow XPC broker using OS peer code-signing requirements, and macOS 15+ App Group SIP for sensitive local files. Docker remains a least-privileged worker only. No second user-facing app or duplicate dashboard is permitted.
 
-The repository now contains a first Python Ed25519 verifier primitive at `src/quantum_ai/dashboard_auth.py` and deterministic tests at `tests/test_dashboard_auth.py`. The verifier validates method/target/body digest, proof age, signature, one-use nonce, strict base64url/JSON envelope parsing and bounded replay-cache behavior. This is a component-level primitive only: it is not yet wired into the production dashboard routes; the XPC service does not yet issue this proof; the existing loopback APIs remain directly callable; App Group, Keychain mediation, signed .app packaging and data migration are not implemented. These facts do not satisfy any Phase 1 exit acceptance by themselves.
+The current work branch wires `src/quantum_ai/dashboard_auth.py` into the production dashboard GET/POST route dispatch. The XPC broker issues one-use Ed25519 proofs bound to method, raw target/query, body digest, timestamp and nonce; the host WKWebView bridge supplies the proof for the existing dashboard's `quantumFetch` calls. Ordinary browser use without the native bridge is denied. Direct unauthenticated GET/POST integration tests exercise the HTTP boundary. The branch also contains the one-bundle macOS build script/workflow, embedded XPC service package, XPC-owned Keychain get/set/delete API with a signed helper and Python keyring adapter, and App Group copy-and-verify migration. This is implementation and deterministic/CI test evidence, not production release acceptance.
 
 The macOS CI workflows for the earlier synthetic XPC and WKWebView proofs pass, but they use ad-hoc signing and synthetic UI. They are not founder-Mac release acceptance. Issue #119 stays OPEN and Phase 1 stays BLOCKED until the issue's full acceptance checklist passes.
 
@@ -256,4 +256,4 @@ The first production-facing code slice is now integrated into the existing Quant
 - `src/quantum_ai/dashboard.py` now fails closed on every enumerated sensitive GET/POST route before data access or side effects if there is no valid one-use native proof. The dashboard's JavaScript uses only its main-frame native bridge for those API calls; non-native browser access has no direct-fetch fallback. Private report downloads are routed through the same authorization path.
 - A real loopback HTTP integration test checks unauthenticated `GET /api/snapshot` and `POST /api/attendance/delegate` return 403, and proves the snapshot/delegation side effects are not executed. A route parity test keeps the Swift signer and Python verifier allowlists identical.
 
-**Still not accepted / blocked:** no complete signed `.app` packaging target or immutable embedded XPC service registration exists; no verified App Group SIP entitlement/container or copy-and-verify migration exists; Keychain operations are not yet broker-owned; Docker socket/ports/mounts are not fully audited; macOS production signing/notarization and actual founder-Mac acceptance have not run. CI uses temporary ad-hoc signatures/CDHash pinning, which is a primitive test only. Issue #119 remains OPEN and Phase 1 remains BLOCKED until these remaining gates pass. No remote endpoint is enabled.
+**Still not accepted / blocked:** production signing under the founder's real Apple identity and its authorized App Group entitlement; macOS 15+ outside-group access-denial prompt; real Keychain ACL and host/backend/helper/XPC process-chain acceptance; exhaustive Docker socket/ports/mounts/credential boundary audit; broker/service crash, restart, revocation, update and rollback recovery; exact founder-Mac usability/accessibility and preservation/rollback acceptance. CI ad-hoc signatures/CDHash pinning prove only component test paths, not production identity or App Group SIP. Issue #119 remains OPEN and Phase 1 remains BLOCKED until all eight issue acceptance points are evidenced. No remote endpoint is enabled.
