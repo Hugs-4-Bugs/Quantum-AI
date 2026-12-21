@@ -67,9 +67,25 @@ jobs:
         run: |
           SERVICE_NAME="com.paragonel.quantumai.broker"
           SERVICE_REQUIREMENT='identifier "com.paragonel.quantumai.broker"'
-          timeout 45 "$APP_PATH/Contents/MacOS/QuantumAIHost" \
-            "$SERVICE_NAME" "$SERVICE_REQUIREMENT" "$WEB_ROOT" \
-            --test-embedded-service
+          python3 - <<'PY'
+          import os
+          import subprocess
+          import sys
+
+          command = [
+              os.path.join(os.environ["APP_PATH"], "Contents", "MacOS", "QuantumAIHost"),
+              "com.paragonel.quantumai.broker",
+              'identifier "com.paragonel.quantumai.broker"',
+              os.environ["WEB_ROOT"],
+              "--test-embedded-service",
+          ]
+          try:
+              result = subprocess.run(command, check=False, timeout=45)
+          except subprocess.TimeoutExpired:
+              print("Embedded XPC/WKWebView acceptance timed out after 45 seconds.", file=sys.stderr)
+              raise SystemExit(124)
+          raise SystemExit(result.returncode)
+          PY
 
       - name: Explicitly classify CI package evidence
         run: |
