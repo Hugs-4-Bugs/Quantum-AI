@@ -9,6 +9,7 @@ import threading
 import time
 import unittest
 from datetime import datetime, timezone
+from dataclasses import replace
 from pathlib import Path
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -68,6 +69,29 @@ class ReportReviewContractTests(unittest.TestCase):
         self.assertEqual(restored.evidence_register, report.evidence_register)
         self.assertEqual(tuple(restored.summary), tuple(report.summary))
         self.assertEqual(restored.review_status, "PENDING_FOUNDER_REVIEW")
+
+    def test_legacy_decisions_are_added_to_review_register_and_cannot_be_pre_marked_reviewed(self):
+        report = replace(
+            self.make_report(),
+            evidence_register=(),
+            decisions=(Evidence(
+                source_ref="transcript:decision-001",
+                statement="The parties agreed to consider a follow-up.",
+                confidence="0.80",
+                kind=EvidenceKind.DECISION,
+                speaker="Unverified speaker",
+                verified_by_founder=False,
+            ),),
+            review_status="FOUNDER_REVIEWED",
+        )
+        payload = report_to_dict(report)
+        self.assertEqual(len(payload["evidence_register"]), 1)
+        self.assertEqual(
+            payload["evidence_register"][0]["source_ref"],
+            "transcript:decision-001",
+        )
+        self.assertFalse(payload["evidence_register"][0]["verified_by_founder"])
+        self.assertEqual(payload["review_status"], "PENDING_FOUNDER_REVIEW")
 
     def test_private_json_source_is_owner_only_indexed_and_never_overwritten(self):
         with tempfile.TemporaryDirectory() as tmp:
