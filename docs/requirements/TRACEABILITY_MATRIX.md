@@ -373,3 +373,27 @@ These tests cover local parent directory ownership/mode enforcement. They are de
 - `tests/test_siwc.py::test_secure_config_dir_rejects_group_world_writable_config_parent`
 - `tests/test_siwc.py::test_secure_config_dir_rejects_group_world_writable_home`
 - `tests/test_siwc.py::test_secure_config_dir_opens_app_directory_with_private_mode`
+
+
+## Non-functional requirements — stable identifiers and Phase 1 traceability
+
+| NFR | Required evidence / current mapping | Current disposition |
+|---|---|---|
+| NFR-REL-01 | Runtime authorization/consent guards; existing fail-closed tests across delegation, capture and provider entitlement. | PARTIAL — not yet assertion-by-assertion audited. |
+| NFR-PRIV-01 | `src/quantum_ai/participant_roster_state.py`, report/mail index privacy controls and their positive/negative tests. | PARTIAL — full resource-retention/deletion acceptance pending. |
+| NFR-SEC-01 | `docs/adr/ADR-0029-local-dashboard-trust-boundary.md`; XPC proof prototypes. | REQUIREMENT ACCEPTED; production boundary absent. |
+| NFR-SEC-02 | `src/quantum_ai/dashboard.py` route dispatch; `src/quantum_ai/dashboard_auth.py::PROTECTED_ROUTES`. | GAP — current HTTP APIs remain directly callable; generated route inventory parity not implemented. |
+| NFR-SEC-03 | `src/quantum_ai/dashboard_auth.py::DashboardRequestVerifier`; `tests/test_dashboard_auth.py`. | PRIMITIVE IMPLEMENTED / TESTED IN CI; production XPC signer and route integration missing. |
+| NFR-SEC-04 | `macos/CallerIsolationPrototype/BrokerService.swift`; credential adapters. | GAP — XPC does not own Keychain operations; no production mediation. |
+| NFR-SEC-05 | ADR-0032; future App Group entitlement/package and founder-Mac negative tests. | GAP — no App Group container or SIP acceptance. |
+| NFR-SEC-06 | Compose manifests and runtime preflight sources. | GAP — end-to-end Docker socket/port/mount isolation audit pending. |
+| NFR-SEC-07 | Repository preservation rules in `AGENTS.md`; future migration/rollback tests. | POLICY RECORDED / IMPLEMENTATION GAP. |
+| NFR-SEC-08 | `tests/test_dashboard_auth.py` replay, expiry, tampering, bounded cache; planned native restart/revocation tests. | PARTIAL — verifier tests exist; broker restart/key rotation/crash/upgrade tests missing. |
+| NFR-SEC-09 | FR-73; `AGENTS.md`; ADR-0032. | REQUIREMENT RECORDED / PRODUCT INTEGRATION GAP. |
+| NFR-SEC-10 | macOS CI prototypes and future signed founder-Mac release evidence. | GAP — CI ad-hoc signing is not release acceptance. |
+| NFR-SEC-11 | ADR-0029 and issue #120. | POLICY RECORDED / no remote exposure authorized. |
+| NFR-SEC-12 | ADR-0032 residual risk section. | DOCUMENTED / runtime and Mac acceptance pending. |
+| NFR-OBS-01 | `src/quantum_ai/audit.py`, redacted adapters and log controls. | PARTIAL — exhaustive log/egress review pending. |
+| NFR-MAINT-01 | ADR inventory, adapter ports and typed contracts. | PARTIAL — full module-level architecture audit pending. |
+| NFR-COST-01 | `AGENTS.md`, ADR-0005, signing feasibility gate in ADR-0032. | POLICY RECORDED / zero-cost entitlement feasibility unproven. |
+| NFR-ACC-01 | Existing dashboard UI and future accessibility test suite. | GAP — actual supported UI accessibility test evidence incomplete. |
