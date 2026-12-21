@@ -203,7 +203,7 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
     }
 
     private func verifyBridgeResult(in webView: WKWebView, deadline: Date) {
-        let expression = "({bridge: document.body.dataset.bridgeResult, subframe: document.body.dataset.subframeResult, unsupported: document.body.dataset.unsupportedOperationResult})"
+        let expression = "({bridge: document.body.dataset.bridgeResult, subframe: document.body.dataset.subframeResult, unsupported: document.body.dataset.unsupportedOperationResult, authorization: document.body.dataset.authorizationProofResult})"
         webView.evaluateJavaScript(expression) { value, error in
             guard error == nil, let results = value as? [String: Any] else {
                 fputs("WKWebView bridge result inspection failed: \(String(describing: error))\n", stderr)
@@ -213,15 +213,18 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
             let bridge = results["bridge"] as? String
             let subframe = results["subframe"] as? String
             let unsupported = results["unsupported"] as? String
+            let authorization = results["authorization"] as? String
 
             if bridge == "quantum-ai-xpc-peer-authorized",
                subframe == "denied",
-               unsupported == "denied" {
+               unsupported == "denied",
+               authorization == "issued" {
                 guard !self.finished else { return }
                 self.finished = true
                 print("PASS: bundled main-frame JavaScript reached the pinned XPC broker through WKWebView and received its reply")
                 print("PASS: subframe bridge call rejected")
                 print("PASS: unsupported native operation rejected")
+                print("PASS: main-frame authorization request received a broker-issued Ed25519 proof")
                 print("PASS: external navigation rejected before leaving bundled content")
                 exit(0)
             }
