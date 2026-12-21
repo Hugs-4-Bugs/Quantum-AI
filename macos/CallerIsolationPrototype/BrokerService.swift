@@ -53,13 +53,16 @@ private func validRequestTarget(_ target: String, method: String) -> Bool {
 }
 
 final class Broker: NSObject, QuantumXPCBrokerProtocol {
-    private let signingKey = Curve25519.Signing.PrivateKey()
+    private var signingKey = Curve25519.Signing.PrivateKey()
 
     func healthCheck(reply: @escaping (String) -> Void) {
         reply("quantum-ai-xpc-peer-authorized")
     }
 
-    func verificationPublicKey(reply: @escaping (Data) -> Void) {
+    func beginDashboardSession(reply: @escaping (Data) -> Void) {
+        // Each host/backend session receives a fresh key. Any request proof
+        // from an older dashboard process becomes invalid after restart.
+        signingKey = Curve25519.Signing.PrivateKey()
         reply(signingKey.publicKey.rawRepresentation)
     }
 
