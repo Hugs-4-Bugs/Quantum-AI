@@ -155,11 +155,15 @@ if mode == "release":
         f'certificate leaf[subject.OU] = "{team}"'
     )
 else:
-    host_requirement = "UNCONFIGURED"
-    backend_requirement = "UNCONFIGURED"
-    keychain_client_requirement = "UNCONFIGURED"
-    trusted_client_requirement = "UNCONFIGURED"
-    service_requirement = "UNCONFIGURED"
+    # Validation-only ad-hoc package. Identifier-only requirements are used
+    # solely for the embedded XPC launch smoke test; never treat this as a
+    # production trust decision. The release branch below pins the Apple
+    # signing chain and Team ID.
+    host_requirement = f'identifier "{app_id}"'
+    backend_requirement = f'identifier "{app_id}.backend"'
+    keychain_client_requirement = f'identifier "{keychain_client_id}"'
+    trusted_client_requirement = f'({host_requirement}) or ({keychain_client_requirement})'
+    service_requirement = f'identifier "{service_id}"'
 
 app = {
     "CFBundleDevelopmentRegion": "en",
