@@ -866,5 +866,97 @@ class DashboardSnapshotTests(unittest.TestCase):
 
 
 
+class DashboardNativeAuthorizationTests(unittest.TestCase):
+    def _server(self, tmp, verifier=None):
+        return LocalDashboardServer(
+            mail_monitor=FakeMonitor(),
+            calendar_db_path=Path(tmp) / "calendar.sqlite3",
+            reports_dir=Path(tmp) / "reports",
+            authorization_verifier=verifier,
+        )
+
+    def test_protected_dashboard_request_fails_closed_without_native_broker(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            server = self._server(tmp)
+            self.assertFalse(server._request_is_authorized(
+                method="GET", target="/api/snapshot", body=b"", authorization="",
+            ))
+            self.assertFalse(server._request_is_authorized(
+                method="POST", target="/api/attendance/delegate",
+                body=b'{"event_id":"event","mode":"WITH_FOUNDER"}', authorization="",
+            ))
+
+    def test_dashboard_authorization_accepts_one_exact_request_and_rejects_replay(self):
+        import time
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+        from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+        from quantum_ai.dashboard_auth import (
+            DashboardRequestVerifier, canonical_request_bytes, encode_authorization_envelope,
+        )
+
+        private_key = Ed25519PrivateKey.generate()
+        public_key = private_key.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
+        verifier = DashboardRequestVerifier(public_key)
+        body = b'{"scope":"mail"}'
+        target = "/api/refresh?source=dashboard-test"
+        issued_at = int(time.time())
+        nonce = bytes.fromhex("00112233445566778899aabbccddeeff")
+        signature = private_key.sign(canonical_request_bytes(
+            "POST", target, body, issued_at, nonce,
+        ))
+        authorization = encode_authorization_envelope(
+            issued_at=issued_at, nonce=nonce, signature=signature,
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            server = self._server(tmp, verifier)
+            args = dict(
+                method="POST", target=target, body=body, authorization=authorization,
+            )
+            self.assertTrue(server._request_is_authorized(**args))
+            self.assertFalse(server._request_is_authorized(**args))
+
+    def test_dashboard_authorization_rejects_request_body_or_query_changes(self):
+        import time
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+        from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+        from quantum_ai.dashboard_auth import (
+            DashboardRequestVerifier, canonical_request_bytes, encode_authorization_envelope,
+        )
+
+        private_key = Ed25519PrivateKey.generate()
+        public_key = private_key.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
+        body = b'{"scope":"mail"}'
+        target = "/api/refresh?source=dashboard-test"
+        issued_at = int(time.time())
+        nonce = bytes.fromhex("10112233445566778899aabbccddeeff")
+        signature = private_key.sign(canonical_request_bytes(
+            "POST", target, body, issued_at, nonce,
+        ))
+        authorization = encode_authorization_envelope(
+            issued_at=issued_at, nonce=nonce, signature=signature,
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            server = self._server(tmp, DashboardRequestVerifier(public_key))
+            self.assertFalse(server._request_is_authorized(
+                method="POST", target=target, body=b'{"scope":"all"}',
+                authorization=authorization,
+            ))
+            self.assertFalse(server._request_is_authorized(
+                method="POST", target="/api/refresh?source=other", body=body,
+                authorization=authorization,
+            ))
+
+    def test_native_authorization_route_inventory_matches_dashboard_dispatch(self):
+        import inspect
+        from quantum_ai.dashboard_auth import PROTECTED_ROUTES
+
+        source = inspect.getsource(LocalDashboardServer.serve_forever)
+        for method, routes in PROTECTED_ROUTES.items():
+            for route in routes:
+                with self.subTest(method=method, route=route):
+                    self.assertIn(route, source)
+
+
+
 if __name__ == "__main__":
     unittest.main()
