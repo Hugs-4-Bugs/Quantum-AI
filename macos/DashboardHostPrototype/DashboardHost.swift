@@ -223,6 +223,13 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
         guard FileManager.default.isExecutableFile(atPath: helper.path) else {
             throw NSError(domain: "QuantumAIStorage", code: 2)
         }
+        guard let info = Bundle.main.infoDictionary,
+              let hostRequirement = info["QuantumAITrustedHostRequirement"] as? String,
+              !hostRequirement.isEmpty, hostRequirement != "UNCONFIGURED",
+              let backendRequirement = info["QuantumAITrustedBackendRequirement"] as? String,
+              !backendRequirement.isEmpty, backendRequirement != "UNCONFIGURED" else {
+            throw NSError(domain: "QuantumAIStorage", code: 3)
+        }
         let groupRoot = root.standardizedFileURL
         return [
             "HOME": NSHomeDirectory(),
@@ -236,6 +243,8 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
             "QUANTUM_AI_KEYCHAIN_HELPER": helper.path,
             "QUANTUM_AI_XPC_SERVICE_NAME": serviceName,
             "QUANTUM_AI_XPC_TRUSTED_BROKER_REQUIREMENT": trustedServiceRequirement,
+            "QUANTUM_AI_XPC_TRUSTED_HOST_REQUIREMENT": hostRequirement,
+            "QUANTUM_AI_XPC_TRUSTED_BACKEND_REQUIREMENT": backendRequirement,
         ]
     }
 
