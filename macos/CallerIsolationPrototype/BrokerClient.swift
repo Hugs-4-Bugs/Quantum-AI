@@ -1,8 +1,12 @@
+import CryptoKit
 import Foundation
+import QuantumAIContract
 
 enum ExpectedResult {
     case allow
     case deny
+    case proof
+    case approval
 }
 
 #if ROGUE_CLIENT
@@ -10,6 +14,50 @@ private let callerBuildVariant = "rogue"
 #else
 private let callerBuildVariant = "trusted"
 #endif
+
+private func encodeBase64URL(_ data: Data) -> String {
+    data.base64EncodedString()
+        .replacingOccurrences(of: "+", with: "-")
+        .replacingOccurrences(of: "/", with: "_")
+        .replacingOccurrences(of: "=", with: "")
+}
+
+private func decodeBase64URL(_ value: String) -> Data? {
+    var encoded = value
+        .replacingOccurrences(of: "-", with: "+")
+        .replacingOccurrences(of: "_", with: "/")
+    encoded += String(repeating: "=", count: (4 - encoded.count % 4) % 4)
+    return Data(base64Encoded: encoded)
+}
+
+private func verifyNativeProof(_ envelopeValue: String, publicKeyData: Data) -> Bool {
+    guard let envelopeData = decodeBase64URL(envelopeValue),
+          let envelope = try? JSONSerialization.jsonObject(with: envelopeData) as? [String: Any],
+          let version = envelope["v"] as? Int, version == 1,
+          let issuedAt = envelope["ts"] as? Int,
+          let nonceText = envelope["nonce"] as? String,
+          let signatureText = envelope["sig"] as? String,
+          let nonce = decodeBase64URL(nonceText), nonce.count == 16,
+          let signature = decodeBase64URL(signatureText), signature.count == 64,
+          let publicKey = try? Curve25519.Signing.PublicKey(rawRepresentation: publicKeyData)
+    else { return false }
+
+    let body = (try? JSONSerialization.data(withJSONObject: ["scope": "mail"], options: [.sortedKeys])) ?? Data()
+    let digest = Data(SHA256.hash(data: body)).map { String(format: "%02x", $0) }.joined()
+    let canonical = [
+        "quantum-ai-dashboard-request-v1",
+        "POST",
+        "/api/refresh?source=bridge-proof-test",
+        digest,
+        String(issuedAt),
+        nonceText,
+    ].joined(separator: "\n")
+    guard let message = canonical.data(using: .utf8) else { return false }
+    guard publicKey.isValidSignature(signature, for: message) else { return false }
+
+    let altered = canonical.replacingOccurrences(of: "/api/refresh", with: "/api/attendance/revoke")
+    return !publicKey.isValidSignature(signature, for: Data(altered.utf8))
+}
 
 func fail(_ message: String, code: Int32 = 1) -> Never {
     fputs("Quantum-AI XPC client: \(message)\n", stderr)
@@ -20,7 +68,7 @@ func fail(_ message: String, code: Int32 = 1) -> Never {
 struct BrokerClientMain {
     static func main() {
         guard CommandLine.arguments.count == 4 else {
-            fail("expected MACH_SERVICE_NAME, TRUSTED_SERVER_REQUIREMENT and allow|deny")
+            fail("expected MACH_SERVICE_NAME, TRUSTED_SERVER_REQUIREMENT and allow|deny|proof")
         }
 
         if #available(macOS 13.0, *) {
@@ -30,7 +78,9 @@ struct BrokerClientMain {
             switch CommandLine.arguments[3] {
             case "allow": expected = .allow
             case "deny": expected = .deny
-            default: fail("expected result must be allow or deny")
+            case "proof": expected = .proof
+            case "approval": expected = .approval
+            default: fail("expected result must be allow, deny, proof or approval")
             }
 
             let connection = NSXPCConnection(machServiceName: serviceName, options: [])
@@ -40,6 +90,9 @@ struct BrokerClientMain {
 
             let semaphore = DispatchSemaphore(value: 0)
             var response: String?
+            var publicKey: Data?
+            var approvalData: Data?
+            var didRotateSessionKey = false
             var connectionError: NSError?
             let proxy = connection.remoteObjectProxyWithErrorHandler { error in
                 connectionError = error as NSError
@@ -51,9 +104,40 @@ struct BrokerClientMain {
                 fail("could not construct the XPC proxy")
             }
 
-            proxy.healthCheck { value in
-                response = value
-                semaphore.signal()
+            switch expected {
+            case .allow, .deny:
+                proxy.healthCheck { value in
+                    response = value
+                    semaphore.signal()
+                }
+            case .proof:
+                proxy.beginDashboardSession { firstKey in
+                    proxy.beginDashboardSession { key in
+                        publicKey = key
+                        didRotateSessionKey = firstKey != key
+                        let body = (try? JSONSerialization.data(withJSONObject: ["scope": "mail"], options: [.sortedKeys])) ?? Data()
+                        proxy.authorizeRequest(
+                            method: "POST",
+                            target: "/api/refresh?source=bridge-proof-test",
+                            body: body
+                        ) { value in
+                            response = value
+                            semaphore.signal()
+                        }
+                    }
+                }
+            case .approval:
+                proxy.beginDashboardSession { key in
+                    publicKey = key
+                    proxy.issueFounderApproval(
+                        meetingID: "ci-meeting-probe",
+                        commitmentType: "pricing",
+                        actionSummary: "Offer up to USD 500 discount."
+                    ) { receipt in
+                        approvalData = receipt
+                        semaphore.signal()
+                    }
+                }
             }
 
             let waitResult = semaphore.wait(timeout: .now() + 5)
@@ -79,6 +163,42 @@ struct BrokerClientMain {
                     fail("connection failed for an unexpected reason (domain=\(error.domain), code=\(error.code), error=\(error.localizedDescription), userInfo=\(error.userInfo))")
                 }
                 print("PASS: \(callerBuildVariant) same-user client received no XPC response and its peer connection was rejected (domain=\(error.domain), code=\(error.code))")
+                exit(0)
+            case .proof:
+                guard didRotateSessionKey, let response, let publicKey,
+                      verifyNativeProof(response, publicKeyData: publicKey)
+                else {
+                    fail("broker did not produce a valid request-bound Ed25519 proof")
+                }
+                print("PASS: a new dashboard session rotated the broker Ed25519 key")
+                print("PASS: XPC broker issued a fresh Ed25519 proof bound to method, target and body; a modified target failed verification")
+                let proofPayload: [String: String] = [
+                    "public_key": encodeBase64URL(publicKey),
+                    "authorization": response,
+                ]
+                if let proofData = try? JSONSerialization.data(withJSONObject: proofPayload, options: [.sortedKeys]),
+                   let proofText = String(data: proofData, encoding: .utf8) {
+                    print("PROOF_JSON:\(proofText)")
+                } else {
+                    fail("could not serialize the native proof interoperability fixture")
+                }
+                exit(0)
+            case .approval:
+                guard let publicKey, let approvalData,
+                      (try? JSONSerialization.jsonObject(with: approvalData) as? [String: Any]) != nil,
+                      let receiptText = String(data: approvalData, encoding: .utf8) else {
+                    fail("broker did not issue a native founder approval receipt")
+                }
+                let approvalPayload: [String: String] = [
+                    "public_key": encodeBase64URL(publicKey),
+                    "receipt": receiptText,
+                ]
+                if let proofData = try? JSONSerialization.data(withJSONObject: approvalPayload, options: [.sortedKeys]),
+                   let proofText = String(data: proofData, encoding: .utf8) {
+                    print("APPROVAL_JSON:\(proofText)")
+                } else {
+                    fail("could not serialize the native approval interoperability fixture")
+                }
                 exit(0)
             }
         } else {

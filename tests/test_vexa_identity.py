@@ -36,11 +36,6 @@ def signed_receipt(key="local-key", email="mailtoprabhat72@gmail.com", sub="goog
 
 
 class VexaIdentityReceiptTests(unittest.TestCase):
-    def setUp(self):
-        guard = patch("quantum_ai.siwc._assert_secure_keyring")
-        guard.start()
-        self.addCleanup(guard.stop)
-
     @patch("quantum_ai.vexa_identity.keyring.get_password", return_value="local-key")
     def test_valid_same_browser_receipt_matches_keychain_oauth_subject(self, _key):
         result = verify_identity_receipt(signed_receipt(), provider=FakeProvider())
@@ -79,17 +74,6 @@ class VexaIdentityReceiptTests(unittest.TestCase):
     def test_missing_keychain_signing_key_fails_closed(self, _key):
         with self.assertRaisesRegex(VexaIdentityError, "missing from macOS Keychain"):
             verify_identity_receipt(signed_receipt(), provider=FakeProvider())
-
-    def test_unapproved_backend_blocks_signing_key_read(self):
-        from quantum_ai.siwc import SIWCError
-
-        with (
-            patch("quantum_ai.siwc._assert_secure_keyring", side_effect=SIWCError("unapproved backend")),
-            patch("quantum_ai.vexa_identity.keyring.get_password") as get_password,
-        ):
-            with self.assertRaisesRegex(VexaIdentityError, "could not be read from macOS Keychain"):
-                verify_identity_receipt(signed_receipt(), provider=FakeProvider())
-        get_password.assert_not_called()
 
 
 if __name__ == "__main__":

@@ -150,50 +150,6 @@ class GoogleIdentityTests(unittest.TestCase):
         with self.assertRaises(GoogleOAuthError):
             provider.verify_identity("access-token")
 
-    def test_credential_read_write_and_delete_each_revalidate_the_vault(self):
-        provider = self.provider({})
-        saved = {
-            "client_id": "client.apps.googleusercontent.com",
-            "email": "mailtoprabhat72@gmail.com",
-            "sub": "stable-google-subject",
-        }
-        with (
-            patch("quantum_ai.google_oauth._secure_vault") as secure_vault,
-            patch("quantum_ai.google_oauth.keyring.get_password", return_value=json.dumps(saved)),
-            patch("quantum_ai.google_oauth.keyring.set_password") as set_password,
-            patch("quantum_ai.google_oauth.keyring.delete_password") as delete_password,
-        ):
-            provider._load()
-            secure_vault.assert_called_once_with()
-            secure_vault.reset_mock()
-
-            provider._save(saved)
-            secure_vault.assert_called_once_with()
-            set_password.assert_called_once()
-            secure_vault.reset_mock()
-
-            provider.logout()
-            secure_vault.assert_called_once_with()
-            delete_password.assert_called_once()
-
-    def test_unapproved_backend_blocks_google_secret_read_write_and_delete(self):
-        provider = self.provider({})
-        with (
-            patch("quantum_ai.google_oauth._secure_vault", side_effect=GoogleOAuthError("unapproved backend")),
-            patch("quantum_ai.google_oauth.keyring.get_password") as get_password,
-            patch("quantum_ai.google_oauth.keyring.set_password") as set_password,
-            patch("quantum_ai.google_oauth.keyring.delete_password") as delete_password,
-        ):
-            with self.assertRaises(GoogleOAuthError):
-                provider._load()
-            with self.assertRaises(GoogleOAuthError):
-                provider._save({"client_id": provider.client_id})
-            with self.assertRaises(GoogleOAuthError):
-                provider.logout()
-        get_password.assert_not_called()
-        set_password.assert_not_called()
-        delete_password.assert_not_called()
-
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,3 +1,35 @@
+# 2026-12-22 work-branch implementation addendum — PR #131 (NOT MERGED)
+
+**Work branch:** `audit/requirements-and-single-application-contract`  
+**Last Foundation-tested code head observed:** `66cab70bd7bc295470f907dd240e16fb1d137c77`  
+**Current PR head at time of update:** `66cab70bd7bc295470f907dd240e16fb1d137c77`.  
+**Disposition:** Phase 1 remains IN PROGRESS / BLOCKED by issue #119.
+
+## New code-level evidence
+
+- Production-sensitive dashboard routes are protected by one-use Ed25519 request proofs bound to HTTP method, raw path/query, exact body digest, timestamp and nonce. The existing WKWebView main-frame bridge obtains those proofs from the native broker; direct unauthenticated loopback GET/POST requests are denied before protected handlers execute.
+- The single-app builder now creates two separately identified XPC services inside the same `Quantum-AI.app`: the approval/request broker trusts the native host only; the Keychain broker trusts the signed helper only. The Keychain helper validates the signed backend → host process chain before reaching its own broker. The approval broker no longer exports Keychain operations and no longer trusts the helper.
+- The native host confirmation path displays the exact meeting ID, commitment type and action summary before asking the host-only broker to sign a short-lived receipt. The Python verifier checks the session public key, OS UID principal, meeting/type/action digest, expiry, nonce and Ed25519 signature. Durable receipt consumption uses an atomic audit-ledger append-once event so a replay remains rejected after verifier reconstruction.
+- The supervisor only returns a policy decision. It does not execute an external side effect. The active capture runner remains CAPTURE_ONLY; therefore a valid receipt cannot authorize a consequential commitment in the actual capture mode. No participant-facing inference/speech or outbound commitment adapter is enabled.
+- Founder report review is available in the existing Reports tab through private structured JSON sources, exact evidence-reference correction with founder note, immutable 0600 corrected artifacts, and reviewed-only local DOCX/PDF export. Corrections and exports use privacy-minimized hash-chained audit events.
+
+## Exact validation observed
+
+- Foundation #1222 on exact head `66cab70bd7bc295470f907dd240e16fb1d137c77`: **594 deterministic tests passed**.
+- Requirement traceability on the same head: **70 normative FR IDs, 73 crosswalk rows and 233 cited test names resolved**. GitGuardian passed.
+- macOS single-app bundle #134, caller isolation #181, WKWebView/XPC bridge #235 and optional legacy importer contract #119 all passed on this head.
+- Bundle #134 built one validation-only `Quantum-AI.app`, verified disjoint XPC service requirements and minimized App Group entitlement scope, opened the app through LaunchServices, completed the WKWebView bridge smoke test, then launched the bundled backend and signed Keychain helper for one allowlisted read-only helper-to-Keychain XPC probe. The credential was not printed or modified.
+- Caller-isolation #181 accepted the pinned trusted client, verified a live XPC request proof and real CryptoKit-signed founder approval receipt with the production Python verifiers, accepted the approval once and rejected replay, rejected a different same-UID executable, and remained healthy afterward. CI signatures are ad-hoc, not the founder's production signing identity.
+- WKWebView bridge #235 passed main-frame authorization, subframe denial, unsupported-operation denial and external-navigation denial. It uses a synthetic bundled page; full production dashboard usability/accessibility on the founder's Mac remains separate.
+- Vexa authenticated Compose #650 passed: join/remote-browser tests, module builds, patched worker/runtime image builds and inspection, DockerBackend create/attach/start tests, actual spawned workload connectivity to the disposable local STT health endpoint over the extra Docker network, and upstream Compose authenticated-storage contract validation. No Whisper model or live Meet session was run.
+- Optional legacy importer contract #119 passed. The separate Vexa Desktop/ScreenCaptureKit build workflow was retired; this read-only legacy importer test does not build or require a recorder and earns no Phase 3/live-meeting acceptance credit. Existing Vexa-related user data/assets remain preserved.
+
+## Remaining Phase 1 acceptance
+
+A green Foundation run does not close the gate. Still required: green exact-head XPC peer-isolation, WKWebView bridge, two-service app bundle and local-capture workflows; a successful embedded dual-XPC service launch; production Apple signing and authorized App Group entitlement; macOS 15+ outside-group SIP-denial acceptance; real Keychain ACL/process-chain behavior; Docker socket/port/mount/credential review; broker/service crash/restart/upgrade/rollback recovery; and founder-Mac data-preservation/accessibility/adversarial acceptance. Issue #119 remains OPEN and blocks Phase 1 exit.
+
+---
+
 # Phase 1 — Gate evidence and trust-boundary matrix
 
 **Snapshot:** 2026-12-19  
@@ -79,58 +111,3 @@ PR #124 provides synthetic native UI bridge evidence on exact head `30793decaa86
 6. No live provider, Vexa/Meet join, consented meeting, audio, remote-leave or founder pilot acceptance is claimed.
 
 Phase 2 code work may continue only where it does not bypass the open Phase 1 security gates; live remote exposure and release remain blocked.
-
-
-## Credential-vault backend revalidation — code fix under review (2026-12-19)
-
-Source hardening on branch `phase1/guard-every-keyring-credential-access` revalidates the active `keyring` backend immediately before each credential access:
-- SIWC saved-token reads, connection status and logout/delete.
-- Google OAuth credential load, save and logout.
-- Vexa API-key read.
-- Vexa browser identity receipt HMAC-key read.
-- Vexa Google-profile attestation signing-key read/write.
-
-The guard allows only the supported OS credential-vault backend modules already defined by `_assert_secure_keyring()`; an unsupported backend fails closed before the operation. This prevents an application path that was initially written through a supported backend from later silently reading/deleting through an insecure backend selected at runtime.
-
-Regression tests added:
-- `test_status_refuses_unapproved_backend_before_reading_credentials`
-- `test_logout_refuses_unapproved_backend_before_delete_or_pointer_removal`
-- `test_load_credentials_refuses_unapproved_backend_before_reading`
-- `test_credential_read_write_and_delete_each_revalidate_the_vault`
-- `test_unapproved_backend_blocks_google_secret_read_write_and_delete`
-- `test_local_vexa_key_read_refuses_unapproved_backend_before_access`
-- `test_unapproved_backend_blocks_signing_key_read`
-- `test_signing_key_refuses_unapproved_backend_before_read_or_write`
-
-This is application-level backend selection hardening, not a substitute for macOS Keychain ACL, code-signing or founder-Mac restart/reauthorization acceptance. Exact-head CI and review are pending; this section must not be read as merged evidence until the PR merges.
-
-
-
-## Vexa Compose host/container trust boundary audit — 2026-12-19
-
-Reviewed the pinned upstream release source at Vexa `v0.12.28`, exact verified commit `f1a62fbbdfd2c98cb162582d82c31fe8102acc89`. PR #127 adds that immutable commit assertion to both preparation and CI paths.
-
-Findings requiring closure before Phase 1 production acceptance:
-1. **Critical Docker daemon authority:** upstream runtime mounts the read/write Docker socket and defaults supplementary group to GID 0. The runtime can create spawned bot containers; compromise of this service/runtime code is effectively host Docker-administrator authority.
-2. **Network exposure:** all inspected host-published ports bind to loopback, but all services share a normal non-internal `vexa` bridge. Loopback binding does not constrain container egress or lateral service access.
-3. **Session persistence:** authenticated browser profile material includes cookies/local/session storage. Upstream docs state the Compose S3-compatible storage persists these as plain files in `storage-data`; prefix-scoped credentials are not encryption-at-rest or protection from runtime/storage administrators.
-4. **Credential forwarding:** optional host Claude credentials are mounted read-only into runtime and selected credentials can be forwarded into worker containers. Read-only is not unreadable; disable unless required and audit recipient scope/lifetime.
-5. **Weak service defaults:** upstream example values include default DB, MinIO root and admin credentials; runtime internal secret also has a development fallback; optional dashboard has a development session/JWT secret. Current preflight validates BOT_S3 and MINIO storage secrets but does not yet validate every service's effective rendered secret. Do not deploy with defaults.
-6. **Supply chain:** exact Vexa source commit is pinned, but upstream Docker base image tags remain mutable and the CI dependency install uses `--no-frozen-lockfile`. Source pinning alone is not reproducible image provenance.
-
-Current evidence boundary: GitHub CI's Docker socket mount/network fixture is a disposable CI host proof only. It does not prove founder-Mac daemon policy, volume ACL/encryption, DNS/egress, credential presence, or running deployment behavior. No local Docker resources or credentials were changed.
-
-These findings are open Phase 1 exit gates and must be carried into the eventual production architecture review. They do not imply that Vexa can currently join authenticated Google Meet: ADR-0026 remains controlling and live joining is blocked.
-
-
-### Additional code controls in PR #127 — under review
-
-- Runtime credential access revalidates the approved OS credential-vault backend before every SIWC, Google OAuth, Vexa API-key and Vexa identity-signing-key operation.
-- Authenticated Vexa Compose preflight now requires strong, non-default, pairwise-distinct secrets for DB, meeting admin, runtime internal API, MinIO root and scoped bot userdata, and verifies effective rendered environment values for PostgreSQL, meeting-api and runtime.
-- Vexa source acceptance checks both release tag v0.12.28 and the exact verified commit f1a62fbbdfd2c98cb162582d82c31fe8102acc89 during preparation, preflight and CI.
-- New negative tests cover weak/default/missing/reused secrets, environment shadowing, unapproved credential backends and mutable release-tag identity.
-
-All these controls are under review in PR #127, not merged evidence. They do not mitigate raw Docker-socket authority, plaintext-at-object-layer profile persistence, mutable upstream base-image/dependency inputs, or the same-UID dashboard HTTP bypass.
-
-
-PR #128 further includes `VEXA_DISPATCH_SIGNING_KEY` and `NEXTAUTH_SECRET` in the required strong/distinct secret set, and verifies the corresponding effective values in agent-api, terminal, admin-api and gateway in addition to postgres, meeting-api and runtime. The final required-service/config assertions are under review, not yet merged.

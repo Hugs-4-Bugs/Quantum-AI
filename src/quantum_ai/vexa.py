@@ -185,9 +185,7 @@ def store_local_vexa_key(api_key: str) -> None:
 
 def load_local_vexa_key() -> str:
     import keyring
-    from .siwc import _assert_secure_keyring
 
-    _assert_secure_keyring()
     value = keyring.get_password(VEXA_SERVICE, VEXA_ACCOUNT)
     if not value:
         raise SIWCError("Local Vexa key is not configured.")

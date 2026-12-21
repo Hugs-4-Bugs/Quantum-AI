@@ -44,7 +44,8 @@ class ParticipantRosterStateError(RuntimeError):
 
 
 def _default_path() -> Path:
-    return Path.home() / ".local" / "share" / "quantum-ai" / "active-roster.json"
+    from .storage import data_path
+    return data_path("active-roster.json")
 
 
 class ParticipantRosterStateStore:

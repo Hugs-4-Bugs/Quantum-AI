@@ -1,0 +1,122 @@
+name: macOS Quantum-AI single-app bundle validation
+
+on:
+  pull_request:
+    paths:
+      - "macos/**"
+      - "scripts/build-quantum-ai-app.sh"
+      - "scripts/quantum_ai_backend_entrypoint.py"
+      - "pyproject.toml"
+      - ".github/workflows/macos-app-bundle.yml"
+  push:
+    branches: [main]
+    paths:
+      - "macos/**"
+      - "scripts/build-quantum-ai-app.sh"
+      - "scripts/quantum_ai_backend_entrypoint.py"
+      - "pyproject.toml"
+      - ".github/workflows/macos-app-bundle.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-single-app-bundle:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Show target platform
+        run: |
+          sw_vers
+          swift --version
+          python3 --version
+          command -v codesign
+      - name: Install the declared app build extra
+        run: |
+          python3 -m venv .venv
+          .venv/bin/python -m pip install --upgrade pip
+          .venv/bin/python -m pip install -e ".[app,mail,reports]"
+      - name: Validate shell syntax
+        run: |
+          bash -n scripts/build-quantum-ai-app.sh
+          bash -n scripts/test-macos-xpc-peer-isolation.sh
+          bash -n scripts/test-macos-wkwebview-xpc-bridge.sh
+      - name: Build one validation-only Quantum-AI app bundle
+        env:
+          QUANTUM_AI_BUILD_MODE: validation
+          QUANTUM_AI_OUTPUT_DIR: ${{ runner.temp }}/quantum-ai-bundle
+          QUANTUM_AI_PYTHON: ${{ github.workspace }}/.venv/bin/python
+        run: bash scripts/build-quantum-ai-app.sh
+      - name: Verify the single-app package and bundled backend
+        run: |
+          APP="${{ runner.temp }}/quantum-ai-bundle/Quantum-AI.app"
+          test -x "$APP/Contents/MacOS/QuantumAIHost"
+          test -x "$APP/Contents/Helpers/QuantumAIBackend"
+          test -x "$APP/Contents/Helpers/QuantumAIKeychainClient"
+          test -x "$APP/Contents/XPCServices/com.paragonel.quantumai.broker.xpc/Contents/MacOS/QuantumAIBroker"
+          test -x "$APP/Contents/XPCServices/com.paragonel.quantumai.keychain-broker.xpc/Contents/MacOS/QuantumAIKeychainBroker"
+          test -f "$APP/Contents/Frameworks/libQuantumAIContract.dylib"
+          plutil -lint "$APP/Contents/Info.plist"
+          plutil -lint "$APP/Contents/XPCServices/com.paragonel.quantumai.broker.xpc/Contents/Info.plist"
+          plutil -lint "$APP/Contents/XPCServices/com.paragonel.quantumai.keychain-broker.xpc/Contents/Info.plist"
+          python3 - "$APP/Contents/Info.plist" "$APP/Contents/XPCServices/com.paragonel.quantumai.broker.xpc/Contents/Info.plist" "$APP/Contents/XPCServices/com.paragonel.quantumai.keychain-broker.xpc/Contents/Info.plist" <<'PY'
+          import plistlib
+          import sys
+          app, approval, keychain = [plistlib.load(open(path, "rb")) for path in sys.argv[1:]]
+          assert app["QuantumAITrustedBrokerRequirement"] == 'identifier "com.paragonel.quantumai.broker"'
+          assert app["QuantumAITrustedKeychainBrokerRequirement"] == 'identifier "com.paragonel.quantumai.keychain-broker"'
+          assert approval["QuantumAITrustedClientRequirement"] == 'identifier "com.paragonel.quantumai"'
+          assert keychain["QuantumAITrustedClientRequirement"] == 'identifier "com.paragonel.quantumai.keychain-client"'
+          assert "keychain-client" not in approval["QuantumAITrustedClientRequirement"]
+          assert "com.paragonel.quantumai" not in keychain["QuantumAITrustedClientRequirement"].replace("com.paragonel.quantumai.keychain-client", "")
+          print("PASS: approval broker trusts only native host; Keychain broker trusts only signed helper.")
+          PY
+          codesign --verify --deep --strict "$APP"
+          "$APP/Contents/Helpers/QuantumAIBackend" --help >/dev/null
+      - name: Launch the signed app through LaunchServices and verify both embedded XPC services
+        env:
+          APP_PATH: ${{ runner.temp }}/quantum-ai-bundle/Quantum-AI.app
+          WEB_ROOT: ${{ github.workspace }}/macos/DashboardHostPrototype/Web
+        run: |
+          SERVICE_NAME="com.paragonel.quantumai.broker"
+          SERVICE_REQUIREMENT='identifier "com.paragonel.quantumai.broker"'
+          python3 - <<'PY'
+          import os
+          import subprocess
+          import sys
+
+          command = [
+              "/usr/bin/open", "-n", "-W", os.environ["APP_PATH"], "--args",
+              "com.paragonel.quantumai.broker",
+              'identifier "com.paragonel.quantumai.broker"',
+              os.environ["WEB_ROOT"],
+              "--test-embedded-service",
+              "--test-keychain-xpc",
+          ]
+          try:
+              result = subprocess.run(command, check=False, timeout=60)
+          except subprocess.TimeoutExpired:
+              print("Embedded approval/Keychain XPC acceptance timed out after 60 seconds.", file=sys.stderr)
+              raise SystemExit(124)
+          if result.returncode != 0:
+              diagnostics = subprocess.run(
+                  [
+                      "/usr/bin/log", "show", "--style", "compact", "--last", "3m",
+                      "--predicate",
+                      'process == "QuantumAIBroker" OR process == "QuantumAIKeychainBroker" OR process == "QuantumAIKeychainClient" OR process == "QuantumAIBackend" OR process == "QuantumAIHost" OR process == "launchservicesd" OR process == "runningboardd" OR process == "xpcproxy" OR subsystem == "com.apple.launchservices" OR subsystem == "com.apple.xpc"',
+                  ],
+                  check=False, capture_output=True, text=True,
+              )
+              print("Recent Quantum-AI / LaunchServices / XPC unified logs:", file=sys.stderr)
+              print((diagnostics.stdout or diagnostics.stderr)[-16000:], file=sys.stderr)
+          raise SystemExit(result.returncode)
+          PY
+
+      - name: Explicitly classify CI package evidence
+        run: |
+          echo "PASS: one Quantum-AI.app bundle contains the dashboard host, host-only approval XPC, helper-only Keychain XPC, Keychain client and Python backend."
+          echo "PASS: LaunchServices opened the Quantum-AI.app bundle; the approval XPC service served the real WKWebView bridge acceptance test."
+          echo "PASS: the host launched the bundled backend; its signed Keychain helper reached the separate helper-only XPC service for one allowlisted, read-only Keychain probe."
+          echo "LIMITATION: validation signing does not provision App Group SIP, Keychain ACL, Developer ID identity or founder-Mac acceptance."

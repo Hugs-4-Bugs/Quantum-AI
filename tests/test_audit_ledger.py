@@ -20,6 +20,29 @@ class AppendOnlyAuditLedgerTests(unittest.TestCase):
         return new_audit_event(AuditEventType.CONSENT_GRANTED, "delegation-opaque",
                                "meeting-opaque", "founder", reason)
 
+    def test_append_once_durably_rejects_duplicate_event_key(self):
+        first = self.ledger.append_once(self.event("same_receipt_ref"))
+        second = self.ledger.append_once(self.event("same_receipt_ref"))
+        self.assertTrue(first)
+        self.assertFalse(second)
+        self.assertEqual(self.ledger.verify()[0], 1)
+
+    def test_concurrent_append_once_has_exactly_one_winner(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+
+        barrier = Barrier(12)
+
+        def attempt(_index):
+            barrier.wait()
+            return self.ledger.append_once(self.event("one_native_receipt"))
+
+        with ThreadPoolExecutor(max_workers=12) as executor:
+            results = list(executor.map(attempt, range(12)))
+        self.assertEqual(results.count(True), 1)
+        self.assertEqual(results.count(False), 11)
+        self.assertEqual(self.ledger.verify()[0], 1)
+
     def test_appends_hash_chained_records(self):
         first = self.ledger.append(self.event("consent_granted"))
         second = self.ledger.append(self.event("bot_join_authorized"))
@@ -82,6 +105,50 @@ class AppendOnlyAuditLedgerTests(unittest.TestCase):
         self.path.write_text(json.dumps(envelope) + "\\n")
         with self.assertRaises(AuditLedgerError):
             self.ledger.verify()
+
+    def test_symlinked_ledger_is_rejected_for_append_verify_and_read(self):
+        target = self.path.parent / "target.jsonl"
+        target.write_text("", encoding="utf-8")
+        target.chmod(0o600)
+        self.path.symlink_to(target)
+        with self.assertRaises(AuditLedgerError):
+            self.ledger.append(self.event("report_created"))
+        with self.assertRaises(AuditLedgerError):
+            self.ledger.verify()
+        with self.assertRaises(AuditLedgerError):
+            self.ledger.read_recent(limit=5)
+        self.assertEqual(target.read_text(encoding="utf-8"), "")
+
+    def test_group_or_world_readable_existing_ledger_is_rejected(self):
+        self.path.write_text("", encoding="utf-8")
+        self.path.chmod(0o640)
+        with self.assertRaises(AuditLedgerError):
+            self.ledger.append(self.event("report_created"))
+        with self.assertRaises(AuditLedgerError):
+            self.ledger.verify()
+        with self.assertRaises(AuditLedgerError):
+            self.ledger.read_recent(limit=5)
+
+    def test_group_or_world_accessible_parent_directory_is_rejected(self):
+        self.path.parent.chmod(0o755)
+        with self.assertRaises(AuditLedgerError):
+            self.ledger.append(self.event("report_created"))
+        self.assertFalse(self.path.exists())
+        with self.assertRaises(AuditLedgerError):
+            self.ledger.verify()
+        with self.assertRaises(AuditLedgerError):
+            self.ledger.read_recent(limit=5)
+
+    def test_symlinked_parent_directory_is_rejected(self):
+        real_parent = self.path.parent / "real-ledger-dir"
+        real_parent.mkdir(mode=0o700)
+        real_parent.chmod(0o700)
+        linked_parent = self.path.parent / "linked-ledger-dir"
+        linked_parent.symlink_to(real_parent, target_is_directory=True)
+        linked_ledger = AppendOnlyAuditLedger(linked_parent / "audit.jsonl")
+        with self.assertRaises(AuditLedgerError):
+            linked_ledger.append(self.event("report_created"))
+        self.assertFalse((real_parent / "audit.jsonl").exists())
 
     def test_file_permissions_are_private(self):
         self.ledger.append(self.event("consent_granted"))

@@ -1,11 +1,11 @@
 # ADR-0028: Evidence-backed founder approval for consequential commitments
 
-- **Status:** Accepted security policy; production approval integration remains blocked/unimplemented.
+- **Status:** Accepted security policy; native approval receipt signing/verification is implemented and Foundation-tested. Consequential action execution remains disabled; live signed-app/founder-Mac acceptance and a separately approved side-effect adapter are not implemented.
 - **Date:** 2026-12-18
 - **Phase:** 1 — Architecture and security
 - **Related requirements:** FR-13; FR-09/FR-72 remain separately gated by official inference authorization and CAPTURE_ONLY restrictions.
-- **Related code:** `src/quantum_ai/policy.py`, `src/quantum_ai/meeting_runtime.py`.
-- **Related tests:** `tests/test_policy.py`, `tests/test_meeting_runtime.py`.
+- **Related code:** `src/quantum_ai/policy.py`, `src/quantum_ai/meeting_runtime.py`, `src/quantum_ai/founder_approval.py`, `src/quantum_ai/meeting_supervisor.py`, `src/quantum_ai/capture_runner.py`, `macos/CallerIsolationPrototype/BrokerService.swift`, `macos/DashboardHostPrototype/DashboardHost.swift`, `src/quantum_ai/audit_ledger.py`.
+- **Related tests:** `tests/test_policy.py`, `tests/test_meeting_runtime.py`, `tests/test_founder_approval.py`, `tests/test_audit_ledger.py`; macOS CryptoKit/Python interoperability is exercised by `scripts/test-macos-xpc-peer-isolation.sh`.
 
 ## Context
 
@@ -17,8 +17,10 @@ The previous commitment policy used a negative list: listed high-impact categori
 2. **Consequential commitments require an evidence receipt.** The receipt is bound to one exact meeting ID, one exact commitment type, one opaque approval ID and a timezone-aware approval timestamp.
 3. **A trusted verifier is mandatory.** The policy allows the restricted action only when an injected verifier authenticates the receipt and returns the literal boolean `True`. Verifier errors, missing verifier, mismatch, invalid/naive time, stale receipt (older than five minutes) or excessive future skew all block.
 4. **Runtime mode and state are part of the gate.** A commitment request is denied unless the runtime mode is FULL_DELEGATION or LATE_ARRIVAL_COVER, the meeting runtime is active, participant consent is still granted and Quantum-AI currently has control. CAPTURE_ONLY and NOTES_ONLY always block before approval verification, even if a verifier would accept the receipt. Requests after stop or during founder handover fail closed.
-5. **No production verifier means no approval.** The current application does not yet implement an authenticated founder approval UI/record-verification service. Restricted commitments therefore remain blocked in production. Unit tests may inject a fake verifier to test the policy contract; that does not confer real authorization.
-6. **No authority expansion.** This ADR does not enable participant-facing speech, meeting negotiation, model inference, outbound communication, Calendar mutation or any action forbidden by CAPTURE_ONLY, the operating contract or other ADRs.
+5. **Native receipt signing and verification are implemented as an internal capability.** The existing WKWebView bridge accepts only a main-frame `founderApproval` request with exact meeting ID, allowlisted commitment class and bounded action summary. The native host displays those exact values in an AppKit confirmation dialog; only an explicit “Approve once” response asks the host-only XPC broker to sign the receipt. The Keychain helper cannot access this approval broker because Keychain RPC was moved into a separate helper-only XPC service.
+6. **The Python verifier is bound to the current broker session.** The host passes the broker's public verification key to the bundled backend at process start. `FounderApprovalVerifier` validates Ed25519 signature, OS user principal, exact meeting/type/action digest, nonce, approval ID and five-minute expiry. Successful consumption must be appended using the audit ledger's atomic, hash-chain-verified `append_once` operation before the receipt is accepted. A duplicate receipt remains rejected after verifier reconstruction while the audit ledger is preserved. Missing key, malformed receipt, invalid chain, failed write, mismatched action or replay fails closed.
+7. **A receipt is evidence, not an action.** `MeetingCaptureSupervisor.request_commitment` returns only a `PolicyResult`; it does not send email, change Calendar, negotiate, pay, accept terms, or call an external side-effect adapter. The live capture runner still constructs `CAPTURE_ONLY` delegations. CAPTURE_ONLY/NOTES_ONLY therefore block even a valid signed receipt before it can be consumed. No production capture path currently enables FULL_DELEGATION commitment execution.
+8. **No authority expansion.** This ADR does not enable participant-facing speech, meeting negotiation, model inference, outbound communication, Calendar mutation or any action forbidden by CAPTURE_ONLY, the operating contract or other ADRs.
 
 ## Alternatives considered
 
@@ -30,13 +32,15 @@ The previous commitment policy used a negative list: listed high-impact categori
 ## Consequences
 
 - Some existing callers must migrate from the boolean parameter to typed approval evidence.
-- Restricted actions are unavailable until a trusted verifier backed by an authenticated founder control path exists.
-- The verifier must validate founder principal/session, approval ID, exact meeting/action, freshness, revocation/consumption semantics and audit provenance. Merely checking the dataclass type is not enough.
+- Native signing and verification primitives now exist in source. The JavaScript helper `window.quantumRequestFounderApprovalReceipt` exposes the native confirmation path to the existing dashboard, but live end-to-end founder usability on a signed production bundle remains an acceptance gate.
+- Consequential actions remain unavailable in the actual CAPTURE_ONLY capture runner. A valid receipt can only produce a policy decision in the supervisor; no external commitment executor is wired or authorized.
+- The verifier checks founder principal/session, approval ID, exact meeting/action digest, freshness, session signature and durable consumption through the append-only audit ledger. Merely checking the dataclass type is not enough.
+- The ledger's append-once key is an opaque hash of the receipt ID plus a fixed event type/reason code; it is file-locked and hash-chain verified. It is not a substitute for protected backup, rollback or founder-Mac filesystem acceptance.
 - No non-binding action is authorized by this commitment API. A future conversational policy must be independently scoped to the runtime mode, consent, delegation, provider entitlement and turn-taking rules.
 
 ## Acceptance evidence
 
-The code-level policy tests cover missing/false/true injected verifier, wrong meeting/action, stale/naive timestamp, unknown action type, replay rejection through a single-use test verifier and refusal to authorize conversation labels. Runtime tests cover caller-asserted boolean rejection, no-consent/stopped-state denial, verifier integration and unconditional CAPTURE_ONLY/NOTES_ONLY denial. Exact-head Foundation/CodeQL runs remain the merge gate for this implementation slice. Live founder approval and production verifier acceptance are still **PENDING**.
+Code-level tests cover strict receipt parsing, signed exact-action verification, wrong principal, expired/tampered signatures, verifier reconstruction replay, durable append-once ledger semantics, and unconditional CAPTURE_ONLY/NOTES_ONLY denial. The macOS XPC peer-isolation harness now requests a real CryptoKit-signed founder receipt and passes it to the production Python verifier, which must accept it once and reject replay. Exact-current-head Foundation and macOS XPC/package workflows remain merge gates. Production code-signing identity, founder-Mac UI usability, App Group/SIP, Keychain process ACL and real meeting acceptance are still **PENDING**.
 
 ## Rollback
 

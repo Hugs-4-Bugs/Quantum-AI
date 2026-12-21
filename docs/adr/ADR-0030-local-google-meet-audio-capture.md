@@ -1,12 +1,9 @@
 # ADR-0030: Local system-audio capture as the Google Meet runtime fallback
 
-> **Superseded for the product path by ADR-0031.** Do not ask the founder to install, build, configure or use Vexa Desktop as a substitute for the Quantum-AI meeting representative. Retain this implementation only as an optional internal recorder experiment; it does not satisfy join, lobby, live conversation, speech or handover requirements.
-
-
-- Status: SUPERSEDED AS PRIMARY PRODUCT PATH (2026-12-21); retained only as an optional internal recorder experiment
+- Status: ACCEPTED FOR INTERNAL EVALUATION; founder-Mac acceptance PENDING
 - Date: 2026-12-20
 - Builds on: ADR-0017 (CAPTURE_ONLY), ADR-0025 (authenticated Vexa join compliance), ADR-0026 (Google Meet supported artifact path)
-- Superseded by: ADR-0031. This recorder is not the Quantum-AI AI Meeting Representative and is not a release or acceptance target.
+- Supersedes: no existing security restriction; this is a separate host-capture mode, not a Vexa browser-bot join mode.
 
 ## Context
 

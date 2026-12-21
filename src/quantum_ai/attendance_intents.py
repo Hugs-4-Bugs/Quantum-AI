@@ -27,14 +27,15 @@ class AttendanceIntentStore:
     """Record/revoke explicit founder attendance requests against exact Calendar events."""
 
     def __init__(self, *, calendar_db_path=None, database_path=None, meeting_registry_path=None):
+        from .storage import data_path
         self.calendar_db_path = Path(
-            calendar_db_path or Path.home() / ".local/share/quantum-ai/calendar.sqlite3"
+            calendar_db_path if calendar_db_path is not None else data_path("calendar.sqlite3")
         ).expanduser()
         self.meeting_registry_path = Path(
-            meeting_registry_path or Path.home() / ".local/share/quantum-ai/meetings.sqlite3"
+            meeting_registry_path if meeting_registry_path is not None else data_path("meetings.sqlite3")
         ).expanduser()
         self.database_path = Path(
-            database_path or Path.home() / ".local/share/quantum-ai/attendance.sqlite3"
+            database_path if database_path is not None else data_path("attendance.sqlite3")
         ).expanduser()
         self.database_path.parent.mkdir(parents=True, exist_ok=True)
         with self._connect() as db:

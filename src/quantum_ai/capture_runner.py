@@ -146,6 +146,7 @@ def run_capture_command(
     from .policy import Delegation, MeetingMode, RuntimeReadiness
     from .vexa import VexaClient, parse_google_meet_url, load_local_vexa_key
     from .audit_ledger import AppendOnlyAuditLedger
+    from .founder_approval import FounderApprovalVerifier
     from .vexa_compose_stt_preflight import VexaComposeSTTPreflightError, verify_compose_stt_route
     from .vexa_compose_preflight import VexaComposePreflightError, verify_authenticated_vexa_runtime
 
@@ -235,7 +236,20 @@ def run_capture_command(
         "founder",
         "capture-only-no-inference-no-speech",
     )
-    runtime = MeetingRuntime(delegation)
+    if "QUANTUM_AUDIT_PATH" in os.environ:
+        audit_path = os.environ["QUANTUM_AUDIT_PATH"]
+    else:
+        from .storage import data_path
+        audit_path = str(data_path("audit.jsonl"))
+    audit_ledger = AppendOnlyAuditLedger(audit_path)
+    approval_verifier = FounderApprovalVerifier.from_environment(
+        audit_ledger=audit_ledger,
+        delegation_id=delegation.delegation_id,
+    )
+    runtime = MeetingRuntime(
+        delegation,
+        founder_approval_verifier=approval_verifier,
+    )
     runtime.begin_disclosure()
     runtime.disclosure_delivered()
     runtime.record_consent(ConsentState.GRANTED)
@@ -259,17 +273,13 @@ def run_capture_command(
     from .speaker_attribution import SpeakerAttributionRegistry
     speaker_registry = SpeakerAttributionRegistry()
     prompted_speakers: set[str] = set()
-    audit_path = os.environ.get(
-        "QUANTUM_AUDIT_PATH",
-        str(Path.home() / ".local" / "share" / "quantum-ai" / "audit.jsonl"),
-    )
     supervisor = MeetingCaptureSupervisor(
         client=client,
         runtime=runtime,
         pipeline=pipeline,
         meeting_url=meeting_url,
         meeting_started_at=started,
-        audit_ledger=AppendOnlyAuditLedger(audit_path),
+        audit_ledger=audit_ledger,
         delegation_id=delegation.delegation_id,
     )
 

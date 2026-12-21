@@ -4,7 +4,15 @@ on:
     paths:
       - "macos/CallerIsolationPrototype/**"
       - "macos/DashboardHostPrototype/**"
+      - "macos/Shared/**"
+      - "macos/KeychainClient/**"
+      - "src/quantum_ai/mac_keychain_proxy.py"
+      - "tests/test_mac_keychain_proxy.py"
+      - "macos/Package.swift"
       - "scripts/test-macos-wkwebview-xpc-bridge.sh"
+      - "scripts/build-quantum-ai-app.sh"
+      - "scripts/quantum_ai_backend_entrypoint.py"
+      - "pyproject.toml"
       - ".github/workflows/macos-wkwebview-xpc-bridge.yml"
       - "docs/blueprints/LOCAL_CALLER_ISOLATION_AND_REMOTE_CONTROL.md"
       - "docs/adr/ADR-0029-local-dashboard-trust-boundary.md"
@@ -15,7 +23,15 @@ on:
     paths:
       - "macos/CallerIsolationPrototype/**"
       - "macos/DashboardHostPrototype/**"
+      - "macos/Shared/**"
+      - "macos/KeychainClient/**"
+      - "src/quantum_ai/mac_keychain_proxy.py"
+      - "tests/test_mac_keychain_proxy.py"
+      - "macos/Package.swift"
       - "scripts/test-macos-wkwebview-xpc-bridge.sh"
+      - "scripts/build-quantum-ai-app.sh"
+      - "scripts/quantum_ai_backend_entrypoint.py"
+      - "pyproject.toml"
       - ".github/workflows/macos-wkwebview-xpc-bridge.yml"
   workflow_dispatch:
 permissions:
@@ -31,7 +47,32 @@ jobs:
           sw_vers
           swift --version
           command -v codesign
-      - name: Validate test harness syntax
-        run: bash -n scripts/test-macos-wkwebview-xpc-bridge.sh
+      - name: Install declared Python app dependencies
+        run: |
+          python3 -m venv .venv
+          .venv/bin/python -m pip install --upgrade pip
+          .venv/bin/python -m pip install -e ".[app,mail,reports]"
+      - name: Validate native and packaging scripts
+        run: |
+          bash -n scripts/test-macos-wkwebview-xpc-bridge.sh
+          bash -n scripts/test-macos-xpc-peer-isolation.sh
+          bash -n scripts/build-quantum-ai-app.sh
       - name: Test trusted WKWebView message to pinned XPC broker
         run: bash scripts/test-macos-wkwebview-xpc-bridge.sh
+      - name: Build one validation-only Quantum-AI app bundle
+        env:
+          QUANTUM_AI_BUILD_MODE: validation
+          QUANTUM_AI_OUTPUT_DIR: ${{ runner.temp }}/quantum-ai-bundle
+          QUANTUM_AI_PYTHON: ${{ github.workspace }}/.venv/bin/python
+        run: bash scripts/build-quantum-ai-app.sh
+      - name: Verify single-bundle contents and embedded backend
+        run: |
+          APP="${{ runner.temp }}/quantum-ai-bundle/Quantum-AI.app"
+          test -x "$APP/Contents/MacOS/QuantumAIHost"
+          test -x "$APP/Contents/Helpers/QuantumAIBackend"
+          test -x "$APP/Contents/Helpers/QuantumAIKeychainClient"
+          test -x "$APP/Contents/XPCServices/com.paragonel.quantumai.broker.xpc/Contents/MacOS/QuantumAIBroker"
+          test -f "$APP/Contents/Frameworks/libQuantumAIContract.dylib"
+          plutil -lint "$APP/Contents/Info.plist" "$APP/Contents/XPCServices/com.paragonel.quantumai.broker.xpc/Contents/Info.plist"
+          codesign --verify --deep --strict "$APP"
+          "$APP/Contents/Helpers/QuantumAIBackend" --help >/dev/null

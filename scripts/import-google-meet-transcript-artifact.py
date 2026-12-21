@@ -25,7 +25,8 @@ from quantum_ai.report_export import default_report_output_path, export_report
 def _delegation(event_id: str, calendar_id: str, token_provider) -> dict:
     if not event_id or len(event_id) > 512 or calendar_id != "primary":
         raise MeetArtifactError("Import requires one exact founder-delegated primary Calendar event.")
-    db_path = Path.home() / ".local/share/quantum-ai/attendance.sqlite3"
+    from quantum_ai.storage import data_path
+    db_path = data_path("attendance.sqlite3")
     if not db_path.is_file():
         raise MeetArtifactError("No local founder attendance-delegation record exists.")
     try:
@@ -46,7 +47,7 @@ def _delegation(event_id: str, calendar_id: str, token_provider) -> dict:
         raise MeetArtifactError("The delegation is missing its exact meeting URL or occurrence time.")
     if datetime.fromisoformat(record["delegated_at"].replace("Z", "+00:00")).tzinfo is None:
         raise MeetArtifactError("The delegation timestamp is invalid.")
-    calendar_db = Path.home() / ".local/share/quantum-ai/calendar.sqlite3"
+    calendar_db = data_path("calendar.sqlite3")
     if not calendar_db.is_file():
         raise MeetArtifactError("The synchronized Google Calendar event is unavailable.")
     try:
@@ -170,10 +171,11 @@ def main() -> int:
             "Founder review is required; no external sharing or automatic email.",
         ],
     }
-    output = Path(args.output).expanduser() if args.output else (
-        Path.home() / ".local/share/quantum-ai/reports/meet-artifacts" /
-        (args.event_id.replace("/", "_")[:100] + ".json")
-    )
+    if args.output:
+        output = Path(args.output).expanduser()
+    else:
+        from quantum_ai.storage import reports_dir
+        output = reports_dir() / "meet-artifacts" / (args.event_id.replace("/", "_")[:100] + ".json")
     if output.parent.is_symlink():
         raise MeetArtifactError("Artifact output directory must not be a symlink.")
     output.parent.mkdir(parents=True, exist_ok=True, mode=0o700)

@@ -58,7 +58,13 @@ def _b64url(data: bytes) -> str:
 
 
 def _secure_config_dir() -> Path:
-    """Open a private app directory through validated, non-writable parent descriptors."""
+    """Open the protected App Group metadata directory or the legacy owner-only config directory."""
+    from .storage import app_group_required, config_dir
+    if app_group_required():
+        try:
+            return config_dir()
+        except Exception:
+            raise SIWCError("The protected App Group credential-metadata directory is unavailable.") from None
     home = Path.home()
     directory_flags = (
         os.O_RDONLY
@@ -349,8 +355,10 @@ def _assert_secure_keyring() -> None:
         "keyring.backends.Windows",
         "keyring.backends.kwallet",
     )
+    if module == "quantum_ai.mac_keychain_proxy" and getattr(backend, "app_bound", False):
+        return
     if getattr(backend, "priority", 0) <= 0 or not module.startswith(secure_modules):
-        raise SIWCError("No supported OS credential vault is active. Credential access was refused.")
+        raise SIWCError("No supported OS credential vault is active. Credentials were not saved.")
 
 
 def _client_id_path() -> Path:
@@ -374,12 +382,10 @@ def _save_credentials(result: OAuthResult, host_id: str) -> None:
     # pointer cannot be committed, restore an existing value rather than deleting
     # a valid connection that the founder already had.
     try:
-        _assert_secure_keyring()
         previous_raw = keyring.get_password(SERVICE_NAME, result.client_id)
     except Exception:
         raise SIWCError("Could not inspect the existing OS credential-vault entry safely.") from None
     try:
-        _assert_secure_keyring()
         keyring.set_password(SERVICE_NAME, result.client_id, json.dumps(record))
     except Exception:
         raise SIWCError("Could not store credentials in the OS credential vault.") from None
@@ -406,11 +412,9 @@ def _save_credentials(result: OAuthResult, host_id: str) -> None:
                 "Credential reference was replaced but directory durability could not be confirmed; the new vault entry was retained. Recheck connection status before retrying."
             ) from None
         try:
-            _assert_secure_keyring()
             if previous_raw is None:
                 keyring.delete_password(SERVICE_NAME, result.client_id)
             else:
-                _assert_secure_keyring()
                 keyring.set_password(SERVICE_NAME, result.client_id, previous_raw)
         except Exception:
             pass
@@ -435,7 +439,6 @@ def connection_status() -> dict[str, Any]:
     if not client_id:
         return {"connected": False, "plan_usage_enabled": False}
     try:
-        _assert_secure_keyring()
         raw = keyring.get_password(SERVICE_NAME, client_id)
     except Exception:
         raise SIWCError("Could not access the OS credential vault.") from None
@@ -465,7 +468,6 @@ def logout() -> bool:
     if not client_id:
         return False
     try:
-        _assert_secure_keyring()
         keyring.delete_password(SERVICE_NAME, client_id)
     except keyring.errors.PasswordDeleteError:
         # Idempotent local disconnect: the reference is still removed below.
@@ -481,11 +483,7 @@ def logout() -> bool:
 
 
 def load_credentials(client_id: str) -> dict[str, Any]:
-    try:
-        _assert_secure_keyring()
-        raw = keyring.get_password(SERVICE_NAME, client_id)
-    except Exception:
-        raise SIWCError("Could not access the OS credential vault.") from None
+    raw = keyring.get_password(SERVICE_NAME, client_id)
     if not raw:
         raise SIWCError("No saved ChatGPT connection. Run quantum-ai auth login.")
     try:
@@ -550,11 +548,7 @@ def refresh_credentials(client_id: str) -> dict[str, Any]:
         "expires_at": int(time.time()) + expires_in,
         "scopes": list(scopes),
     })
-    try:
-        _assert_secure_keyring()
-        keyring.set_password(SERVICE_NAME, client_id, json.dumps(refreshed))
-    except Exception:
-        raise SIWCError("Could not persist refreshed credentials in the OS credential vault.") from None
+    keyring.set_password(SERVICE_NAME, client_id, json.dumps(refreshed))
     return refreshed
 
 

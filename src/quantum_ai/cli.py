@@ -120,7 +120,50 @@ def main() -> int:
     meetings_approve.add_argument("event_key", help="Full event key shown by 'meetings list'")
     meetings_watch = meetings_sub.add_parser("watch", help="Poll mail and run approved meetings at their scheduled time")
     meetings_watch.add_argument("--poll-seconds", type=int, default=30)
+    storage_cli = sub.add_parser("storage", help="Inspect and protect local Quantum-AI application data")
+    storage_sub = storage_cli.add_subparsers(dest="storage_command", required=True)
+    storage_sub.add_parser("verify-app-group", help="Verify the protected App Group migration manifest and copied files")
+    migrate = storage_sub.add_parser(
+        "migrate-app-group",
+        help="Copy and verify legacy local databases, reports and non-secret metadata; never deletes source data",
+    )
+    migrate.add_argument(
+        "--source-data-root",
+        default=str(__import__("pathlib").Path.home() / ".local" / "share" / "quantum-ai"),
+    )
+    migrate.add_argument(
+        "--source-config-root",
+        default=str(__import__("pathlib").Path.home() / ".config" / "quantum-ai"),
+    )
+    migrate.add_argument(
+        "--confirm-copy-only",
+        action="store_true",
+        help="Explicitly authorize a copy-only migration; originals are never moved or deleted",
+    )
+
     args = parser.parse_args()
+    if args.command == "storage":
+        from .storage_migration import (
+            StorageMigrationError, migrate_legacy_data, verify_app_group_migration,
+        )
+        try:
+            if args.storage_command == "verify-app-group":
+                result = verify_app_group_migration()
+            else:
+                if not args.confirm_copy_only:
+                    print("Migration blocked: pass --confirm-copy-only after reviewing the source and destination.", file=sys.stderr)
+                    return 2
+                result = migrate_legacy_data(
+                    source_data_root=args.source_data_root,
+                    source_config_root=args.source_config_root,
+                )
+        except StorageMigrationError as exc:
+            print(f"Protected storage operation failed: {exc}", file=sys.stderr)
+            return 2
+        print("Protected App Group storage: verified")
+        print(f"Files verified: {result['files_verified']}")
+        print("Legacy source files were preserved; no move or deletion was performed.")
+        return 0
     if args.command == "auth" and args.auth_command == "status":
         try: status = connection_status()
         except SIWCError as exc:

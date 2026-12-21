@@ -322,7 +322,10 @@ class MeetingRegistry:
     """Small local SQLite registry with idempotent calendar updates and approval gates."""
 
     def __init__(self, path: str | Path | None = None) -> None:
-        self.path = Path(path or Path.home() / ".local/share/quantum-ai/meetings.sqlite3").expanduser()
+        if path is None:
+            from .storage import data_path
+            path = data_path("meetings.sqlite3")
+        self.path = Path(path).expanduser()
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self._connect() as db:
             db.execute("""

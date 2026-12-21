@@ -5,6 +5,7 @@ import fcntl
 import hashlib
 import json
 import os
+import stat
 from collections import deque
 from pathlib import Path
 
@@ -33,6 +34,46 @@ def _validated_envelope(line: bytes, line_number: int) -> tuple[dict, str]:
         raise AuditLedgerError(f"Malformed audit record at line {line_number}.") from None
 
 
+def _validate_private_parent(path: Path, *, create: bool = False) -> None:
+    parent = path.parent
+    if parent.is_symlink():
+        raise AuditLedgerError("Audit ledger directory may not be a symlink.")
+    try:
+        if create:
+            parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        resolved = parent.resolve(strict=True)
+        info = resolved.stat()
+    except OSError:
+        raise AuditLedgerError("Audit ledger directory is unavailable.") from None
+    if (
+        not stat.S_ISDIR(info.st_mode)
+        or stat.S_IMODE(info.st_mode) & 0o077
+        or (hasattr(os, "getuid") and info.st_uid != os.getuid())
+    ):
+        raise AuditLedgerError("Audit ledger directory must be owner-private and owned by the current user.")
+
+
+def _open_owner_private(path: Path, flags: int, mode: int = 0o600) -> int:
+    """Open only a regular owner-private ledger file without following a symlink."""
+    flags |= getattr(os, "O_NOFOLLOW", 0)
+    try:
+        fd = os.open(path, flags, mode)
+    except OSError as exc:
+        raise AuditLedgerError(f"Audit ledger open failed ({type(exc).__name__}).") from None
+    try:
+        info = os.fstat(fd)
+        if (
+            not stat.S_ISREG(info.st_mode)
+            or stat.S_IMODE(info.st_mode) & 0o077
+            or (hasattr(os, "getuid") and info.st_uid != os.getuid())
+        ):
+            raise AuditLedgerError("Audit ledger must be an owner-private regular file.")
+        return fd
+    except Exception:
+        os.close(fd)
+        raise
+
+
 def _write_all(fd: int, payload: bytes) -> None:
     view = memoryview(payload)
     while view:
@@ -44,6 +85,10 @@ def _write_all(fd: int, payload: bytes) -> None:
 
 class AuditLedgerError(RuntimeError):
     """Audit ledger could not be safely read or appended."""
+
+
+class _DuplicateAuditEvent(Exception):
+    """Internal signal that an append-once event has already been consumed."""
 
 
 def _canonical(payload: dict) -> bytes:
@@ -62,12 +107,27 @@ class AppendOnlyAuditLedger:
         self.path = Path(path).expanduser()
 
     def append(self, event: AuditEvent) -> str:
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        fd = os.open(self.path, os.O_RDWR | os.O_CREAT | os.O_APPEND, 0o600)
+        result = self._append_event(event, unique=False)
+        assert isinstance(result, str)
+        return result
+
+    def append_once(self, event: AuditEvent) -> bool:
+        """Append only when this event type and opaque reason code have never existed."""
+        return self._append_event(event, unique=True) is not None
+
+    def _append_event(self, event: AuditEvent, *, unique: bool) -> str | None:
+        _validate_private_parent(self.path, create=True)
+        fd = _open_owner_private(self.path, os.O_RDWR | os.O_CREAT | os.O_APPEND, 0o600)
         try:
             os.fchmod(fd, 0o600)
             fcntl.flock(fd, fcntl.LOCK_EX)
-            previous = self._last_hash_locked(fd)
+            try:
+                previous = self._last_hash_locked(
+                    fd,
+                    unique_event=(event.event_type.value, event.reason_code) if unique else None,
+                )
+            except _DuplicateAuditEvent:
+                return None
             record = {
                 "event_id": event.event_id,
                 "event_type": event.event_type.value,
@@ -95,10 +155,13 @@ class AppendOnlyAuditLedger:
             os.close(fd)
 
     def verify(self) -> tuple[int, str]:
+        _validate_private_parent(self.path)
+        if self.path.is_symlink():
+            raise AuditLedgerError("Audit ledger path may not be a symlink.")
         if not self.path.exists():
             return 0, GENESIS
         try:
-            fd = os.open(self.path, os.O_RDONLY)
+            fd = _open_owner_private(self.path, os.O_RDONLY)
             try:
                 fcntl.flock(fd, fcntl.LOCK_SH)
                 with os.fdopen(fd, "rb", closefd=False) as stream:
@@ -126,11 +189,14 @@ class AppendOnlyAuditLedger:
         """Verify the complete chain and return bounded privacy-minimized activity rows."""
         if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 500:
             raise ValueError("limit must be an integer between 1 and 500.")
+        _validate_private_parent(self.path)
+        if self.path.is_symlink():
+            raise AuditLedgerError("Audit ledger path may not be a symlink.")
         if not self.path.exists():
             return 0, GENESIS, ()
         recent = deque(maxlen=limit)
         try:
-            fd = os.open(self.path, os.O_RDONLY)
+            fd = _open_owner_private(self.path, os.O_RDONLY)
             try:
                 fcntl.flock(fd, fcntl.LOCK_SH)
                 with os.fdopen(fd, "rb", closefd=False) as stream:
@@ -159,7 +225,9 @@ class AppendOnlyAuditLedger:
         except OSError as exc:
             raise AuditLedgerError(f"Audit ledger read failed ({type(exc).__name__}).") from None
 
-    def _last_hash_locked(self, fd: int) -> str:
+    def _last_hash_locked(
+        self, fd: int, *, unique_event: tuple[str, str] | None = None,
+    ) -> str:
         os.lseek(fd, 0, os.SEEK_SET)
         chunks = []
         while True:
@@ -171,9 +239,14 @@ class AppendOnlyAuditLedger:
         if content and not content.endswith(b"\n"):
             raise AuditLedgerError("Existing audit ledger ends with an incomplete record.")
         previous = GENESIS
+        duplicate_found = False
         for line_number, line in enumerate(content.splitlines(), 1):
             record, digest = _validated_envelope(line, line_number)
             if record["previous_hash"] != previous or hashlib.sha256(_canonical(record)).hexdigest() != digest:
                 raise AuditLedgerError(f"Audit integrity check failed at line {line_number}.")
+            if unique_event == (record["event_type"], record["reason_code"]):
+                duplicate_found = True
             previous = digest
+        if duplicate_found:
+            raise _DuplicateAuditEvent()
         return previous

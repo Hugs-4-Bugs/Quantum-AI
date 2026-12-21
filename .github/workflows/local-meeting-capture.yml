@@ -1,38 +1,38 @@
-name: Optional local recorder experiment (manual only)
+name: Optional legacy local-session importer contract (no recorder application)
 
 on:
-  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/local-meeting-capture.yml"
+      - "src/quantum_ai/local_capture.py"
+      - "scripts/import-vexa-desktop-session.py"
+      - "tests/test_local_capture.py"
+      - "docs/integrations/LOCAL_MEETING_CAPTURE.md"
 
 permissions:
   contents: read
 
 jobs:
-  build-vexa-desktop-macos:
-    name: Build optional pinned Vexa Desktop experiment with ScreenCaptureKit
-    runs-on: macos-15
-    timeout-minutes: 35
+  validate-optional-importer:
+    name: Validate optional legacy importer without building a recorder
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
-          node-version: "22"
-
-      - name: Set up stable Rust
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Clone pinned Vexa Desktop source
-        shell: bash
+          python-version: "3.12"
+          cache: pip
+      - name: Install Quantum-AI report dependencies
         run: |
-          set -euo pipefail
-          git clone --no-checkout https://github.com/Vexa-ai/vexa-desktop.git /tmp/vexa-desktop
-          git -C /tmp/vexa-desktop checkout --detach 1dfc9dad32ea5b5148a56df1f0eb0f04bd64d9f3
-          test "$(git -C /tmp/vexa-desktop rev-parse HEAD)" = "1dfc9dad32ea5b5148a56df1f0eb0f04bd64d9f3"
-          test -f /tmp/vexa-desktop/src-tauri/Cargo.lock
-
-      - name: Install locked npm dependencies
-        working-directory: /tmp/vexa-desktop
-        run: npm ci
-
-      - name: Build macOS app with ScreenCaptureKit
-        working-directory: /tmp/vexa-desktop
-        run: npm run mac:build
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[reports]"
+      - name: Validate read-only legacy importer
+        run: |
+          python -m unittest discover -s tests -p "test_local_capture.py" -v
+          python scripts/import-vexa-desktop-session.py --help >/dev/null
+      - name: Confirm no second application is built or required
+        run: |
+          echo "PASS: optional legacy transcript importer contract is tested."
+          echo "PASS: no Vexa Desktop source is cloned, built, installed, launched or required."
+          echo "LIMITATION: this optional importer is not the Quantum-AI meeting runtime and earns no Phase 3/live-meeting acceptance credit."

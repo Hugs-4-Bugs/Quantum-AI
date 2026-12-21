@@ -19,16 +19,17 @@ from .attendance_intents import AttendanceIntentStore, AttendanceIntentError
 
 
 def _default_calendar_db() -> Path:
-    return Path.home() / ".local/share/quantum-ai/calendar.sqlite3"
+    from .storage import data_path
+    return data_path("calendar.sqlite3")
 
 
 def _default_reports_dir() -> Path:
-    configured = os.environ.get("QUANTUM_REPORTS_DIR", "").strip()
-    return Path(configured).expanduser() if configured else Path.home() / ".local/share/quantum-ai/reports"
+    from .storage import reports_dir
+    return reports_dir()
 
 
 def list_report_metadata(directory: str | Path) -> list[dict]:
-    """List private report metadata only; never read or serve report contents."""
+    """List owner-private report metadata; JSON is parsed only to validate and index review status."""
     import os
     import stat
 
@@ -48,23 +49,37 @@ def list_report_metadata(directory: str | Path) -> list[dict]:
         records = []
         for item in root.iterdir():
             try:
-                if item.is_symlink() or not item.is_file() or item.suffix.lower() not in {".docx", ".pdf"}:
+                if item.is_symlink() or not item.is_file() or item.suffix.lower() not in {".docx", ".pdf", ".json"}:
                     continue
                 resolved = item.resolve(strict=True)
                 if resolved.parent != root:
                     continue
                 info = item.stat()
-                if info.st_mode & 0o077:
+                if info.st_mode & 0o077 or info.st_size > 1_000_000 and item.suffix.lower() == ".json":
                     continue
-                records.append({
+                record = {
                     "name": item.name,
                     "format": item.suffix[1:].lower(),
                     "size_bytes": info.st_size,
                     "modified_at": datetime.fromtimestamp(info.st_mtime, timezone.utc).isoformat(),
                     "path": str(resolved),
                     "private": True,
-                })
-            except (OSError, RuntimeError):
+                    "reviewable": item.suffix.lower() == ".json",
+                }
+                if item.suffix.lower() == ".json":
+                    from .report_export import report_from_dict
+                    fd = os.open(resolved, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+                    with os.fdopen(fd, "r", encoding="utf-8") as report_file:
+                        opened = os.fstat(report_file.fileno())
+                        if not stat.S_ISREG(opened.st_mode) or opened.st_mode & 0o077 or opened.st_size > 1_000_000:
+                            continue
+                        payload = json.load(report_file)
+                    report = report_from_dict(payload)
+                    record["meeting_title"] = report.meeting_title
+                    record["review_status"] = report.review_status
+                    record["evidence_count"] = len(report.evidence_register)
+                records.append(record)
+            except (OSError, RuntimeError, ValueError, TypeError):
                 continue
         return sorted(records, key=lambda record: record["modified_at"], reverse=True)[:200]
     except (OSError, RuntimeError):
@@ -104,6 +119,71 @@ def resolve_private_report(directory: str | Path, name: str) -> Path | None:
             return None
         return resolved
     except (OSError, RuntimeError):
+        return None
+
+
+def resolve_private_json_report(directory: str | Path, name: str) -> Path | None:
+    """Resolve one owner-private structured report by basename; reject traversal and symlinks."""
+    import os
+    import stat
+
+    if not isinstance(name, str) or not name or Path(name).name != name or name in {".", ".."}:
+        return None
+    if Path(name).suffix.lower() != ".json":
+        return None
+    root = Path(directory).expanduser()
+    try:
+        if root.is_symlink():
+            return None
+        root = root.resolve(strict=True)
+        root_info = root.stat()
+        if (
+            not stat.S_ISDIR(root_info.st_mode)
+            or stat.S_IMODE(root_info.st_mode) & 0o077
+            or (hasattr(os, "getuid") and root_info.st_uid != os.getuid())
+        ):
+            return None
+        candidate = root / name
+        if candidate.is_symlink():
+            return None
+        resolved = candidate.resolve(strict=True)
+        if resolved.parent != root:
+            return None
+        info = resolved.stat()
+        if not stat.S_ISREG(info.st_mode) or info.st_mode & 0o077 or info.st_size > 1_000_000:
+            return None
+        return resolved
+    except (OSError, RuntimeError):
+        return None
+
+
+def load_private_report_json(directory: str | Path, name: str):
+    """Read and validate one owner-private structured report without following links."""
+    import os
+    import stat
+    from .report_export import ReportExportError, report_from_dict
+
+    source = resolve_private_json_report(directory, name)
+    if source is None:
+        return None
+    try:
+        fd = os.open(source, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        with os.fdopen(fd, "rb") as stream:
+            info = os.fstat(stream.fileno())
+            if (
+                not stat.S_ISREG(info.st_mode)
+                or info.st_mode & 0o077
+                or (hasattr(os, "getuid") and info.st_uid != os.getuid())
+                or info.st_size > 1_000_000
+            ):
+                return None
+            raw = stream.read(1_000_001)
+        if len(raw) > 1_000_000:
+            return None
+        payload = json.loads(raw.decode("utf-8"))
+        report = report_from_dict(payload)
+        return source, payload, report
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError, ReportExportError, TypeError, ValueError):
         return None
 
 
@@ -523,7 +603,41 @@ a{color:#175da8;text-decoration:none}a:hover{text-decoration:underline}
 <div id="attendance-summary"></div>
 <div class="panel" style="margin-top:14px"><h3>Delegate an Inbox/Sent meeting invitation</h3><div class="muted">Selecting a mail candidate explicitly confirms that exact invitation for attendance. The verified Google account must still be an organizer/attendee or have a separately authorized meeting-space membership. No invitations are sent automatically.</div><div id="attendance-mail-events"></div></div>
 <div class="panel" style="margin-top:14px"><h3>Your attendance instructions</h3><div id="attendance-intents"></div></div></div>
-<div id="reports" class="section panel"><h3>Private meeting reports</h3><div class="notice">Reports are stored locally. Only private DOCX/PDF metadata is listed here. Automatic email delivery or external sharing is disabled.</div><div id="reports-list"><div class="empty">Loading local reports…</div></div></div>
+<div id="reports" class="section panel">
+<h3>Private meeting reports</h3>
+<div class="notice">Reports and structured evidence sources stay owner-private on this Mac. Review and correct evidence before exporting a reviewed document. Quantum-AI never emails or externally shares a report.</div>
+<div id="reports-list"><div class="empty">Loading local reports…</div></div>
+<div id="report-review-panel" class="panel" hidden style="margin-top:16px">
+ <div class="row"><h3 id="report-review-title">Evidence review</h3><button id="report-review-close" type="button">Close review</button></div>
+ <div class="row"><span class="muted">Founder review status</span><b id="report-review-status">PENDING_FOUNDER_REVIEW</b></div>
+ <div class="notice">Each correction creates a new private JSON file. The original source is never changed. Confirm each evidence item individually; unsupported statements should remain unverified or be corrected. Export is enabled only after every evidence item is founder-confirmed.</div>
+ <div id="report-evidence-list"></div>
+ <form id="report-correction-form" style="margin-top:14px">
+  <label for="report-evidence-ref">Evidence reference</label>
+  <select id="report-evidence-ref" required></select>
+  <label for="report-evidence-replacement" style="display:block;margin-top:10px">Corrected statement (leave unchanged to confirm the existing wording)</label>
+  <textarea id="report-evidence-replacement" rows="4" maxlength="4000" required></textarea>
+  <label for="report-evidence-kind" style="display:block;margin-top:10px">Evidence classification</label>
+  <select id="report-evidence-kind" required>
+   <option value="participant_assertion">Participant assertion</option>
+   <option value="fact">Fact (founder-confirmed)</option>
+   <option value="hypothesis">Hypothesis</option>
+   <option value="inference">Inference</option>
+   <option value="request">Request</option>
+   <option value="decision">Decision</option>
+   <option value="commitment">Commitment (record only; no external action)</option>
+   <option value="open_question">Open question</option>
+  </select>
+  <label for="report-founder-note" style="display:block;margin-top:10px">Founder review note (required)</label>
+  <textarea id="report-founder-note" rows="3" maxlength="2000" required placeholder="Why is this wording/classification correct?"></textarea>
+  <div class="row" style="margin-top:10px"><button id="report-correction-submit" type="submit">Save correction as new private report</button><span class="muted" id="report-review-message" aria-live="polite"></span></div>
+ </form>
+ <div class="row" style="margin-top:14px">
+  <button id="report-export-docx" type="button" disabled>Export reviewed DOCX</button>
+  <button id="report-export-pdf" type="button" disabled>Export reviewed PDF</button>
+ </div>
+</div>
+</div>
 <div id="integrations" class="section">
   <div class="notice">Credentials are saved only in the macOS Keychain. Passwords, OAuth client secrets and tokens are never written to .env, returned to this browser, or logged. Open this dashboard only on this Mac.</div>
   <div class="grid">
@@ -556,6 +670,36 @@ a{color:#175da8;text-decoration:none}a:hover{text-decoration:underline}
 <div id="health" class="section"><div class="cards" id="health-cards"></div><div class="panel"><h3>System details</h3><div id="health-details"></div></div></div>
 </main></div>
 <script>
+async function quantumRequestFounderApprovalReceipt({meetingId,commitmentType,actionSummary}){
+ const bridge=window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.quantumAI;
+ if(!bridge||typeof bridge.postMessage!=="function")throw Error("Native Quantum-AI approval bridge is unavailable.");
+ if(typeof meetingId!=="string"||!meetingId.trim()||meetingId.length>256)throw Error("An exact meeting identifier is required.");
+ if(typeof commitmentType!=="string"||!commitmentType.trim()||commitmentType.length>80)throw Error("A commitment type is required.");
+ if(typeof actionSummary!=="string"||!actionSummary.trim()||actionSummary.length>2000)throw Error("The exact action summary is required.");
+ const result=await bridge.postMessage({
+  operation:"founderApproval",
+  meetingId:meetingId.trim(),
+  commitmentType:commitmentType.trim(),
+  actionSummary:actionSummary.trim()
+ });
+ if(!result||!result.receipt)throw Error("Native founder approval was not issued.");
+ return result.receipt;
+}
+window.quantumRequestFounderApprovalReceipt=quantumRequestFounderApprovalReceipt;
+
+async function quantumFetch(input, options={}){
+ const url=new URL(typeof input==="string"?input:input.url,window.location.href);
+ if(url.origin!==window.location.origin)throw new Error("Cross-origin dashboard requests are blocked.");
+ const method=String(options.method||"GET").toUpperCase();
+ const body=options.body==null?"":(typeof options.body==="string"?options.body:String(options.body));
+ const bridge=window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.quantumAI;
+ if(!bridge)throw new Error("Native Quantum-AI authorization bridge is unavailable; protected API access is disabled.");
+ const proof=await bridge.postMessage({operation:"authorize",method,target:url.pathname+url.search,body});
+ if(!proof||typeof proof.authorization!=="string"||!proof.authorization)throw new Error("Native authorization was denied.");
+ const headers=new Headers(options.headers||{});
+ headers.set("X-Quantum-AI-Authorization",proof.authorization);
+ return window.fetch(url.href,{...options,headers});
+}
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const date=v=>{if(!v)return "Time unavailable";const d=new Date(v);return Number.isNaN(d.getTime())?esc(v):d.toLocaleString()};
@@ -564,7 +708,7 @@ const mailPages={inbox:1,sent:1};
 async function loadMailPage(folder){
  const query=$(folder+"-search").value.trim();
  const params=new URLSearchParams({folder,page:String(mailPages[folder]),q:query});
- const response=await fetch("/api/messages?"+params.toString(),{cache:"no-store"});
+ const response=await quantumFetch("/api/messages?"+params.toString(),{cache:"no-store"});
  if(!response.ok)throw Error("Mailbox page unavailable");
  const result=await response.json();
  const cols=[["date","Date",date],["sender","From"],["recipients","To",v=>esc((v||[]).join(", "))],["subject","Subject"],["folder","Folder"],["attachments","Attachments",v=>esc((v||[]).map(a=>a.filename).join(", ")||"—")],["meeting_candidate","Meeting",v=>v?'<span class="tag">Candidate</span>':'—'],["uid","",(_,row)=>'<button data-view-mail="1" data-folder="'+esc(row.folder)+'" data-uid="'+esc(row.uid)+'">View</button>']];
@@ -575,16 +719,119 @@ async function loadMailPage(folder){
  $(folder+"-prev").disabled=!result.has_previous;
  $(folder+"-next").disabled=!result.has_next;
 }
+let activeReviewReportName=null;
+let activeReviewReport=null;
+function renderReportEvidence(report,name){
+ activeReviewReportName=name;
+ activeReviewReport=report;
+ const panel=$("report-review-panel");
+ panel.hidden=false;
+ $("report-review-title").textContent=report.meeting_title||name;
+ $("report-review-status").textContent=report.review_status||"PENDING_FOUNDER_REVIEW";
+ const evidence=report.evidence_register||[];
+ $("report-evidence-list").innerHTML=evidence.length?evidence.map(item=>
+  '<div class="row" style="align-items:flex-start"><div style="min-width:0;flex:1"><b>'+esc(item.kind)+'</b><div class="muted">'+esc(item.source_ref)+' · '+esc(item.speaker||"Unverified speaker")+' · '+esc(item.confidence||"unverified")+'</div><div style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(item.statement)+'</div></div><span class="tag">'+(item.verified_by_founder?'Founder-confirmed':'Needs review')+'</span></div>'
+ ).join(''):'<div class="empty">This report has no classified evidence items to review.</div>';
+ $("report-evidence-ref").innerHTML=evidence.map(item=>
+  '<option value="'+esc(item.source_ref)+'">'+esc(item.source_ref)+' · '+esc(item.kind)+'</option>'
+ ).join('');
+ $("report-correction-form").hidden=!evidence.length;
+ const allReviewed=evidence.length>0 && evidence.every(item=>item.verified_by_founder===true) && report.review_status==="FOUNDER_REVIEWED";
+ $("report-export-docx").disabled=!allReviewed;
+ $("report-export-pdf").disabled=!allReviewed;
+ $("report-review-message").textContent=allReviewed
+  ?"All evidence items have founder confirmation. Private local export is available."
+  :"Confirm or correct each evidence reference. Export remains disabled until all items are reviewed.";
+ const updateSelected=()=>{
+  const item=evidence.find(row=>row.source_ref===$("report-evidence-ref").value);
+  $("report-evidence-replacement").value=item?item.statement:"";
+  $("report-evidence-kind").value=item?item.kind:"participant_assertion";
+ };
+ $("report-evidence-ref").onchange=updateSelected;
+ if(evidence.length){$("report-evidence-ref").value=evidence[0].source_ref;updateSelected();}
+ panel.scrollIntoView({behavior:"smooth",block:"start"});
+}
+async function openReportReview(name){
+ $("report-review-message").textContent="Loading private structured evidence…";
+ const response=await quantumFetch("/api/reports/detail?name="+encodeURIComponent(name),{cache:"no-store"});
+ const data=await response.json().catch(()=>({}));
+ if(!response.ok)throw Error(data.error||"Private structured report could not be opened.");
+ renderReportEvidence(data.report,data.name);
+}
 async function loadReports(){
  const target=$("reports-list");
  try{
-  const response=await fetch("/api/reports",{cache:"no-store"});
+  const response=await quantumFetch("/api/reports",{cache:"no-store"});
   if(!response.ok)throw Error("Report index unavailable");
   const data=await response.json();
   const rows=data.reports||[];
-  target.innerHTML=rows.length?'<table><thead><tr><th>Report</th><th>Format</th><th>Size</th><th>Modified</th><th>Download</th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+esc(x.format.toUpperCase())+'</td><td>'+esc((x.size_bytes/1024).toFixed(1))+' KB</td><td>'+date(x.modified_at)+'</td><td><a href="/api/reports/download?name='+encodeURIComponent(x.name)+'" rel="noopener">Download '+esc(x.format.toUpperCase())+'</a></td></tr>').join('')+'</tbody></table>':'<div class="empty">No private DOCX/PDF reports found in the configured reports folder.</div>';
- }catch(_){target.innerHTML='<div class="empty">Local report index is unavailable.</div>';}
+  target.innerHTML=rows.length
+   ?'<table><thead><tr><th>Report</th><th>Type</th><th>Size</th><th>Modified</th><th>Founder review / action</th></tr></thead><tbody>'+rows.map(x=>{
+      const label=x.meeting_title||x.name;
+      const action=x.reviewable
+       ?'<div><span class="tag">'+esc(x.review_status||"PENDING_FOUNDER_REVIEW")+'</span><div style="margin-top:6px"><button type="button" data-review-report="'+esc(x.name)+'">Review evidence ('+esc(x.evidence_count??0)+')</button></div></div>'
+       :'<a href="/api/reports/download?name='+encodeURIComponent(x.name)+'" data-native-report-download="'+esc(x.name)+'" rel="noopener">Download '+esc(x.format.toUpperCase())+'</a>';
+      return '<tr><td><b>'+esc(label)+'</b><div class="muted">'+esc(x.name)+'</div></td><td>'+esc(x.format.toUpperCase())+'</td><td>'+esc((x.size_bytes/1024).toFixed(1))+' KB</td><td>'+date(x.modified_at)+'</td><td>'+action+'</td></tr>';
+     }).join('')+'</tbody></table>'
+   :'<div class="empty">No private reports found. Completed consented captures create a structured JSON source and a local DOCX/PDF export.</div>';
+ }catch(error){target.innerHTML='<div class="empty">Local report index is unavailable: '+esc(error.message)+'</div>';}
 }
+document.addEventListener("click",async event=>{
+ const button=event.target.closest("[data-review-report]");
+ if(!button)return;
+ button.disabled=true;
+ try{await openReportReview(button.dataset.reviewReport);}
+ catch(error){$("report-review-message").textContent="Review could not open: "+error.message;}
+ finally{button.disabled=false;}
+});
+$("report-review-close").addEventListener("click",()=>{
+ $("report-review-panel").hidden=true;
+ activeReviewReportName=null;
+ activeReviewReport=null;
+});
+$("report-correction-form").addEventListener("submit",async event=>{
+ event.preventDefault();
+ if(!activeReviewReportName)return;
+ const button=$("report-correction-submit");
+ button.disabled=true;
+ $("report-review-message").textContent="Saving a new immutable founder-corrected report…";
+ const payload={
+  source_name:activeReviewReportName,
+  source_ref:$("report-evidence-ref").value,
+  replacement:$("report-evidence-replacement").value.trim()||null,
+  kind:$("report-evidence-kind").value,
+  founder_note:$("report-founder-note").value.trim()
+ };
+ try{
+  const response=await quantumFetch("/api/reports/correct",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok)throw Error(result.error||"Correction was rejected.");
+  $("report-founder-note").value="";
+  await openReportReview(result.name);
+  $("report-review-message").textContent="Saved "+result.name+". The original report is unchanged.";
+  await loadReports();
+ }catch(error){$("report-review-message").textContent="Correction blocked: "+error.message;}
+ finally{button.disabled=false;}
+});
+async function exportReviewedReport(format){
+ if(!activeReviewReportName)return;
+ const button=format==="docx"?$("report-export-docx"):$("report-export-pdf");
+ button.disabled=true;
+ $("report-review-message").textContent="Creating private reviewed "+format.toUpperCase()+"…";
+ try{
+  const response=await quantumFetch("/api/reports/export",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:activeReviewReportName,format})});
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok)throw Error(result.error||"Reviewed export was rejected.");
+  $("report-review-message").textContent="Created "+result.name+". It remains local and private.";
+  await loadReports();
+ }catch(error){$("report-review-message").textContent="Export blocked: "+error.message;}
+ finally{
+  const reviewed=activeReviewReport&&activeReviewReport.review_status==="FOUNDER_REVIEWED"&&(activeReviewReport.evidence_register||[]).every(item=>item.verified_by_founder===true);
+  button.disabled=!reviewed;
+ }
+}
+$("report-export-docx").addEventListener("click",()=>exportReviewedReport("docx"));
+$("report-export-pdf").addEventListener("click",()=>exportReviewedReport("pdf"));
 function render(d){
 const attendeeSummary=event=>(event.attendees||[]).slice(0,12).map(x=>Array.isArray(x)?esc(x[0])+" ("+esc(x[1]||"response unknown")+")":(typeof x==="string"?esc(x):esc(x.email||"unknown attendee"))).join(", ")||"No attendee metadata";
 $("updated").textContent="Updated "+date(d.generated_at);
@@ -682,7 +929,7 @@ $("health-cards").innerHTML='<div class="card"><div class="muted">Indexed mailbo
 
 async function loadIntegrations(){
  try{
-  const r=await fetch("/api/integrations/status",{cache:"no-store"});
+  const r=await quantumFetch("/api/integrations/status",{cache:"no-store"});
   if(!r.ok)throw Error("integration status unavailable");
   const d=await r.json(),mail=d.mail||{},google=d.google_calendar||{};
   $("hostinger-state").textContent=mail.status||(mail.credential_saved?"credential saved":"not connected");
@@ -694,7 +941,7 @@ async function loadIntegrations(){
  }catch(_){$("hostinger-state").textContent="unavailable";$("google-state").textContent="unavailable";}
 }
 async function postIntegration(path,payload){
- const r=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+ const r=await quantumFetch(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
  const d=await r.json().catch(()=>({}));
  if(!r.ok)throw Error(d.error||"Integration request failed");
  return d;
@@ -735,8 +982,8 @@ for(const folder of ["inbox","sent"]){
  $(folder+"-next").addEventListener("click",()=>{mailPages[folder]++;loadMailPage(folder).catch(()=>{});});
 }
 
-async function refresh(){try{const response=await fetch("/api/snapshot",{cache:"no-store"});if(!response.ok)throw Error("snapshot unavailable");render(await response.json());const sr=await fetch("/api/sync-status",{cache:"no-store"});if(sr.ok){const state=await sr.json();const detail=Object.entries(state.sources||{}).map(([k,v])=>k+": "+(v.status==="ok"?"healthy":(v.code?v.code+": ":"")+(v.message||v.status))).join(" · ");$("refresh-status").textContent=(state.status==="complete"?"Last sync "+date(state.updated_at):"Sync "+state.status)+(detail?" — "+detail:"");}else $("refresh-status").textContent="Snapshot updated; sync status unavailable.";}catch(error){$("updated").textContent="Dashboard data unavailable";$("refresh-status").textContent="Refresh failed: "+esc(error.message);}}
-async function runRefresh(scope="all"){const b=$("refresh-all");if(b)b.disabled=true;$("refresh-status").textContent="Synchronizing "+scope+"…";try{const r=await fetch("/api/refresh",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({scope})});const d=await r.json();if(!r.ok)throw Error(d.error||"Refresh failed");$("refresh-status").textContent=Object.entries(d.sources||{}).map(([k,v])=>k+": "+(v.status==="ok"?"updated":(v.code?v.code+": ":"")+(v.message||v.status))).join(" · ");await refresh();}catch(e){$("refresh-status").textContent="Refresh blocked: "+esc(e.message);}finally{if(b)b.disabled=false;}}
+async function refresh(){try{const response=await quantumFetch("/api/snapshot",{cache:"no-store"});if(!response.ok)throw Error("snapshot unavailable");render(await response.json());const sr=await quantumFetch("/api/sync-status",{cache:"no-store"});if(sr.ok){const state=await sr.json();const detail=Object.entries(state.sources||{}).map(([k,v])=>k+": "+(v.status==="ok"?"healthy":(v.code?v.code+": ":"")+(v.message||v.status))).join(" · ");$("refresh-status").textContent=(state.status==="complete"?"Last sync "+date(state.updated_at):"Sync "+state.status)+(detail?" — "+detail:"");}else $("refresh-status").textContent="Snapshot updated; sync status unavailable.";}catch(error){$("updated").textContent="Dashboard data unavailable";$("refresh-status").textContent="Refresh failed: "+esc(error.message);}}
+async function runRefresh(scope="all"){const b=$("refresh-all");if(b)b.disabled=true;$("refresh-status").textContent="Synchronizing "+scope+"…";try{const r=await quantumFetch("/api/refresh",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({scope})});const d=await r.json();if(!r.ok)throw Error(d.error||"Refresh failed");$("refresh-status").textContent=Object.entries(d.sources||{}).map(([k,v])=>k+": "+(v.status==="ok"?"updated":(v.code?v.code+": ":"")+(v.message||v.status))).join(" · ");await refresh();}catch(e){$("refresh-status").textContent="Refresh blocked: "+esc(e.message);}finally{if(b)b.disabled=false;}}
 $("refresh-all").addEventListener("click",()=>runRefresh("all"));
 document.addEventListener("click",e=>{const b=e.target.closest("[data-refresh-scope]");if(b){b.disabled=true;runRefresh(b.dataset.refreshScope).finally(()=>b.disabled=false);}});
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let voice=null;
@@ -754,7 +1001,7 @@ async function refreshRoster(){
  const target=$("live-roster");
  if(!target)return;
  try{
-  const response=await fetch("/api/participant-roster",{cache:"no-store"});
+  const response=await quantumFetch("/api/participant-roster",{cache:"no-store"});
   if(!response.ok)throw Error("roster unavailable");
   const data=await response.json();
   if(!data.active){target.innerHTML='<div class="empty">No active consented meeting capture.</div>';return;}
@@ -781,7 +1028,7 @@ document.addEventListener("click",async event=>{
   $("message-detail").scrollIntoView({behavior:"smooth",block:"start"});
   try{
    const params=new URLSearchParams({folder:view.dataset.folder,uid:view.dataset.uid});
-   const response=await fetch("/api/message?"+params.toString(),{cache:"no-store"});
+   const response=await quantumFetch("/api/message?"+params.toString(),{cache:"no-store"});
    const message=await response.json();
    if(!response.ok)throw Error(message.error||"Message is unavailable");
    const attachments=(message.attachments||[]).map(item=>
@@ -812,24 +1059,41 @@ document.addEventListener("click",async event=>{
   }
  );
  try{
-  const response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+  const response=await quantumFetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
   const result=await response.json();
   if(!response.ok)throw Error(result.error||"Action rejected");
   await refresh();
  }catch(error){alert("Attendance instruction was not changed: "+error.message);button.disabled=false;}
+});
+
+document.addEventListener("click",async event=>{
+ const link=event.target.closest("a[data-native-report-download]");
+ if(!link)return;
+ event.preventDefault();
+ try{
+  const response=await quantumFetch(link.getAttribute("href"),{cache:"no-store"});
+  if(!response.ok)throw Error("Private report download was denied.");
+  const blob=await response.blob(),objectUrl=URL.createObjectURL(blob);
+  const download=document.createElement("a");
+  download.href=objectUrl;download.download=link.dataset.nativeReportDownload||"quantum-ai-report";
+  document.body.appendChild(download);download.click();download.remove();
+  URL.revokeObjectURL(objectUrl);
+ }catch(error){alert("Report download blocked: "+error.message);}
 });
 </script></body></html>"""
 
 
 class LocalDashboardServer:
     def __init__(self, *, mail_monitor=None, meeting_registry=None, attendance_store=None,
-                 calendar_db_path=None, reports_dir=None, mailbox=None, port=8765):
-        if isinstance(port, bool) or not 1024 <= port <= 65535:
-            raise ValueError("Dashboard port must be between 1024 and 65535.")
+                 calendar_db_path=None, reports_dir=None, audit_path=None, mailbox=None, port=8765,
+                 authorization_verifier=None):
+        if isinstance(port, bool) or not isinstance(port, int) or not (port == 0 or 1024 <= port <= 65535):
+            raise ValueError("Dashboard port must be zero (ephemeral) or between 1024 and 65535.")
         self.mail_monitor = mail_monitor or HostingerMailboxMonitor()
         self.meeting_registry = meeting_registry or MeetingRegistry()
         self.calendar_db_path = Path(calendar_db_path or _default_calendar_db())
         self.reports_dir = Path(reports_dir or _default_reports_dir()).expanduser()
+        self.audit_path = Path(audit_path or _default_audit_path()).expanduser()
         self.attendance_store = attendance_store or AttendanceIntentStore(calendar_db_path=self.calendar_db_path)
         try:
             saved_mail_settings = mailbox_settings_from_vault()
@@ -837,6 +1101,17 @@ class LocalDashboardServer:
             saved_mail_settings = {"mailbox": "contact@prabhat.online", "username": "contact@prabhat.online"}
         self.mailbox = mailbox or os.environ.get("QUANTUM_MAIL_ADDRESS", "").strip() or saved_mail_settings["mailbox"]
         self.port = port
+        self.authorization_verifier = authorization_verifier
+        if self.authorization_verifier is None:
+            encoded_verification_key = os.environ.get("QUANTUM_DASHBOARD_VERIFICATION_KEY", "").strip()
+            if encoded_verification_key:
+                from .dashboard_auth import DashboardRequestVerifier, decode_public_key
+                try:
+                    self.authorization_verifier = DashboardRequestVerifier(
+                        decode_public_key(encoded_verification_key)
+                    )
+                except (ValueError, TypeError) as exc:
+                    raise ValueError("Native dashboard verification key is invalid; refusing to start.") from exc
         self._sync_lock = threading.Lock()
         self._sync_stop = threading.Event()
         self._integration_connect_lock = threading.Lock()
@@ -850,6 +1125,64 @@ class LocalDashboardServer:
             interval = 300
         self.sync_interval_seconds = max(60, min(interval, 3600))
 
+
+    def _request_is_authorized(self, *, method, target, body, authorization):
+        """Fail closed for every protected request unless a native broker proof verifies."""
+        if self.authorization_verifier is None:
+            return False
+        from .dashboard_auth import DashboardAuthorizationError
+        try:
+            self.authorization_verifier.verify(
+                method=method, target=target, body=body, authorization=authorization or "",
+            )
+            return True
+        except DashboardAuthorizationError:
+            return False
+
+    def _append_report_audit_event(self, event_type, source_name: str, reason_code: str) -> bool:
+        """Append metadata-only founder report activity; block the mutation on audit failure."""
+        import hashlib
+        import stat
+        from .audit import new_audit_event
+        from .audit_ledger import AppendOnlyAuditLedger
+
+        try:
+            path = self.audit_path
+            if path.is_symlink():
+                return False
+            parent = path.parent
+            parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            resolved_parent = parent.resolve(strict=True)
+            parent_info = resolved_parent.stat()
+            if (
+                not stat.S_ISDIR(parent_info.st_mode)
+                or stat.S_IMODE(parent_info.st_mode) & 0o077
+                or (hasattr(os, "getuid") and parent_info.st_uid != os.getuid())
+            ):
+                return False
+            if path.exists():
+                info = path.stat(follow_symlinks=False)
+                if (
+                    not stat.S_ISREG(info.st_mode)
+                    or stat.S_IMODE(info.st_mode) & 0o077
+                    or (hasattr(os, "getuid") and info.st_uid != os.getuid())
+                ):
+                    return False
+            ledger = AppendOnlyAuditLedger(path)
+            # Verify the entire chain before any new report-review mutation.
+            ledger.verify()
+            opaque_report_ref = hashlib.sha256(source_name.encode("utf-8")).hexdigest()
+            event = new_audit_event(
+                event_type,
+                "local-dashboard-report-review",
+                opaque_report_ref,
+                "founder",
+                reason_code,
+            )
+            ledger.append(event)
+            return True
+        except Exception:
+            return False
 
     def _integration_status(self):
         from .mail_intelligence import mailbox_credential_is_configured, mailbox_settings_from_vault
@@ -1023,6 +1356,11 @@ class LocalDashboardServer:
                                  "script-src 'unsafe-inline'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'")
                 self.end_headers()
 
+            def _native_authorization_header(self):
+                from .dashboard_auth import AUTHORIZATION_HEADER
+                values = self.headers.get_all(AUTHORIZATION_HEADER, [])
+                return values[0] if len(values) == 1 else ""
+
             def _json_response(self, status, value):
                 body = json.dumps(value, ensure_ascii=False).encode("utf-8")
                 self.send_response(status)
@@ -1035,11 +1373,22 @@ class LocalDashboardServer:
                 self.wfile.write(body)
 
             def do_GET(self):
+                if self.headers.get("Transfer-Encoding") or self.headers.get("Content-Length", "0") not in {"0", ""}:
+                    self.send_error(400)
+                    return
                 host = self.headers.get("Host", "")
                 if host not in {f"127.0.0.1:{outer.port}", f"localhost:{outer.port}"}:
                     self.send_error(403)
                     return
-                if urlsplit(self.path).path == "/":
+                request_path = urlsplit(self.path).path
+                from .dashboard_auth import PROTECTED_ROUTES, AUTHORIZATION_HEADER
+                if request_path in PROTECTED_ROUTES["GET"] and not outer._request_is_authorized(
+                    method="GET", target=self.path, body=b"",
+                    authorization=self._native_authorization_header(),
+                ):
+                    self.send_error(403, "Native Quantum-AI authorization required")
+                    return
+                if request_path == "/":
                     self._headers("text/html; charset=utf-8")
                     self.wfile.write(_PAGE.encode("utf-8"))
                     return
@@ -1122,6 +1471,20 @@ class LocalDashboardServer:
                     self._headers("application/json; charset=utf-8")
                     self.wfile.write(json.dumps(result, ensure_ascii=False).encode("utf-8"))
                     return
+                if urlsplit(self.path).path == "/api/reports/detail":
+                    from urllib.parse import parse_qs
+                    params = parse_qs(urlsplit(self.path).query, keep_blank_values=False)
+                    names = params.get("name", [])
+                    if len(names) != 1:
+                        self.send_error(400)
+                        return
+                    loaded = load_private_report_json(outer.reports_dir, names[0])
+                    if loaded is None:
+                        self.send_error(404)
+                        return
+                    _, report_payload, _ = loaded
+                    self._json_response(200, {"name": names[0], "report": report_payload})
+                    return
                 if urlsplit(self.path).path == "/api/reports/download":
                     from urllib.parse import parse_qs, quote
                     import mimetypes
@@ -1177,6 +1540,7 @@ class LocalDashboardServer:
                         meeting_registry=outer.meeting_registry,
                         attendance_store=outer.attendance_store,
                         calendar_db_path=outer.calendar_db_path,
+                        audit_path=outer.audit_path,
                     )
                     raw = json.dumps(snapshot, ensure_ascii=False).encode("utf-8")
                     self._headers("application/json; charset=utf-8")
@@ -1195,14 +1559,120 @@ class LocalDashboardServer:
                     self.send_error(415)
                     return
                 raw_length = self.headers.get("Content-Length", "")
-                if not raw_length.isdigit() or int(raw_length) > 16384:
+                if self.headers.get("Transfer-Encoding") or not raw_length.isdigit() or int(raw_length) > 16384:
                     self.send_error(413)
                     return
                 try:
-                    payload = json.loads(self.rfile.read(int(raw_length)).decode("utf-8"))
+                    raw_body = self.rfile.read(int(raw_length))
+                    if len(raw_body) != int(raw_length):
+                        self.send_error(400)
+                        return
+                    path = urlsplit(self.path).path
+                    from .dashboard_auth import PROTECTED_ROUTES, AUTHORIZATION_HEADER
+                    if path in PROTECTED_ROUTES["POST"] and not outer._request_is_authorized(
+                        method="POST", target=self.path, body=raw_body,
+                        authorization=self._native_authorization_header(),
+                    ):
+                        self.send_error(403, "Native Quantum-AI authorization required")
+                        return
+                    payload = json.loads(raw_body.decode("utf-8"))
                     if not isinstance(payload, dict):
                         raise ValueError()
-                    path = urlsplit(self.path).path
+
+                    if path == "/api/reports/correct":
+                        required = {"source_name", "source_ref", "replacement", "kind", "founder_note"}
+                        if set(payload) != required:
+                            self._json_response(400, {"ok": False, "error": "Correction request has an invalid schema."})
+                            return
+                        source_name = payload.get("source_name")
+                        source_ref = payload.get("source_ref")
+                        replacement = payload.get("replacement")
+                        kind = payload.get("kind")
+                        founder_note = payload.get("founder_note")
+                        if (
+                            not isinstance(source_ref, str) or not source_ref.strip() or len(source_ref) > 500
+                            or (replacement is not None and (not isinstance(replacement, str) or not replacement.strip() or len(replacement) > 4000))
+                            or (kind is not None and not isinstance(kind, str))
+                            or not isinstance(founder_note, str) or not founder_note.strip() or len(founder_note) > 2000
+                        ):
+                            self._json_response(400, {"ok": False, "error": "Evidence reference, correction and founder note are required and must be bounded."})
+                            return
+                        loaded = load_private_report_json(outer.reports_dir, source_name)
+                        if loaded is None:
+                            self._json_response(404, {"ok": False, "error": "The private source report was not found."})
+                            return
+                        from .report_export import correct_report_json_dict, save_corrected_report_json, ReportExportError
+                        source_path, report_payload, report = loaded
+                        try:
+                            corrected = correct_report_json_dict(
+                                report_payload,
+                                source_ref=source_ref,
+                                replacement=replacement,
+                                kind=kind,
+                                founder_note=founder_note,
+                            )
+                            output_name = source_path.stem + "-corrected-" + str(__import__("time").time_ns()) + ".json"
+                            output_path = outer.reports_dir / output_name
+                            saved = save_corrected_report_json(corrected, output_path)
+                        except (ReportExportError, TypeError, ValueError) as exc:
+                            self._json_response(400, {"ok": False, "error": str(exc)})
+                            return
+                        except Exception:
+                            self._json_response(500, {"ok": False, "error": "The corrected private report could not be saved."})
+                            return
+                        from .audit import AuditEventType
+                        if not outer._append_report_audit_event(
+                            AuditEventType.REPORT_CORRECTED, saved.name, "founder_report_evidence_corrected",
+                        ):
+                            saved.unlink(missing_ok=True)
+                            self._json_response(503, {"ok": False, "error": "The private audit ledger is unavailable or invalid; no correction was retained."})
+                            return
+                        self._json_response(201, {
+                            "ok": True,
+                            "name": saved.name,
+                            "review_status": corrected.get("review_status", "PENDING_FOUNDER_REVIEW"),
+                            "evidence_count": len(corrected.get("evidence_register", [])),
+                        })
+                        return
+                    if path == "/api/reports/export":
+                        if set(payload) != {"name", "format"} or payload.get("format") not in {"docx", "pdf"}:
+                            self._json_response(400, {"ok": False, "error": "Choose a private DOCX or PDF export format."})
+                            return
+                        loaded = load_private_report_json(outer.reports_dir, payload.get("name"))
+                        if loaded is None:
+                            self._json_response(404, {"ok": False, "error": "The private source report was not found."})
+                            return
+                        _, _, report = loaded
+                        review_rows = tuple(report.evidence_register) + tuple(
+                            item for item in report.decisions
+                            if all(row.source_ref != item.source_ref for row in report.evidence_register)
+                        )
+                        if report.review_status != "FOUNDER_REVIEWED" or not review_rows or any(
+                            not item.verified_by_founder for item in review_rows
+                        ):
+                            self._json_response(409, {"ok": False, "error": "Review every evidence item before exporting a reviewed DOCX/PDF."})
+                            return
+                        from .report_export import default_report_output_path, export_report, ReportExportError
+                        try:
+                            output_path = default_report_output_path(
+                                report.meeting_title, payload["format"], directory=outer.reports_dir,
+                            )
+                            exported = export_report(report, output_path, payload["format"])
+                        except (ReportExportError, TypeError, ValueError) as exc:
+                            self._json_response(400, {"ok": False, "error": str(exc)})
+                            return
+                        except Exception:
+                            self._json_response(500, {"ok": False, "error": "The private report export could not be created."})
+                            return
+                        from .audit import AuditEventType
+                        if not outer._append_report_audit_event(
+                            AuditEventType.REPORT_EXPORTED, Path(exported).name, "founder_reviewed_report_exported",
+                        ):
+                            Path(exported).unlink(missing_ok=True)
+                            self._json_response(503, {"ok": False, "error": "The private audit ledger is unavailable or invalid; no export was retained."})
+                            return
+                        self._json_response(201, {"ok": True, "name": Path(exported).name, "format": payload["format"]})
+                        return
 
                     if path == "/api/integrations/hostinger/connect":
                         if set(payload) != {"mailbox", "username", "password"}:
@@ -1328,7 +1798,9 @@ class LocalDashboardServer:
                 return
 
         server = ThreadingHTTPServer(("127.0.0.1", self.port), Handler)
-        print(f"Quantum-AI local dashboard: http://127.0.0.1:{self.port}")
+        self._http_server = server
+        self.port = int(server.server_address[1])
+        print(f"Quantum-AI local dashboard: http://127.0.0.1:{self.port}", flush=True)
         print("Loopback only; read-only Calendar/mail sync runs every {} seconds while this process is open.".format(outer.sync_interval_seconds))
         print("Attendance controls only record/revoke intents and never start a bot. Stop with Ctrl-C.")
         worker = threading.Thread(target=outer._background_sync_loop, name="quantum-ai-dashboard-sync", daemon=True)

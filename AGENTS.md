@@ -17,6 +17,7 @@ Never claim a capability works without evidence from the exact configured runtim
 7. Never automatically send outbound email, replies, forwards, meeting invitations or reminders, and never share reports externally. The founder sends mail and invitations manually.
 8. Never change, pause, reschedule, replace, or delete the separate automation named **Paragonel $1B Goal**.
 9. No client deployment until all mandatory release gates pass and the founder explicitly approves it.
+10. Do not create a second user-facing application to satisfy Quantum-AI requirements. All founder-facing workflows remain inside the existing Quantum-AI application/dashboard. Native brokers, XPC services and containers may exist only as internal components of that same product/package; no separate recorder, meeting client, companion app or duplicate setup is an acceptable substitute.
 
 If a requirement conflicts with these constraints, stop and document the conflict. Do not quietly weaken a constraint.
 

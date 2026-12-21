@@ -22,15 +22,15 @@ def default_report_output_path(
     import stat
 
     fmt = file_format.lower() if isinstance(file_format, str) else ""
-    if fmt not in {"docx", "pdf"}:
-        raise ReportExportError("Choose report format docx or pdf.")
+    if fmt not in {"docx", "pdf", "json"}:
+        raise ReportExportError("Choose report format docx, pdf or json.")
     if not isinstance(meeting_title, str) or not meeting_title.strip():
         raise ReportExportError("Meeting title is required for the report filename.")
-    configured = os.environ.get("QUANTUM_REPORTS_DIR", "").strip()
     if directory is not None:
         root = Path(directory).expanduser()
     else:
-        root = Path(configured).expanduser() if configured else Path.home() / ".local/share/quantum-ai/reports"
+        from .storage import reports_dir
+        root = reports_dir()
     try:
         if root.is_symlink():
             raise ReportExportError("Report directory must not be a symlink.")
@@ -57,7 +57,7 @@ def report_from_dict(data: dict[str, Any]) -> MeetingReport:
         "meeting_title", "platform", "started_at", "ended_at", "ai_disclosure",
         "consent_status", "participants", "summary", "decisions", "action_items",
         "risks", "open_questions", "transcript_limitations", "evidence_register",
-        "review_status", "review_history",
+        "review_status", "review_history", "participant_context", "platform_roster",
     }
     required = {"meeting_title", "platform", "started_at", "ended_at", "ai_disclosure", "consent_status"}
     if not isinstance(data, dict) or required - set(data) or set(data) - allowed:
@@ -169,7 +169,120 @@ def report_from_dict(data: dict[str, Any]) -> MeetingReport:
         evidence_register=tuple(register),
         review_status=review_status,
         review_history=review_history,
+        participant_context=validated_context(data.get("participant_context", [])),
+        platform_roster=validated_roster(data.get("platform_roster", [])),
     )
+
+
+def validated_context(value: Any) -> tuple[dict[str, str], ...]:
+    if not isinstance(value, list) or len(value) > 500:
+        raise ReportExportError("participant_context must be a list with at most 500 entries.")
+    result = []
+    for item in value:
+        if not isinstance(item, dict) or set(item) != {
+            "speaker_id", "display_label", "participant_resource_id", "attribution_basis",
+        }:
+            raise ReportExportError("Each participant_context entry has an invalid schema.")
+        entry = {}
+        for key in (
+            "speaker_id", "display_label", "participant_resource_id", "attribution_basis",
+        ):
+            field_value = item[key]
+            if not isinstance(field_value, str) or not field_value.strip() or len(field_value) > 500:
+                raise ReportExportError("participant_context." + key + " is invalid.")
+            entry[key] = field_value.strip()
+        result.append(entry)
+    return tuple(result)
+
+
+def validated_roster(value: Any) -> tuple[dict[str, str | bool | None], ...]:
+    if not isinstance(value, list) or len(value) > 500:
+        raise ReportExportError("platform_roster must be a list with at most 500 entries.")
+    allowed_roster_fields = {
+        "participant_resource_name", "display_label", "identity_kind",
+        "identity_verified", "google_user_resource_id",
+        "signed_in_user_resource_present", "speaker_attribution_confirmed",
+        "attribution_basis",
+    }
+    result = []
+    for item in value:
+        if not isinstance(item, dict) or set(item) - allowed_roster_fields:
+            raise ReportExportError("A platform_roster entry has an unexpected field.")
+        if not {"display_label", "identity_kind"}.issubset(item):
+            raise ReportExportError("A platform_roster entry requires display_label and identity_kind.")
+        if not any(key in item for key in ("identity_verified", "signed_in_user_resource_present")):
+            raise ReportExportError("A platform_roster entry requires an explicit identity-presence flag.")
+        entry: dict[str, str | bool | None] = {}
+        for key, field_value in item.items():
+            if key in {"identity_verified", "signed_in_user_resource_present", "speaker_attribution_confirmed"}:
+                if not isinstance(field_value, bool):
+                    raise ReportExportError("A platform_roster identity flag must be boolean.")
+                entry[key] = field_value
+            elif field_value is None or isinstance(field_value, str) and len(field_value) <= 500:
+                entry[key] = field_value
+            else:
+                raise ReportExportError("A platform_roster field has an invalid value.")
+        if not entry["display_label"] or not str(entry["display_label"]).strip():
+            raise ReportExportError("A platform_roster display_label is required.")
+        if not entry["identity_kind"] or not str(entry["identity_kind"]).strip():
+            raise ReportExportError("A platform_roster identity_kind is required.")
+        result.append(entry)
+    return tuple(result)
+
+
+def report_to_dict(report: MeetingReport) -> dict[str, Any]:
+    """Serialize the validated founder-review report without dropping provenance."""
+    if not isinstance(report, MeetingReport):
+        raise ReportExportError("A MeetingReport is required.")
+    def evidence(item: Evidence) -> dict[str, Any]:
+        return {
+            "source_ref": item.source_ref, "statement": item.statement,
+            "confidence": item.confidence, "kind": item.kind.value,
+            "speaker": item.speaker, "verified_by_founder": item.verified_by_founder,
+        }
+    # Every decision shown in the rendered report must also appear in the
+    # founder-review register. Older report producers may have populated the
+    # decisions projection without duplicating those rows in evidence_register.
+    register_by_ref = {item.source_ref: item for item in report.evidence_register}
+    if len(register_by_ref) != len(report.evidence_register):
+        raise ReportExportError("Evidence register contains duplicate source references.")
+    for item in report.decisions:
+        existing = register_by_ref.get(item.source_ref)
+        if existing is not None and existing != item:
+            raise ReportExportError("Decision and evidence-register rows disagree for the same source reference.")
+        register_by_ref[item.source_ref] = item
+    complete_register = tuple(register_by_ref.values())
+    return {
+        "meeting_title": report.meeting_title,
+        "platform": report.platform,
+        "started_at": report.started_at.isoformat(),
+        "ended_at": report.ended_at.isoformat(),
+        "ai_disclosure": report.ai_disclosure,
+        "consent_status": report.consent_status,
+        "participants": list(report.participants),
+        "participant_context": [dict(item) for item in report.participant_context],
+        "platform_roster": [dict(item) for item in report.platform_roster],
+        "summary": list(report.summary),
+        "decisions": [evidence(item) for item in report.decisions],
+        "action_items": [
+            {
+                "description": item.description, "owner": item.owner,
+                "due_date": item.due_date, "status": item.status,
+            }
+            for item in report.action_items
+        ],
+        "risks": list(report.risks),
+        "open_questions": list(report.open_questions),
+        "transcript_limitations": list(report.transcript_limitations),
+        "evidence_register": [evidence(item) for item in complete_register],
+        "review_status": (
+            "FOUNDER_REVIEWED"
+            if report.review_status == "FOUNDER_REVIEWED"
+            and all(item.verified_by_founder for item in complete_register)
+            else "PENDING_FOUNDER_REVIEW"
+        ),
+        "review_history": list(report.review_history),
+    }
 
 
 def correct_report_json_dict(
@@ -204,8 +317,18 @@ def correct_report_json_dict(
     return result
 
 
+def save_report_json(data: dict[str, Any], output_path: str | Path) -> Path:
+    """Write a private structured founder-review report without overwriting existing files."""
+    return _save_private_report_json(data, output_path)
+
+
 def save_corrected_report_json(data: dict[str, Any], output_path: str | Path) -> Path:
-    """Write a validated corrected report to a new owner-private JSON file; never overwrite."""
+    """Write a validated founder-corrected report as a new private file."""
+    return _save_private_report_json(data, output_path)
+
+
+def _save_private_report_json(data: dict[str, Any], output_path: str | Path) -> Path:
+    """Validate and save a new owner-private JSON file; never overwrite."""
     import stat
 
     report_from_dict(data)
