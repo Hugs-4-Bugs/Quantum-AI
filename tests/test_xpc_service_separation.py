@@ -141,7 +141,10 @@ class XPCServiceSeparationContractTests(unittest.TestCase):
         entrypoint = self.read("scripts/quantum_ai_backend_entrypoint.py")
         helper = self.read("macos/KeychainClient/KeychainClient.swift")
 
+        self.assertIn('"/usr/bin/open", "-n", "-W", os.environ["APP_PATH"], "--args"', workflow)
+        self.assertIn("--test-embedded-service", workflow)
         self.assertIn("--test-keychain-xpc", workflow)
+        self.assertIn("subsystem == \"com.apple.launchservices\"", workflow)
         self.assertIn("runBundledKeychainXPCProbe()", host)
         self.assertIn('process.arguments = ["--internal-keychain-health-probe"]', host)
         self.assertIn('"QUANTUM_AI_KEYCHAIN_XPC_SERVICE_NAME": serviceName', host)
