@@ -235,8 +235,8 @@ def install_bundled_backend() -> bool:
         os.environ.get(name)
         for name in (
             "QUANTUM_AI_KEYCHAIN_HELPER",
-            "QUANTUM_AI_XPC_SERVICE_NAME",
-            "QUANTUM_AI_XPC_TRUSTED_BROKER_REQUIREMENT",
+            "QUANTUM_AI_KEYCHAIN_XPC_SERVICE_NAME",
+            "QUANTUM_AI_XPC_TRUSTED_KEYCHAIN_BROKER_REQUIREMENT",
             "QUANTUM_AI_XPC_TRUSTED_HOST_REQUIREMENT",
             "QUANTUM_AI_XPC_TRUSTED_BACKEND_REQUIREMENT",
             "QUANTUM_AI_XPC_TRUSTED_HELPER_REQUIREMENT",
