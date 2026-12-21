@@ -20,7 +20,7 @@ from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
 AUTHORIZATION_HEADER = "X-Quantum-AI-Authorization"
-_PROTOCOL_PREFIX = b"quantum-ai-dashboard-request-v1\\n"
+_PROTOCOL_PREFIX = b"quantum-ai-dashboard-request-v1\n"
 MAX_AUTHORIZATION_HEADER_BYTES = 1024
 MAX_TARGET_BYTES = 4096
 DEFAULT_MAX_AGE_SECONDS = 15
@@ -99,10 +99,10 @@ def canonical_request_bytes(
     digest = hashlib.sha256(body).hexdigest().encode("ascii")
     return (
         _PROTOCOL_PREFIX
-        + method.encode("ascii") + b"\\n"
-        + target.encode("utf-8") + b"\\n"
-        + digest + b"\\n"
-        + str(issued_at).encode("ascii") + b"\\n"
+        + method.encode("ascii") + b"\n"
+        + target.encode("utf-8") + b"\n"
+        + digest + b"\n"
+        + str(issued_at).encode("ascii") + b"\n"
         + _b64url_encode(nonce).encode("ascii")
     )
 
