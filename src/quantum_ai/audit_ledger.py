@@ -5,6 +5,7 @@ import fcntl
 import hashlib
 import json
 import os
+import stat
 from collections import deque
 from pathlib import Path
 
@@ -31,6 +32,24 @@ def _validated_envelope(line: bytes, line_number: int) -> tuple[dict, str]:
         return record, digest
     except (UnicodeDecodeError, json.JSONDecodeError, TypeError, ValueError):
         raise AuditLedgerError(f"Malformed audit record at line {line_number}.") from None
+
+
+def _open_owner_private(path: Path, flags: int, mode: int = 0o600) -> int:
+    """Open only a regular owner-private ledger file without following a symlink."""
+    flags |= getattr(os, "O_NOFOLLOW", 0)
+    fd = os.open(path, flags, mode)
+    try:
+        info = os.fstat(fd)
+        if (
+            not stat.S_ISREG(info.st_mode)
+            or stat.S_IMODE(info.st_mode) & 0o077
+            or (hasattr(os, "getuid") and info.st_uid != os.getuid())
+        ):
+            raise AuditLedgerError("Audit ledger must be an owner-private regular file.")
+        return fd
+    except Exception:
+        os.close(fd)
+        raise
 
 
 def _write_all(fd: int, payload: bytes) -> None:
@@ -63,7 +82,7 @@ class AppendOnlyAuditLedger:
 
     def append(self, event: AuditEvent) -> str:
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        fd = os.open(self.path, os.O_RDWR | os.O_CREAT | os.O_APPEND, 0o600)
+        fd = _open_owner_private(self.path, os.O_RDWR | os.O_CREAT | os.O_APPEND, 0o600)
         try:
             os.fchmod(fd, 0o600)
             fcntl.flock(fd, fcntl.LOCK_EX)
@@ -95,10 +114,12 @@ class AppendOnlyAuditLedger:
             os.close(fd)
 
     def verify(self) -> tuple[int, str]:
+        if self.path.is_symlink():
+            raise AuditLedgerError("Audit ledger path may not be a symlink.")
         if not self.path.exists():
             return 0, GENESIS
         try:
-            fd = os.open(self.path, os.O_RDONLY)
+            fd = _open_owner_private(self.path, os.O_RDONLY)
             try:
                 fcntl.flock(fd, fcntl.LOCK_SH)
                 with os.fdopen(fd, "rb", closefd=False) as stream:
@@ -126,11 +147,13 @@ class AppendOnlyAuditLedger:
         """Verify the complete chain and return bounded privacy-minimized activity rows."""
         if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 500:
             raise ValueError("limit must be an integer between 1 and 500.")
+        if self.path.is_symlink():
+            raise AuditLedgerError("Audit ledger path may not be a symlink.")
         if not self.path.exists():
             return 0, GENESIS, ()
         recent = deque(maxlen=limit)
         try:
-            fd = os.open(self.path, os.O_RDONLY)
+            fd = _open_owner_private(self.path, os.O_RDONLY)
             try:
                 fcntl.flock(fd, fcntl.LOCK_SH)
                 with os.fdopen(fd, "rb", closefd=False) as stream:
