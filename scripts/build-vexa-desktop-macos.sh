@@ -3,7 +3,7 @@ set -Eeuo pipefail
 
 readonly REPO_URL="https://github.com/Vexa-ai/vexa-desktop.git"
 readonly PINNED_COMMIT="1dfc9dad32ea5b5148a56df1f0eb0f04bd64d9f3"
-readonly DEST="\${HOME}/.local/share/quantum-ai/vexa-desktop"
+readonly DEST="${HOME}/.local/share/quantum-ai/vexa-desktop"
 
 fail() {
   printf 'ERROR: %s\n' "$*" >&2
