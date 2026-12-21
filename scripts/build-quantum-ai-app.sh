@@ -6,6 +6,7 @@ readonly REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 readonly MACOS_DIR="$REPO_ROOT/macos"
 readonly PACKAGE_DIR="$MACOS_DIR"
 readonly APP_BUNDLE_ID="com.paragonel.quantumai"
+readonly KEYCHAIN_CLIENT_ID="${APP_BUNDLE_ID}.keychain-client"
 
 for command in python3 swift codesign plutil; do
   command -v "$command" >/dev/null 2>&1 || {
@@ -91,10 +92,12 @@ swift build --package-path "$PACKAGE_DIR" --build-path "$TEMP_DIR/swift-build" \
   --configuration release --product QuantumAIHost
 swift build --package-path "$PACKAGE_DIR" --build-path "$TEMP_DIR/swift-build" \
   --configuration release --product QuantumAIBroker
+swift build --package-path "$PACKAGE_DIR" --build-path "$TEMP_DIR/swift-build" \
+  --configuration release --product QuantumAIKeychainClient
 
 readonly SWIFT_BIN="$TEMP_DIR/swift-build/release"
-[[ -x "$SWIFT_BIN/QuantumAIHost" && -x "$SWIFT_BIN/QuantumAIBroker" ]] || {
-  echo "Swift package did not produce both native executables." >&2
+[[ -x "$SWIFT_BIN/QuantumAIHost" && -x "$SWIFT_BIN/QuantumAIBroker" && -x "$SWIFT_BIN/QuantumAIKeychainClient" ]] || {
+  echo "Swift package did not produce all three native executables." >&2
   exit 1
 }
 [[ -f "$SWIFT_BIN/libQuantumAIContract.dylib" ]] || {
@@ -110,14 +113,17 @@ mkdir -p "$CONTENTS/MacOS" "$CONTENTS/Helpers" "$CONTENTS/Frameworks" \
 cp "$SWIFT_BIN/QuantumAIHost" "$CONTENTS/MacOS/QuantumAIHost"
 cp "$SWIFT_BIN/QuantumAIBroker" "$XPC_PATH/Contents/MacOS/QuantumAIBroker"
 cp "$SWIFT_BIN/libQuantumAIContract.dylib" "$CONTENTS/Frameworks/libQuantumAIContract.dylib"
+cp "$SWIFT_BIN/QuantumAIKeychainClient" "$CONTENTS/Helpers/QuantumAIKeychainClient"
 cp "$TEMP_DIR/python-dist/QuantumAIBackend" "$CONTENTS/Helpers/QuantumAIBackend"
 chmod 755 "$CONTENTS/MacOS/QuantumAIHost" "$XPC_PATH/Contents/MacOS/QuantumAIBroker" \
-  "$CONTENTS/Helpers/QuantumAIBackend"
+  "$CONTENTS/Helpers/QuantumAIKeychainClient" "$CONTENTS/Helpers/QuantumAIBackend"
 
 echo "[4/7] Write sealed application and XPC service metadata"
 export QUANTUM_AI_BUNDLE_MODE="$BUILD_MODE"
 export QUANTUM_AI_BUNDLE_TEAM_ID="$TEAM_ID"
 export QUANTUM_AI_BUNDLE_GROUP_ID="$APP_GROUP_ID"
+export QUANTUM_AI_BUNDLE_SERVICE_ID="$SERVICE_BUNDLE_ID"
+export QUANTUM_AI_BUNDLE_KEYCHAIN_CLIENT_ID="$KEYCHAIN_CLIENT_ID"
 python3 - "$CONTENTS/Info.plist" "$XPC_PATH/Contents/Info.plist" <<'PY'
 import os
 import plistlib
@@ -129,18 +135,24 @@ mode = os.environ["QUANTUM_AI_BUNDLE_MODE"]
 team = os.environ["QUANTUM_AI_BUNDLE_TEAM_ID"]
 group = os.environ["QUANTUM_AI_BUNDLE_GROUP_ID"]
 app_id = "com.paragonel.quantumai"
-service_id = app_id + ".broker"
+service_id = os.environ["QUANTUM_AI_BUNDLE_SERVICE_ID"]
+keychain_client_id = os.environ["QUANTUM_AI_BUNDLE_KEYCHAIN_CLIENT_ID"]
 if mode == "release":
     host_requirement = (
         f'identifier "{app_id}" and anchor apple generic and '
         f'certificate leaf[subject.OU] = "{team}"'
     )
+    keychain_client_requirement = (
+        f'identifier "{keychain_client_id}" and anchor apple generic and '
+        f'certificate leaf[subject.OU] = "{team}"'
+    )
+    trusted_client_requirement = f'({host_requirement}) or ({keychain_client_requirement})'
     service_requirement = (
         f'identifier "{service_id}" and anchor apple generic and '
         f'certificate leaf[subject.OU] = "{team}"'
     )
 else:
-    host_requirement = "UNCONFIGURED"
+    trusted_client_requirement = "UNCONFIGURED"
     service_requirement = "UNCONFIGURED"
 
 app = {
@@ -169,7 +181,7 @@ service = {
     "CFBundlePackageType": "XPC!",
     "CFBundleShortVersionString": "1.0.0",
     "CFBundleVersion": "1",
-    "QuantumAITrustedClientRequirement": host_requirement,
+    "QuantumAITrustedClientRequirement": trusted_client_requirement,
     "XPCService": {"ServiceType": "Application"},
 }
 app_info_path.write_bytes(plistlib.dumps(app, fmt=plistlib.FMT_XML, sort_keys=True))
@@ -192,6 +204,7 @@ PY
 echo "[6/7] Sign nested code before the enclosing app"
 if [[ "$SIGNING_IDENTITY" == "-" ]]; then
   codesign --force --sign - "$CONTENTS/Frameworks/libQuantumAIContract.dylib"
+  codesign --force --sign - --identifier "$KEYCHAIN_CLIENT_ID" "$CONTENTS/Helpers/QuantumAIKeychainClient"
   codesign --force --sign - "$CONTENTS/Helpers/QuantumAIBackend"
   codesign --force --sign - --entitlements "$TEMP_DIR/quantum-ai.entitlements.plist" \
     "$XPC_PATH/Contents/MacOS/QuantumAIBroker"
@@ -202,6 +215,9 @@ if [[ "$SIGNING_IDENTITY" == "-" ]]; then
 else
   codesign --force --options runtime --timestamp --sign "$SIGNING_IDENTITY" \
     "$CONTENTS/Frameworks/libQuantumAIContract.dylib"
+  codesign --force --options runtime --timestamp --identifier "$KEYCHAIN_CLIENT_ID" \
+    --sign "$SIGNING_IDENTITY" --entitlements "$TEMP_DIR/quantum-ai.entitlements.plist" \
+    "$CONTENTS/Helpers/QuantumAIKeychainClient"
   codesign --force --options runtime --timestamp --sign "$SIGNING_IDENTITY" \
     --entitlements "$TEMP_DIR/quantum-ai.entitlements.plist" "$CONTENTS/Helpers/QuantumAIBackend"
   codesign --force --options runtime --timestamp --sign "$SIGNING_IDENTITY" \
