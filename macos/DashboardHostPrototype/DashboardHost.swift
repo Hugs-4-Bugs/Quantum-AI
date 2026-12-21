@@ -147,6 +147,8 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
     private var dashboardPort: Int
     private var dashboardProcess: Process?
     private var backendOutputPipe: Pipe?
+    private var backendOutputBuffer = ""
+    private var appGroupContainerURL: URL?
     private var isTerminating = false
     private var dashboardReady = false
     private var window: NSWindow?
@@ -326,23 +328,38 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
         pipe.fileHandleForReading.readabilityHandler = { [weak self] handle in
             let data = handle.availableData
             guard !data.isEmpty, let output = String(data: data, encoding: .utf8) else { return }
+            DispatchQueue.main.async {
+                self?.consumeBackendOutput(output, webView: webView)
+            }
+        }
+    }
+
+    private func consumeBackendOutput(_ output: String, webView: WKWebView) {
+        backendOutputBuffer += output
+        guard backendOutputBuffer.utf8.count <= 16_384 else {
+            failStartup("dashboard startup output exceeded its bounded limit")
+            return
+        }
+
+        while let newline = backendOutputBuffer.firstIndex(of: "\\n") {
+            let line = String(backendOutputBuffer[..<newline])
+            backendOutputBuffer.removeSubrange(...newline)
             let marker = "Quantum-AI local dashboard: http://127.0.0.1:"
-            guard let start = output.range(of: marker) else { return }
-            let portText = output[start.upperBound...].prefix(while: { $0.isNumber })
+            guard let start = line.range(of: marker) else { continue }
+            let portText = line[start.upperBound...]
             guard let port = Int(portText), (1024...65535).contains(port) else {
-                DispatchQueue.main.async { self?.failStartup("dashboard reported an invalid loopback port") }
+                failStartup("dashboard reported an invalid loopback port")
                 return
             }
-            DispatchQueue.main.async {
-                guard let self, let dashboardURL = URL(string: "http://127.0.0.1:\(port)/") else {
-                    self?.failStartup("dashboard loopback URL is invalid")
-                    return
-                }
-                self.dashboardPort = port
-                self.bridge?.setDashboardPort(port)
-                self.dashboardReady = true
-                webView.load(URLRequest(url: dashboardURL))
+            guard let dashboardURL = URL(string: "http://127.0.0.1:\\(port)/") else {
+                failStartup("dashboard loopback URL is invalid")
+                return
             }
+            dashboardPort = port
+            bridge?.setDashboardPort(port)
+            dashboardReady = true
+            webView.load(URLRequest(url: dashboardURL))
+            return
         }
     }
 
