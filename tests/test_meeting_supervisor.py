@@ -1,4 +1,6 @@
+import tempfile
 import unittest
+from pathlib import Path
 from datetime import datetime, timezone
 from unittest.mock import Mock, patch
 
@@ -75,16 +77,24 @@ class SupervisorTests(unittest.TestCase):
         self.supervisor.start(self.delegation,self.readiness)
         self.supervisor.poll_once()
         self.supervisor.stop()
-        with patch("quantum_ai.meeting_supervisor.export_report", return_value="private-report.pdf") as exporter:
-            result = self.supervisor.export_founder_report(
-                meeting_title="Discovery", ended_at=self.now,
-                ai_disclosure="AI disclosed.", output_path="/private/report.pdf",
-                file_format="pdf",
-            )
-        self.assertEqual(result, "private-report.pdf")
-        report = exporter.call_args.args[0]
-        self.assertIn("Hi", report.summary[0])
-        self.assertEqual(exporter.call_args.args[1:], ("/private/report.pdf", "pdf"))
+        with tempfile.TemporaryDirectory() as directory:
+            reports = Path(directory) / "reports"
+            reports.mkdir(mode=0o700)
+            reports.chmod(0o700)
+            output = reports / "report.pdf"
+            with patch("quantum_ai.meeting_supervisor.export_report", return_value="private-report.pdf") as exporter:
+                result = self.supervisor.export_founder_report(
+                    meeting_title="Discovery", ended_at=self.now,
+                    ai_disclosure="AI disclosed.", output_path=str(output),
+                    file_format="pdf",
+                )
+            self.assertEqual(result, "private-report.pdf")
+            report = exporter.call_args.args[0]
+            self.assertIn("Hi", report.summary[0])
+            self.assertEqual(exporter.call_args.args[1:], (str(output), "pdf"))
+            sources = list(reports.glob("*.json"))
+            self.assertEqual(len(sources), 1)
+            self.assertEqual(sources[0].stat().st_mode & 0o777, 0o600)
 
     def test_runtime_rejects_a_different_delegation_mode_before_join(self):
         from dataclasses import replace
