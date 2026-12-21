@@ -145,7 +145,11 @@ class QuantumAIKeychainBackendTests(unittest.TestCase):
             "QUANTUM_AI_XPC_TRUSTED_HELPER_REQUIREMENT": 'identifier "com.paragonel.quantumai.keychain-client" and anchor apple generic',
         }
         with patch.dict("os.environ", environment, clear=True):
-            backend = proxy.QuantumAIKeychainBackend.from_environment()
+            with patch.object(
+                proxy, "_bundled_helper_path",
+                return_value=Path("/Applications/Quantum-AI.app/Contents/Helpers/QuantumAIKeychainClient"),
+            ):
+                backend = proxy.QuantumAIKeychainBackend.from_environment()
         self.assertEqual(backend._service_name, "TEAMID.quantumai.keychain-broker")
         self.assertIn("keychain-broker", backend._broker_requirement)
 
