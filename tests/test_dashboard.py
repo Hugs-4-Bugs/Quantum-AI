@@ -946,6 +946,63 @@ class DashboardNativeAuthorizationTests(unittest.TestCase):
                 authorization=authorization,
             ))
 
+
+    def test_real_loopback_http_routes_deny_direct_get_and_post_before_data_or_side_effects(self):
+        import http.client
+        import socket
+        import threading
+        import time
+        from unittest.mock import Mock, patch
+
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1", 0))
+            port = probe.getsockname()[1]
+        with tempfile.TemporaryDirectory() as tmp:
+            server = self._server(tmp)
+            server.port = port
+            sync_sources = Mock(return_value={"mail": {"status": "ok"}})
+            server._sync_sources = sync_sources
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            with patch("quantum_ai.dashboard.build_dashboard_snapshot",
+                       side_effect=AssertionError("snapshot must not execute before authorization")):
+                thread.start()
+                try:
+                    deadline = time.monotonic() + 5
+                    while not hasattr(server, "_http_server") and time.monotonic() < deadline:
+                        time.sleep(0.01)
+                    self.assertTrue(hasattr(server, "_http_server"), "loopback server did not start")
+
+                    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=3)
+                    connection.request(
+                        "GET", "/api/snapshot",
+                        headers={"Host": f"127.0.0.1:{port}"},
+                    )
+                    get_response = connection.getresponse()
+                    get_response.read()
+                    self.assertEqual(get_response.status, 403)
+
+                    body = b'{"scope":"all"}'
+                    connection.request(
+                        "POST", "/api/refresh", body=body,
+                        headers={
+                            "Host": f"127.0.0.1:{port}",
+                            "Origin": f"http://127.0.0.1:{port}",
+                            "Content-Type": "application/json",
+                            "Content-Length": str(len(body)),
+                        },
+                    )
+                    post_response = connection.getresponse()
+                    post_response.read()
+                    self.assertEqual(post_response.status, 403)
+                    connection.close()
+                    sync_sources.assert_not_called()
+                finally:
+                    if hasattr(server, "_http_server"):
+                        server._http_server.shutdown()
+                        server._http_server.server_close()
+                    thread.join(timeout=3)
+                    self.assertFalse(thread.is_alive(), "loopback dashboard server failed to stop")
+
     def test_native_authorization_route_inventory_matches_dashboard_dispatch(self):
         import inspect
         from quantum_ai.dashboard_auth import PROTECTED_ROUTES
