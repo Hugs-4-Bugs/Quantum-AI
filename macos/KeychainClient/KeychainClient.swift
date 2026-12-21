@@ -47,23 +47,43 @@ private func createRequirement(_ text: String) throws -> SecRequirement {
     return requirement
 }
 
+private func hasSelfCodeIdentity(_ requirement: String) -> Bool {
+    guard let secRequirement = try? createRequirement(requirement) else { return false }
+    var selfCode: SecCode?
+    guard SecCodeCopySelf(SecCSFlags(), &selfCode) == errSecSuccess,
+          let selfCode else { return false }
+    return SecCodeCheckValidity(selfCode, SecCSFlags(), secRequirement) == errSecSuccess
+}
+
 private func validateQuantumAIProcessChain(
     backendRequirement: String,
-    hostRequirement: String
+    hostRequirement: String,
+    helperRequirement: String
 ) -> Bool {
+    let helperURL = URL(fileURLWithPath: CommandLine.arguments[0])
+        .resolvingSymlinksInPath().standardizedFileURL
+    let helpersDirectory = helperURL.deletingLastPathComponent()
+    let contentsDirectory = helpersDirectory.deletingLastPathComponent()
+    let appRoot = contentsDirectory.deletingLastPathComponent()
+    let expectedHelper = helpersDirectory.appendingPathComponent("QuantumAIKeychainClient")
+    let expectedBackend = helpersDirectory.appendingPathComponent("QuantumAIBackend")
+    let expectedHost = contentsDirectory.appendingPathComponent("MacOS/QuantumAIHost")
+
+    guard helperURL.path == expectedHelper.standardizedFileURL.path,
+          helpersDirectory.lastPathComponent == "Helpers",
+          contentsDirectory.lastPathComponent == "Contents",
+          appRoot.pathExtension == "app",
+          hasSelfCodeIdentity(helperRequirement) else { return false }
+
     let backendPID = getppid()
     guard let hostPID = parentProcessID(backendPID),
           let backendPath = processPath(backendPID),
           let hostPath = processPath(hostPID) else { return false }
 
-    let appRoot = Bundle.main.bundleURL.standardizedFileURL.path
-    let expectedBackend = URL(fileURLWithPath: appRoot)
-        .appendingPathComponent("Contents/Helpers/QuantumAIBackend").standardizedFileURL.path
-    let expectedHost = URL(fileURLWithPath: appRoot)
-        .appendingPathComponent("Contents/MacOS/QuantumAIHost").standardizedFileURL.path
-
-    guard URL(fileURLWithPath: backendPath).standardizedFileURL.path == expectedBackend,
-          URL(fileURLWithPath: hostPath).standardizedFileURL.path == expectedHost,
+    guard URL(fileURLWithPath: backendPath).resolvingSymlinksInPath().standardizedFileURL.path
+            == expectedBackend.standardizedFileURL.path,
+          URL(fileURLWithPath: hostPath).resolvingSymlinksInPath().standardizedFileURL.path
+            == expectedHost.standardizedFileURL.path,
           hasCodeIdentity(backendPID, requirement: backendRequirement),
           hasCodeIdentity(hostPID, requirement: hostRequirement) else {
         return false
@@ -79,20 +99,22 @@ func fail(_ message: String, code: Int32 = 1) -> Never {
 @main
 struct QuantumAIKeychainClientMain {
     static func main() {
-        guard CommandLine.arguments.count == 8 else {
-            fail("expected SERVICE_NAME BROKER_REQUIREMENT HOST_REQUIREMENT BACKEND_REQUIREMENT OPERATION KEYCHAIN_SERVICE ACCOUNT", code: 64)
+        guard CommandLine.arguments.count == 9 else {
+            fail("expected SERVICE_NAME BROKER_REQUIREMENT HOST_REQUIREMENT BACKEND_REQUIREMENT HELPER_REQUIREMENT OPERATION KEYCHAIN_SERVICE ACCOUNT", code: 64)
         }
         let serviceName = CommandLine.arguments[1]
         let brokerRequirement = CommandLine.arguments[2]
         let hostRequirement = CommandLine.arguments[3]
         let backendRequirement = CommandLine.arguments[4]
-        let operation = CommandLine.arguments[5]
-        let keychainService = CommandLine.arguments[6]
-        let account = CommandLine.arguments[7]
+        let helperRequirement = CommandLine.arguments[5]
+        let operation = CommandLine.arguments[6]
+        let keychainService = CommandLine.arguments[7]
+        let account = CommandLine.arguments[8]
 
         guard validateQuantumAIProcessChain(
             backendRequirement: backendRequirement,
-            hostRequirement: hostRequirement
+            hostRequirement: hostRequirement,
+            helperRequirement: helperRequirement
         ) else {
             fail("Keychain access is permitted only to the signed Quantum-AI backend launched by the signed Quantum-AI host", code: 77)
         }
