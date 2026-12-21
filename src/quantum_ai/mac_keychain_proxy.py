@@ -92,6 +92,25 @@ class QuantumAIKeychainBackend(KeyringBackend):
             raise RuntimeError("The bundled Quantum-AI XPC Keychain configuration is incomplete.")
         return cls(_bundled_helper_path(helper_raw), service_name, broker_requirement)
 
+    @property
+    def app_bound(self) -> bool:
+        try:
+            helper = self._helper.resolve(strict=True)
+            helpers_dir = helper.parent
+            app_bundle = helpers_dir.parent.parent
+            backend = Path(sys.executable).resolve(strict=True)
+            return (
+                helper.name == "QuantumAIKeychainClient"
+                and helpers_dir.name == "Helpers"
+                and app_bundle.name == "Quantum-AI.app"
+                and (app_bundle / "Contents" / "Info.plist").is_file()
+                and backend.parent == helpers_dir
+                and backend.name == "QuantumAIBackend"
+                and os.access(helper, os.X_OK)
+            )
+        except OSError:
+            return False
+
     def _invoke(
         self, operation: str, service: str, username: str, password: str | None = None,
     ) -> dict[str, Any]:
