@@ -157,6 +157,7 @@ if mode == "release":
 else:
     host_requirement = "UNCONFIGURED"
     backend_requirement = "UNCONFIGURED"
+    keychain_client_requirement = "UNCONFIGURED"
     trusted_client_requirement = "UNCONFIGURED"
     service_requirement = "UNCONFIGURED"
 
