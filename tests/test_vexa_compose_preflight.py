@@ -187,6 +187,9 @@ class VexaComposePreflightTests(unittest.TestCase):
         config["services"]["runtime"]["volumes"] = [
             {"type": "bind", "source": "/var/run/docker.sock", "target": "/var/run/docker.sock"}
         ]
+        config["services"]["storage-init"]["volumes"] = [
+            {"type": "bind", "source": "/checkout/deploy/storage", "target": "/vexa-storage-tools", "read_only": True}
+        ]
         validate_compose_security_boundary(config)
 
     def test_compose_boundary_rejects_publicly_bound_host_port(self):
