@@ -48,14 +48,6 @@ let package = Package(
                 .unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"]),
             ]
         ),
-        .executableTarget(
-            name: "QuantumAIKeychainClient",
-            dependencies: ["QuantumAIContract"],
-            path: "KeychainClient",
-            sources: ["KeychainClient.swift"],
-            linkerSettings: [
-                .unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"]),
-            ]
-        ),
+
     ]
 )
