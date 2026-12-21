@@ -75,7 +75,7 @@ jobs:
           PY
           codesign --verify --deep --strict "$APP"
           "$APP/Contents/Helpers/QuantumAIBackend" --help >/dev/null
-      - name: Launch the embedded XPC service from the single app bundle
+      - name: Launch the signed app through LaunchServices and verify both embedded XPC services
         env:
           APP_PATH: ${{ runner.temp }}/quantum-ai-bundle/Quantum-AI.app
           WEB_ROOT: ${{ github.workspace }}/macos/DashboardHostPrototype/Web
@@ -88,7 +88,7 @@ jobs:
           import sys
 
           command = [
-              os.path.join(os.environ["APP_PATH"], "Contents", "MacOS", "QuantumAIHost"),
+              "/usr/bin/open", "-n", "-W", os.environ["APP_PATH"], "--args",
               "com.paragonel.quantumai.broker",
               'identifier "com.paragonel.quantumai.broker"',
               os.environ["WEB_ROOT"],
@@ -96,27 +96,27 @@ jobs:
               "--test-keychain-xpc",
           ]
           try:
-              result = subprocess.run(command, check=False, timeout=45)
+              result = subprocess.run(command, check=False, timeout=60)
           except subprocess.TimeoutExpired:
-              print("Embedded XPC/WKWebView acceptance timed out after 45 seconds.", file=sys.stderr)
+              print("Embedded approval/Keychain XPC acceptance timed out after 60 seconds.", file=sys.stderr)
               raise SystemExit(124)
           if result.returncode != 0:
               diagnostics = subprocess.run(
                   [
-                      "/usr/bin/log", "show", "--style", "compact", "--last", "2m",
+                      "/usr/bin/log", "show", "--style", "compact", "--last", "3m",
                       "--predicate",
-                      'process == "QuantumAIBroker" OR process == "QuantumAIKeychainBroker" OR process == "QuantumAIKeychainClient" OR process == "QuantumAIBackend" OR process == "QuantumAIHost"',
+                      'process == "QuantumAIBroker" OR process == "QuantumAIKeychainBroker" OR process == "QuantumAIKeychainClient" OR process == "QuantumAIBackend" OR process == "QuantumAIHost" OR process == "launchservicesd" OR process == "runningboardd" OR process == "xpcproxy" OR subsystem == "com.apple.launchservices" OR subsystem == "com.apple.xpc"',
                   ],
                   check=False, capture_output=True, text=True,
               )
-              print("Recent Quantum-AI host/XPC unified logs:", file=sys.stderr)
-              print((diagnostics.stdout or diagnostics.stderr)[-12000:], file=sys.stderr)
+              print("Recent Quantum-AI / LaunchServices / XPC unified logs:", file=sys.stderr)
+              print((diagnostics.stdout or diagnostics.stderr)[-16000:], file=sys.stderr)
           raise SystemExit(result.returncode)
           PY
 
       - name: Explicitly classify CI package evidence
         run: |
           echo "PASS: one Quantum-AI.app bundle contains the dashboard host, host-only approval XPC, helper-only Keychain XPC, Keychain client and Python backend."
-          echo "PASS: the approval XPC service launched through NSXPCConnection(serviceName:) and served the real WKWebView bridge acceptance test."
+          echo "PASS: LaunchServices opened the Quantum-AI.app bundle; the approval XPC service served the real WKWebView bridge acceptance test."
           echo "PASS: the host launched the bundled backend; its signed Keychain helper reached the separate helper-only XPC service for one allowlisted, read-only Keychain probe."
           echo "LIMITATION: validation signing does not provision App Group SIP, Keychain ACL, Developer ID identity or founder-Mac acceptance."
