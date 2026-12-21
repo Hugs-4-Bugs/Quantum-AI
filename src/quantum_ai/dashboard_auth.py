@@ -79,6 +79,11 @@ def _b64url_encode(value: bytes) -> str:
     return base64.urlsafe_b64encode(value).decode("ascii").rstrip("=")
 
 
+def decode_public_key(value: str) -> bytes:
+    """Decode a canonical base64url-encoded raw Ed25519 public key."""
+    return _b64url_decode(value, expected_length=32)
+
+
 def _validate_target(method: str, target: str) -> None:
     if not isinstance(method, str) or method not in PROTECTED_ROUTES:
         raise DashboardAuthorizationError("Dashboard operation is not authorized.")
