@@ -92,7 +92,7 @@ private func validateQuantumAIProcessChain(
 }
 
 func fail(_ message: String, code: Int32 = 1) -> Never {
-    fputs("Quantum-AI Keychain client: \(message)\\n", stderr)
+    fputs("Quantum-AI Keychain client: \(message)\n", stderr)
     exit(code)
 }
 
