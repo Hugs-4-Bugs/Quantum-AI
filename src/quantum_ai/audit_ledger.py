@@ -140,7 +140,7 @@ class AppendOnlyAuditLedger:
             }
             digest = hashlib.sha256(_canonical(record)).hexdigest()
             envelope = {**record, "record_hash": digest}
-            _write_all(fd, _canonical(envelope) + b"\\n")
+            _write_all(fd, _canonical(envelope) + b"\n")
             os.fsync(fd)
             return digest
         except AuditLedgerError:
@@ -236,7 +236,7 @@ class AppendOnlyAuditLedger:
                 break
             chunks.append(part)
         content = b"".join(chunks)
-        if content and not content.endswith(b"\\n"):
+        if content and not content.endswith(b"\n"):
             raise AuditLedgerError("Existing audit ledger ends with an incomplete record.")
         previous = GENESIS
         duplicate_found = False
