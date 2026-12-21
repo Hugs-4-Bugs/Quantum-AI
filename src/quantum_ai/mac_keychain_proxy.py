@@ -80,12 +80,13 @@ class QuantumAIKeychainBackend(KeyringBackend):
 
     def __init__(
         self, helper: Path, service_name: str, broker_requirement: str,
-        host_requirement: str,
+        host_requirement: str, backend_requirement: str,
     ) -> None:
         self._helper = helper
         self._service_name = service_name
         self._broker_requirement = broker_requirement
         self._host_requirement = host_requirement
+        self._backend_requirement = backend_requirement
 
     @classmethod
     def from_environment(cls) -> "QuantumAIKeychainBackend":
@@ -93,13 +94,19 @@ class QuantumAIKeychainBackend(KeyringBackend):
         service_name = os.environ.get("QUANTUM_AI_XPC_SERVICE_NAME", "")
         broker_requirement = os.environ.get("QUANTUM_AI_XPC_TRUSTED_BROKER_REQUIREMENT", "")
         host_requirement = os.environ.get("QUANTUM_AI_XPC_TRUSTED_HOST_REQUIREMENT", "")
+        backend_requirement = os.environ.get("QUANTUM_AI_XPC_TRUSTED_BACKEND_REQUIREMENT", "")
         if (
             not helper_raw or not service_name or not broker_requirement
-            or not host_requirement or broker_requirement == "UNCONFIGURED"
+            or not host_requirement or not backend_requirement
+            or broker_requirement == "UNCONFIGURED"
             or host_requirement == "UNCONFIGURED"
+            or backend_requirement == "UNCONFIGURED"
         ):
             raise RuntimeError("The bundled Quantum-AI XPC Keychain configuration is incomplete.")
-        return cls(_bundled_helper_path(helper_raw), service_name, broker_requirement, host_requirement)
+        return cls(
+            _bundled_helper_path(helper_raw), service_name, broker_requirement,
+            host_requirement, backend_requirement,
+        )
 
     @property
     def app_bound(self) -> bool:
@@ -141,6 +148,7 @@ class QuantumAIKeychainBackend(KeyringBackend):
             self._service_name,
             self._broker_requirement,
             self._host_requirement,
+            self._backend_requirement,
             operation,
             service,
             username,
@@ -195,6 +203,8 @@ def install_bundled_backend() -> bool:
             "QUANTUM_AI_KEYCHAIN_HELPER",
             "QUANTUM_AI_XPC_SERVICE_NAME",
             "QUANTUM_AI_XPC_TRUSTED_BROKER_REQUIREMENT",
+            "QUANTUM_AI_XPC_TRUSTED_HOST_REQUIREMENT",
+            "QUANTUM_AI_XPC_TRUSTED_BACKEND_REQUIREMENT",
         )
     )
     if not configured:
