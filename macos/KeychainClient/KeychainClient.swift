@@ -157,7 +157,7 @@ struct QuantumAIKeychainClientMain {
         }
         let proxy = connection.remoteObjectProxyWithErrorHandler { _ in
             finish(["ok": false, "error": "xpc_connection_failed"])
-        } as? QuantumXPCBrokerProtocol
+        } as? QuantumAIKeychainBrokerProtocol
         guard let proxy else {
             connection.invalidate()
             fail("XPC broker proxy is unavailable", code: 78)
