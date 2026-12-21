@@ -227,7 +227,9 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
               let hostRequirement = info["QuantumAITrustedHostRequirement"] as? String,
               !hostRequirement.isEmpty, hostRequirement != "UNCONFIGURED",
               let backendRequirement = info["QuantumAITrustedBackendRequirement"] as? String,
-              !backendRequirement.isEmpty, backendRequirement != "UNCONFIGURED" else {
+              !backendRequirement.isEmpty, backendRequirement != "UNCONFIGURED",
+              let helperRequirement = info["QuantumAITrustedKeychainClientRequirement"] as? String,
+              !helperRequirement.isEmpty, helperRequirement != "UNCONFIGURED" else {
             throw NSError(domain: "QuantumAIStorage", code: 3)
         }
         let groupRoot = root.standardizedFileURL
@@ -245,6 +247,7 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
             "QUANTUM_AI_XPC_TRUSTED_BROKER_REQUIREMENT": trustedServiceRequirement,
             "QUANTUM_AI_XPC_TRUSTED_HOST_REQUIREMENT": hostRequirement,
             "QUANTUM_AI_XPC_TRUSTED_BACKEND_REQUIREMENT": backendRequirement,
+            "QUANTUM_AI_XPC_TRUSTED_HELPER_REQUIREMENT": helperRequirement,
         ]
     }
 
