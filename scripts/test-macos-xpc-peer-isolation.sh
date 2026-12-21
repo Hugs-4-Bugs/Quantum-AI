@@ -119,7 +119,7 @@ if [[ -z "$PROOF_JSON" ]]; then
 fi
 
 echo "[6/7] Verify the exact XPC proof with the production Python verifier"
-PYTHONPATH="$REPO_ROOT/src" python3 - "$PROOF_JSON" <<'PY'
+PYTHONPATH="$REPO_ROOT/src" "${QUANTUM_TEST_PYTHON:-python3}" - "$PROOF_JSON" <<'PY'
 import json
 import sys
 from quantum_ai.dashboard_auth import DashboardRequestVerifier, decode_public_key
