@@ -38,7 +38,6 @@ if [[ "$BUILD_MODE" == "release" ]]; then
   readonly TEAM_ID="${QUANTUM_AI_TEAM_ID:-}"
   readonly APP_GROUP_ID="${QUANTUM_AI_APP_GROUP_ID:-}"
   readonly SIGNING_IDENTITY="${QUANTUM_AI_SIGNING_IDENTITY:-}"
-  readonly PROVISIONING_PROFILE="${QUANTUM_AI_PROVISIONING_PROFILE:-}"
   [[ "$(sw_vers -productVersion | cut -d. -f1)" -ge 15 ]] || {
     echo "The protected App Group release path requires macOS 15 or newer." >&2
     exit 78
