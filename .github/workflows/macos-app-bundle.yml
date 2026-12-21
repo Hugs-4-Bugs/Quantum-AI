@@ -56,9 +56,23 @@ jobs:
           test -x "$APP/Contents/Helpers/QuantumAIBackend"
           test -x "$APP/Contents/Helpers/QuantumAIKeychainClient"
           test -x "$APP/Contents/XPCServices/com.paragonel.quantumai.broker.xpc/Contents/MacOS/QuantumAIBroker"
+          test -x "$APP/Contents/XPCServices/com.paragonel.quantumai.keychain-broker.xpc/Contents/MacOS/QuantumAIKeychainBroker"
           test -f "$APP/Contents/Frameworks/libQuantumAIContract.dylib"
           plutil -lint "$APP/Contents/Info.plist"
           plutil -lint "$APP/Contents/XPCServices/com.paragonel.quantumai.broker.xpc/Contents/Info.plist"
+          plutil -lint "$APP/Contents/XPCServices/com.paragonel.quantumai.keychain-broker.xpc/Contents/Info.plist"
+          python3 - "$APP/Contents/Info.plist" "$APP/Contents/XPCServices/com.paragonel.quantumai.broker.xpc/Contents/Info.plist" "$APP/Contents/XPCServices/com.paragonel.quantumai.keychain-broker.xpc/Contents/Info.plist" <<'PY'
+          import plistlib
+          import sys
+          app, approval, keychain = [plistlib.load(open(path, "rb")) for path in sys.argv[1:]]
+          assert app["QuantumAITrustedBrokerRequirement"] == 'identifier "com.paragonel.quantumai.broker"'
+          assert app["QuantumAITrustedKeychainBrokerRequirement"] == 'identifier "com.paragonel.quantumai.keychain-broker"'
+          assert approval["QuantumAITrustedClientRequirement"] == 'identifier "com.paragonel.quantumai"'
+          assert keychain["QuantumAITrustedClientRequirement"] == 'identifier "com.paragonel.quantumai.keychain-client"'
+          assert "keychain-client" not in approval["QuantumAITrustedClientRequirement"]
+          assert "com.paragonel.quantumai" not in keychain["QuantumAITrustedClientRequirement"].replace("com.paragonel.quantumai.keychain-client", "")
+          print("PASS: approval broker trusts only native host; Keychain broker trusts only signed helper.")
+          PY
           codesign --verify --deep --strict "$APP"
           "$APP/Contents/Helpers/QuantumAIBackend" --help >/dev/null
       - name: Launch the embedded XPC service from the single app bundle
@@ -101,6 +115,6 @@ jobs:
 
       - name: Explicitly classify CI package evidence
         run: |
-          echo "PASS: one Quantum-AI.app bundle contains the existing dashboard host, embedded XPC broker, Keychain helper and Python backend."
+          echo "PASS: one Quantum-AI.app bundle contains the dashboard host, host-only approval XPC, helper-only Keychain XPC, Keychain client and Python backend."
           echo "PASS: the embedded XPC service launched through NSXPCConnection(serviceName:) and served the real WKWebView bridge acceptance test."
           echo "LIMITATION: validation signing does not provision App Group SIP, Keychain ACL, Developer ID identity or founder-Mac acceptance."
