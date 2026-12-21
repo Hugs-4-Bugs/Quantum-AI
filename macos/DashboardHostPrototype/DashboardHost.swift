@@ -38,12 +38,35 @@ final class DashboardBridge: NSObject, WKScriptMessageHandlerWithReply {
             return
         }
         guard let body = message.body as? [String: Any],
-              Set(body.keys) == ["operation"],
               let operation = body["operation"] as? String else {
             replyHandler(nil, "invalid message schema")
             return
         }
-        guard operation == "health" else {
+        let requestedMethod: String?
+        let requestedTarget: String?
+        let requestedBody: Data?
+        switch operation {
+        case "health":
+            guard Set(body.keys) == ["operation"] else {
+                replyHandler(nil, "invalid health operation schema")
+                return
+            }
+            requestedMethod = nil
+            requestedTarget = nil
+            requestedBody = nil
+        case "authorize":
+            guard Set(body.keys) == ["operation", "method", "target", "body"],
+                  let method = body["method"] as? String,
+                  let target = body["target"] as? String,
+                  let bodyText = body["body"] as? String,
+                  bodyText.utf8.count <= 16_384 else {
+                replyHandler(nil, "invalid authorization request schema")
+                return
+            }
+            requestedMethod = method
+            requestedTarget = target
+            requestedBody = Data(bodyText.utf8)
+        default:
             replyHandler(nil, "operation is not in the native bridge allowlist")
             return
         }
@@ -78,8 +101,20 @@ final class DashboardBridge: NSObject, WKScriptMessageHandlerWithReply {
             return
         }
 
-        proxy.healthCheck { value in
-            complete(["status": "ok", "value": value], nil)
+        if operation == "health" {
+            proxy.healthCheck { value in
+                complete(["status": "ok", "value": value], nil)
+            }
+        } else if let method = requestedMethod,
+                  let target = requestedTarget,
+                  let bodyData = requestedBody {
+            proxy.authorizeRequest(method: method, target: target, body: bodyData) { proof in
+                guard let proof else {
+                    complete(nil, "the requested dashboard route is not authorized")
+                    return
+                }
+                complete(["authorization": proof], nil)
+            }
         }
     }
 }
