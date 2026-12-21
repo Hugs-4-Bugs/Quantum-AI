@@ -482,7 +482,7 @@ class DashboardSnapshotTests(unittest.TestCase):
             self.assertEqual(list_report_metadata(root), [])
 
     def test_dashboard_wires_mail_view_and_mail_only_attendance_controls(self):
-        self.assertIn('fetch("/api/message?"', _PAGE)
+        self.assertIn('quantumFetch("/api/message?"', _PAGE)
         self.assertIn('data-view-mail="1"', _PAGE)
         self.assertIn('data-delegate-email-mode="WITH_FOUNDER"', _PAGE)
         self.assertIn("d.upcoming.filter(event=>!event.all_day&&event.delegation_allowed!==false)", _PAGE)
