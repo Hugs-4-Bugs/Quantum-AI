@@ -19,12 +19,13 @@ from .attendance_intents import AttendanceIntentStore, AttendanceIntentError
 
 
 def _default_calendar_db() -> Path:
-    return Path.home() / ".local/share/quantum-ai/calendar.sqlite3"
+    from .storage import data_path
+    return data_path("calendar.sqlite3")
 
 
 def _default_reports_dir() -> Path:
-    configured = os.environ.get("QUANTUM_REPORTS_DIR", "").strip()
-    return Path(configured).expanduser() if configured else Path.home() / ".local/share/quantum-ai/reports"
+    from .storage import reports_dir
+    return reports_dir()
 
 
 def list_report_metadata(directory: str | Path) -> list[dict]:
