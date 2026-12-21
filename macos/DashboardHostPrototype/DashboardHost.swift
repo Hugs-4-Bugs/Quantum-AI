@@ -157,11 +157,18 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
     private var finished = false
     private var blockedExternalNavigationCount = 0
 
-    init(serviceName: String, trustedServiceRequirement: String, webRoot: URL, dashboardPort: Int) {
+    init(
+        serviceName: String,
+        trustedServiceRequirement: String,
+        webRoot: URL,
+        dashboardPort: Int,
+        appGroupContainerURL: URL? = nil
+    ) {
         self.serviceName = serviceName
         self.trustedServiceRequirement = trustedServiceRequirement
         self.webRoot = webRoot.standardizedFileURL
         self.dashboardPort = dashboardPort
+        self.appGroupContainerURL = appGroupContainerURL?.standardizedFileURL
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -301,6 +308,9 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
             "TMPDIR": NSTemporaryDirectory(),
             "QUANTUM_DASHBOARD_VERIFICATION_KEY": base64URL(publicKey),
         ]
+        if let appGroupContainerURL {
+            process.environment?["QUANTUM_AI_APP_GROUP_CONTAINER"] = appGroupContainerURL.path
+        }
 
         let pipe = Pipe()
         process.standardOutput = pipe
@@ -469,7 +479,8 @@ struct DashboardHostMain {
                 serviceName: CommandLine.arguments[1],
                 trustedServiceRequirement: CommandLine.arguments[2],
                 webRoot: URL(fileURLWithPath: CommandLine.arguments[3], isDirectory: true),
-                dashboardPort: 8765
+                dashboardPort: 8765,
+                appGroupContainerURL: nil
             )
         } else {
             guard let info = Bundle.main.infoDictionary,
@@ -478,15 +489,21 @@ struct DashboardHostMain {
                   let serviceRequirement = info["QuantumAITrustedBrokerRequirement"] as? String,
                   !serviceRequirement.isEmpty,
                   serviceRequirement != "UNCONFIGURED",
+                  let groupIdentifier = info["QuantumAIAppGroupIdentifier"] as? String,
+                  !groupIdentifier.isEmpty,
+                  let groupContainer = FileManager.default.containerURL(
+                    forSecurityApplicationGroupIdentifier: groupIdentifier
+                  ),
                   let resourceURL = Bundle.main.resourceURL else {
-                fputs("Quantum-AI app bundle is missing its sealed XPC trust configuration.\\n", stderr)
+                fputs("Quantum-AI app bundle is missing its sealed XPC or App Group configuration.\\n", stderr)
                 exit(78)
             }
             delegate = DashboardHostApp(
                 serviceName: serviceName,
                 trustedServiceRequirement: serviceRequirement,
                 webRoot: resourceURL,
-                dashboardPort: 0
+                dashboardPort: 0,
+                appGroupContainerURL: groupContainer
             )
         }
 
