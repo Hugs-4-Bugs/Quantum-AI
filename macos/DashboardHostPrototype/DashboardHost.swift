@@ -7,21 +7,38 @@ final class DashboardBridge: NSObject, WKScriptMessageHandlerWithReply {
     private let trustedWebRoot: URL
     private let serviceName: String
     private let trustedServiceRequirement: String
+    private let dashboardPort: Int
 
-    init(webRoot: URL, serviceName: String, trustedServiceRequirement: String) {
+    init(webRoot: URL, serviceName: String, trustedServiceRequirement: String, dashboardPort: Int) {
         self.trustedWebRoot = webRoot.standardizedFileURL
         self.serviceName = serviceName
         self.trustedServiceRequirement = trustedServiceRequirement
+        self.dashboardPort = dashboardPort
     }
 
     private func isTrustedLocalPage(_ frameInfo: WKFrameInfo) -> Bool {
-        let origin = frameInfo.securityOrigin
-        guard origin.protocol == "file", origin.host.isEmpty,
-              let url = frameInfo.request.url, url.isFileURL else { return false }
-        let path = url.resolvingSymlinksInPath().standardizedFileURL.path
-        let root = trustedWebRoot.resolvingSymlinksInPath().standardizedFileURL.path
-        let rootPrefix = root.hasSuffix("/") ? root : root + "/"
-        return path.hasPrefix(rootPrefix)
+        guard let url = frameInfo.request.url else { return false }
+        if url.isFileURL {
+            let origin = frameInfo.securityOrigin
+            guard origin.protocol == "file", origin.host.isEmpty else { return false }
+            let path = url.resolvingSymlinksInPath().standardizedFileURL.path
+            let root = trustedWebRoot.resolvingSymlinksInPath().standardizedFileURL.path
+            let rootPrefix = root.hasSuffix("/") ? root : root + "/"
+            return path.hasPrefix(rootPrefix)
+        }
+        return isTrustedDashboardURL(url)
+    }
+
+    private func isTrustedDashboardURL(_ url: URL) -> Bool {
+        guard let parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return false }
+        return parts.scheme == "http"
+            && parts.host == "127.0.0.1"
+            && parts.port == dashboardPort
+            && parts.path == "/"
+            && parts.query == nil
+            && parts.fragment == nil
+            && parts.user == nil
+            && parts.password == nil
     }
 
     func userContentController(
@@ -124,16 +141,18 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
     private let serviceName: String
     private let trustedServiceRequirement: String
     private let webRoot: URL
+    private let dashboardPort: Int
     private var window: NSWindow?
     private var webView: WKWebView?
     private var bridge: DashboardBridge?
     private var finished = false
     private var blockedExternalNavigationCount = 0
 
-    init(serviceName: String, trustedServiceRequirement: String, webRoot: URL) {
+    init(serviceName: String, trustedServiceRequirement: String, webRoot: URL, dashboardPort: Int) {
         self.serviceName = serviceName
         self.trustedServiceRequirement = trustedServiceRequirement
         self.webRoot = webRoot.standardizedFileURL
+        self.dashboardPort = dashboardPort
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -141,7 +160,8 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
         let bridge = DashboardBridge(
             webRoot: webRoot,
             serviceName: serviceName,
-            trustedServiceRequirement: trustedServiceRequirement
+            trustedServiceRequirement: trustedServiceRequirement,
+            dashboardPort: dashboardPort
         )
         self.bridge = bridge
         contentController.addScriptMessageHandler(bridge, contentWorld: .page, name: "quantumAI")
@@ -167,7 +187,14 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
         self.window = window
         NSApp.activate(ignoringOtherApps: true)
 
-        webView.loadFileURL(webRoot.appendingPathComponent("index.html"), allowingReadAccessTo: webRoot)
+        if CommandLine.arguments.contains("--test") {
+            webView.loadFileURL(webRoot.appendingPathComponent("index.html"), allowingReadAccessTo: webRoot)
+        } else if let dashboardURL = URL(string: "http://127.0.0.1:\\(dashboardPort)/") {
+            webView.load(URLRequest(url: dashboardURL))
+        } else {
+            fputs("Quantum-AI dashboard URL is invalid\\n", stderr)
+            NSApp.terminate(nil)
+        }
     }
 
     func webView(
@@ -176,24 +203,35 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
         decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
     ) {
         guard let targetFrame = navigationAction.targetFrame,
-              let url = navigationAction.request.url,
-              url.isFileURL else {
+              let url = navigationAction.request.url else {
             blockedExternalNavigationCount += 1
             decisionHandler(.cancel)
             return
         }
 
-        let path = url.resolvingSymlinksInPath().standardizedFileURL.path
-        let root = webRoot.resolvingSymlinksInPath().standardizedFileURL.path
-        let rootPrefix = root.hasSuffix("/") ? root : root + "/"
-        guard path.hasPrefix(rootPrefix) else {
+        let isTrustedFile = url.isFileURL
+            && url.resolvingSymlinksInPath().standardizedFileURL.path
+                .hasPrefix(webRoot.resolvingSymlinksInPath().standardizedFileURL.path
+                    .appending("/"))
+        let isTrustedDashboard = {
+            guard let parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return false }
+            return parts.scheme == "http"
+                && parts.host == "127.0.0.1"
+                && parts.port == dashboardPort
+                && parts.path == "/"
+                && parts.query == nil
+                && parts.fragment == nil
+                && parts.user == nil
+                && parts.password == nil
+        }()
+        guard isTrustedFile || isTrustedDashboard else {
             blockedExternalNavigationCount += 1
             decisionHandler(.cancel)
             return
         }
 
-        // Local subframes may load bundled assets, but the native bridge
-        // independently rejects all subframe messages.
+        // The only production remote-style page is the exact loopback dashboard
+        // started by the Quantum-AI host. Subframes cannot use the native bridge.
         _ = targetFrame.isMainFrame
         decisionHandler(.allow)
     }
@@ -245,14 +283,22 @@ struct DashboardHostMain {
     @MainActor
     static func main() {
         guard CommandLine.arguments.count >= 4 else {
-            fputs("usage: DashboardHost MACH_SERVICE_NAME TRUSTED_SERVER_REQUIREMENT WEB_ROOT [--test]\n", stderr)
+            fputs("usage: DashboardHost MACH_SERVICE_NAME TRUSTED_SERVER_REQUIREMENT WEB_ROOT [DASHBOARD_PORT] [--test]\n", stderr)
             exit(64)
         }
         let app = NSApplication.shared
         let delegate = DashboardHostApp(
             serviceName: CommandLine.arguments[1],
             trustedServiceRequirement: CommandLine.arguments[2],
-            webRoot: URL(fileURLWithPath: CommandLine.arguments[3], isDirectory: true)
+            webRoot: URL(fileURLWithPath: CommandLine.arguments[3], isDirectory: true),
+            dashboardPort: {
+                if let index = CommandLine.arguments.firstIndex(of: "--test"),
+                   index + 1 < CommandLine.arguments.count,
+                   let candidate = Int(CommandLine.arguments[index + 1]) { return candidate }
+                if CommandLine.arguments.count > 4,
+                   let candidate = Int(CommandLine.arguments[4]) { return candidate }
+                return 8765
+            }()
         )
         app.setActivationPolicy(.regular)
         app.delegate = delegate
