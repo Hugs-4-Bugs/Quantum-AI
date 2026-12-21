@@ -20,7 +20,12 @@ on:
     paths:
       - "macos/CallerIsolationPrototype/**"
       - "macos/DashboardHostPrototype/**"
+      - "macos/Shared/**"
+      - "macos/Package.swift"
       - "scripts/test-macos-wkwebview-xpc-bridge.sh"
+      - "scripts/build-quantum-ai-app.sh"
+      - "scripts/quantum_ai_backend_entrypoint.py"
+      - "pyproject.toml"
       - ".github/workflows/macos-wkwebview-xpc-bridge.yml"
   workflow_dispatch:
 permissions:
