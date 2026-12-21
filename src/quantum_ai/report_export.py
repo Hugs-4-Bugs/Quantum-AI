@@ -22,8 +22,8 @@ def default_report_output_path(
     import stat
 
     fmt = file_format.lower() if isinstance(file_format, str) else ""
-    if fmt not in {"docx", "pdf"}:
-        raise ReportExportError("Choose report format docx or pdf.")
+    if fmt not in {"docx", "pdf", "json"}:
+        raise ReportExportError("Choose report format docx, pdf or json.")
     if not isinstance(meeting_title, str) or not meeting_title.strip():
         raise ReportExportError("Meeting title is required for the report filename.")
     if directory is not None:
@@ -183,12 +183,15 @@ def validated_context(value: Any) -> tuple[dict[str, str], ...]:
             "speaker_id", "display_label", "participant_resource_id", "attribution_basis",
         }:
             raise ReportExportError("Each participant_context entry has an invalid schema.")
-        result.append({
-            key: text_field(item[key], "participant_context." + key, max_length=500)
-            for key in (
-                "speaker_id", "display_label", "participant_resource_id", "attribution_basis",
-            )
-        })
+        entry = {}
+        for key in (
+            "speaker_id", "display_label", "participant_resource_id", "attribution_basis",
+        ):
+            field_value = item[key]
+            if not isinstance(field_value, str) or not field_value.strip() or len(field_value) > 500:
+                raise ReportExportError("participant_context." + key + " is invalid.")
+            entry[key] = field_value.strip()
+        result.append(entry)
     return tuple(result)
 
 
