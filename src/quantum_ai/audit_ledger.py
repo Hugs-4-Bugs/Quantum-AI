@@ -34,6 +34,25 @@ def _validated_envelope(line: bytes, line_number: int) -> tuple[dict, str]:
         raise AuditLedgerError(f"Malformed audit record at line {line_number}.") from None
 
 
+def _validate_private_parent(path: Path, *, create: bool = False) -> None:
+    parent = path.parent
+    if parent.is_symlink():
+        raise AuditLedgerError("Audit ledger directory may not be a symlink.")
+    try:
+        if create:
+            parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        resolved = parent.resolve(strict=True)
+        info = resolved.stat()
+    except OSError:
+        raise AuditLedgerError("Audit ledger directory is unavailable.") from None
+    if (
+        not stat.S_ISDIR(info.st_mode)
+        or stat.S_IMODE(info.st_mode) & 0o077
+        or (hasattr(os, "getuid") and info.st_uid != os.getuid())
+    ):
+        raise AuditLedgerError("Audit ledger directory must be owner-private and owned by the current user.")
+
+
 def _open_owner_private(path: Path, flags: int, mode: int = 0o600) -> int:
     """Open only a regular owner-private ledger file without following a symlink."""
     flags |= getattr(os, "O_NOFOLLOW", 0)
@@ -81,7 +100,7 @@ class AppendOnlyAuditLedger:
         self.path = Path(path).expanduser()
 
     def append(self, event: AuditEvent) -> str:
-        self.path.parent.mkdir(parents=True, exist_ok=True)
+        _validate_private_parent(self.path, create=True)
         fd = _open_owner_private(self.path, os.O_RDWR | os.O_CREAT | os.O_APPEND, 0o600)
         try:
             os.fchmod(fd, 0o600)
@@ -114,6 +133,7 @@ class AppendOnlyAuditLedger:
             os.close(fd)
 
     def verify(self) -> tuple[int, str]:
+        _validate_private_parent(self.path)
         if self.path.is_symlink():
             raise AuditLedgerError("Audit ledger path may not be a symlink.")
         if not self.path.exists():
@@ -147,6 +167,7 @@ class AppendOnlyAuditLedger:
         """Verify the complete chain and return bounded privacy-minimized activity rows."""
         if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 500:
             raise ValueError("limit must be an integer between 1 and 500.")
+        _validate_private_parent(self.path)
         if self.path.is_symlink():
             raise AuditLedgerError("Audit ledger path may not be a symlink.")
         if not self.path.exists():
