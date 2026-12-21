@@ -42,7 +42,7 @@ private func verifyNativeProof(_ envelopeValue: String, publicKeyData: Data) -> 
         digest,
         String(issuedAt),
         nonceText,
-    ].joined(separator: "\\n")
+    ].joined(separator: "\n")
     guard let message = canonical.data(using: .utf8) else { return false }
     guard publicKey.isValidSignature(signature, for: message) else { return false }
 
@@ -51,7 +51,7 @@ private func verifyNativeProof(_ envelopeValue: String, publicKeyData: Data) -> 
 }
 
 func fail(_ message: String, code: Int32 = 1) -> Never {
-    fputs("Quantum-AI XPC client: \(message)\\n", stderr)
+    fputs("Quantum-AI XPC client: \(message)\n", stderr)
     exit(code)
 }
 
