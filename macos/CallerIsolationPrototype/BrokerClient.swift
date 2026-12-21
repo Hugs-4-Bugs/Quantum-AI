@@ -6,6 +6,7 @@ enum ExpectedResult {
     case allow
     case deny
     case proof
+    case approval
 }
 
 #if ROGUE_CLIENT
@@ -78,7 +79,8 @@ struct BrokerClientMain {
             case "allow": expected = .allow
             case "deny": expected = .deny
             case "proof": expected = .proof
-            default: fail("expected result must be allow, deny or proof")
+            case "approval": expected = .approval
+            default: fail("expected result must be allow, deny, proof or approval")
             }
 
             let connection = NSXPCConnection(machServiceName: serviceName, options: [])
@@ -89,6 +91,7 @@ struct BrokerClientMain {
             let semaphore = DispatchSemaphore(value: 0)
             var response: String?
             var publicKey: Data?
+            var approvalData: Data?
             var didRotateSessionKey = false
             var connectionError: NSError?
             let proxy = connection.remoteObjectProxyWithErrorHandler { error in
@@ -121,6 +124,18 @@ struct BrokerClientMain {
                             response = value
                             semaphore.signal()
                         }
+                    }
+                }
+            case .approval:
+                proxy.beginDashboardSession { key in
+                    publicKey = key
+                    proxy.issueFounderApproval(
+                        meetingID: "ci-meeting-probe",
+                        commitmentType: "pricing",
+                        actionSummary: "Offer up to USD 500 discount."
+                    ) { receipt in
+                        approvalData = receipt
+                        semaphore.signal()
                     }
                 }
             }
@@ -166,6 +181,23 @@ struct BrokerClientMain {
                     print("PROOF_JSON:\(proofText)")
                 } else {
                     fail("could not serialize the native proof interoperability fixture")
+                }
+                exit(0)
+            case .approval:
+                guard let publicKey, let approvalData,
+                      (try? JSONSerialization.jsonObject(with: approvalData) as? [String: Any]) != nil,
+                      let receiptText = String(data: approvalData, encoding: .utf8) else {
+                    fail("broker did not issue a native founder approval receipt")
+                }
+                let approvalPayload: [String: String] = [
+                    "public_key": encodeBase64URL(publicKey),
+                    "receipt": receiptText,
+                ]
+                if let proofData = try? JSONSerialization.data(withJSONObject: approvalPayload, options: [.sortedKeys]),
+                   let proofText = String(data: proofData, encoding: .utf8) {
+                    print("APPROVAL_JSON:\(proofText)")
+                } else {
+                    fail("could not serialize the native approval interoperability fixture")
                 }
                 exit(0)
             }
