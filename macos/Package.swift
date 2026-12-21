@@ -7,6 +7,7 @@ let package = Package(
     products: [
         .executable(name: "QuantumAIHost", targets: ["QuantumAIHost"]),
         .executable(name: "QuantumAIBroker", targets: ["QuantumAIBroker"]),
+        .executable(name: "QuantumAIKeychainBroker", targets: ["QuantumAIKeychainBroker"]),
         .executable(name: "QuantumAIKeychainClient", targets: ["QuantumAIKeychainClient"]),
         .library(name: "QuantumAIContract", type: .dynamic, targets: ["QuantumAIContract"]),
     ],
@@ -34,6 +35,17 @@ let package = Package(
             path: "CallerIsolationPrototype",
             exclude: ["BrokerClient.swift"],
             sources: ["BrokerService.swift"],
+            linkerSettings: [
+                .linkedFramework("Security"),
+                .unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@loader_path/../../../../Frameworks"]),
+            ]
+        ),
+        .executableTarget(
+            name: "QuantumAIKeychainBroker",
+            dependencies: ["QuantumAIContract"],
+            path: "CallerIsolationPrototype",
+            exclude: ["BrokerClient.swift", "BrokerService.swift"],
+            sources: ["KeychainBrokerService.swift"],
             linkerSettings: [
                 .linkedFramework("Security"),
                 .unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@loader_path/../../../../Frameworks"]),
