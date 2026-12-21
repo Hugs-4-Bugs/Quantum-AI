@@ -216,6 +216,23 @@ class DashboardRequestVerifierTests(unittest.TestCase):
             authorization=old_proof,
         )
 
+    def test_packaged_host_and_keychain_helper_use_embedded_xpc_service_transport(self):
+        from pathlib import Path
+
+        root = Path(__file__).parents[1]
+        host = (root / "macos" / "DashboardHostPrototype" / "DashboardHost.swift").read_text()
+        helper = (root / "macos" / "KeychainClient" / "KeychainClient.swift").read_text()
+        broker = (root / "macos" / "CallerIsolationPrototype" / "BrokerService.swift").read_text()
+
+        # Launchd transport is intentionally retained only for the isolated CI
+        # peer-identity harness. The actual app and helper connect to their
+        # embedded XPC service by the bundle service name.
+        self.assertIn("connection = NSXPCConnection(serviceName: serviceName)", host)
+        self.assertIn("connection = NSXPCConnection(machServiceName: serviceName, options: [])", host)
+        self.assertIn("NSXPCConnection(serviceName: serviceName)", helper)
+        self.assertNotIn("NSXPCConnection(machServiceName:", helper)
+        self.assertIn("NSXPCListener.service()", broker)
+
     def test_every_literal_dashboard_api_path_is_in_the_authenticated_route_allowlist(self):
         import re
         from pathlib import Path
