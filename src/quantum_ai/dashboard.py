@@ -1068,7 +1068,7 @@ document.addEventListener("click",async event=>{
 
 class LocalDashboardServer:
     def __init__(self, *, mail_monitor=None, meeting_registry=None, attendance_store=None,
-                 calendar_db_path=None, reports_dir=None, mailbox=None, port=8765,
+                 calendar_db_path=None, reports_dir=None, audit_path=None, mailbox=None, port=8765,
                  authorization_verifier=None):
         if isinstance(port, bool) or not isinstance(port, int) or not (port == 0 or 1024 <= port <= 65535):
             raise ValueError("Dashboard port must be zero (ephemeral) or between 1024 and 65535.")
@@ -1076,6 +1076,7 @@ class LocalDashboardServer:
         self.meeting_registry = meeting_registry or MeetingRegistry()
         self.calendar_db_path = Path(calendar_db_path or _default_calendar_db())
         self.reports_dir = Path(reports_dir or _default_reports_dir()).expanduser()
+        self.audit_path = Path(audit_path or _default_audit_path()).expanduser()
         self.attendance_store = attendance_store or AttendanceIntentStore(calendar_db_path=self.calendar_db_path)
         try:
             saved_mail_settings = mailbox_settings_from_vault()
@@ -1119,6 +1120,51 @@ class LocalDashboardServer:
             )
             return True
         except DashboardAuthorizationError:
+            return False
+
+    def _append_report_audit_event(self, event_type, source_name: str, reason_code: str) -> bool:
+        """Append metadata-only founder report activity; block the mutation on audit failure."""
+        import hashlib
+        import stat
+        from .audit import new_audit_event
+        from .audit_ledger import AppendOnlyAuditLedger
+
+        try:
+            path = self.audit_path
+            if path.is_symlink():
+                return False
+            parent = path.parent
+            parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            resolved_parent = parent.resolve(strict=True)
+            parent_info = resolved_parent.stat()
+            if (
+                not stat.S_ISDIR(parent_info.st_mode)
+                or stat.S_IMODE(parent_info.st_mode) & 0o077
+                or (hasattr(os, "getuid") and parent_info.st_uid != os.getuid())
+            ):
+                return False
+            if path.exists():
+                info = path.stat(follow_symlinks=False)
+                if (
+                    not stat.S_ISREG(info.st_mode)
+                    or stat.S_IMODE(info.st_mode) & 0o077
+                    or (hasattr(os, "getuid") and info.st_uid != os.getuid())
+                ):
+                    return False
+            ledger = AppendOnlyAuditLedger(path)
+            # Verify the entire chain before any new report-review mutation.
+            ledger.verify()
+            opaque_report_ref = hashlib.sha256(source_name.encode("utf-8")).hexdigest()
+            event = new_audit_event(
+                event_type,
+                "local-dashboard-report-review",
+                opaque_report_ref,
+                "founder",
+                reason_code,
+            )
+            ledger.append(event)
+            return True
+        except Exception:
             return False
 
     def _integration_status(self):
@@ -1477,6 +1523,7 @@ class LocalDashboardServer:
                         meeting_registry=outer.meeting_registry,
                         attendance_store=outer.attendance_store,
                         calendar_db_path=outer.calendar_db_path,
+                        audit_path=outer.audit_path,
                     )
                     raw = json.dumps(snapshot, ensure_ascii=False).encode("utf-8")
                     self._headers("application/json; charset=utf-8")
@@ -1556,6 +1603,13 @@ class LocalDashboardServer:
                         except Exception:
                             self._json_response(500, {"ok": False, "error": "The corrected private report could not be saved."})
                             return
+                        from .audit import AuditEventType
+                        if not outer._append_report_audit_event(
+                            AuditEventType.REPORT_CORRECTED, saved.name, "founder_report_evidence_corrected",
+                        ):
+                            saved.unlink(missing_ok=True)
+                            self._json_response(503, {"ok": False, "error": "The private audit ledger is unavailable or invalid; no correction was retained."})
+                            return
                         self._json_response(201, {
                             "ok": True,
                             "name": saved.name,
@@ -1592,6 +1646,13 @@ class LocalDashboardServer:
                             return
                         except Exception:
                             self._json_response(500, {"ok": False, "error": "The private report export could not be created."})
+                            return
+                        from .audit import AuditEventType
+                        if not outer._append_report_audit_event(
+                            AuditEventType.REPORT_EXPORTED, Path(exported).name, "founder_reviewed_report_exported",
+                        ):
+                            Path(exported).unlink(missing_ok=True)
+                            self._json_response(503, {"ok": False, "error": "The private audit ledger is unavailable or invalid; no export was retained."})
                             return
                         self._json_response(201, {"ok": True, "name": Path(exported).name, "format": payload["format"]})
                         return
