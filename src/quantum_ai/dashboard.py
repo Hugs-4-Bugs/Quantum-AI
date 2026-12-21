@@ -29,7 +29,7 @@ def _default_reports_dir() -> Path:
 
 
 def list_report_metadata(directory: str | Path) -> list[dict]:
-    """List private report metadata only; never read or serve report contents."""
+    """List owner-private report metadata; JSON is parsed only to validate and index review status."""
     import os
     import stat
 
@@ -79,7 +79,7 @@ def list_report_metadata(directory: str | Path) -> list[dict]:
                     record["review_status"] = report.review_status
                     record["evidence_count"] = len(report.evidence_register)
                 records.append(record)
-            except (OSError, RuntimeError):
+            except (OSError, RuntimeError, ValueError, TypeError):
                 continue
         return sorted(records, key=lambda record: record["modified_at"], reverse=True)[:200]
     except (OSError, RuntimeError):
