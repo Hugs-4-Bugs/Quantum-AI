@@ -187,13 +187,15 @@ class FounderApprovalVerifier:
             opaque_meeting = hashlib.sha256(evidence.meeting_id.encode("utf-8")).hexdigest()
             opaque_approval = hashlib.sha256(evidence.approval_id.encode("ascii")).hexdigest()
             try:
-                self._audit_ledger.append(new_audit_event(
+                recorded = self._audit_ledger.append_once(new_audit_event(
                     AuditEventType.FOUNDER_APPROVAL_CONSUMED,
                     self._delegation_id,
                     opaque_meeting,
                     "founder",
                     "founder_approval_receipt_consumed:" + opaque_approval,
                 ))
+                if recorded is not True:
+                    return False
             except Exception:
                 return False
             self._seen[evidence.approval_id] = current
