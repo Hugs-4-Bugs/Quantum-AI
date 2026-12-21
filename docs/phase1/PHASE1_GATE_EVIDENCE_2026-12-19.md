@@ -1,8 +1,8 @@
 # 2026-12-22 work-branch implementation addendum — PR #131 (NOT MERGED)
 
 **Work branch:** `audit/requirements-and-single-application-contract`  
-**Last Foundation-tested code head observed:** `58eeebe774ac631f4b061228f964df2e4341b67d`  
-**Current PR head at time of update:** `58eeebe774ac631f4b061228f964df2e4341b67d` before the subsequent status-document reconciliation.  
+**Last Foundation-tested code head observed:** `e5e180b53f2937e608e0d085b60ce8b2629ff59f`  
+**Current PR head at time of update:** `e5e180b53f2937e608e0d085b60ce8b2629ff59f`.  
 **Disposition:** Phase 1 remains IN PROGRESS / BLOCKED by issue #119.
 
 ## New code-level evidence
@@ -15,12 +15,14 @@
 
 ## Exact validation observed
 
-- Foundation #1194 on exact head `58eeebe774ac631f4b061228f964df2e4341b67d`: **588 deterministic tests passed**.
-- Requirement traceability on that same tested head: **70 normative FR IDs, 73 crosswalk rows, 232 cited test names resolved**.
-- GitGuardian passed on the same tested head.
-- Vexa authenticated Compose #622 passed, including patched worker/runtime image builds and a spawned DockerBackend workload reaching the disposable local STT HTTP health endpoint over the extra network. No Whisper model was run and no live Meet transcription was established.
-- macOS single-app bundle #106, caller isolation #153, WKWebView/XPC bridge #207 and local meeting capture #91 were still queued on the tested code head. The dual-XPC package launch and CryptoKit-to-Python approval interop remain unproven pending those macOS workflows.
-- The macOS peer-isolation harness now includes a CryptoKit-signed founder approval receipt that must be accepted exactly once by the production Python verifier, then rejected on replay. This cross-language macOS test has not yet been reported green.
+- Foundation #1217 on exact head `e5e180b53f2937e608e0d085b60ce8b2629ff59f`: **594 deterministic tests passed**.
+- Requirement traceability on the same head: **70 normative FR IDs, 73 crosswalk rows and 233 cited test names resolved**. GitGuardian passed.
+- macOS single-app bundle #129, caller isolation #176, WKWebView/XPC bridge #230 and optional legacy importer contract #114 all passed on this head.
+- Bundle #129 built one validation-only `Quantum-AI.app`, verified disjoint XPC trust requirements and minimized App Group entitlements, opened the app through LaunchServices, completed the WKWebView bridge smoke test, then launched the bundled backend and signed Keychain helper for one allowlisted read-only helper-to-Keychain XPC probe. The credential value was not printed or modified.
+- Caller-isolation #176 accepted the pinned trusted client, verified a live XPC request proof with the production Python verifier, verified a real CryptoKit-signed founder approval receipt with the production Python verifier, accepted the receipt once and rejected replay, rejected a different same-UID executable, and remained healthy afterward. These CI binaries use ad-hoc signatures, not the founder's production signing identity.
+- WKWebView bridge #230 passed main-frame authorization, subframe denial, unsupported-operation denial and external-navigation denial. It uses a synthetic bundled page; production dashboard usability/accessibility on the founder's Mac remains separate.
+- The legacy importer contract #114 passed and explicitly does not build, install or require a separate recorder. The previous Vexa Desktop/ScreenCaptureKit build workflow was removed in favor of this optional read-only importer test. No separate recorder is part of Quantum-AI's product or Phase 3 acceptance.
+- Vexa authenticated Compose #645 was in progress when this snapshot was written; its join/remote-browser tests and join/remote-browser module builds had passed, while actual worker/runtime image builds and local-STT network validation were still pending. No live Google Meet admission or Whisper transcription is claimed.
 
 ## Remaining Phase 1 acceptance
 
