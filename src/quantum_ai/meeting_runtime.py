@@ -182,6 +182,7 @@ class MeetingRuntime:
 
     def request_commitment(
         self, kind: str, approval: FounderApprovalEvidence | None = None,
+        *, action_summary: str | None = None,
     ) -> PolicyResult:
         if self.delegation.mode not in (MeetingMode.FULL_DELEGATION, MeetingMode.LATE_ARRIVAL_COVER):
             result = PolicyResult(
@@ -210,6 +211,7 @@ class MeetingRuntime:
             meeting_id=self.meeting_id,
             founder_approval=approval,
             approval_verifier=self._founder_approval_verifier,
+            action_summary=action_summary,
             now=now,
         )
         if result.decision is GateDecision.BLOCK:
