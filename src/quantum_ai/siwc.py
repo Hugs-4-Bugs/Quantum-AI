@@ -349,6 +349,8 @@ def _assert_secure_keyring() -> None:
         "keyring.backends.Windows",
         "keyring.backends.kwallet",
     )
+    if module == "quantum_ai.mac_keychain_proxy" and getattr(backend, "app_bound", False):
+        return
     if getattr(backend, "priority", 0) <= 0 or not module.startswith(secure_modules):
         raise SIWCError("No supported OS credential vault is active. Credentials were not saved.")
 
