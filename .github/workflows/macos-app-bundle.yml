@@ -53,6 +53,7 @@ jobs:
           APP="${{ runner.temp }}/quantum-ai-bundle/Quantum-AI.app"
           test -x "$APP/Contents/MacOS/QuantumAIHost"
           test -x "$APP/Contents/Helpers/QuantumAIBackend"
+          test -x "$APP/Contents/Helpers/QuantumAIKeychainClient"
           test -x "$APP/Contents/XPCServices/com.paragonel.quantumai.broker.xpc/Contents/MacOS/QuantumAIBroker"
           test -f "$APP/Contents/Frameworks/libQuantumAIContract.dylib"
           plutil -lint "$APP/Contents/Info.plist"
