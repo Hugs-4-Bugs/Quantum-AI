@@ -32,7 +32,7 @@ jobs:
           sw_vers
           swift --version
           python3 --version
-          codesign -h >/dev/null 2>&1 || test "$?" -eq 1
+          command -v codesign
       - name: Install the declared app build extra
         run: |
           python3 -m venv .venv
