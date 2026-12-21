@@ -207,7 +207,7 @@ class FounderApprovalVerifierTests(unittest.TestCase):
             native_receipt=receipt,
         )
         self.assertEqual(result.decision, GateDecision.BLOCK)
-        self.assertIn("capture-only", result.reason)
+        self.assertIn("CAPTURE_ONLY", result.reason)
         count, _, events = self.audit.read_recent(limit=10)
         self.assertEqual(count, 1)
         self.assertEqual(events[0]["event_type"], "commitment.blocked")
