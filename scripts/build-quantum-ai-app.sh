@@ -141,6 +141,10 @@ if mode == "release":
         f'identifier "{app_id}" and anchor apple generic and '
         f'certificate leaf[subject.OU] = "{team}"'
     )
+    backend_requirement = (
+        f'identifier "{app_id}.backend" and anchor apple generic and '
+        f'certificate leaf[subject.OU] = "{team}"'
+    )
     keychain_client_requirement = (
         f'identifier "{keychain_client_id}" and anchor apple generic and '
         f'certificate leaf[subject.OU] = "{team}"'
@@ -151,6 +155,8 @@ if mode == "release":
         f'certificate leaf[subject.OU] = "{team}"'
     )
 else:
+    host_requirement = "UNCONFIGURED"
+    backend_requirement = "UNCONFIGURED"
     trusted_client_requirement = "UNCONFIGURED"
     service_requirement = "UNCONFIGURED"
 
@@ -168,6 +174,8 @@ app = {
     "NSPrincipalClass": "NSApplication",
     "QuantumAIServiceName": service_id,
     "QuantumAITrustedBrokerRequirement": service_requirement,
+    "QuantumAITrustedHostRequirement": host_requirement,
+    "QuantumAITrustedBackendRequirement": backend_requirement,
     "QuantumAIAppGroupIdentifier": group,
     "QuantumAIBundleMode": mode,
 }
@@ -204,7 +212,7 @@ echo "[6/7] Sign nested code before the enclosing app"
 if [[ "$SIGNING_IDENTITY" == "-" ]]; then
   codesign --force --sign - "$CONTENTS/Frameworks/libQuantumAIContract.dylib"
   codesign --force --sign - --identifier "$KEYCHAIN_CLIENT_ID" "$CONTENTS/Helpers/QuantumAIKeychainClient"
-  codesign --force --sign - "$CONTENTS/Helpers/QuantumAIBackend"
+  codesign --force --sign - --identifier "$APP_BUNDLE_ID.backend" "$CONTENTS/Helpers/QuantumAIBackend"
   codesign --force --sign - --identifier "$SERVICE_BUNDLE_ID" \
     --entitlements "$TEMP_DIR/quantum-ai.entitlements.plist" \
     "$XPC_PATH/Contents/MacOS/QuantumAIBroker"
@@ -221,8 +229,9 @@ else
   codesign --force --options runtime --timestamp --identifier "$KEYCHAIN_CLIENT_ID" \
     --sign "$SIGNING_IDENTITY" --entitlements "$TEMP_DIR/quantum-ai.entitlements.plist" \
     "$CONTENTS/Helpers/QuantumAIKeychainClient"
-  codesign --force --options runtime --timestamp --sign "$SIGNING_IDENTITY" \
-    --entitlements "$TEMP_DIR/quantum-ai.entitlements.plist" "$CONTENTS/Helpers/QuantumAIBackend"
+  codesign --force --options runtime --timestamp --identifier "$APP_BUNDLE_ID.backend" \
+    --sign "$SIGNING_IDENTITY" --entitlements "$TEMP_DIR/quantum-ai.entitlements.plist" \
+    "$CONTENTS/Helpers/QuantumAIBackend"
   codesign --force --options runtime --timestamp --identifier "$SERVICE_BUNDLE_ID" \
     --sign "$SIGNING_IDENTITY" --entitlements "$TEMP_DIR/quantum-ai.entitlements.plist" \
     "$XPC_PATH/Contents/MacOS/QuantumAIBroker"
