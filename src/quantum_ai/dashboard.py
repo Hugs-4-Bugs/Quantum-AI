@@ -1241,6 +1241,20 @@ class LocalDashboardServer:
                     self._headers("application/json; charset=utf-8")
                     self.wfile.write(json.dumps(result, ensure_ascii=False).encode("utf-8"))
                     return
+                if urlsplit(self.path).path == "/api/reports/detail":
+                    from urllib.parse import parse_qs
+                    params = parse_qs(urlsplit(self.path).query, keep_blank_values=False)
+                    names = params.get("name", [])
+                    if len(names) != 1:
+                        self.send_error(400)
+                        return
+                    loaded = load_private_report_json(outer.reports_dir, names[0])
+                    if loaded is None:
+                        self.send_error(404)
+                        return
+                    _, report_payload, _ = loaded
+                    self._json_response(200, {"name": names[0], "report": report_payload})
+                    return
                 if urlsplit(self.path).path == "/api/reports/download":
                     from urllib.parse import parse_qs, quote
                     import mimetypes
@@ -1333,6 +1347,83 @@ class LocalDashboardServer:
                     payload = json.loads(raw_body.decode("utf-8"))
                     if not isinstance(payload, dict):
                         raise ValueError()
+
+                    if path == "/api/reports/correct":
+                        required = {"source_name", "source_ref", "replacement", "kind", "founder_note"}
+                        if set(payload) != required:
+                            self._json_response(400, {"ok": False, "error": "Correction request has an invalid schema."})
+                            return
+                        source_name = payload.get("source_name")
+                        source_ref = payload.get("source_ref")
+                        replacement = payload.get("replacement")
+                        kind = payload.get("kind")
+                        founder_note = payload.get("founder_note")
+                        if (
+                            not isinstance(source_ref, str) or not source_ref.strip() or len(source_ref) > 500
+                            or (replacement is not None and (not isinstance(replacement, str) or not replacement.strip() or len(replacement) > 4000))
+                            or (kind is not None and not isinstance(kind, str))
+                            or not isinstance(founder_note, str) or not founder_note.strip() or len(founder_note) > 2000
+                        ):
+                            self._json_response(400, {"ok": False, "error": "Evidence reference, correction and founder note are required and must be bounded."})
+                            return
+                        loaded = load_private_report_json(outer.reports_dir, source_name)
+                        if loaded is None:
+                            self._json_response(404, {"ok": False, "error": "The private source report was not found."})
+                            return
+                        from .report_export import correct_report_json_dict, save_corrected_report_json, ReportExportError
+                        source_path, report_payload, report = loaded
+                        try:
+                            corrected = correct_report_json_dict(
+                                report_payload,
+                                source_ref=source_ref,
+                                replacement=replacement,
+                                kind=kind,
+                                founder_note=founder_note,
+                            )
+                            output_name = source_path.stem + "-corrected-" + str(__import__("time").time_ns()) + ".json"
+                            output_path = outer.reports_dir / output_name
+                            saved = save_corrected_report_json(corrected, output_path)
+                        except (ReportExportError, TypeError, ValueError) as exc:
+                            self._json_response(400, {"ok": False, "error": str(exc)})
+                            return
+                        except Exception:
+                            self._json_response(500, {"ok": False, "error": "The corrected private report could not be saved."})
+                            return
+                        self._json_response(201, {
+                            "ok": True,
+                            "name": saved.name,
+                            "review_status": corrected.get("review_status", "PENDING_FOUNDER_REVIEW"),
+                            "evidence_count": len(corrected.get("evidence_register", [])),
+                        })
+                        return
+                    if path == "/api/reports/export":
+                        if set(payload) != {"name", "format"} or payload.get("format") not in {"docx", "pdf"}:
+                            self._json_response(400, {"ok": False, "error": "Choose a private DOCX or PDF export format."})
+                            return
+                        loaded = load_private_report_json(outer.reports_dir, payload.get("name"))
+                        if loaded is None:
+                            self._json_response(404, {"ok": False, "error": "The private source report was not found."})
+                            return
+                        _, _, report = loaded
+                        if report.review_status != "FOUNDER_REVIEWED" or any(
+                            not item.verified_by_founder for item in report.evidence_register
+                        ):
+                            self._json_response(409, {"ok": False, "error": "Review every evidence item before exporting a reviewed DOCX/PDF."})
+                            return
+                        from .report_export import default_report_output_path, export_report, ReportExportError
+                        try:
+                            output_path = default_report_output_path(
+                                report.meeting_title, payload["format"], directory=outer.reports_dir,
+                            )
+                            exported = export_report(report, output_path, payload["format"])
+                        except (ReportExportError, TypeError, ValueError) as exc:
+                            self._json_response(400, {"ok": False, "error": str(exc)})
+                            return
+                        except Exception:
+                            self._json_response(500, {"ok": False, "error": "The private report export could not be created."})
+                            return
+                        self._json_response(201, {"ok": True, "name": Path(exported).name, "format": payload["format"]})
+                        return
 
                     if path == "/api/integrations/hostinger/connect":
                         if set(payload) != {"mailbox", "username", "password"}:
