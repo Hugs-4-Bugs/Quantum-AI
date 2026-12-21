@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import QuantumAIContract
 
 private let protectedRoutes: [String: Set<String>] = [
     "GET": [
@@ -145,14 +146,26 @@ func fail(_ message: String, code: Int32 = 1) -> Never {
 @main
 struct BrokerServiceMain {
     static func main() {
-        guard CommandLine.arguments.count == 3 else {
-            fail("expected MACH_SERVICE_NAME and TRUSTED_CLIENT_REQUIREMENT")
-        }
-
         if #available(macOS 13.0, *) {
-            let serviceName = CommandLine.arguments[1]
-            let trustedClientRequirement = CommandLine.arguments[2]
-            let listener = NSXPCListener(machServiceName: serviceName)
+            let listener: NSXPCListener
+            let trustedClientRequirement: String
+            if CommandLine.arguments.count == 3 {
+                // Isolated CI proof only: the temporary launchd job passes the
+                // expected code hash on the command line.
+                listener = NSXPCListener(machServiceName: CommandLine.arguments[1])
+                trustedClientRequirement = CommandLine.arguments[2]
+            } else {
+                // Production: launchd starts this embedded XPC service from the
+                // signed Quantum-AI app bundle. Its sealed Info.plist pins the
+                // one allowed native host requirement.
+                guard let requirement = Bundle.main.infoDictionary?["QuantumAITrustedClientRequirement"] as? String,
+                      !requirement.isEmpty,
+                      requirement != "UNCONFIGURED" else {
+                    fail("signed app bundle has no trusted-host code-signing requirement", code: 78)
+                }
+                listener = NSXPCListener.service()
+                trustedClientRequirement = requirement
+            }
             listener.setConnectionCodeSigningRequirement(trustedClientRequirement)
             let delegate = ListenerDelegate()
             listener.delegate = delegate
