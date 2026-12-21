@@ -50,6 +50,8 @@ PROTECTED_ROUTES: dict[str, frozenset[str]] = {
         "/api/attendance/delegate",
         "/api/attendance/delegate-email",
         "/api/attendance/revoke",
+        "/api/reports/correct",
+        "/api/reports/export",
     }),
 }
 
