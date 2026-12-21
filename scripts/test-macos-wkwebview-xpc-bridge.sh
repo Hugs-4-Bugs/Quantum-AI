@@ -83,7 +83,7 @@ plist_path, label, executable, service_name, requirement, work_dir = sys.argv[1:
 root = Path(work_dir)
 payload = {
     "Label": label,
-    "ProgramArguments": [executable, service_name, requirement],
+    "ProgramArguments": [executable, service_name, requirement, "--test-launchd"],
     "MachServices": {service_name: True},
     "RunAtLoad": True,
     "KeepAlive": False,
