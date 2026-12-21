@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import secrets
 import subprocess
 import tempfile
 import unittest
@@ -33,7 +34,7 @@ class QuantumAIKeychainBackendTests(unittest.TestCase):
         )
 
     def test_get_returns_only_value_received_from_signed_helper(self):
-        expected_value = "-".join(("fixture", "returned", "payload"))
+        expected_value = secrets.token_urlsafe(32)
         with patch.object(proxy.subprocess, "run", return_value=self.completed({
             "ok": True, "found": True, "value": expected_value,
         })) as run:
@@ -64,7 +65,7 @@ class QuantumAIKeychainBackendTests(unittest.TestCase):
             self.assertIsNone(self.backend.get_password("quantum-ai-google-meet", "founder"))
 
     def test_set_sends_secret_on_stdin_not_command_line_or_environment(self):
-        sample_value = "-".join(("fixture", "stdin", "payload", "42"))
+        sample_value = secrets.token_urlsafe(32)
         with patch.object(proxy.subprocess, "run", return_value=self.completed({"ok": True})) as run:
             self.backend.set_password("quantum-ai-vexa", "local-self-host", sample_value)
         command = run.call_args.args[0]
@@ -86,7 +87,7 @@ class QuantumAIKeychainBackendTests(unittest.TestCase):
                 self.backend.get_password("com.apple.security", "password")
             with self.assertRaises(ValueError):
                 self.backend.set_password(
-                    "quantum-ai-google-meet", "other-account", "-".join(("invalid", "fixture")),
+                    "quantum-ai-google-meet", "other-account", secrets.token_urlsafe(32),
                 )
         run.assert_not_called()
 
