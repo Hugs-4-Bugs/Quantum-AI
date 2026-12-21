@@ -1,6 +1,7 @@
 """Read-only preflight for the upstream Vexa authenticated Compose deployment."""
 from __future__ import annotations
 
+import ipaddress
 import json
 import os
 import re
@@ -256,7 +257,7 @@ def validate_compose_security_boundary(config: dict) -> None:
                 raise VexaComposePreflightError(f"Unrendered published port is not accepted for {name}.")
             host_ip = str(port.get("host_ip", "")).strip()
             try:
-                is_loopback = __import__("ipaddress").ip_address(host_ip).is_loopback
+                is_loopback = ipaddress.ip_address(host_ip).is_loopback
             except ValueError:
                 is_loopback = False
             if not is_loopback:
