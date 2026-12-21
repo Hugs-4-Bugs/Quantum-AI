@@ -47,9 +47,10 @@ class HostingerMailboxMonitor:
             raise ValueError("max_batches_per_folder must be between 1 and 25.")
         self.mailbox_client = mailbox_client or HostingerReadOnlyMailbox()
         self.meeting_registry = meeting_registry or MeetingRegistry()
-        self.database_path = Path(
-            database_path or Path.home() / ".local/share/quantum-ai/mail-monitor.sqlite3"
-        ).expanduser()
+        if database_path is None:
+            from .storage import data_path
+            database_path = data_path("mail-monitor.sqlite3")
+        self.database_path = Path(database_path).expanduser()
         self.database_path.parent.mkdir(parents=True, exist_ok=True)
         self.page_size = page_size
         self.max_batches_per_folder = max_batches_per_folder
