@@ -5,7 +5,11 @@ import Security
 
 
 private func processPath(_ pid: pid_t) -> String? {
-    var buffer = [CChar](repeating: 0, count: Int(PROC_PIDPATHINFO_MAXSIZE))
+    // PROC_PIDPATHINFO_MAXSIZE is a C macro unavailable to Swift on the
+    // macOS SDK; MAXPATHLEN is likewise macro-backed. Keep a conservative,
+    // bounded path buffer large enough for proc_pidpath's documented output.
+    let maximumPathBytes = 4 * 1024
+    var buffer = [CChar](repeating: 0, count: maximumPathBytes)
     let count = proc_pidpath(pid, &buffer, UInt32(buffer.count))
     guard count > 0 else { return nil }
     return String(cString: buffer)
