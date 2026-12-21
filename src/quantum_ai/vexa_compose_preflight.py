@@ -132,8 +132,19 @@ def verify_compose_storage_ready(vexa_dir: str | Path, runner=subprocess.run) ->
         config = json.loads(rendered)
     except json.JSONDecodeError:
         raise VexaComposePreflightError("Docker Compose returned invalid rendered configuration.") from None
+    storage_tools = (compose_dir.parent / "storage").resolve()
+    try:
+        storage_tools.relative_to(root)
+    except ValueError:
+        raise VexaComposePreflightError("Pinned storage-init source escapes the Vexa checkout.") from None
+    validate_compose_security_boundary(config, approved_storage_tools_path=storage_tools)
     services = config.get("services", {})
-    validate_compose_security_boundary(config)
+    storage_tools = (compose_dir.parent / "storage").resolve()
+    try:
+        storage_tools.relative_to(root)
+    except ValueError:
+        raise VexaComposePreflightError("Pinned storage-init source escapes the Vexa checkout.") from None
+    validate_compose_security_boundary(config, approved_storage_tools_path=storage_tools)
     if "storage" not in services or "storage-init" not in services:
         raise VexaComposePreflightError("Compose storage and storage-init services are required.")
     init_env = _compose_env_map(services["storage-init"])
@@ -212,7 +223,9 @@ def verify_s3_identity_receipt(vexa_dir: str | Path, runner=subprocess.run):
         raise VexaComposePreflightError("Stored Vexa Google identity receipt failed signature or OAuth verification.") from None
     return identity
 
-def validate_compose_security_boundary(config: dict) -> None:
+def validate_compose_security_boundary(
+    config: dict, *, approved_storage_tools_path: str | Path,
+) -> None:
     """Fail closed on Compose settings that cross Quantum-AI's host trust boundary.
 
     The pinned Vexa runtime is the sole Docker orchestrator and may mount the
@@ -223,6 +236,7 @@ def validate_compose_security_boundary(config: dict) -> None:
     """
     if not isinstance(config, dict) or not isinstance(config.get("services"), dict):
         raise VexaComposePreflightError("Rendered Compose config has no valid services map.")
+    expected_storage_source = Path(approved_storage_tools_path).expanduser().resolve()
     services = config["services"]
     docker_socket_services: set[str] = set()
     forbidden_host_fragments = (
@@ -286,17 +300,31 @@ def validate_compose_security_boundary(config: dict) -> None:
                 docker_socket_services.add(str(name))
                 if name != "runtime" or source != "/var/run/docker.sock" or target != "/var/run/docker.sock":
                     raise VexaComposePreflightError("Docker socket may be mounted only into the pinned Vexa runtime orchestrator.")
-            if volume_type == "bind" and source.startswith("/"):
-                # The pinned upstream storage-init image needs this one read-only
-                # source-code mount. It is not a user-data or credential directory.
+            if volume_type == "bind":
+                # The pinned storage-init service needs this exact checkout-local
+                # read-only source directory. Suffix matching is unsafe: an
+                # attacker could point another /.../deploy/storage path outside
+                # the pinned checkout and still pass the old check.
+                try:
+                    resolved_source = Path(source).expanduser().resolve()
+                except (OSError, RuntimeError):
+                    raise VexaComposePreflightError(f"Bind mount source cannot be safely resolved: {name}.") from None
                 approved_storage_tools = (
-                    source.rstrip("/").endswith("/deploy/storage")
+                    name == "storage-init"
+                    and resolved_source == expected_storage_source
                     and isinstance(volume, dict)
                     and volume.get("read_only") is True
                     and target == "/vexa-storage-tools"
                 )
-                if source != "/var/run/docker.sock" and not approved_storage_tools:
-                    raise VexaComposePreflightError(f"Absolute host bind mount requires explicit review and is prohibited: {name}.")
+                approved_docker_socket = (
+                    name == "runtime"
+                    and source == "/var/run/docker.sock"
+                    and target == "/var/run/docker.sock"
+                )
+                if not approved_storage_tools and not approved_docker_socket:
+                    raise VexaComposePreflightError(
+                        f"Host bind mount requires explicit review and is prohibited: {name}."
+                    )
 
     if docker_socket_services - {"runtime"}:
         raise VexaComposePreflightError("Only the Vexa runtime orchestrator may access the Docker socket.")
