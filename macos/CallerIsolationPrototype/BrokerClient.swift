@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import QuantumAIContract
 
 enum ExpectedResult {
     case allow
