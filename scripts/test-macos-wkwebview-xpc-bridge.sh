@@ -13,6 +13,7 @@ done
 readonly SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 readonly XPC_SOURCE="$REPO_ROOT/macos/CallerIsolationPrototype"
+readonly SHARED_SOURCE="$REPO_ROOT/macos/Shared/BrokerContract.swift"
 readonly HOST_SOURCE="$REPO_ROOT/macos/DashboardHostPrototype/DashboardHost.swift"
 readonly WEB_DIR="$REPO_ROOT/macos/DashboardHostPrototype/Web"
 readonly WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/quantum-ai-webkit-xpc.XXXXXX")"
@@ -52,12 +53,15 @@ code_directory_hash() {
 }
 
 echo "[1/5] Compile the XPC service and native WKWebView dashboard host"
-swiftc -warnings-as-errors -framework Foundation \
-  -o "$SERVICE_PATH" \
-  "$XPC_SOURCE/BrokerContract.swift" "$XPC_SOURCE/BrokerService.swift"
-swiftc -warnings-as-errors -framework Foundation -framework AppKit -framework WebKit \
-  -o "$HOST_PATH" \
-  "$XPC_SOURCE/BrokerContract.swift" "$HOST_SOURCE"
+swiftc -emit-library -emit-module -module-name QuantumAIContract \
+  -install_name @rpath/libQuantumAIContract.dylib \
+  -o "$WORK_DIR/libQuantumAIContract.dylib" "$SHARED_SOURCE"
+swiftc -warnings-as-errors -I "$WORK_DIR" -L "$WORK_DIR" -lQuantumAIContract \
+  -Xlinker -rpath -Xlinker "$WORK_DIR" -framework Foundation \
+  -o "$SERVICE_PATH" "$XPC_SOURCE/BrokerService.swift"
+swiftc -warnings-as-errors -I "$WORK_DIR" -L "$WORK_DIR" -lQuantumAIContract \
+  -Xlinker -rpath -Xlinker "$WORK_DIR" -framework Foundation -framework AppKit -framework WebKit \
+  -o "$HOST_PATH" "$HOST_SOURCE"
 
 echo "[2/5] Sign both executables and pin their exact code-directory hashes"
 sign_binary "$SERVICE_PATH" "com.paragonel.quantumai.webkit-broker"
