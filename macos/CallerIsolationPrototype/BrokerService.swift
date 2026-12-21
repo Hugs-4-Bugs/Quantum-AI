@@ -1,4 +1,5 @@
 import CryptoKit
+import Darwin
 import Foundation
 import QuantumAIContract
 import Security
@@ -120,6 +121,67 @@ final class Broker: NSObject, QuantumXPCBrokerProtocol {
 
     func healthCheck(reply: @escaping (String) -> Void) {
         reply("quantum-ai-xpc-peer-authorized")
+    }
+
+    func issueFounderApproval(
+        meetingID: String,
+        commitmentType: String,
+        actionSummary: String,
+        reply: @escaping (Data?) -> Void
+    ) {
+        let allowedCommitments: Set<String> = [
+            "pricing", "discount", "scope", "delivery_date", "sla",
+            "legal_terms", "refund", "hiring_decision", "offer",
+            "spend", "resource_allocation",
+        ]
+        let summary = actionSummary.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !meetingID.isEmpty, meetingID.utf8.count <= 256,
+              !meetingID.contains("\n"), !meetingID.contains("\r"),
+              allowedCommitments.contains(commitmentType),
+              !summary.isEmpty, summary.utf8.count <= 2_000 else {
+            reply(nil)
+            return
+        }
+
+        let approvalID = UUID().uuidString.lowercased()
+        let approvedAt = Int(Date().timeIntervalSince1970)
+        var generator = SystemRandomNumberGenerator()
+        let nonce = Data((0..<16).map { _ in UInt8.random(in: 0...255, using: &generator) })
+        let founderPrincipal = "uid:\(getuid())"
+        let actionDigest = hexString(Data(SHA256.hash(data: Data(summary.utf8))))
+        let canonical = [
+            "quantum-ai-founder-approval-v1",
+            approvalID,
+            meetingID,
+            commitmentType,
+            actionDigest,
+            founderPrincipal,
+            String(approvedAt),
+            base64URL(nonce),
+        ].joined(separator: "\n")
+
+        signingKeyLock.lock()
+        let activeKey = signingKey
+        signingKeyLock.unlock()
+        guard let signature = try? activeKey.signature(for: Data(canonical.utf8)) else {
+            reply(nil)
+            return
+        }
+        let receipt: [String: Any] = [
+            "approval_id": approvalID,
+            "meeting_id": meetingID,
+            "commitment_type": commitmentType,
+            "action_digest": actionDigest,
+            "founder_principal": founderPrincipal,
+            "approved_at": approvedAt,
+            "nonce": base64URL(nonce),
+            "signature": base64URL(signature),
+        ]
+        guard let encoded = try? JSONSerialization.data(withJSONObject: receipt, options: [.sortedKeys]) else {
+            reply(nil)
+            return
+        }
+        reply(encoded)
     }
 
     func beginDashboardSession(reply: @escaping (Data) -> Void) {
