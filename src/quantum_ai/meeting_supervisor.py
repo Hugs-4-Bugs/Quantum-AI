@@ -10,7 +10,7 @@ from datetime import datetime
 from .evidence_pipeline import MeetingEvidencePipeline
 from .evidence_report import build_report_draft
 from .meeting_runtime import MeetingRuntime, SessionState, ConsentState
-from .policy import Delegation, RuntimeReadiness
+from .policy import Delegation, RuntimeReadiness, GateDecision, PolicyResult
 from .report import MeetingReport
 from .report_export import export_report, report_to_dict, save_report_json, default_report_output_path
 from .audit import AuditEventType, new_audit_event
@@ -102,6 +102,52 @@ class MeetingCaptureSupervisor:
         except Exception as exc:
             self._abort()
             raise MeetingCaptureError(f"Transcript polling failed closed ({type(exc).__name__}).") from None
+
+    def request_commitment(
+        self, *, commitment_type: str, action_summary: str, native_receipt: dict,
+    ) -> PolicyResult:
+        """Evaluate a high-impact action against runtime policy and one-use native approval.
+
+        This method never executes the action. A caller receives only a policy
+        decision; any future side-effect adapter must independently enforce its
+        own exact-event allowlist and idempotency contract.
+        """
+        from .founder_approval import evidence_from_receipt, FounderApprovalReceiptError
+
+        snapshot = self.runtime.snapshot()
+        if (
+            not self._started or self._stopped or not self._remote_joined
+            or snapshot.state is not SessionState.ACTIVE
+            or snapshot.consent is not ConsentState.GRANTED
+            or not snapshot.capture_enabled
+            or not self.pipeline.consent_active
+        ):
+            result = PolicyResult(
+                GateDecision.BLOCK,
+                "commitment authorization requires an active, consented, exact-event runtime",
+            )
+        else:
+            try:
+                evidence = evidence_from_receipt(native_receipt)
+            except FounderApprovalReceiptError:
+                evidence = None
+            if evidence is None:
+                result = PolicyResult(GateDecision.BLOCK, "a valid native founder approval receipt is required")
+            else:
+                result = self.runtime.request_commitment(
+                    commitment_type, evidence, action_summary=action_summary,
+                )
+        event = (
+            AuditEventType.COMMITMENT_AUTHORIZED
+            if result.decision is GateDecision.ALLOW
+            else AuditEventType.COMMITMENT_BLOCKED
+        )
+        self._audit(
+            event,
+            "founder_approval_policy_allowed" if event is AuditEventType.COMMITMENT_AUTHORIZED
+            else "founder_approval_policy_blocked",
+        )
+        return result
 
     def stop(self) -> None:
         """Stop remote capture; retain evidence only after confirmed remote leave."""
