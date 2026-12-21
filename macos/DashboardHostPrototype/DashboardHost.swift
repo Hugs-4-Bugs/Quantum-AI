@@ -91,7 +91,7 @@ final class DashboardBridge: NSObject, WKScriptMessageHandlerWithReply {
             return
         }
 
-        let connection = NSXPCConnection(machServiceName: serviceName, options: [])
+        let connection = NSXPCConnection(serviceName: serviceName)
         if #available(macOS 13.0, *) {
             connection.setCodeSigningRequirement(trustedServiceRequirement)
         } else {
@@ -373,7 +373,7 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
         // The XPC broker must already be registered by the signed Quantum-AI
         // application bundle (or a SIP-protected App Group service definition).
         // Never bootstrap it from a writable temporary launchd plist.
-        let connection = NSXPCConnection(machServiceName: serviceName, options: [])
+        let connection = NSXPCConnection(serviceName: serviceName)
         if #available(macOS 13.0, *) {
             connection.setCodeSigningRequirement(trustedServiceRequirement)
         } else {
