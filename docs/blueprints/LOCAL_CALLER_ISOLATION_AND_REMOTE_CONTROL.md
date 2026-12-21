@@ -1,6 +1,6 @@
 # Local caller isolation and remote dashboard control blueprint
 
-**Status:** DESIGN INVESTIGATION — no implementation architecture selected.
+**Status:** SELECTED IMPLEMENTATION DIRECTION — NOT IMPLEMENTED / NOT ACCEPTED. See [ADR-0032](../adr/ADR-0032-single-app-xpc-appgroup-local-isolation.md).
 **Decision:** ADR-0029 YES, 2026-12-19. Hostile processes under the same macOS user are in scope.
 **Tracking:** GitHub issues #119 (Phase 1 local caller isolation) and #120 (future phone-browser remote control).
 
@@ -8,7 +8,7 @@
 
 Define the security and deployment work needed to keep Quantum-AI local-first on the founder's Mac, use Docker only for suitable components, preserve macOS Keychain and host-device access, and eventually operate the same browser dashboard from a phone without installing a native phone application.
 
-This blueprint is a requirements and investigation record. It does not assert that the controls exist or choose an XPC/account/container design.
+The accepted implementation direction is documented in ADR-0032. This blueprint remains the detailed requirement/acceptance source; it does not assert that controls exist.
 
 ## 2. Current baseline
 
@@ -235,3 +235,12 @@ The sample host and test page are under `macos/DashboardHostPrototype/`; the har
 - Docker-first local runtime packaging: NOT YET DESIGNED/IMPLEMENTED as a coherent protected architecture.
 - Phone-browser remote access: FUTURE / NOT IMPLEMENTED / NOT AUTHORIZED (#120).
 - Production release and client pilot: BLOCKED by all remaining Phase 1–6 acceptance gates.
+
+
+## 12. Selected implementation direction and current code evidence — 2026-12-21
+
+ADR-0032 selects a single signed Quantum-AI macOS application bundle hosting the existing dashboard in WKWebView, a narrow XPC broker using OS peer code-signing requirements, and macOS 15+ App Group SIP for sensitive local files. Docker remains a least-privileged worker only. No second user-facing app or duplicate dashboard is permitted.
+
+The repository now contains a first Python Ed25519 verifier primitive at `src/quantum_ai/dashboard_auth.py` and deterministic tests at `tests/test_dashboard_auth.py`. The verifier validates method/target/body digest, proof age, signature, one-use nonce, strict base64url/JSON envelope parsing and bounded replay-cache behavior. This is a component-level primitive only: it is not yet wired into the production dashboard routes; the XPC service does not yet issue this proof; the existing loopback APIs remain directly callable; App Group, Keychain mediation, signed .app packaging and data migration are not implemented. These facts do not satisfy any Phase 1 exit acceptance by themselves.
+
+The macOS CI workflows for the earlier synthetic XPC and WKWebView proofs pass, but they use ad-hoc signing and synthetic UI. They are not founder-Mac release acceptance. Issue #119 stays OPEN and Phase 1 stays BLOCKED until the issue's full acceptance checklist passes.
