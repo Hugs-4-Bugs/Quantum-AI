@@ -13,6 +13,13 @@ private let callerBuildVariant = "rogue"
 private let callerBuildVariant = "trusted"
 #endif
 
+private func encodeBase64URL(_ data: Data) -> String {
+    data.base64EncodedString()
+        .replacingOccurrences(of: "+", with: "-")
+        .replacingOccurrences(of: "/", with: "_")
+        .replacingOccurrences(of: "=", with: "")
+}
+
 private func decodeBase64URL(_ value: String) -> Data? {
     var encoded = value
         .replacingOccurrences(of: "-", with: "+")
@@ -149,6 +156,16 @@ struct BrokerClientMain {
                 }
                 print("PASS: a new dashboard session rotated the broker Ed25519 key")
                 print("PASS: XPC broker issued a fresh Ed25519 proof bound to method, target and body; a modified target failed verification")
+                let proofPayload: [String: String] = [
+                    "public_key": encodeBase64URL(publicKey),
+                    "authorization": response,
+                ]
+                if let proofData = try? JSONSerialization.data(withJSONObject: proofPayload, options: [.sortedKeys]),
+                   let proofText = String(data: proofData, encoding: .utf8) {
+                    print("PROOF_JSON:\\(proofText)")
+                } else {
+                    fail("could not serialize the native proof interoperability fixture")
+                }
                 exit(0)
             }
         } else {
