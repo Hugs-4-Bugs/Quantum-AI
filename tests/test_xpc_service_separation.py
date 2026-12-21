@@ -120,6 +120,24 @@ class XPCServiceSeparationContractTests(unittest.TestCase):
         self.assertNotIn('os.environ.get("QUANTUM_AI_XPC_SERVICE_NAME", "")', proxy)
         self.assertNotIn('os.environ.get("QUANTUM_AI_XPC_TRUSTED_BROKER_REQUIREMENT", "")', proxy)
 
+    def test_bundle_workflow_executes_signed_helper_to_keychain_read_only_probe(self):
+        workflow = self.read(".github/workflows/macos-app-bundle.yml")
+        host = self.read("macos/DashboardHostPrototype/DashboardHost.swift")
+        entrypoint = self.read("scripts/quantum_ai_backend_entrypoint.py")
+        helper = self.read("macos/KeychainClient/KeychainClient.swift")
+
+        self.assertIn("--test-keychain-xpc", workflow)
+        self.assertIn("runBundledKeychainXPCProbe()", host)
+        self.assertIn('process.arguments = ["--internal-keychain-health-probe"]', host)
+        self.assertIn('"QUANTUM_AI_KEYCHAIN_XPC_SERVICE_NAME": serviceName', host)
+        self.assertIn('"QUANTUM_AI_XPC_TRUSTED_KEYCHAIN_BROKER_REQUIREMENT": brokerRequirement', host)
+        self.assertIn("get_password(\"quantum-ai-google-meet\", \"founder\")", entrypoint)
+        self.assertNotIn("set_password(", entrypoint)
+        self.assertNotIn("delete_password(", entrypoint)
+        self.assertIn("validateQuantumAIProcessChain(", helper)
+        self.assertIn("NSXPCInterface(with: QuantumAIKeychainBrokerProtocol.self)", helper)
+        self.assertIn("PASS: signed Keychain helper reached the helper-only XPC broker", entrypoint)
+
     def test_swift_package_builds_two_distinct_xpc_service_executables(self):
         package = self.read("macos/Package.swift")
         self.assertIn('.executable(name: "QuantumAIBroker", targets: ["QuantumAIBroker"])', package)
