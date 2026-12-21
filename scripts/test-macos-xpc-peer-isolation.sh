@@ -147,8 +147,8 @@ APPROVAL_OUTPUT="$("$CLIENT_PATH" "$SERVICE_NAME" "$SERVICE_REQUIREMENT" approva
   cat "$WORK_DIR/service.stdout.log" "$WORK_DIR/service.stderr.log" 2>/dev/null || true
   exit 1
 }
-printf '%s\\n' "$APPROVAL_OUTPUT"
-APPROVAL_JSON="$(printf '%s\\n' "$APPROVAL_OUTPUT" | sed -n 's/^APPROVAL_JSON://p' | tail -n 1)"
+printf '%s\n' "$APPROVAL_OUTPUT"
+APPROVAL_JSON="$(printf '%s\n' "$APPROVAL_OUTPUT" | sed -n 's/^APPROVAL_JSON://p' | tail -n 1)"
 if [[ -z "$APPROVAL_JSON" ]]; then
   echo "XPC client did not emit the founder approval interoperability fixture." >&2
   exit 1
@@ -199,17 +199,17 @@ with tempfile.TemporaryDirectory() as directory:
     print("PASS: the native founder approval receipt was accepted exactly once and replay was denied.")
 PY
 
-echo "[7/8] Confirm a different same-user executable is rejected"
+echo "[8/9] Confirm a different same-user executable is rejected"
 if ! "$ROGUE_PATH" "$SERVICE_NAME" "$SERVICE_REQUIREMENT" deny; then
   cat "$WORK_DIR/service.stdout.log" "$WORK_DIR/service.stderr.log" 2>/dev/null || true
   exit 1
 fi
 
-echo "[8/8] Confirm broker remains healthy after rejecting the rogue client"
+echo "[9/9] Confirm broker remains healthy after rejecting the rogue client"
 if ! "$CLIENT_PATH" "$SERVICE_NAME" "$SERVICE_REQUIREMENT" allow; then
   cat "$WORK_DIR/service.stdout.log" "$WORK_DIR/service.stderr.log" 2>/dev/null || true
   exit 1
 fi
 
-echo "PASS: XPC accepted the pinned client CDHash, issued a request-bound Ed25519 proof, rejected a different same-user executable, and remained healthy for a subsequent trusted call."
+echo "PASS: XPC accepted the pinned client CDHash, issued a request-bound request proof, produced a Swift-signed founder approval verified and consumed once by Python, rejected a different same-user executable, and remained healthy for a subsequent trusted call."
 echo "LIMITATION: CI ad-hoc code signatures are a primitive proof; signed app packaging, App Group SIP, Keychain, Docker and founder-Mac acceptance remain separate gates."
