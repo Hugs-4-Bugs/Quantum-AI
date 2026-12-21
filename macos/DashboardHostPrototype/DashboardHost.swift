@@ -220,9 +220,13 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
     }
 
     private func startDashboardBackend(executableURL: URL, webView: WKWebView) {
+        let executablePath = executableURL.resolvingSymlinksInPath().standardizedFileURL.path
+        let bundleRoot = Bundle.main.bundleURL.resolvingSymlinksInPath().standardizedFileURL.path
+        let bundlePrefix = bundleRoot.hasSuffix("/") ? bundleRoot : bundleRoot + "/"
         guard executableURL.isFileURL,
-              FileManager.default.isExecutableFile(atPath: executableURL.path) else {
-            failStartup("the bundled dashboard executable is missing or not executable")
+              executablePath.hasPrefix(bundlePrefix),
+              FileManager.default.isExecutableFile(atPath: executablePath) else {
+            failStartup("the dashboard executable must be executable and located inside the signed Quantum-AI application bundle")
             return
         }
 
