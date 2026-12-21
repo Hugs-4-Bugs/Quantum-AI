@@ -26,11 +26,11 @@ def default_report_output_path(
         raise ReportExportError("Choose report format docx or pdf.")
     if not isinstance(meeting_title, str) or not meeting_title.strip():
         raise ReportExportError("Meeting title is required for the report filename.")
-    configured = os.environ.get("QUANTUM_REPORTS_DIR", "").strip()
     if directory is not None:
         root = Path(directory).expanduser()
     else:
-        root = Path(configured).expanduser() if configured else Path.home() / ".local/share/quantum-ai/reports"
+        from .storage import reports_dir
+        root = reports_dir()
     try:
         if root.is_symlink():
             raise ReportExportError("Report directory must not be a symlink.")
