@@ -20,6 +20,13 @@ class AppendOnlyAuditLedgerTests(unittest.TestCase):
         return new_audit_event(AuditEventType.CONSENT_GRANTED, "delegation-opaque",
                                "meeting-opaque", "founder", reason)
 
+    def test_append_once_durably_rejects_duplicate_event_key(self):
+        first = self.ledger.append_once(self.event("same_receipt_ref"))
+        second = self.ledger.append_once(self.event("same_receipt_ref"))
+        self.assertTrue(first)
+        self.assertFalse(second)
+        self.assertEqual(self.ledger.verify()[0], 1)
+
     def test_appends_hash_chained_records(self):
         first = self.ledger.append(self.event("consent_granted"))
         second = self.ledger.append(self.event("bot_join_authorized"))
