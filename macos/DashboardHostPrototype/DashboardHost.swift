@@ -755,7 +755,7 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
                 try? FileManager.default.removeItem(at: probeRoot)
                 guard child.terminationStatus == 0,
                       outputText.contains("PASS: signed Keychain helper reached the helper-only XPC broker") else {
-                    fputs("Keychain XPC helper probe failed (exit=\\(child.terminationStatus)): \\(errorText.prefix(2_000))\\n", stderr)
+                    fputs("Keychain XPC helper probe failed (exit=\(child.terminationStatus)): \(errorText.prefix(2_000))\n", stderr)
                     exit(1)
                 }
                 print("PASS: host launched the bundled backend; its signed helper validated the host/backend process chain and reached the helper-only Keychain XPC broker.")
