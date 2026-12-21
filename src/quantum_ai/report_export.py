@@ -57,7 +57,7 @@ def report_from_dict(data: dict[str, Any]) -> MeetingReport:
         "meeting_title", "platform", "started_at", "ended_at", "ai_disclosure",
         "consent_status", "participants", "summary", "decisions", "action_items",
         "risks", "open_questions", "transcript_limitations", "evidence_register",
-        "review_status", "review_history",
+        "review_status", "review_history", "participant_context", "platform_roster",
     }
     required = {"meeting_title", "platform", "started_at", "ended_at", "ai_disclosure", "consent_status"}
     if not isinstance(data, dict) or required - set(data) or set(data) - allowed:
@@ -169,7 +169,89 @@ def report_from_dict(data: dict[str, Any]) -> MeetingReport:
         evidence_register=tuple(register),
         review_status=review_status,
         review_history=review_history,
+        participant_context=validated_context(data.get("participant_context", [])),
+        platform_roster=validated_roster(data.get("platform_roster", [])),
     )
+
+
+def validated_context(value: Any) -> tuple[dict[str, str], ...]:
+    if not isinstance(value, list) or len(value) > 500:
+        raise ReportExportError("participant_context must be a list with at most 500 entries.")
+    result = []
+    for item in value:
+        if not isinstance(item, dict) or set(item) != {
+            "speaker_id", "display_label", "participant_resource_id", "attribution_basis",
+        }:
+            raise ReportExportError("Each participant_context entry has an invalid schema.")
+        result.append({
+            key: text_field(item[key], "participant_context." + key, max_length=500)
+            for key in (
+                "speaker_id", "display_label", "participant_resource_id", "attribution_basis",
+            )
+        })
+    return tuple(result)
+
+
+def validated_roster(value: Any) -> tuple[dict[str, str | bool | None], ...]:
+    if not isinstance(value, list) or len(value) > 500:
+        raise ReportExportError("platform_roster must be a list with at most 500 entries.")
+    allowed_roster_fields = {
+        "participant_resource_name", "display_label", "identity_kind",
+        "identity_verified", "google_user_resource_id", "speaker_attribution_confirmed",
+        "attribution_basis",
+    }
+    result = []
+    for item in value:
+        if not isinstance(item, dict) or set(item) - allowed_roster_fields:
+            raise ReportExportError("A platform_roster entry has an unexpected field.")
+        entry: dict[str, str | bool | None] = {}
+        for key, field_value in item.items():
+            if field_value is None or isinstance(field_value, bool):
+                entry[key] = field_value
+            elif isinstance(field_value, str) and len(field_value) <= 500:
+                entry[key] = field_value
+            else:
+                raise ReportExportError("A platform_roster field has an invalid value.")
+        result.append(entry)
+    return tuple(result)
+
+
+def report_to_dict(report: MeetingReport) -> dict[str, Any]:
+    """Serialize the validated founder-review report without dropping provenance."""
+    if not isinstance(report, MeetingReport):
+        raise ReportExportError("A MeetingReport is required.")
+    def evidence(item: Evidence) -> dict[str, Any]:
+        return {
+            "source_ref": item.source_ref, "statement": item.statement,
+            "confidence": item.confidence, "kind": item.kind.value,
+            "speaker": item.speaker, "verified_by_founder": item.verified_by_founder,
+        }
+    return {
+        "meeting_title": report.meeting_title,
+        "platform": report.platform,
+        "started_at": report.started_at.isoformat(),
+        "ended_at": report.ended_at.isoformat(),
+        "ai_disclosure": report.ai_disclosure,
+        "consent_status": report.consent_status,
+        "participants": list(report.participants),
+        "participant_context": [dict(item) for item in report.participant_context],
+        "platform_roster": [dict(item) for item in report.platform_roster],
+        "summary": list(report.summary),
+        "decisions": [evidence(item) for item in report.decisions],
+        "action_items": [
+            {
+                "description": item.description, "owner": item.owner,
+                "due_date": item.due_date, "status": item.status,
+            }
+            for item in report.action_items
+        ],
+        "risks": list(report.risks),
+        "open_questions": list(report.open_questions),
+        "transcript_limitations": list(report.transcript_limitations),
+        "evidence_register": [evidence(item) for item in report.evidence_register],
+        "review_status": report.review_status,
+        "review_history": list(report.review_history),
+    }
 
 
 def correct_report_json_dict(
@@ -204,8 +286,18 @@ def correct_report_json_dict(
     return result
 
 
+def save_report_json(data: dict[str, Any], output_path: str | Path) -> Path:
+    """Write a private structured founder-review report without overwriting existing files."""
+    return _save_private_report_json(data, output_path)
+
+
 def save_corrected_report_json(data: dict[str, Any], output_path: str | Path) -> Path:
-    """Write a validated corrected report to a new owner-private JSON file; never overwrite."""
+    """Write a validated founder-corrected report as a new private file."""
+    return _save_private_report_json(data, output_path)
+
+
+def _save_private_report_json(data: dict[str, Any], output_path: str | Path) -> Path:
+    """Validate and save a new owner-private JSON file; never overwrite."""
     import stat
 
     report_from_dict(data)
