@@ -595,7 +595,7 @@ async function loadReports(){
   if(!response.ok)throw Error("Report index unavailable");
   const data=await response.json();
   const rows=data.reports||[];
-  target.innerHTML=rows.length?'<table><thead><tr><th>Report</th><th>Format</th><th>Size</th><th>Modified</th><th>Download</th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+esc(x.format.toUpperCase())+'</td><td>'+esc((x.size_bytes/1024).toFixed(1))+' KB</td><td>'+date(x.modified_at)+'</td><td><a href="/api/reports/download?name='+encodeURIComponent(x.name)+'" rel="noopener">Download '+esc(x.format.toUpperCase())+'</a></td></tr>').join('')+'</tbody></table>':'<div class="empty">No private DOCX/PDF reports found in the configured reports folder.</div>';
+  target.innerHTML=rows.length?'<table><thead><tr><th>Report</th><th>Format</th><th>Size</th><th>Modified</th><th>Download</th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+esc(x.format.toUpperCase())+'</td><td>'+esc((x.size_bytes/1024).toFixed(1))+' KB</td><td>'+date(x.modified_at)+'</td><td><a href="/api/reports/download?name='+encodeURIComponent(x.name)+'" data-native-report-download="'+esc(x.name)+'" rel="noopener">Download '+esc(x.format.toUpperCase())+'</a></td></tr>').join('')+'</tbody></table>':'<div class="empty">No private DOCX/PDF reports found in the configured reports folder.</div>';
  }catch(_){target.innerHTML='<div class="empty">Local report index is unavailable.</div>';}
 }
 function render(d){
