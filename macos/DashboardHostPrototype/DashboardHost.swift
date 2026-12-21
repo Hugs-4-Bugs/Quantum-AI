@@ -248,7 +248,6 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
             "QUANTUM_AI_XPC_TRUSTED_HOST_REQUIREMENT": hostRequirement,
             "QUANTUM_AI_XPC_TRUSTED_BACKEND_REQUIREMENT": backendRequirement,
             "QUANTUM_AI_XPC_TRUSTED_HELPER_REQUIREMENT": helperRequirement,
-            "QUANTUM_AI_XPC_TRUSTED_HELPER_REQUIREMENT": helperRequirement,
         ]
     }
 
