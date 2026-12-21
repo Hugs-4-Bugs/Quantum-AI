@@ -9,6 +9,7 @@ final class DashboardBridge: NSObject, WKScriptMessageHandlerWithReply {
     private let serviceName: String
     private let trustedServiceRequirement: String
     private let usesLaunchdTestService: Bool
+    private let isTestMode: Bool
     private var dashboardPort: Int
 
     func setDashboardPort(_ port: Int) { self.dashboardPort = port }
@@ -18,13 +19,15 @@ final class DashboardBridge: NSObject, WKScriptMessageHandlerWithReply {
         serviceName: String,
         trustedServiceRequirement: String,
         dashboardPort: Int,
-        usesLaunchdTestService: Bool
+        usesLaunchdTestService: Bool,
+        isTestMode: Bool
     ) {
         self.trustedWebRoot = webRoot.standardizedFileURL
         self.serviceName = serviceName
         self.trustedServiceRequirement = trustedServiceRequirement
         self.dashboardPort = dashboardPort
         self.usesLaunchdTestService = usesLaunchdTestService
+        self.isTestMode = isTestMode
     }
 
     private func isTrustedLocalPage(_ frameInfo: WKFrameInfo) -> Bool {
@@ -176,7 +179,8 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
         webRoot: URL,
         dashboardPort: Int,
         appGroupContainerURL: URL? = nil,
-        usesLaunchdTestService: Bool = false
+        usesLaunchdTestService: Bool = false,
+        isTestMode: Bool = false
     ) {
         self.serviceName = serviceName
         self.trustedServiceRequirement = trustedServiceRequirement
@@ -184,6 +188,7 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
         self.dashboardPort = dashboardPort
         self.appGroupContainerURL = appGroupContainerURL?.standardizedFileURL
         self.usesLaunchdTestService = usesLaunchdTestService
+        self.isTestMode = isTestMode
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -219,7 +224,7 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
         self.window = window
         NSApp.activate(ignoringOtherApps: true)
 
-        if CommandLine.arguments.contains("--test") {
+        if isTestMode {
             webView.loadFileURL(webRoot.appendingPathComponent("index.html"), allowingReadAccessTo: webRoot)
         } else {
             let executable = Bundle.main.bundleURL
@@ -611,12 +616,14 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
 struct DashboardHostMain {
     @MainActor
     static func main() {
-        let isTest = CommandLine.arguments.contains("--test")
+        let isEmbeddedServiceTest = CommandLine.arguments.contains("--test-embedded-service")
+        let isLaunchdServiceTest = CommandLine.arguments.contains("--test")
+        let isTest = isEmbeddedServiceTest || isLaunchdServiceTest
         let delegate: DashboardHostApp
 
         if isTest {
             guard CommandLine.arguments.count >= 4 else {
-                fputs("usage: DashboardHost MACH_SERVICE_NAME TRUSTED_SERVER_REQUIREMENT WEB_ROOT [--test]\\n", stderr)
+                fputs("usage: DashboardHost XPC_SERVICE_NAME TRUSTED_SERVER_REQUIREMENT WEB_ROOT [--test|--test-embedded-service]\\n", stderr)
                 exit(64)
             }
             delegate = DashboardHostApp(
@@ -625,7 +632,8 @@ struct DashboardHostMain {
                 webRoot: URL(fileURLWithPath: CommandLine.arguments[3], isDirectory: true),
                 dashboardPort: 8765,
                 appGroupContainerURL: nil,
-                usesLaunchdTestService: true
+                usesLaunchdTestService: isLaunchdServiceTest,
+                isTestMode: true
             )
         } else {
             guard let info = Bundle.main.infoDictionary,
