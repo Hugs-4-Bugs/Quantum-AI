@@ -307,7 +307,11 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
               let backendRequirement = info["QuantumAITrustedBackendRequirement"] as? String,
               !backendRequirement.isEmpty, backendRequirement != "UNCONFIGURED",
               let helperRequirement = info["QuantumAITrustedKeychainClientRequirement"] as? String,
-              !helperRequirement.isEmpty, helperRequirement != "UNCONFIGURED" else {
+              !helperRequirement.isEmpty, helperRequirement != "UNCONFIGURED",
+              let keychainServiceName = info["QuantumAIKeychainServiceName"] as? String,
+              !keychainServiceName.isEmpty,
+              let keychainBrokerRequirement = info["QuantumAITrustedKeychainBrokerRequirement"] as? String,
+              !keychainBrokerRequirement.isEmpty, keychainBrokerRequirement != "UNCONFIGURED" else {
             throw NSError(domain: "QuantumAIStorage", code: 3)
         }
         let groupRoot = root.standardizedFileURL
@@ -321,11 +325,11 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
             "QUANTUM_REPORTS_DIR": groupRoot.appendingPathComponent("Reports", isDirectory: true).path,
             "QUANTUM_AUDIT_PATH": groupRoot.appendingPathComponent("Data/audit.jsonl").path,
             "QUANTUM_AI_KEYCHAIN_HELPER": helper.path,
-            "QUANTUM_AI_XPC_SERVICE_NAME": serviceName,
-            "QUANTUM_AI_XPC_TRUSTED_BROKER_REQUIREMENT": trustedServiceRequirement,
             "QUANTUM_AI_XPC_TRUSTED_HOST_REQUIREMENT": hostRequirement,
             "QUANTUM_AI_XPC_TRUSTED_BACKEND_REQUIREMENT": backendRequirement,
             "QUANTUM_AI_XPC_TRUSTED_HELPER_REQUIREMENT": helperRequirement,
+            "QUANTUM_AI_KEYCHAIN_XPC_SERVICE_NAME": keychainServiceName,
+            "QUANTUM_AI_XPC_TRUSTED_KEYCHAIN_BROKER_REQUIREMENT": keychainBrokerRequirement,
         ]
     }
 
