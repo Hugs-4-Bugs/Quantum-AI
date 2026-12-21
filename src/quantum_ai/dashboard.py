@@ -1076,6 +1076,11 @@ class LocalDashboardServer:
                                  "script-src 'unsafe-inline'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'")
                 self.end_headers()
 
+            def _native_authorization_header(self):
+                from .dashboard_auth import AUTHORIZATION_HEADER
+                values = self.headers.get_all(AUTHORIZATION_HEADER, [])
+                return values[0] if len(values) == 1 else ""
+
             def _json_response(self, status, value):
                 body = json.dumps(value, ensure_ascii=False).encode("utf-8")
                 self.send_response(status)
@@ -1088,6 +1093,9 @@ class LocalDashboardServer:
                 self.wfile.write(body)
 
             def do_GET(self):
+                if self.headers.get("Transfer-Encoding") or self.headers.get("Content-Length", "0") not in {"0", ""}:
+                    self.send_error(400)
+                    return
                 host = self.headers.get("Host", "")
                 if host not in {f"127.0.0.1:{outer.port}", f"localhost:{outer.port}"}:
                     self.send_error(403)
@@ -1096,7 +1104,7 @@ class LocalDashboardServer:
                 from .dashboard_auth import PROTECTED_ROUTES, AUTHORIZATION_HEADER
                 if request_path in PROTECTED_ROUTES["GET"] and not outer._request_is_authorized(
                     method="GET", target=self.path, body=b"",
-                    authorization=self.headers.get(AUTHORIZATION_HEADER, ""),
+                    authorization=self._native_authorization_header(),
                 ):
                     self.send_error(403, "Native Quantum-AI authorization required")
                     return
@@ -1256,7 +1264,7 @@ class LocalDashboardServer:
                     self.send_error(415)
                     return
                 raw_length = self.headers.get("Content-Length", "")
-                if not raw_length.isdigit() or int(raw_length) > 16384:
+                if self.headers.get("Transfer-Encoding") or not raw_length.isdigit() or int(raw_length) > 16384:
                     self.send_error(413)
                     return
                 try:
