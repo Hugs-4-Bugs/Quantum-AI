@@ -1,8 +1,8 @@
 # 2026-12-22 work-branch implementation addendum — PR #131 (NOT MERGED)
 
 **Work branch:** `audit/requirements-and-single-application-contract`  
-**Last Foundation-tested code head observed:** `26b653435dbe7ee18593bf4256c23bbbb6255d5f`  
-**Current PR head at time of update:** `a36ef710a3c0280fdb18959366c4468984bb1665` before this documentation update.  
+**Last Foundation-tested code head observed:** `58eeebe774ac631f4b061228f964df2e4341b67d`  
+**Current PR head at time of update:** `58eeebe774ac631f4b061228f964df2e4341b67d` before the subsequent status-document reconciliation.  
 **Disposition:** Phase 1 remains IN PROGRESS / BLOCKED by issue #119.
 
 ## New code-level evidence
@@ -15,11 +15,11 @@
 
 ## Exact validation observed
 
-- Foundation #1187: **588 deterministic tests passed**.
-- Requirement traceability on that same tested head: **70 normative FR IDs, 73 crosswalk rows, 239 cited test names resolved**.
+- Foundation #1194 on exact head `58eeebe774ac631f4b061228f964df2e4341b67d`: **588 deterministic tests passed**.
+- Requirement traceability on that same tested head: **70 normative FR IDs, 73 crosswalk rows, 232 cited test names resolved**.
 - GitGuardian passed on the same tested head.
-- Vexa #615 was in the worker-image build step when this addendum was drafted.
-- macOS single-app bundle #99, caller isolation #146, WKWebView/XPC bridge #200 and local meeting capture #84 were queued on the tested code head. A fresh exact-head cycle is required after the latest documentation changes.
+- Vexa authenticated Compose #622 passed, including patched worker/runtime image builds and a spawned DockerBackend workload reaching the disposable local STT HTTP health endpoint over the extra network. No Whisper model was run and no live Meet transcription was established.
+- macOS single-app bundle #106, caller isolation #153, WKWebView/XPC bridge #207 and local meeting capture #91 were still queued on the tested code head. The dual-XPC package launch and CryptoKit-to-Python approval interop remain unproven pending those macOS workflows.
 - The macOS peer-isolation harness now includes a CryptoKit-signed founder approval receipt that must be accepted exactly once by the production Python verifier, then rejected on replay. This cross-language macOS test has not yet been reported green.
 
 ## Remaining Phase 1 acceptance
