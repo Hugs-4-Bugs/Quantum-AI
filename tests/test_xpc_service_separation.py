@@ -50,6 +50,21 @@ class XPCServiceSeparationContractTests(unittest.TestCase):
         self.assertIn('"$KEYCHAIN_XPC_PATH/Contents/MacOS/QuantumAIKeychainBroker"', builder)
         self.assertGreaterEqual(builder.count('codesign --force'), 8)
 
+    def test_founder_approval_requires_trusted_main_frame_and_native_confirmation(self):
+        host = self.read("macos/DashboardHostPrototype/DashboardHost.swift")
+        self.assertIn("guard message.frameInfo.isMainFrame", host)
+        self.assertIn("guard isTrustedLocalPage(message.frameInfo)", host)
+        alert_at = host.index('alert.messageText = "Approve this consequential action once?"')
+        self.assertIn("Meeting: \\(approval.meetingID)", host)
+        self.assertIn("Commitment type: \\(approval.commitmentType)", host)
+        self.assertIn("Exact action:", host)
+        confirmation_at = host.index("guard alert.runModal() == .alertFirstButtonReturn", alert_at)
+        signer_at = host.index("proxy.issueFounderApproval(", confirmation_at)
+        self.assertLess(alert_at, confirmation_at)
+        self.assertLess(confirmation_at, signer_at)
+        self.assertIn('alert.addButton(withTitle: "Approve once")', host)
+        self.assertIn('alert.addButton(withTitle: "Cancel")', host)
+
     def test_app_group_entitlement_is_limited_to_host_and_backend(self):
         builder = self.read("scripts/build-quantum-ai-app.sh")
         self.assertIn("quantum-ai-host-backend.entitlements.plist", builder)
