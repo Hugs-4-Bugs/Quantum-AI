@@ -1,3 +1,13 @@
+## 2026-12-22 — Phase 1 implementation addendum (PR #131; NOT MERGED)
+
+- The existing Quantum-AI dashboard remains the sole founder-facing UI and is now hosted by the one-app native WKWebView shell. No separate recorder/meeting client/companion application is added.
+- The single-app package now contains separate XPC trust domains: approval/request broker → signed native host only; Keychain broker → signed Keychain helper only. The helper checks the signed backend → host parent-process chain before requesting allowlisted Keychain get/set/delete. The approval broker does not export Keychain RPC.
+- Founder approval receipts are native-confirmed, short-lived, exact-meeting/type/action-bound Ed25519 proofs. The Python verifier checks the current XPC session key and OS UID and consumes receipts through durable append-once audit events. The active capture runner remains CAPTURE_ONLY, and the supervisor returns a decision only; external actions are not implemented or enabled.
+- Foundation run #1187 passed 588 tests and requirement traceability passed 70 normative FR IDs / 73 crosswalk rows / 239 test references on code head `26b653435dbe7ee18593bf4256c23bbbb6255d5f`; GitGuardian passed. macOS dual-XPC bundle launch, peer isolation, bridge and local-capture workflows still require exact-current-head green results.
+- Phase 1 remains blocked by issue #119 until exact-head native CI, real production signing/App Group entitlement, macOS 15+ SIP-denial, Keychain ACL/process-chain, Docker-boundary, recovery and founder-Mac acceptance all pass. Do not proceed to later phase exit or client pilot on the basis of unit tests alone.
+
+---
+
 ## 2026-12-21 — Requirement audit reconciliation
 
 The requirement audit at [REQUIREMENT_COMPLETION_AUDIT_2026-12-21.md](requirements/REQUIREMENT_COMPLETION_AUDIT_2026-12-21.md) is the current status reconciliation. Phase 0's initial inventory/crosswalk exists, but full assertion-by-assertion coverage and complete exact source/test line evidence are not finished; therefore Phase 0 is not treated as fully closed for the 100% completion claim. Phase 1 remains blocked by issue #119. Phase 2 has code with live acceptance pending; Phase 3 is blocked on supported live Meet join/media; Phase 4 is blocked on officially authorized inference; Phase 5 is partial; Phase 6 is not ready.
