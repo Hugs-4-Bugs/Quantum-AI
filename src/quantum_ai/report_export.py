@@ -244,6 +244,8 @@ def report_to_dict(report: MeetingReport) -> dict[str, Any]:
     # founder-review register. Older report producers may have populated the
     # decisions projection without duplicating those rows in evidence_register.
     register_by_ref = {item.source_ref: item for item in report.evidence_register}
+    if len(register_by_ref) != len(report.evidence_register):
+        raise ReportExportError("Evidence register contains duplicate source references.")
     for item in report.decisions:
         existing = register_by_ref.get(item.source_ref)
         if existing is not None and existing != item:
