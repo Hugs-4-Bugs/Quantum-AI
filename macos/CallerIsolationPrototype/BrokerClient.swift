@@ -81,6 +81,7 @@ struct BrokerClientMain {
             let semaphore = DispatchSemaphore(value: 0)
             var response: String?
             var publicKey: Data?
+            var didRotateSessionKey = false
             var connectionError: NSError?
             let proxy = connection.remoteObjectProxyWithErrorHandler { error in
                 connectionError = error as NSError
@@ -99,16 +100,19 @@ struct BrokerClientMain {
                     semaphore.signal()
                 }
             case .proof:
-                proxy.beginDashboardSession { key in
-                    publicKey = key
-                    let body = (try? JSONSerialization.data(withJSONObject: ["scope": "mail"], options: [.sortedKeys])) ?? Data()
-                    proxy.authorizeRequest(
-                        method: "POST",
-                        target: "/api/refresh?source=bridge-proof-test",
-                        body: body
-                    ) { value in
-                        response = value
-                        semaphore.signal()
+                proxy.beginDashboardSession { firstKey in
+                    proxy.beginDashboardSession { key in
+                        publicKey = key
+                        didRotateSessionKey = firstKey != key
+                        let body = (try? JSONSerialization.data(withJSONObject: ["scope": "mail"], options: [.sortedKeys])) ?? Data()
+                        proxy.authorizeRequest(
+                            method: "POST",
+                            target: "/api/refresh?source=bridge-proof-test",
+                            body: body
+                        ) { value in
+                            response = value
+                            semaphore.signal()
+                        }
                     }
                 }
             }
@@ -138,11 +142,12 @@ struct BrokerClientMain {
                 print("PASS: \(callerBuildVariant) same-user client received no XPC response and its peer connection was rejected (domain=\(error.domain), code=\(error.code))")
                 exit(0)
             case .proof:
-                guard let response, let publicKey,
+                guard didRotateSessionKey, let response, let publicKey,
                       verifyNativeProof(response, publicKeyData: publicKey)
                 else {
                     fail("broker did not produce a valid request-bound Ed25519 proof")
                 }
+                print("PASS: a new dashboard session rotated the broker Ed25519 key")
                 print("PASS: XPC broker issued a fresh Ed25519 proof bound to method, target and body; a modified target failed verification")
                 exit(0)
             }
