@@ -53,7 +53,8 @@ class VexaComposeStoragePreflightTests(unittest.TestCase):
             def runner(command, **kwargs):
                 return SimpleNamespace(returncode=0, stdout=next(outputs), stderr="")
             tag = SimpleNamespace(returncode=0, stdout="v0.12.28\n", stderr="")
-            with patch("quantum_ai.vexa_compose_preflight.subprocess.run", return_value=tag):
+            revision = SimpleNamespace(returncode=0, stdout="f1a62fbbdfd2c98cb162582d82c31fe8102acc89\n", stderr="")
+            with patch("quantum_ai.vexa_compose_preflight.subprocess.run", side_effect=[tag, revision]):
                 result = verify_compose_storage_ready(root, runner=runner)
         self.assertEqual(result["storage_init"], "PASS")
         self.assertEqual(result["userdata_prefix"], "userdata/quantum-ai-google-account")
@@ -74,7 +75,8 @@ class VexaComposeStoragePreflightTests(unittest.TestCase):
             def runner(command, **kwargs):
                 return SimpleNamespace(returncode=0, stdout=next(outputs), stderr="")
             tag = SimpleNamespace(returncode=0, stdout="v0.12.28\n", stderr="")
-            with patch("quantum_ai.vexa_compose_preflight.subprocess.run", return_value=tag):
+            revision = SimpleNamespace(returncode=0, stdout="f1a62fbbdfd2c98cb162582d82c31fe8102acc89\n", stderr="")
+            with patch("quantum_ai.vexa_compose_preflight.subprocess.run", side_effect=[tag, revision]):
                 with self.assertRaisesRegex(VexaComposePreflightError, "prefix isolation is not proven"):
                     verify_compose_storage_ready(root, runner=runner)
 
@@ -94,7 +96,8 @@ class VexaComposeStoragePreflightTests(unittest.TestCase):
             def runner(command, **kwargs):
                 return SimpleNamespace(returncode=0, stdout=next(outputs), stderr="")
             tag = SimpleNamespace(returncode=0, stdout="v0.12.28\n", stderr="")
-            with patch("quantum_ai.vexa_compose_preflight.subprocess.run", return_value=tag):
+            revision = SimpleNamespace(returncode=0, stdout="f1a62fbbdfd2c98cb162582d82c31fe8102acc89\n", stderr="")
+            with patch("quantum_ai.vexa_compose_preflight.subprocess.run", side_effect=[tag, revision]):
                 with self.assertRaisesRegex(VexaComposePreflightError, "storage service is not running"):
                     verify_compose_storage_ready(root, runner=runner)
 

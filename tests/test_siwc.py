@@ -129,6 +129,82 @@ class SIWCTests(unittest.TestCase):
             with self.assertRaisesRegex(SIWCError, "owner-only"):
                 _read_private_metadata(target, label="test reference")
 
+    def test_save_credentials_refuses_unapproved_backend_before_any_vault_read(self):
+        result = OAuthResult(
+            client_id="oaiapp_unapproved-read",
+            subject="subject",
+            email="founder@example.invalid",
+            scopes=(REQUIRED_SCOPE,),
+            access_token="access",
+            refresh_token="refresh",
+            id_token="id",
+            expires_at=1234567890,
+        )
+        with (
+            patch("quantum_ai.siwc._assert_secure_keyring", side_effect=SIWCError("backend changed")),
+            patch("quantum_ai.siwc.keyring.get_password") as get_password,
+            patch("quantum_ai.siwc.keyring.set_password") as set_password,
+        ):
+            with self.assertRaises(SIWCError):
+                _save_credentials(result, "urn:uuid:test")
+        get_password.assert_not_called()
+        set_password.assert_not_called()
+
+    def test_save_credentials_revalidates_backend_before_vault_write(self):
+        result = OAuthResult(
+            client_id="oaiapp_backend-changed",
+            subject="subject",
+            email="founder@example.invalid",
+            scopes=(REQUIRED_SCOPE,),
+            access_token="access",
+            refresh_token="refresh",
+            id_token="id",
+            expires_at=1234567890,
+        )
+        with (
+            patch(
+                "quantum_ai.siwc._assert_secure_keyring",
+                side_effect=[None, None, RuntimeError("backend changed after lookup")],
+            ) as guard,
+            patch("quantum_ai.siwc._client_id_path", return_value=Path("/private/reference")),
+            patch("quantum_ai.siwc.keyring.get_password", return_value=None) as get_password,
+            patch("quantum_ai.siwc.keyring.set_password") as set_password,
+        ):
+            with self.assertRaisesRegex(SIWCError, "store credentials"):
+                _save_credentials(result, "urn:uuid:test")
+        self.assertEqual(guard.call_count, 3)
+        get_password.assert_called_once()
+        set_password.assert_not_called()
+
+    def test_refresh_refuses_backend_change_before_persisting_rotated_tokens(self):
+        from quantum_ai.siwc import refresh_credentials
+
+        current = {
+            "client_id": "oaiapp_refresh",
+            "subject": "subject",
+            "email": "founder@example.invalid",
+            "scopes": [REQUIRED_SCOPE],
+            "access_token": "old-access",
+            "refresh_token": "old-refresh",
+            "id_token": "old-id",
+        }
+        payload = {
+            "access_token": "new-access",
+            "refresh_token": "new-refresh",
+            "id_token": "new-id",
+            "expires_in": 3600,
+            "scope": REQUIRED_SCOPE,
+        }
+        with (
+            patch("quantum_ai.siwc.load_credentials", return_value=current),
+            patch("quantum_ai.siwc._post_form", return_value=payload),
+            patch("quantum_ai.siwc._assert_secure_keyring", side_effect=RuntimeError("backend changed")),
+            patch("quantum_ai.siwc.keyring.set_password") as set_password,
+        ):
+            with self.assertRaisesRegex(SIWCError, "persist refreshed credentials"):
+                refresh_credentials("oaiapp_refresh")
+        set_password.assert_not_called()
+
     def test_save_credentials_uses_owner_private_atomic_metadata_writer(self):
         with tempfile.TemporaryDirectory() as tmp:
             reference = Path(tmp) / "chatgpt-client-id"
