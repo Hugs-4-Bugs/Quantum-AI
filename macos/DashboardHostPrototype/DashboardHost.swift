@@ -290,9 +290,15 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
         let process = Process()
         process.executableURL = executableURL
         process.arguments = ["dashboard", "--port", "0"]
-        var environment = ProcessInfo.processInfo.environment
-        environment["QUANTUM_DASHBOARD_VERIFICATION_KEY"] = base64URL(publicKey)
-        process.environment = environment
+        // Do not inherit developer shells, Python injection hooks, dynamic
+        // library overrides, or unrelated API/model credentials into the app.
+        process.environment = [
+            "HOME": NSHomeDirectory(),
+            "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
+            "LANG": "en_US.UTF-8",
+            "TMPDIR": NSTemporaryDirectory(),
+            "QUANTUM_DASHBOARD_VERIFICATION_KEY": base64URL(publicKey),
+        ]
 
         let pipe = Pipe()
         process.standardOutput = pipe
