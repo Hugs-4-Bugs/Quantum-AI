@@ -139,12 +139,6 @@ def verify_compose_storage_ready(vexa_dir: str | Path, runner=subprocess.run) ->
         raise VexaComposePreflightError("Pinned storage-init source escapes the Vexa checkout.") from None
     validate_compose_security_boundary(config, approved_storage_tools_path=storage_tools)
     services = config.get("services", {})
-    storage_tools = (compose_dir.parent / "storage").resolve()
-    try:
-        storage_tools.relative_to(root)
-    except ValueError:
-        raise VexaComposePreflightError("Pinned storage-init source escapes the Vexa checkout.") from None
-    validate_compose_security_boundary(config, approved_storage_tools_path=storage_tools)
     if "storage" not in services or "storage-init" not in services:
         raise VexaComposePreflightError("Compose storage and storage-init services are required.")
     init_env = _compose_env_map(services["storage-init"])
@@ -359,6 +353,15 @@ def verify_authenticated_compose(vexa_dir: str | Path, runner=subprocess.run) ->
         config = json.loads(rendered)
     except json.JSONDecodeError:
         raise VexaComposePreflightError("Docker Compose returned invalid rendered configuration.") from None
+    storage_tools = (compose_dir.parent / "storage").resolve()
+    try:
+        storage_tools.relative_to(root)
+    except ValueError:
+        raise VexaComposePreflightError("Pinned storage-init source escapes the Vexa checkout.") from None
+    # Enforce the security boundary in the normal authenticated-preflight path,
+    # not only the separate storage setup probe. This must run before inspecting
+    # container status or allowing deployment/startup to proceed.
+    validate_compose_security_boundary(config, approved_storage_tools_path=storage_tools)
     services = config.get("services", {})
     required_services = ("storage", "storage-init", "meeting-api", "runtime", "gateway")
     if any(name not in services for name in required_services):
