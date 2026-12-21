@@ -54,6 +54,29 @@ private func validRequestTarget(_ target: String, method: String) -> Bool {
     return routes.contains(path)
 }
 
+private func isValidMailboxAccount(_ account: String) -> Bool {
+    guard account.utf8.count >= 3, account.utf8.count <= 254,
+          !account.unicodeScalars.contains(where: {
+              CharacterSet.whitespacesAndNewlines.contains($0)
+                  || CharacterSet.controlCharacters.contains($0)
+          }) else { return false }
+    let parts = account.split(separator: "@", omittingEmptySubsequences: false)
+    guard parts.count == 2,
+          !parts[0].isEmpty, parts[0].utf8.count <= 64,
+          !parts[1].isEmpty, parts[1].utf8.count <= 253,
+          parts[1].contains("."), !parts[1].hasPrefix("."),
+          !parts[1].hasSuffix("."), !parts[1].contains("..") else { return false }
+    let localAllowed = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.!#$%&'*+/=?^_`{|}~-")
+    let domainLabels = parts[1].split(separator: ".", omittingEmptySubsequences: false)
+    guard parts[0].unicodeScalars.allSatisfy({ localAllowed.contains($0) }) else { return false }
+    return domainLabels.allSatisfy { label in
+        !label.isEmpty && !label.hasPrefix("-") && !label.hasSuffix("-")
+            && label.unicodeScalars.allSatisfy {
+                CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-")).contains($0)
+            }
+    }
+}
+
 private func isApprovedKeychainRecord(service: String, account: String) -> Bool {
     guard !service.isEmpty, service.utf8.count <= 128,
           !account.isEmpty, account.utf8.count <= 512,
@@ -74,8 +97,7 @@ private func isApprovedKeychainRecord(service: String, account: String) -> Bool 
     case "quantum-ai-hostinger-mail-settings":
         return account == "selected-mailbox"
     case "quantum-ai-hostinger-mail":
-        let pieces = account.split(separator: "@", omittingEmptySubsequences: false)
-        return account == "contact@prabhat.online"
+        return isValidMailboxAccount(account)
     default:
         return false
     }
