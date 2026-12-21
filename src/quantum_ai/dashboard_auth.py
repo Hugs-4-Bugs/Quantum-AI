@@ -37,6 +37,7 @@ PROTECTED_ROUTES: dict[str, frozenset[str]] = {
         "/api/message",
         "/api/messages",
         "/api/reports",
+        "/api/reports/detail",
         "/api/reports/download",
         "/api/snapshot",
     }),
