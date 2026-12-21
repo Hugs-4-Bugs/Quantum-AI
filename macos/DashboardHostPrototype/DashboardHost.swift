@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import WebKit
+import Darwin
 
 @MainActor
 final class DashboardBridge: NSObject, WKScriptMessageHandlerWithReply {
@@ -90,6 +91,15 @@ final class DashboardBridge: NSObject, WKScriptMessageHandlerWithReply {
             return
         }
 
+        guard CommandLine.arguments.count > 7,
+              registerBrokerService(
+                executableURL: URL(fileURLWithPath: CommandLine.arguments[6]),
+                trustedClientRequirement: CommandLine.arguments[7]
+              ) else {
+            failStartup("the broker XPC service could not be registered inside the Quantum-AI app")
+            return
+        }
+
         let connection = NSXPCConnection(machServiceName: serviceName, options: [])
         if #available(macOS 13.0, *) {
             connection.setCodeSigningRequirement(trustedServiceRequirement)
@@ -146,6 +156,9 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
     private var dashboardPort: Int
     private var dashboardProcess: Process?
     private var backendOutputPipe: Pipe?
+    private var brokerPlistURL: URL?
+    private var launchDomain: String?
+    private var ownsBrokerRegistration = false
     private var isTerminating = false
     private var window: NSWindow?
     private var webView: WKWebView?
@@ -216,6 +229,72 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
         isTerminating = true
         dashboardProcess?.terminate()
         NSApp.terminate(nil)
+    }
+
+    private func runLaunchctl(_ arguments: [String]) -> Int32? {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/launchctl")
+        process.arguments = arguments
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        do {
+            try process.run()
+            process.waitUntilExit()
+            return process.terminationStatus
+        } catch {
+            return nil
+        }
+    }
+
+    private func registerBrokerService(
+        executableURL: URL,
+        trustedClientRequirement: String
+    ) -> Bool {
+        guard executableURL.isFileURL,
+              FileManager.default.isExecutableFile(atPath: executableURL.path) else {
+            return false
+        }
+        let uid = getuid()
+        let candidates = ["gui/\\(uid)", "user/\\(uid)"]
+        guard let domain = candidates.first(where: { runLaunchctl(["print", $0]) == 0 }) else {
+            return false
+        }
+        let serviceTarget = "\\(domain)/\\(serviceName)"
+        if runLaunchctl(["print", serviceTarget]) == 0 {
+            launchDomain = domain
+            ownsBrokerRegistration = false
+            return true
+        }
+
+        let plistURL = URL(fileURLWithPath: NSTemporaryDirectory())
+            .appendingPathComponent("quantum-ai-broker-\\(getpid())-\\(UUID().uuidString).plist")
+        let payload: [String: Any] = [
+            "Label": serviceName,
+            "ProgramArguments": [
+                executableURL.path,
+                serviceName,
+                trustedClientRequirement,
+            ],
+            "MachServices": [serviceName: true],
+            "RunAtLoad": false,
+            "KeepAlive": false,
+            "ProcessType": "Background",
+            "StandardOutPath": "/dev/null",
+            "StandardErrorPath": "/dev/null",
+        ]
+        guard let data = try? PropertyListSerialization.data(
+            fromPropertyList: payload, format: .xml, options: 0
+        ), (try? data.write(to: plistURL, options: .atomic)) != nil else {
+            return false
+        }
+        guard runLaunchctl(["bootstrap", domain, plistURL.path]) == 0 else {
+            try? FileManager.default.removeItem(at: plistURL)
+            return runLaunchctl(["print", serviceTarget]) == 0
+        }
+        brokerPlistURL = plistURL
+        launchDomain = domain
+        ownsBrokerRegistration = true
+        return true
     }
 
     private func startDashboardBackend(executableURL: URL, webView: WKWebView) {
@@ -335,6 +414,12 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
         if let process = dashboardProcess, process.isRunning {
             process.terminate()
             process.waitUntilExit()
+        }
+        if ownsBrokerRegistration, let launchDomain, let brokerPlistURL {
+            _ = runLaunchctl(["bootout", launchDomain, brokerPlistURL.path])
+        }
+        if let brokerPlistURL {
+            try? FileManager.default.removeItem(at: brokerPlistURL)
         }
     }
 
