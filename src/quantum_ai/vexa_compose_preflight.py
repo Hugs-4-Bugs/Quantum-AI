@@ -286,7 +286,15 @@ def validate_compose_security_boundary(config: dict) -> None:
                 if name != "runtime" or source != "/var/run/docker.sock" or target != "/var/run/docker.sock":
                     raise VexaComposePreflightError("Docker socket may be mounted only into the pinned Vexa runtime orchestrator.")
             if volume_type == "bind" and source.startswith("/"):
-                if source != "/var/run/docker.sock":
+                # The pinned upstream storage-init image needs this one read-only
+                # source-code mount. It is not a user-data or credential directory.
+                approved_storage_tools = (
+                    source.rstrip("/").endswith("/deploy/storage")
+                    and isinstance(volume, dict)
+                    and volume.get("read_only") is True
+                    and target == "/vexa-storage-tools"
+                )
+                if source != "/var/run/docker.sock" and not approved_storage_tools:
                     raise VexaComposePreflightError(f"Absolute host bind mount requires explicit review and is prohibited: {name}.")
 
     if docker_socket_services - {"runtime"}:
