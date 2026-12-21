@@ -59,7 +59,7 @@ swiftc -emit-library -emit-module -module-name QuantumAIContract \
 swiftc -parse-as-library -warnings-as-errors -I "$WORK_DIR" -L "$WORK_DIR" -lQuantumAIContract \
   -Xlinker -rpath -Xlinker "$WORK_DIR" -framework Foundation \
   -o "$SERVICE_PATH" "$XPC_SOURCE/BrokerService.swift"
-swiftc -warnings-as-errors -I "$WORK_DIR" -L "$WORK_DIR" -lQuantumAIContract \
+swiftc -parse-as-library -warnings-as-errors -I "$WORK_DIR" -L "$WORK_DIR" -lQuantumAIContract \
   -Xlinker -rpath -Xlinker "$WORK_DIR" -framework Foundation -framework AppKit -framework WebKit \
   -o "$HOST_PATH" "$HOST_SOURCE"
 
