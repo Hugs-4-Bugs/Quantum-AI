@@ -224,17 +224,19 @@ A second narrow prototype demonstrates the native browser bridge layer:
 - An external HTTPS iframe navigation to a reserved `.invalid` target is cancelled by the native navigation delegate before the page leaves the bundled local content.
 - File URLs are canonicalized through symlink resolution and constrained to the approved bundled web root.
 
-**Not proven:** this prototype loads synthetic static test UI, not the production dashboard; it does not route any Python dashboard API/resource operation through XPC or remove the existing HTTP bypasses. The current dashboard remains directly reachable by same-UID loopback requests. The test uses ad-hoc CDHash signing, not production Developer ID/Team ID/App Group entitlements. Main-frame XSS, production asset integrity, per-operation user/agent authority, Keychain, App Group SIP, Docker host boundaries, audio, Vexa and provider integrations remain unaccepted.
+Historical prototype limitation recorded on 2026-12-19: this synthetic UI did not route Python dashboard API operations through XPC. This is superseded by the later production-facing implementation described in section 12 below. Production Developer ID/Team ID/App Group entitlement acceptance, main-frame XSS and asset integrity review, per-operation user/agent authority, live Keychain, App Group SIP, Docker host boundaries, audio, Vexa and provider integrations remain unaccepted.
 
 The sample host and test page are under `macos/DashboardHostPrototype/`; the harness is `scripts/test-macos-wkwebview-xpc-bridge.sh`; workflow is `.github/workflows/macos-wkwebview-xpc-bridge.yml`. PR #124 is prototype evidence only. Issue #119 remains OPEN and blocks Phase 1.
 
-## 10. Current status
+## 10. Current status — historical snapshot, superseded by section 12
+
+This status snapshot was written before the production route-proof, single-app packaging and Keychain/App Group integration work described in section 12. Do not use it as the current implementation inventory.
 
 - Founder decision: accepted YES.
-- Local caller isolation: NOT IMPLEMENTED; Phase 1 blocker (#119).
-- Docker-first local runtime packaging: NOT YET DESIGNED/IMPLEMENTED as a coherent protected architecture.
+- At the time of this snapshot, local caller isolation was not implemented; issue #119 remains open today because the production signing, OS boundary and founder-Mac acceptance gates below still have not passed.
+- Docker isolation review remains incomplete; no claim that Docker alone is a same-UID security boundary is made.
 - Phone-browser remote access: FUTURE / NOT IMPLEMENTED / NOT AUTHORIZED (#120).
-- Production release and client pilot: BLOCKED by all remaining Phase 1–6 acceptance gates.
+- Production release and client pilot: BLOCKED by remaining Phase 1–6 acceptance gates.
 
 
 ## 12. Selected implementation direction and current code evidence — 2026-12-21
