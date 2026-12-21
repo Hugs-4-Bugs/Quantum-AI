@@ -53,6 +53,7 @@ private func validRequestTarget(_ target: String, method: String) -> Bool {
 }
 
 final class Broker: NSObject, QuantumXPCBrokerProtocol {
+    private let signingKeyLock = NSLock()
     private var signingKey = Curve25519.Signing.PrivateKey()
 
     func healthCheck(reply: @escaping (String) -> Void) {
