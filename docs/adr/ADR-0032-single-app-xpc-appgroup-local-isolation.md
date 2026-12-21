@@ -1,6 +1,6 @@
 # ADR-0032: Single-application native host, XPC authorization and protected local data
 
-- **Status:** SELECTED IMPLEMENTATION DIRECTION — NOT IMPLEMENTED / NOT ACCEPTED
+- **Status:** SELECTED IMPLEMENTATION DIRECTION — PARTIALLY IMPLEMENTED IN THE WORK BRANCH / NOT RELEASE-ACCEPTED
 - **Decision date:** 2026-12-21
 - **Phase:** 1 — Architecture and security
 - **Decision owner:** Founder / security owner
@@ -73,4 +73,4 @@ Issue #119's eight acceptance points remain mandatory. In addition:
 
 ## Current status
 
-**Architecture direction selected. Production HTTP route mediation and its XPC proof path are now implemented and CI-tested in the work branch. The host starts/supervises the dashboard backend and supplies the fresh session public key; direct unauthenticated loopback API requests fail closed. The following remain incomplete: signed `.app` build and immutable embedded XPC registration; App Group SIP entitlement/container and reversible data migration; XPC-owned Keychain operations; exhaustive Docker socket/port/mount review; broker crash/restart/upgrade recovery acceptance; production signing/notarization and founder-Mac validation. The broker is not yet registered from the signed bundle, so the current code is not yet a releasable one-app installation. Issue #119 remains OPEN and Phase 1 remains BLOCKED.
+**Architecture direction selected. The current work branch contains implementation for the same-user HTTP authorization boundary, XPC proof broker and peer-signing checks, WKWebView bridge, native host/backend supervision, one-bundle build script/workflow, embedded XPC service packaging, Keychain broker get/set/delete operations with a signed helper and Python keyring adapter, plus copy-and-verify App Group migration and fail-closed protected-storage startup. The branch's macOS CI uses temporary/ad-hoc signing and does not prove the founder's production signing identity, authorized App Group entitlement, macOS 15+ SIP denial prompt, real Keychain ACL/process-chain behavior or preservation/recovery on the founder's Mac. Docker socket/port/mount review and broker/service crash/restart/upgrade recovery acceptance also remain. Treat implementation and CI as evidence of code paths only, not Phase 1 exit or a production release. Issue #119 remains OPEN and Phase 1 remains BLOCKED.
