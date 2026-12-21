@@ -1,3 +1,33 @@
+# 2026-12-22 work-branch implementation addendum — PR #131 (NOT MERGED)
+
+**Work branch:** `audit/requirements-and-single-application-contract`  
+**Last Foundation-tested code head observed:** `26b653435dbe7ee18593bf4256c23bbbb6255d5f`  
+**Current PR head at time of update:** `a36ef710a3c0280fdb18959366c4468984bb1665` before this documentation update.  
+**Disposition:** Phase 1 remains IN PROGRESS / BLOCKED by issue #119.
+
+## New code-level evidence
+
+- Production-sensitive dashboard routes are protected by one-use Ed25519 request proofs bound to HTTP method, raw path/query, exact body digest, timestamp and nonce. The existing WKWebView main-frame bridge obtains those proofs from the native broker; direct unauthenticated loopback GET/POST requests are denied before protected handlers execute.
+- The single-app builder now creates two separately identified XPC services inside the same `Quantum-AI.app`: the approval/request broker trusts the native host only; the Keychain broker trusts the signed helper only. The Keychain helper validates the signed backend → host process chain before reaching its own broker. The approval broker no longer exports Keychain operations and no longer trusts the helper.
+- The native host confirmation path displays the exact meeting ID, commitment type and action summary before asking the host-only broker to sign a short-lived receipt. The Python verifier checks the session public key, OS UID principal, meeting/type/action digest, expiry, nonce and Ed25519 signature. Durable receipt consumption uses an atomic audit-ledger append-once event so a replay remains rejected after verifier reconstruction.
+- The supervisor only returns a policy decision. It does not execute an external side effect. The active capture runner remains CAPTURE_ONLY; therefore a valid receipt cannot authorize a consequential commitment in the actual capture mode. No participant-facing inference/speech or outbound commitment adapter is enabled.
+- Founder report review is available in the existing Reports tab through private structured JSON sources, exact evidence-reference correction with founder note, immutable 0600 corrected artifacts, and reviewed-only local DOCX/PDF export. Corrections and exports use privacy-minimized hash-chained audit events.
+
+## Exact validation observed
+
+- Foundation #1187: **588 deterministic tests passed**.
+- Requirement traceability on that same tested head: **70 normative FR IDs, 73 crosswalk rows, 239 cited test names resolved**.
+- GitGuardian passed on the same tested head.
+- Vexa #615 was in the worker-image build step when this addendum was drafted.
+- macOS single-app bundle #99, caller isolation #146, WKWebView/XPC bridge #200 and local meeting capture #84 were queued on the tested code head. A fresh exact-head cycle is required after the latest documentation changes.
+- The macOS peer-isolation harness now includes a CryptoKit-signed founder approval receipt that must be accepted exactly once by the production Python verifier, then rejected on replay. This cross-language macOS test has not yet been reported green.
+
+## Remaining Phase 1 acceptance
+
+A green Foundation run does not close the gate. Still required: green exact-head XPC peer-isolation, WKWebView bridge, two-service app bundle and local-capture workflows; a successful embedded dual-XPC service launch; production Apple signing and authorized App Group entitlement; macOS 15+ outside-group SIP-denial acceptance; real Keychain ACL/process-chain behavior; Docker socket/port/mount/credential review; broker/service crash/restart/upgrade/rollback recovery; and founder-Mac data-preservation/accessibility/adversarial acceptance. Issue #119 remains OPEN and blocks Phase 1 exit.
+
+---
+
 # Phase 1 — Gate evidence and trust-boundary matrix
 
 **Snapshot:** 2026-12-19  
