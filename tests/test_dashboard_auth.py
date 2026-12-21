@@ -147,5 +147,45 @@ class DashboardRequestVerifierTests(unittest.TestCase):
         )
 
 
+    def test_rejects_noncanonical_base64url(self):
+        malformed = "%%%not-base64%%%"
+        with self.assertRaises(DashboardAuthorizationError):
+            self.verifier.verify(
+                method="POST", target="/api/refresh", body=self.body, authorization=malformed,
+            )
+
+    def test_rejects_duplicate_json_envelope_keys(self):
+        duplicate = base64.urlsafe_b64encode(
+            b'{"v":1,"v":1,"ts":1797884400,"nonce":"ABEiM0RVZneImaq7zN3u_w","sig":"'
+            + b"A" * 86 + b'"}'
+        ).decode().rstrip("=")
+        with self.assertRaises(DashboardAuthorizationError):
+            self.verifier.verify(
+                method="POST", target="/api/refresh", body=self.body, authorization=duplicate,
+            )
+
+    def test_concurrent_replay_has_exactly_one_winner(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+
+        header = self.proof()
+        barrier = Barrier(8)
+
+        def attempt():
+            barrier.wait()
+            try:
+                self.verifier.verify(
+                    method="POST", target="/api/refresh", body=self.body, authorization=header,
+                )
+                return "accepted"
+            except DashboardAuthorizationError:
+                return "rejected"
+
+        with ThreadPoolExecutor(max_workers=8) as executor:
+            results = list(executor.map(lambda _index: attempt(), range(8)))
+        self.assertEqual(results.count("accepted"), 1)
+        self.assertEqual(results.count("rejected"), 7)
+
+
 if __name__ == "__main__":
     unittest.main()
