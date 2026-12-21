@@ -7,6 +7,8 @@ contains no token issuance or persistent credential storage.
 from __future__ import annotations
 
 import base64
+import binascii
+import re
 import hashlib
 import json
 import threading
@@ -58,10 +60,16 @@ class DashboardAuthorizationError(ValueError):
 def _b64url_decode(value: object, *, expected_length: int | None = None) -> bytes:
     if not isinstance(value, str) or not value or len(value) > 512:
         raise DashboardAuthorizationError("Malformed native authorization.")
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", value) or len(value) % 4 == 1:
+        raise DashboardAuthorizationError("Malformed native authorization.")
     try:
-        decoded = base64.urlsafe_b64decode(value + "=" * (-len(value) % 4))
-    except (ValueError, TypeError) as exc:
+        decoded = base64.b64decode(
+            value + "=" * (-len(value) % 4), altchars=b"-_", validate=True,
+        )
+    except (binascii.Error, ValueError, TypeError) as exc:
         raise DashboardAuthorizationError("Malformed native authorization.") from exc
+    if _b64url_encode(decoded) != value:
+        raise DashboardAuthorizationError("Non-canonical native authorization.")
     if expected_length is not None and len(decoded) != expected_length:
         raise DashboardAuthorizationError("Malformed native authorization.")
     return decoded
@@ -163,8 +171,16 @@ class DashboardRequestVerifier:
             raise DashboardAuthorizationError("Missing or oversized native authorization.")
 
         raw = _b64url_decode(authorization)
+        def reject_duplicate_keys(pairs):
+            result = {}
+            for key, value in pairs:
+                if key in result:
+                    raise DashboardAuthorizationError("Malformed native authorization.")
+                result[key] = value
+            return result
+
         try:
-            envelope = json.loads(raw.decode("ascii"))
+            envelope = json.loads(raw.decode("ascii"), object_pairs_hook=reject_duplicate_keys)
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
             raise DashboardAuthorizationError("Malformed native authorization.") from exc
         if not isinstance(envelope, dict) or set(envelope) != {"v", "ts", "nonce", "sig"}:
@@ -189,11 +205,9 @@ class DashboardRequestVerifier:
         nonce = _b64url_encode(nonce_raw)
         with self._lock:
             cutoff = now - self._max_age
-            while self._seen:
-                oldest, seen_at = next(iter(self._seen.items()))
-                if seen_at >= cutoff:
-                    break
-                self._seen.pop(oldest)
+            expired = [key for key, seen_at in self._seen.items() if seen_at < cutoff]
+            for key in expired:
+                self._seen.pop(key, None)
             if nonce in self._seen:
                 raise DashboardAuthorizationError("Native request proof has already been used.")
             if len(self._seen) >= self._max_nonces:
