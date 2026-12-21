@@ -87,6 +87,10 @@ class AuditLedgerError(RuntimeError):
     """Audit ledger could not be safely read or appended."""
 
 
+class _DuplicateAuditEvent(Exception):
+    """Internal signal that an append-once event has already been consumed."""
+
+
 def _canonical(payload: dict) -> bytes:
     return json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("utf-8")
 
@@ -103,12 +107,27 @@ class AppendOnlyAuditLedger:
         self.path = Path(path).expanduser()
 
     def append(self, event: AuditEvent) -> str:
+        result = self._append_event(event, unique=False)
+        assert isinstance(result, str)
+        return result
+
+    def append_once(self, event: AuditEvent) -> bool:
+        """Append only when this event type and opaque reason code have never existed."""
+        return self._append_event(event, unique=True) is not None
+
+    def _append_event(self, event: AuditEvent, *, unique: bool) -> str | None:
         _validate_private_parent(self.path, create=True)
         fd = _open_owner_private(self.path, os.O_RDWR | os.O_CREAT | os.O_APPEND, 0o600)
         try:
             os.fchmod(fd, 0o600)
             fcntl.flock(fd, fcntl.LOCK_EX)
-            previous = self._last_hash_locked(fd)
+            try:
+                previous = self._last_hash_locked(
+                    fd,
+                    unique_event=(event.event_type.value, event.reason_code) if unique else None,
+                )
+            except _DuplicateAuditEvent:
+                return None
             record = {
                 "event_id": event.event_id,
                 "event_type": event.event_type.value,
@@ -121,7 +140,7 @@ class AppendOnlyAuditLedger:
             }
             digest = hashlib.sha256(_canonical(record)).hexdigest()
             envelope = {**record, "record_hash": digest}
-            _write_all(fd, _canonical(envelope) + b"\n")
+            _write_all(fd, _canonical(envelope) + b"\\n")
             os.fsync(fd)
             return digest
         except AuditLedgerError:
@@ -206,7 +225,9 @@ class AppendOnlyAuditLedger:
         except OSError as exc:
             raise AuditLedgerError(f"Audit ledger read failed ({type(exc).__name__}).") from None
 
-    def _last_hash_locked(self, fd: int) -> str:
+    def _last_hash_locked(
+        self, fd: int, *, unique_event: tuple[str, str] | None = None,
+    ) -> str:
         os.lseek(fd, 0, os.SEEK_SET)
         chunks = []
         while True:
@@ -215,12 +236,17 @@ class AppendOnlyAuditLedger:
                 break
             chunks.append(part)
         content = b"".join(chunks)
-        if content and not content.endswith(b"\n"):
+        if content and not content.endswith(b"\\n"):
             raise AuditLedgerError("Existing audit ledger ends with an incomplete record.")
         previous = GENESIS
+        duplicate_found = False
         for line_number, line in enumerate(content.splitlines(), 1):
             record, digest = _validated_envelope(line, line_number)
             if record["previous_hash"] != previous or hashlib.sha256(_canonical(record)).hexdigest() != digest:
                 raise AuditLedgerError(f"Audit integrity check failed at line {line_number}.")
+            if unique_event == (record["event_type"], record["reason_code"]):
+                duplicate_found = True
             previous = digest
+        if duplicate_found:
+            raise _DuplicateAuditEvent()
         return previous
