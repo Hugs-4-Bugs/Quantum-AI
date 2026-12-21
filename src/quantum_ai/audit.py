@@ -23,6 +23,8 @@ class AuditEventType(StrEnum):
     REPORT_EXPORTED = "report.exported"
     FOUNDER_APPROVAL_CONSUMED = "founder_approval.consumed"
     FOUNDER_APPROVAL_RECORDED = "founder_approval.recorded"
+    COMMITMENT_AUTHORIZED = "commitment.authorized"
+    COMMITMENT_BLOCKED = "commitment.blocked"
     SPEECH_STARTED = "speech.started"
 
 
