@@ -232,3 +232,6 @@
 **Deployment direction:** local-first Mac runtime with Docker where compatible; preserve Keychain and host-device access behind a trusted host component. The browser dashboard is the primary control surface and must work in a phone browser in the future; no separate mobile app is required. Remote Cloudflare access/deployment is future work and must not be exposed before local and remote authentication gates pass.
 
 **Status:** founder decision accepted; implementation, security testing and macOS acceptance OPEN.
+
+
+| 2026-12-21 | ADR-0032 / Phase 1 same-user isolation | Single Quantum-AI app + XPC request signer + macOS 15+ App Group SIP selected as implementation direction — IMPLEMENTATION INCOMPLETE | Compared signed XPC, dedicated macOS service identity and hybrid container alternatives against the founder's same-UID threat model and single-app requirement. Added a Python one-use Ed25519 request verifier primitive and negative tests for tampering, stale/future requests, replay, malformed envelope and bounded replay cache. | The production XPC signer, dashboard route mediation, signed package, App Group data boundary, Keychain mediation, Docker review and founder-Mac acceptance are still missing. Issue #119 remains open; do not claim Phase 1 complete. ₹0 signing/entitlement feasibility must be proven before migration. |
