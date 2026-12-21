@@ -178,5 +178,80 @@ class VexaComposePreflightTests(unittest.TestCase):
                     verify_authenticated_compose(root)
 
 
+    def test_compose_boundary_accepts_loopback_ports_and_runtime_only_socket(self):
+        from quantum_ai.vexa_compose_preflight import validate_compose_security_boundary
+        config = compose_config()
+        config["services"]["storage"]["ports"] = [
+            {"host_ip": "127.0.0.1", "published": "18900", "target": 9000}
+        ]
+        config["services"]["runtime"]["volumes"] = [
+            {"type": "bind", "source": "/var/run/docker.sock", "target": "/var/run/docker.sock"}
+        ]
+        validate_compose_security_boundary(config)
+
+    def test_compose_boundary_rejects_publicly_bound_host_port(self):
+        from quantum_ai.vexa_compose_preflight import validate_compose_security_boundary
+        config = compose_config()
+        config["services"]["gateway"]["ports"] = [
+            {"host_ip": "0.0.0.0", "published": "8080", "target": 8080}
+        ]
+        with self.assertRaisesRegex(VexaComposePreflightError, "loopback"):
+            validate_compose_security_boundary(config)
+
+    def test_compose_boundary_rejects_port_without_explicit_loopback_binding(self):
+        from quantum_ai.vexa_compose_preflight import validate_compose_security_boundary
+        config = compose_config()
+        config["services"]["gateway"]["ports"] = [
+            {"published": "8080", "target": 8080}
+        ]
+        with self.assertRaisesRegex(VexaComposePreflightError, "loopback"):
+            validate_compose_security_boundary(config)
+
+    def test_compose_boundary_rejects_privileged_and_host_namespace_services(self):
+        from quantum_ai.vexa_compose_preflight import validate_compose_security_boundary
+        cases = (
+            {"privileged": True},
+            {"network_mode": "host"},
+            {"pid": "host"},
+            {"ipc": "host"},
+            {"cap_add": ["SYS_ADMIN"]},
+            {"devices": ["/dev/snd:/dev/snd"]},
+            {"security_opt": ["seccomp=unconfined"]},
+        )
+        for unsafe in cases:
+            config = compose_config()
+            config["services"]["runtime"].update(unsafe)
+            with self.subTest(unsafe=unsafe), self.assertRaises(VexaComposePreflightError):
+                validate_compose_security_boundary(config)
+
+    def test_compose_boundary_rejects_docker_socket_for_non_runtime_service(self):
+        from quantum_ai.vexa_compose_preflight import validate_compose_security_boundary
+        config = compose_config()
+        config["services"]["meeting-api"]["volumes"] = [
+            {"type": "bind", "source": "/var/run/docker.sock", "target": "/var/run/docker.sock"}
+        ]
+        with self.assertRaisesRegex(VexaComposePreflightError, "only into the pinned Vexa runtime"):
+            validate_compose_security_boundary(config)
+
+    def test_compose_boundary_rejects_app_group_and_keychain_mounts(self):
+        from quantum_ai.vexa_compose_preflight import validate_compose_security_boundary
+        for source in ("/Users/founder/Library/Group Containers/group.example", "/Users/founder/Library/Keychains"):
+            config = compose_config()
+            config["services"]["runtime"]["volumes"] = [
+                {"type": "bind", "source": source, "target": "/host-data"}
+            ]
+            with self.subTest(source=source), self.assertRaises(VexaComposePreflightError):
+                validate_compose_security_boundary(config)
+
+    def test_compose_boundary_rejects_absolute_host_bind_mounts(self):
+        from quantum_ai.vexa_compose_preflight import validate_compose_security_boundary
+        config = compose_config()
+        config["services"]["gateway"]["volumes"] = [
+            {"type": "bind", "source": "/etc", "target": "/host-etc", "read_only": True}
+        ]
+        with self.assertRaisesRegex(VexaComposePreflightError, "Absolute host bind mount"):
+            validate_compose_security_boundary(config)
+
+
 if __name__ == "__main__":
     unittest.main()
