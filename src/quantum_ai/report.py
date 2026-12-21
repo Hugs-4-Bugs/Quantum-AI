@@ -162,7 +162,7 @@ def render_markdown(report: MeetingReport) -> str:
 {bullets(tuple(str(item.get('display_label', 'Unverified speaker')) + ' — resource: ' + str(item.get('participant_resource_id', 'unknown')) + '; basis: ' + str(item.get('attribution_basis', 'unverified')) for item in report.participant_context))}
 
 ## Google Meet participant roster (platform display labels; not speaker attribution)
-{bullets(tuple(str(item.get('display_label', 'Unknown participant')) + ' — kind: ' + str(item.get('identity_kind', 'unknown')) + '; signed-in Google user resource present: ' + ('yes' if item.get('identity_verified') is True else 'no') for item in report.platform_roster))}
+{bullets(tuple(str(item.get('display_label', 'Unknown participant')) + ' — kind: ' + str(item.get('identity_kind', 'unknown')) + '; signed-in Google user resource present: ' + ('yes' if item.get('identity_verified') is True or item.get('signed_in_user_resource_present') is True else 'no') for item in report.platform_roster))}
 
 ## Classified evidence register
 {register}
