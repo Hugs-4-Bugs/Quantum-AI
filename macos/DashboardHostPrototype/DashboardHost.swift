@@ -73,6 +73,7 @@ final class DashboardBridge: NSObject, WKScriptMessageHandlerWithReply {
         let requestedMethod: String?
         let requestedTarget: String?
         let requestedBody: Data?
+        let requestedFounderApproval: (meetingID: String, commitmentType: String, actionSummary: String)?
         switch operation {
         case "health":
             guard Set(body.keys) == ["operation"] else {
@@ -82,6 +83,7 @@ final class DashboardBridge: NSObject, WKScriptMessageHandlerWithReply {
             requestedMethod = nil
             requestedTarget = nil
             requestedBody = nil
+            requestedFounderApproval = nil
         case "authorize":
             guard Set(body.keys) == ["operation", "method", "target", "body"],
                   let method = body["method"] as? String,
@@ -94,6 +96,27 @@ final class DashboardBridge: NSObject, WKScriptMessageHandlerWithReply {
             requestedMethod = method
             requestedTarget = target
             requestedBody = Data(bodyText.utf8)
+            requestedFounderApproval = nil
+        case "founderApproval":
+            guard Set(body.keys) == ["operation", "meetingId", "commitmentType", "actionSummary"],
+                  let meetingID = body["meetingId"] as? String,
+                  let commitmentType = body["commitmentType"] as? String,
+                  let actionSummary = body["actionSummary"] as? String,
+                  !meetingID.isEmpty, meetingID.utf8.count <= 256,
+                  !commitmentType.isEmpty, commitmentType.utf8.count <= 80,
+                  !actionSummary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                  actionSummary.utf8.count <= 2_000 else {
+                replyHandler(nil, "invalid founder approval request schema")
+                return
+            }
+            requestedMethod = nil
+            requestedTarget = nil
+            requestedBody = nil
+            requestedFounderApproval = (
+                meetingID: meetingID,
+                commitmentType: commitmentType,
+                actionSummary: actionSummary.trimmingCharacters(in: .whitespacesAndNewlines)
+            )
         default:
             replyHandler(nil, "operation is not in the native bridge allowlist")
             return
@@ -138,7 +161,38 @@ final class DashboardBridge: NSObject, WKScriptMessageHandlerWithReply {
             return
         }
 
-        if operation == "health" {
+        if let approval = requestedFounderApproval {
+            let alert = NSAlert()
+            alert.alertStyle = .warning
+            alert.messageText = "Approve this consequential action once?"
+            alert.informativeText = """
+            Meeting: \(approval.meetingID)
+            Commitment type: \(approval.commitmentType)
+
+            Exact action:
+            \(approval.actionSummary)
+
+            Approving creates a native-signed receipt valid for five minutes and bound to this exact meeting and action. The receipt can be consumed only once. It does not itself send a message, change a calendar, make a payment, accept legal terms or execute an external action. The runtime must still independently verify delegation, consent, authority and operating mode.
+            """
+            alert.addButton(withTitle: "Approve once")
+            alert.addButton(withTitle: "Cancel")
+            guard alert.runModal() == .alertFirstButtonReturn else {
+                complete(nil, "founder approval was cancelled")
+                return
+            }
+            proxy.issueFounderApproval(
+                meetingID: approval.meetingID,
+                commitmentType: approval.commitmentType,
+                actionSummary: approval.actionSummary
+            ) { receiptData in
+                guard let receiptData,
+                      let receipt = try? JSONSerialization.jsonObject(with: receiptData) as? [String: Any] else {
+                    complete(nil, "the XPC broker could not issue a founder approval receipt")
+                    return
+                }
+                complete(["receipt": receipt], nil)
+            }
+        } else if operation == "health" {
             proxy.healthCheck { value in
                 complete(["status": "ok", "value": value], nil)
             }
