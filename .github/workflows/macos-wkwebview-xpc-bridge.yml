@@ -49,8 +49,9 @@ jobs:
           command -v codesign
       - name: Install declared Python app dependencies
         run: |
-          python3 -m pip install --upgrade pip
-          python3 -m pip install -e ".[app,mail,reports]"
+          python3 -m venv .venv
+          .venv/bin/python -m pip install --upgrade pip
+          .venv/bin/python -m pip install -e ".[app,mail,reports]"
       - name: Validate native and packaging scripts
         run: |
           bash -n scripts/test-macos-wkwebview-xpc-bridge.sh
@@ -62,7 +63,7 @@ jobs:
         env:
           QUANTUM_AI_BUILD_MODE: validation
           QUANTUM_AI_OUTPUT_DIR: ${{ runner.temp }}/quantum-ai-bundle
-          QUANTUM_AI_PYTHON: python3
+          QUANTUM_AI_PYTHON: ${{ github.workspace }}/.venv/bin/python
         run: bash scripts/build-quantum-ai-app.sh
       - name: Verify single-bundle contents and embedded backend
         run: |
