@@ -6,7 +6,7 @@ readonly REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 readonly MACOS_DIR="$REPO_ROOT/macos"
 readonly PACKAGE_DIR="$MACOS_DIR"
 readonly APP_BUNDLE_ID="com.paragonel.quantumai"
-readonly KEYCHAIN_CLIENT_ID="${APP_BUNDLE_ID}.keychain-client"
+readonly KEYCHAIN_CLIENT_ID="${APP_BUNDLE_ID}.keychain-client"\n
 
 for command in python3 swift codesign plutil; do
   command -v "$command" >/dev/null 2>&1 || {
@@ -70,10 +70,13 @@ fi
 
 if [[ -n "$APP_GROUP_ID" ]]; then
   SERVICE_BUNDLE_ID="${APP_GROUP_ID}.broker"
+  KEYCHAIN_SERVICE_BUNDLE_ID="${APP_GROUP_ID}.keychain-broker"
 else
   SERVICE_BUNDLE_ID="${APP_BUNDLE_ID}.broker"
+  KEYCHAIN_SERVICE_BUNDLE_ID="${APP_BUNDLE_ID}.keychain-broker"
 fi
 SERVICE_NAME="$SERVICE_BUNDLE_ID"
+KEYCHAIN_SERVICE_NAME="$KEYCHAIN_SERVICE_BUNDLE_ID"
 
 echo "[1/7] Build the Python backend as a bundled executable"
 "$PYTHON" -m PyInstaller \
@@ -92,13 +95,15 @@ swift build --package-path "$PACKAGE_DIR" --build-path "$TEMP_DIR/swift-build" \
 swift build --package-path "$PACKAGE_DIR" --build-path "$TEMP_DIR/swift-build" \
   --configuration release --product QuantumAIBroker
 swift build --package-path "$PACKAGE_DIR" --build-path "$TEMP_DIR/swift-build" \
+  --configuration release --product QuantumAIKeychainBroker
+swift build --package-path "$PACKAGE_DIR" --build-path "$TEMP_DIR/swift-build" \
   --configuration release --product QuantumAIKeychainClient
 swift build --package-path "$PACKAGE_DIR" --build-path "$TEMP_DIR/swift-build" \
   --configuration release --product QuantumAIContract
 
 readonly SWIFT_BIN="$TEMP_DIR/swift-build/release"
-[[ -x "$SWIFT_BIN/QuantumAIHost" && -x "$SWIFT_BIN/QuantumAIBroker" && -x "$SWIFT_BIN/QuantumAIKeychainClient" ]] || {
-  echo "Swift package did not produce all three native executables." >&2
+[[ -x "$SWIFT_BIN/QuantumAIHost" && -x "$SWIFT_BIN/QuantumAIBroker" && -x "$SWIFT_BIN/QuantumAIKeychainBroker" && -x "$SWIFT_BIN/QuantumAIKeychainClient" ]] || {
+  echo "Swift package did not produce all four native executables." >&2
   exit 1
 }
 readonly CONTRACT_LIBRARY="$(find "$TEMP_DIR/swift-build" -type f -name 'libQuantumAIContract.dylib' -print -quit)"
@@ -111,14 +116,17 @@ readonly CONTRACT_LIBRARY="$(find "$TEMP_DIR/swift-build" -type f -name 'libQuan
 echo "[3/7] Assemble one Quantum-AI application bundle"
 readonly CONTENTS="$APP_PATH/Contents"
 readonly XPC_PATH="$CONTENTS/XPCServices/$SERVICE_BUNDLE_ID.xpc"
+readonly KEYCHAIN_XPC_PATH="$CONTENTS/XPCServices/$KEYCHAIN_SERVICE_BUNDLE_ID.xpc"
 mkdir -p "$CONTENTS/MacOS" "$CONTENTS/Helpers" "$CONTENTS/Frameworks" \
-  "$CONTENTS/Resources" "$XPC_PATH/Contents/MacOS"
+  "$CONTENTS/Resources" "$XPC_PATH/Contents/MacOS" "$KEYCHAIN_XPC_PATH/Contents/MacOS"
 cp "$SWIFT_BIN/QuantumAIHost" "$CONTENTS/MacOS/QuantumAIHost"
 cp "$SWIFT_BIN/QuantumAIBroker" "$XPC_PATH/Contents/MacOS/QuantumAIBroker"
+cp "$SWIFT_BIN/QuantumAIKeychainBroker" "$KEYCHAIN_XPC_PATH/Contents/MacOS/QuantumAIKeychainBroker"
 cp "$CONTRACT_LIBRARY" "$CONTENTS/Frameworks/libQuantumAIContract.dylib"
 cp "$SWIFT_BIN/QuantumAIKeychainClient" "$CONTENTS/Helpers/QuantumAIKeychainClient"
 cp "$TEMP_DIR/python-dist/QuantumAIBackend" "$CONTENTS/Helpers/QuantumAIBackend"
 chmod 755 "$CONTENTS/MacOS/QuantumAIHost" "$XPC_PATH/Contents/MacOS/QuantumAIBroker" \
+  "$KEYCHAIN_XPC_PATH/Contents/MacOS/QuantumAIKeychainBroker" \
   "$CONTENTS/Helpers/QuantumAIKeychainClient" "$CONTENTS/Helpers/QuantumAIBackend"
 
 echo "[4/7] Write sealed application and XPC service metadata"
@@ -126,20 +134,23 @@ export QUANTUM_AI_BUNDLE_MODE="$BUILD_MODE"
 export QUANTUM_AI_BUNDLE_TEAM_ID="$TEAM_ID"
 export QUANTUM_AI_BUNDLE_GROUP_ID="$APP_GROUP_ID"
 export QUANTUM_AI_BUNDLE_SERVICE_ID="$SERVICE_BUNDLE_ID"
+export QUANTUM_AI_BUNDLE_KEYCHAIN_SERVICE_ID="$KEYCHAIN_SERVICE_BUNDLE_ID"
 export QUANTUM_AI_BUNDLE_KEYCHAIN_CLIENT_ID="$KEYCHAIN_CLIENT_ID"
-python3 - "$CONTENTS/Info.plist" "$XPC_PATH/Contents/Info.plist" <<'PY'
+python3 - "$CONTENTS/Info.plist" "$XPC_PATH/Contents/Info.plist" "$KEYCHAIN_XPC_PATH/Contents/Info.plist" <<'PY'
 import os
 import plistlib
 import sys
 from pathlib import Path
 
-app_info_path, service_info_path = map(Path, sys.argv[1:])
+app_info_path, service_info_path, keychain_service_info_path = map(Path, sys.argv[1:])
 mode = os.environ["QUANTUM_AI_BUNDLE_MODE"]
 team = os.environ["QUANTUM_AI_BUNDLE_TEAM_ID"]
 group = os.environ["QUANTUM_AI_BUNDLE_GROUP_ID"]
 app_id = "com.paragonel.quantumai"
 service_id = os.environ["QUANTUM_AI_BUNDLE_SERVICE_ID"]
+keychain_service_id = os.environ["QUANTUM_AI_BUNDLE_KEYCHAIN_SERVICE_ID"]
 keychain_client_id = os.environ["QUANTUM_AI_BUNDLE_KEYCHAIN_CLIENT_ID"]
+
 if mode == "release":
     host_requirement = (
         f'identifier "{app_id}" and anchor apple generic and '
@@ -153,21 +164,21 @@ if mode == "release":
         f'identifier "{keychain_client_id}" and anchor apple generic and '
         f'certificate leaf[subject.OU] = "{team}"'
     )
-    trusted_client_requirement = f'({host_requirement}) or ({keychain_client_requirement})'
     service_requirement = (
         f'identifier "{service_id}" and anchor apple generic and '
         f'certificate leaf[subject.OU] = "{team}"'
     )
+    keychain_service_requirement = (
+        f'identifier "{keychain_service_id}" and anchor apple generic and '
+        f'certificate leaf[subject.OU] = "{team}"'
+    )
 else:
-    # Validation-only ad-hoc package. Identifier-only requirements are used
-    # solely for the embedded XPC launch smoke test; never treat this as a
-    # production trust decision. The release branch below pins the Apple
-    # signing chain and Team ID.
+    # Validation-only identifiers are for launch tests, not a production trust decision.
     host_requirement = f'identifier "{app_id}"'
     backend_requirement = f'identifier "{app_id}.backend"'
     keychain_client_requirement = f'identifier "{keychain_client_id}"'
-    trusted_client_requirement = f'({host_requirement}) or ({keychain_client_requirement})'
     service_requirement = f'identifier "{service_id}"'
+    keychain_service_requirement = f'identifier "{keychain_service_id}"'
 
 app = {
     "CFBundleDevelopmentRegion": "en",
@@ -186,29 +197,44 @@ app = {
     "QuantumAITrustedHostRequirement": host_requirement,
     "QuantumAITrustedBackendRequirement": backend_requirement,
     "QuantumAITrustedKeychainClientRequirement": keychain_client_requirement,
+    "QuantumAIKeychainServiceName": keychain_service_id,
+    "QuantumAITrustedKeychainBrokerRequirement": keychain_service_requirement,
     "QuantumAIAppGroupIdentifier": group,
     "QuantumAIBundleMode": mode,
 }
-service = {
+service_common = {
     "CFBundleDevelopmentRegion": "en",
-    "CFBundleExecutable": "QuantumAIBroker",
-    "CFBundleIdentifier": service_id,
     "CFBundleInfoDictionaryVersion": "6.0",
-    "CFBundleName": "Quantum-AI Broker",
     "CFBundlePackageType": "XPC!",
     "CFBundleShortVersionString": "1.0.0",
     "CFBundleVersion": "1",
-    "QuantumAITrustedClientRequirement": trusted_client_requirement,
     "XPCService": {
         "ServiceType": "Application",
         "RunLoopType": "NSRunLoop",
         "JoinExistingSession": True,
     },
 }
+service = {
+    **service_common,
+    "CFBundleExecutable": "QuantumAIBroker",
+    "CFBundleIdentifier": service_id,
+    "CFBundleName": "Quantum-AI Approval Broker",
+    # The approval broker accepts the native host only. Keychain helper is NOT trusted here.
+    "QuantumAITrustedClientRequirement": host_requirement,
+}
+keychain_service = {
+    **service_common,
+    "CFBundleExecutable": "QuantumAIKeychainBroker",
+    "CFBundleIdentifier": keychain_service_id,
+    "CFBundleName": "Quantum-AI Keychain Broker",
+    # The Keychain broker accepts only the signed helper. The helper separately
+    # validates the signed backend -> host process chain before connecting.
+    "QuantumAITrustedClientRequirement": keychain_client_requirement,
+}
 app_info_path.write_bytes(plistlib.dumps(app, fmt=plistlib.FMT_XML, sort_keys=True))
 service_info_path.write_bytes(plistlib.dumps(service, fmt=plistlib.FMT_XML, sort_keys=True))
+keychain_service_info_path.write_bytes(plistlib.dumps(keychain_service, fmt=plistlib.FMT_XML, sort_keys=True))
 PY
-
 echo "[5/7] Create least-privilege signing entitlements"
 python3 - "$TEMP_DIR/quantum-ai.entitlements.plist" "$APP_GROUP_ID" "$BUILD_MODE" <<'PY'
 import plistlib
@@ -232,6 +258,11 @@ if [[ "$SIGNING_IDENTITY" == "-" ]]; then
     "$XPC_PATH/Contents/MacOS/QuantumAIBroker"
   codesign --force --sign - --identifier "$SERVICE_BUNDLE_ID" \
     --entitlements "$TEMP_DIR/quantum-ai.entitlements.plist" "$XPC_PATH"
+  codesign --force --sign - --identifier "$KEYCHAIN_SERVICE_BUNDLE_ID" \
+    --entitlements "$TEMP_DIR/quantum-ai.entitlements.plist" \
+    "$KEYCHAIN_XPC_PATH/Contents/MacOS/QuantumAIKeychainBroker"
+  codesign --force --sign - --identifier "$KEYCHAIN_SERVICE_BUNDLE_ID" \
+    --entitlements "$TEMP_DIR/quantum-ai.entitlements.plist" "$KEYCHAIN_XPC_PATH"
   codesign --force --sign - --identifier "$APP_BUNDLE_ID" \
     --entitlements "$TEMP_DIR/quantum-ai.entitlements.plist" \
     "$CONTENTS/MacOS/QuantumAIHost"
@@ -251,6 +282,11 @@ else
     "$XPC_PATH/Contents/MacOS/QuantumAIBroker"
   codesign --force --options runtime --timestamp --identifier "$SERVICE_BUNDLE_ID" \
     --sign "$SIGNING_IDENTITY" --entitlements "$TEMP_DIR/quantum-ai.entitlements.plist" "$XPC_PATH"
+  codesign --force --options runtime --timestamp --identifier "$KEYCHAIN_SERVICE_BUNDLE_ID" \
+    --sign "$SIGNING_IDENTITY" --entitlements "$TEMP_DIR/quantum-ai.entitlements.plist" \
+    "$KEYCHAIN_XPC_PATH/Contents/MacOS/QuantumAIKeychainBroker"
+  codesign --force --options runtime --timestamp --identifier "$KEYCHAIN_SERVICE_BUNDLE_ID" \
+    --sign "$SIGNING_IDENTITY" --entitlements "$TEMP_DIR/quantum-ai.entitlements.plist" "$KEYCHAIN_XPC_PATH"
   codesign --force --options runtime --timestamp --identifier "$APP_BUNDLE_ID" \
     --sign "$SIGNING_IDENTITY" --entitlements "$TEMP_DIR/quantum-ai.entitlements.plist" \
     "$CONTENTS/MacOS/QuantumAIHost"
@@ -259,7 +295,7 @@ else
 fi
 
 echo "[7/7] Verify bundle structure and embedded backend"
-plutil -lint "$CONTENTS/Info.plist" "$XPC_PATH/Contents/Info.plist"
+plutil -lint "$CONTENTS/Info.plist" "$XPC_PATH/Contents/Info.plist" "$KEYCHAIN_XPC_PATH/Contents/Info.plist"
 codesign --verify --deep --strict --verbose=2 "$APP_PATH"
 "$CONTENTS/Helpers/QuantumAIBackend" --help >/dev/null
 
