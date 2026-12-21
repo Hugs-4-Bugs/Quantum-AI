@@ -24,10 +24,39 @@ _ALLOWED_STATIC_RECORDS = {
     ("quantum-ai-vexa-profile", "founder-receipt-hmac-key"),
     ("quantum-ai-hostinger-mail-settings", "selected-mailbox"),
 }
-_ALLOWED_MAILBOX = ("quantum-ai-hostinger-mail", "contact@prabhat.online")
+_HOSTINGER_MAIL_SERVICE = "quantum-ai-hostinger-mail"
 _SIWC_SERVICE = "quantum-ai-siwc"
 _MAX_VALUE_BYTES = 65_536
 _TIMEOUT_SECONDS = 10
+
+
+def _valid_mailbox_account(account: str) -> bool:
+    """Mirror BrokerService.swift's bounded mailbox syntax check."""
+    if not isinstance(account, str) or not 3 <= len(account.encode("utf-8")) <= 254:
+        return False
+    if any(character.isspace() or ord(character) < 32 or ord(character) == 127 for character in account):
+        return False
+    parts = account.split("@")
+    if len(parts) != 2:
+        return False
+    local, domain = parts
+    if not local or len(local.encode("utf-8")) > 64:
+        return False
+    if not domain or len(domain.encode("utf-8")) > 253:
+        return False
+    if "." not in domain or domain.startswith(".") or domain.endswith(".") or ".." in domain:
+        return False
+    local_allowed = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.!#$%&'*+/=?^_`{|}~-")
+    if any(character not in local_allowed for character in local):
+        return False
+    labels = domain.split(".")
+    return all(
+        label
+        and not label.startswith("-")
+        and not label.endswith("-")
+        and all(character.isalnum() or character == "-" for character in label)
+        for label in labels
+    )
 
 
 def _approved_record(service: str, username: str) -> bool:
@@ -37,8 +66,10 @@ def _approved_record(service: str, username: str) -> bool:
         return False
     if "\x00" in service or "\x00" in username:
         return False
-    if (service, username) in _ALLOWED_STATIC_RECORDS or (service, username) == _ALLOWED_MAILBOX:
+    if (service, username) in _ALLOWED_STATIC_RECORDS:
         return True
+    if service == _HOSTINGER_MAIL_SERVICE:
+        return _valid_mailbox_account(username)
     return (
         service == _SIWC_SERVICE
         and username.startswith("oaiapp_")
