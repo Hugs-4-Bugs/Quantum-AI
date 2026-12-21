@@ -187,6 +187,35 @@ class DashboardRequestVerifierTests(unittest.TestCase):
         self.assertEqual(results.count("rejected"), 7)
 
 
+
+    def test_previous_dashboard_session_proof_is_invalid_after_key_rotation(self):
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+        from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+
+        old_private_key = Ed25519PrivateKey.generate()
+        old_public_key = old_private_key.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
+        new_private_key = Ed25519PrivateKey.generate()
+        new_public_key = new_private_key.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
+        old_verifier = DashboardRequestVerifier(old_public_key, clock=lambda: self.now)
+        new_verifier = DashboardRequestVerifier(new_public_key, clock=lambda: self.now)
+        old_nonce = bytes.fromhex("20112233445566778899aabbccddeeff")
+        signature = old_private_key.sign(canonical_request_bytes(
+            "POST", "/api/refresh", self.body, self.now, old_nonce,
+        ))
+        old_proof = encode_authorization_envelope(
+            issued_at=self.now, nonce=old_nonce, signature=signature,
+        )
+        with self.assertRaises(DashboardAuthorizationError):
+            new_verifier.verify(
+                method="POST", target="/api/refresh", body=self.body,
+                authorization=old_proof,
+            )
+        # The old key remains valid only inside the old, already-retired verifier.
+        old_verifier.verify(
+            method="POST", target="/api/refresh", body=self.body,
+            authorization=old_proof,
+        )
+
     def test_swift_broker_route_allowlist_matches_python_verifier(self):
         import re
         from pathlib import Path
