@@ -91,15 +91,6 @@ final class DashboardBridge: NSObject, WKScriptMessageHandlerWithReply {
             return
         }
 
-        guard CommandLine.arguments.count > 7,
-              registerBrokerService(
-                executableURL: URL(fileURLWithPath: CommandLine.arguments[6]),
-                trustedClientRequirement: CommandLine.arguments[7]
-              ) else {
-            failStartup("the broker XPC service could not be registered inside the Quantum-AI app")
-            return
-        }
-
         let connection = NSXPCConnection(machServiceName: serviceName, options: [])
         if #available(macOS 13.0, *) {
             connection.setCodeSigningRequirement(trustedServiceRequirement)
@@ -301,6 +292,15 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
         guard executableURL.isFileURL,
               FileManager.default.isExecutableFile(atPath: executableURL.path) else {
             failStartup("the bundled dashboard executable is missing or not executable")
+            return
+        }
+
+        guard CommandLine.arguments.count > 7,
+              registerBrokerService(
+                executableURL: URL(fileURLWithPath: CommandLine.arguments[6]),
+                trustedClientRequirement: CommandLine.arguments[7]
+              ) else {
+            failStartup("the broker XPC service could not be registered inside the Quantum-AI app")
             return
         }
 
