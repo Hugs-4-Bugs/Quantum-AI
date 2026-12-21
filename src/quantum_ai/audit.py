@@ -21,6 +21,7 @@ class AuditEventType(StrEnum):
     REPORT_CREATED = "report.created"
     REPORT_CORRECTED = "report.corrected"
     REPORT_EXPORTED = "report.exported"
+    FOUNDER_APPROVAL_CONSUMED = "founder_approval.consumed"
     FOUNDER_APPROVAL_RECORDED = "founder_approval.recorded"
     SPEECH_STARTED = "speech.started"
 
