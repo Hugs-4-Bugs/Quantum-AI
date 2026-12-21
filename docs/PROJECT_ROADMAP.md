@@ -15,6 +15,8 @@ FR-73 is mandatory: one Quantum-AI product/application and one responsive founde
    - Establish the complete dependency-ordered implementation backlog. No requirement is silently dropped.
 
 2. **Phase 1 — Architecture and security**
+   - ADR-0032 selects one signed Quantum-AI application bundle with the existing dashboard in WKWebView, a narrow code-signature-authenticated XPC broker, and macOS 15+ App Group SIP for sensitive local data. This is an implementation direction, not proof of completion.
+   - The Python Ed25519 request verifier primitive exists, but no production dashboard route is mediated yet. Do not exit Phase 1 until issue #119's entire acceptance checklist passes on the founder's Mac.
    - Reconcile architecture and ADR conflicts without weakening accepted constraints.
    - ADR-0029 founder decision (2026-12-19): YES — malicious processes running under the same macOS user are inside the threat model. Implement and adversarially validate OS-backed local caller isolation before treating the dashboard as an authorization boundary. This is a Phase 1 blocker, not yet implemented.
    - Verify trust boundaries, identity, delegation, consent, tenant/data isolation, secrets, privacy, auditability, prompt-injection resistance, threat model and security findings.
