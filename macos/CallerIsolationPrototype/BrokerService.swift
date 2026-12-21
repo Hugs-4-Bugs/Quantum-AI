@@ -57,7 +57,7 @@ private func validRequestTarget(_ target: String, method: String) -> Bool {
 private func isApprovedKeychainRecord(service: String, account: String) -> Bool {
     guard !service.isEmpty, service.utf8.count <= 128,
           !account.isEmpty, account.utf8.count <= 512,
-          !service.contains("\\0"), !account.contains("\\0")
+          !service.contains("\0"), !account.contains("\0")
     else { return false }
 
     switch service {
@@ -75,11 +75,7 @@ private func isApprovedKeychainRecord(service: String, account: String) -> Bool 
         return account == "selected-mailbox"
     case "quantum-ai-hostinger-mail":
         let pieces = account.split(separator: "@", omittingEmptySubsequences: false)
-        return pieces.count == 2
-            && !pieces[0].isEmpty
-            && !pieces[1].isEmpty
-            && !account.contains(" ")
-            && account == account.lowercased()
+        return account == "contact@prabhat.online"
     default:
         return false
     }
@@ -133,7 +129,7 @@ final class Broker: NSObject, QuantumXPCBrokerProtocol {
         guard status == errSecSuccess,
               let data = item as? Data,
               let value = String(data: data, encoding: .utf8) else {
-            reply(nil, "keychain_read_failed_\\(status)")
+            reply(nil, "keychain_read_failed_\(status)")
             return
         }
         reply(value, nil)
@@ -159,14 +155,14 @@ final class Broker: NSObject, QuantumXPCBrokerProtocol {
             return
         }
         guard updateStatus == errSecItemNotFound else {
-            reply(false, "keychain_update_failed_\\(updateStatus)")
+            reply(false, "keychain_update_failed_\(updateStatus)")
             return
         }
         var insertion = query
         insertion[kSecValueData as String] = data
         let addStatus = SecItemAdd(insertion as CFDictionary, nil)
         guard addStatus == errSecSuccess else {
-            reply(false, "keychain_add_failed_\\(addStatus)")
+            reply(false, "keychain_add_failed_\(addStatus)")
             return
         }
         reply(true, nil)
@@ -187,7 +183,7 @@ final class Broker: NSObject, QuantumXPCBrokerProtocol {
             return
         }
         guard status == errSecSuccess else {
-            reply(false, "keychain_delete_failed_\\(status)")
+            reply(false, "keychain_delete_failed_\(status)")
             return
         }
         reply(true, nil)
