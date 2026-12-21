@@ -670,6 +670,23 @@ a{color:#175da8;text-decoration:none}a:hover{text-decoration:underline}
 <div id="health" class="section"><div class="cards" id="health-cards"></div><div class="panel"><h3>System details</h3><div id="health-details"></div></div></div>
 </main></div>
 <script>
+async function quantumRequestFounderApprovalReceipt({meetingId,commitmentType,actionSummary}){
+ const bridge=window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.quantumAI;
+ if(!bridge||typeof bridge.postMessage!=="function")throw Error("Native Quantum-AI approval bridge is unavailable.");
+ if(typeof meetingId!=="string"||!meetingId.trim()||meetingId.length>256)throw Error("An exact meeting identifier is required.");
+ if(typeof commitmentType!=="string"||!commitmentType.trim()||commitmentType.length>80)throw Error("A commitment type is required.");
+ if(typeof actionSummary!=="string"||!actionSummary.trim()||actionSummary.length>2000)throw Error("The exact action summary is required.");
+ const result=await bridge.postMessage({
+  operation:"founderApproval",
+  meetingId:meetingId.trim(),
+  commitmentType:commitmentType.trim(),
+  actionSummary:actionSummary.trim()
+ });
+ if(!result||!result.receipt)throw Error("Native founder approval was not issued.");
+ return result.receipt;
+}
+window.quantumRequestFounderApprovalReceipt=quantumRequestFounderApprovalReceipt;
+
 async function quantumFetch(input, options={}){
  const url=new URL(typeof input==="string"?input:input.url,window.location.href);
  if(url.origin!==window.location.origin)throw new Error("Cross-origin dashboard requests are blocked.");
