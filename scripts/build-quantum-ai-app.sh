@@ -5,9 +5,7 @@ readonly SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 readonly MACOS_DIR="$REPO_ROOT/macos"
 readonly PACKAGE_DIR="$MACOS_DIR"
-readonly SERVICE_BUNDLE_ID="com.paragonel.quantumai.broker"
 readonly APP_BUNDLE_ID="com.paragonel.quantumai"
-readonly SERVICE_NAME="$SERVICE_BUNDLE_ID"
 
 for command in python3 swift codesign plutil; do
   command -v "$command" >/dev/null 2>&1 || {
@@ -69,6 +67,13 @@ else
   APP_GROUP_ID=""
   SIGNING_IDENTITY="-"
 fi
+
+if [[ -n "$APP_GROUP_ID" ]]; then
+  SERVICE_BUNDLE_ID="${APP_GROUP_ID}.broker"
+else
+  SERVICE_BUNDLE_ID="${APP_BUNDLE_ID}.broker"
+fi
+SERVICE_NAME="$SERVICE_BUNDLE_ID"
 
 echo "[1/7] Build the Python backend as a bundled executable"
 "$PYTHON" -m PyInstaller \
