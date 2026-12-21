@@ -187,5 +187,20 @@ class DashboardRequestVerifierTests(unittest.TestCase):
         self.assertEqual(results.count("rejected"), 7)
 
 
+    def test_swift_broker_route_allowlist_matches_python_verifier(self):
+        import re
+        from pathlib import Path
+        swift = (Path(__file__).parents[1] / "macos" / "CallerIsolationPrototype" / "BrokerService.swift").read_text()
+        matches = re.findall(r'"(GET|POST)":\\s*\\[(.*?)\\]', swift, flags=re.S)
+        swift_routes = {
+            method: set(re.findall(r'"(/api/[^"]+)"', block))
+            for method, block in matches
+        }
+        self.assertEqual(set(swift_routes), set(("GET", "POST")))
+        self.assertEqual(swift_routes, {method: set(routes) for method, routes in __import__(
+            "quantum_ai.dashboard_auth", fromlist=["PROTECTED_ROUTES"]
+        ).PROTECTED_ROUTES.items()})
+
+
 if __name__ == "__main__":
     unittest.main()
