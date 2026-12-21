@@ -61,7 +61,7 @@ class XPCServiceSeparationContractTests(unittest.TestCase):
         current = ""
         for line in signing.splitlines():
             current += (" " if current else "") + line.strip()
-            if current.endswith("\\\\"):
+            if current.endswith("\\"):
                 current = current[:-1].rstrip()
                 continue
             if current.startswith("codesign "):
