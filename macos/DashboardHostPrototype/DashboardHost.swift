@@ -9,7 +9,6 @@ final class DashboardBridge: NSObject, WKScriptMessageHandlerWithReply {
     private let serviceName: String
     private let trustedServiceRequirement: String
     private let usesLaunchdTestService: Bool
-    private let isTestMode: Bool
     private var dashboardPort: Int
 
     func setDashboardPort(_ port: Int) { self.dashboardPort = port }
@@ -19,15 +18,13 @@ final class DashboardBridge: NSObject, WKScriptMessageHandlerWithReply {
         serviceName: String,
         trustedServiceRequirement: String,
         dashboardPort: Int,
-        usesLaunchdTestService: Bool,
-        isTestMode: Bool
+        usesLaunchdTestService: Bool
     ) {
         self.trustedWebRoot = webRoot.standardizedFileURL
         self.serviceName = serviceName
         self.trustedServiceRequirement = trustedServiceRequirement
         self.dashboardPort = dashboardPort
         self.usesLaunchdTestService = usesLaunchdTestService
-        self.isTestMode = isTestMode
     }
 
     private func isTrustedLocalPage(_ frameInfo: WKFrameInfo) -> Bool {
