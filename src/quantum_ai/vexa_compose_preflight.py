@@ -132,6 +132,7 @@ def verify_compose_storage_ready(vexa_dir: str | Path, runner=subprocess.run) ->
     except json.JSONDecodeError:
         raise VexaComposePreflightError("Docker Compose returned invalid rendered configuration.") from None
     services = config.get("services", {})
+    validate_compose_security_boundary(config)
     if "storage" not in services or "storage-init" not in services:
         raise VexaComposePreflightError("Compose storage and storage-init services are required.")
     init_env = _compose_env_map(services["storage-init"])
@@ -209,6 +210,88 @@ def verify_s3_identity_receipt(vexa_dir: str | Path, runner=subprocess.run):
     except (json.JSONDecodeError, VexaIdentityError):
         raise VexaComposePreflightError("Stored Vexa Google identity receipt failed signature or OAuth verification.") from None
     return identity
+
+def validate_compose_security_boundary(config: dict) -> None:
+    """Fail closed on Compose settings that cross Quantum-AI's host trust boundary.
+
+    The pinned Vexa runtime is the sole Docker orchestrator and may mount the
+    Docker socket. Dynamically spawned meeting workers and every other service
+    must not receive it. Published host ports must bind to loopback explicitly.
+    This is a rendered-config guard, not a substitute for inspecting the live
+    Docker daemon, worker create payloads, or host filesystem permissions.
+    """
+    if not isinstance(config, dict) or not isinstance(config.get("services"), dict):
+        raise VexaComposePreflightError("Rendered Compose config has no valid services map.")
+    services = config["services"]
+    docker_socket_services: set[str] = set()
+    forbidden_host_fragments = (
+        "/appgroup", "app-group", "keychains", "/library/keychains",
+        "/.local/share/quantum-ai", "/.config/quantum-ai",
+    )
+
+    for name, service in services.items():
+        if not isinstance(service, dict):
+            raise VexaComposePreflightError("Rendered Compose service definition is invalid.")
+        if service.get("privileged") is True:
+            raise VexaComposePreflightError(f"Privileged container is prohibited: {name}.")
+        for field in ("network_mode", "pid", "ipc", "userns_mode"):
+            value = str(service.get(field, "")).strip().lower()
+            if value == "host":
+                raise VexaComposePreflightError(f"Host {field} namespace is prohibited: {name}.")
+        if service.get("cap_add"):
+            raise VexaComposePreflightError(f"Additional Linux capabilities are prohibited: {name}.")
+        if service.get("devices"):
+            raise VexaComposePreflightError(f"Host device passthrough is prohibited: {name}.")
+        security_options = service.get("security_opt", []) or []
+        if isinstance(security_options, str):
+            security_options = [security_options]
+        if any("unconfined" in str(option).lower() for option in security_options):
+            raise VexaComposePreflightError(f"Unconfined container security profile is prohibited: {name}.")
+        if service.get("volumes_from"):
+            raise VexaComposePreflightError(f"Cross-container volume inheritance is prohibited: {name}.")
+
+        ports = service.get("ports", []) or []
+        for port in ports:
+            if not isinstance(port, dict):
+                raise VexaComposePreflightError(f"Unrendered published port is not accepted for {name}.")
+            host_ip = str(port.get("host_ip", "")).strip()
+            try:
+                is_loopback = __import__("ipaddress").ip_address(host_ip).is_loopback
+            except ValueError:
+                is_loopback = False
+            if not is_loopback:
+                raise VexaComposePreflightError(
+                    f"Published port for {name} must bind explicitly to a loopback address."
+                )
+
+        volumes = service.get("volumes", []) or []
+        for volume in volumes:
+            if isinstance(volume, dict):
+                source = str(volume.get("source", ""))
+                target = str(volume.get("target", ""))
+                volume_type = str(volume.get("type", "volume"))
+            elif isinstance(volume, str):
+                parts = volume.split(":")
+                source = parts[0]
+                target = parts[1] if len(parts) > 1 else ""
+                volume_type = "bind" if source.startswith(("/", ".", "~")) else "volume"
+            else:
+                raise VexaComposePreflightError(f"Unrecognized volume declaration for {name}.")
+            normalized = (source + " " + target).lower()
+            if any(fragment in normalized for fragment in forbidden_host_fragments):
+                raise VexaComposePreflightError(f"Protected Quantum-AI host data mount is prohibited: {name}.")
+            socket_mount = source == "/var/run/docker.sock" or target == "/var/run/docker.sock"
+            if socket_mount:
+                docker_socket_services.add(str(name))
+                if name != "runtime" or source != "/var/run/docker.sock" or target != "/var/run/docker.sock":
+                    raise VexaComposePreflightError("Docker socket may be mounted only into the pinned Vexa runtime orchestrator.")
+            if volume_type == "bind" and source.startswith("/"):
+                if source != "/var/run/docker.sock":
+                    raise VexaComposePreflightError(f"Absolute host bind mount requires explicit review and is prohibited: {name}.")
+
+    if docker_socket_services - {"runtime"}:
+        raise VexaComposePreflightError("Only the Vexa runtime orchestrator may access the Docker socket.")
+
 
 def verify_authenticated_compose(vexa_dir: str | Path, runner=subprocess.run) -> VexaComposeStatus:
     root = Path(vexa_dir).expanduser().resolve()
