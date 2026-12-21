@@ -19,6 +19,9 @@ class QuantumAIKeychainBackendTests(unittest.TestCase):
             self.helper,
             "TEAMID.quantumai.broker",
             'identifier "TEAMID.quantumai.broker" and anchor apple generic',
+            'identifier "com.paragonel.quantumai" and anchor apple generic',
+            'identifier "com.paragonel.quantumai.backend" and anchor apple generic',
+            'identifier "com.paragonel.quantumai.keychain-client" and anchor apple generic',
         )
 
     def completed(self, payload: dict, returncode: int = 0):
@@ -94,6 +97,7 @@ class QuantumAIKeychainBackendTests(unittest.TestCase):
             helper.chmod(0o755)
             instance = proxy.QuantumAIKeychainBackend(
                 helper, "TEAMID.quantumai.broker", "requirement",
+                "host-requirement", "backend-requirement", "helper-requirement",
             )
             with patch.object(proxy.sys, "executable", str(backend)):
                 self.assertTrue(instance.app_bound)
