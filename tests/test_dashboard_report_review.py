@@ -135,9 +135,9 @@ class ReportReviewContractTests(unittest.TestCase):
             thread.start()
             try:
                 deadline = time.monotonic() + 5
-                while server._http_server is None and time.monotonic() < deadline:
+                while getattr(server, "_http_server", None) is None and time.monotonic() < deadline:
                     time.sleep(0.01)
-                self.assertIsNotNone(server._http_server)
+                self.assertIsNotNone(getattr(server, "_http_server", None))
                 port = server.port
 
                 def request(method: str, target: str, payload: dict | None = None, *, authorized: bool = True):
@@ -214,7 +214,7 @@ class ReportReviewContractTests(unittest.TestCase):
                 self.assertEqual(stat.S_IMODE(exported.stat().st_mode), 0o600)
                 self.assertEqual(exported.suffix, ".docx")
             finally:
-                http_server = server._http_server
+                http_server = getattr(server, "_http_server", None)
                 if http_server is not None:
                     http_server.shutdown()
                 thread.join(timeout=5)
