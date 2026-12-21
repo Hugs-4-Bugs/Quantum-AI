@@ -1,8 +1,10 @@
+import CryptoKit
 import Foundation
 
 enum ExpectedResult {
     case allow
     case deny
+    case proof
 }
 
 #if ROGUE_CLIENT
@@ -11,8 +13,45 @@ private let callerBuildVariant = "rogue"
 private let callerBuildVariant = "trusted"
 #endif
 
+private func decodeBase64URL(_ value: String) -> Data? {
+    var encoded = value
+        .replacingOccurrences(of: "-", with: "+")
+        .replacingOccurrences(of: "_", with: "/")
+    encoded += String(repeating: "=", count: (4 - encoded.count % 4) % 4)
+    return Data(base64Encoded: encoded)
+}
+
+private func verifyNativeProof(_ envelopeValue: String, publicKeyData: Data) -> Bool {
+    guard let envelopeData = decodeBase64URL(envelopeValue),
+          let envelope = try? JSONSerialization.jsonObject(with: envelopeData) as? [String: Any],
+          let version = envelope["v"] as? Int, version == 1,
+          let issuedAt = envelope["ts"] as? Int,
+          let nonceText = envelope["nonce"] as? String,
+          let signatureText = envelope["sig"] as? String,
+          let nonce = decodeBase64URL(nonceText), nonce.count == 16,
+          let signature = decodeBase64URL(signatureText), signature.count == 64,
+          let publicKey = try? Curve25519.Signing.PublicKey(rawRepresentation: publicKeyData)
+    else { return false }
+
+    let body = Data("{\\"scope\\":\\"mail\\"}".utf8)
+    let digest = Data(SHA256.hash(data: body)).map { String(format: "%02x", $0) }.joined()
+    let canonical = [
+        "quantum-ai-dashboard-request-v1",
+        "POST",
+        "/api/refresh?source=bridge-proof-test",
+        digest,
+        String(issuedAt),
+        nonceText,
+    ].joined(separator: "\\n")
+    guard let message = canonical.data(using: .utf8) else { return false }
+    guard publicKey.isValidSignature(signature, for: message) else { return false }
+
+    let altered = canonical.replacingOccurrences(of: "/api/refresh", with: "/api/attendance/revoke")
+    return !publicKey.isValidSignature(signature, for: Data(altered.utf8))
+}
+
 func fail(_ message: String, code: Int32 = 1) -> Never {
-    fputs("Quantum-AI XPC client: \(message)\n", stderr)
+    fputs("Quantum-AI XPC client: \(message)\\n", stderr)
     exit(code)
 }
 
@@ -20,7 +59,7 @@ func fail(_ message: String, code: Int32 = 1) -> Never {
 struct BrokerClientMain {
     static func main() {
         guard CommandLine.arguments.count == 4 else {
-            fail("expected MACH_SERVICE_NAME, TRUSTED_SERVER_REQUIREMENT and allow|deny")
+            fail("expected MACH_SERVICE_NAME, TRUSTED_SERVER_REQUIREMENT and allow|deny|proof")
         }
 
         if #available(macOS 13.0, *) {
@@ -30,7 +69,8 @@ struct BrokerClientMain {
             switch CommandLine.arguments[3] {
             case "allow": expected = .allow
             case "deny": expected = .deny
-            default: fail("expected result must be allow or deny")
+            case "proof": expected = .proof
+            default: fail("expected result must be allow, deny or proof")
             }
 
             let connection = NSXPCConnection(machServiceName: serviceName, options: [])
@@ -40,6 +80,7 @@ struct BrokerClientMain {
 
             let semaphore = DispatchSemaphore(value: 0)
             var response: String?
+            var publicKey: Data?
             var connectionError: NSError?
             let proxy = connection.remoteObjectProxyWithErrorHandler { error in
                 connectionError = error as NSError
@@ -51,9 +92,25 @@ struct BrokerClientMain {
                 fail("could not construct the XPC proxy")
             }
 
-            proxy.healthCheck { value in
-                response = value
-                semaphore.signal()
+            switch expected {
+            case .allow, .deny:
+                proxy.healthCheck { value in
+                    response = value
+                    semaphore.signal()
+                }
+            case .proof:
+                proxy.verificationPublicKey { key in
+                    publicKey = key
+                    let body = Data("{\\"scope\\":\\"mail\\"}".utf8)
+                    proxy.authorizeRequest(
+                        method: "POST",
+                        target: "/api/refresh?source=bridge-proof-test",
+                        body: body
+                    ) { value in
+                        response = value
+                        semaphore.signal()
+                    }
+                }
             }
 
             let waitResult = semaphore.wait(timeout: .now() + 5)
@@ -79,6 +136,14 @@ struct BrokerClientMain {
                     fail("connection failed for an unexpected reason (domain=\(error.domain), code=\(error.code), error=\(error.localizedDescription), userInfo=\(error.userInfo))")
                 }
                 print("PASS: \(callerBuildVariant) same-user client received no XPC response and its peer connection was rejected (domain=\(error.domain), code=\(error.code))")
+                exit(0)
+            case .proof:
+                guard let response, let publicKey,
+                      verifyNativeProof(response, publicKeyData: publicKey)
+                else {
+                    fail("broker did not produce a valid request-bound Ed25519 proof")
+                }
+                print("PASS: XPC broker issued a fresh Ed25519 proof bound to method, target and body; a modified target failed verification")
                 exit(0)
             }
         } else {
