@@ -569,7 +569,7 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
         decisionHandler(.allow)
     }
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        guard CommandLine.arguments.contains("--test"), !finished else { return }
+        guard isTestMode, !finished else { return }
         verifyBridgeResult(in: webView, deadline: Date().addingTimeInterval(12))
     }
 
