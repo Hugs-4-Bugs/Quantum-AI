@@ -1,3 +1,17 @@
+# 2026-12-22 addendum — Docker boundary code gate
+
+PR #133 adds a rendered-configuration security gate to the authenticated Vexa Compose preflight and extends the actual DockerBackend create-payload test.
+
+- The rendered Compose gate rejects privileged containers, host network/PID/IPC/user namespaces, added Linux capabilities, host devices, unconfined security profiles, cross-container volume inheritance, published ports without explicit loopback binding, protected App Group/Keychain host mounts, and unapproved absolute host bind mounts.
+- The Docker socket is allowed only for the pinned Vexa `runtime` orchestrator because it creates/starts worker containers. It is rejected for every other Compose service. The only additional absolute bind mount allowed is the pinned read-only `deploy/storage` source mounted at `/vexa-storage-tools` for storage-init.
+- The DockerBackend integration contract now inspects the actual worker create request and rejects privileged mode, host namespaces, added capabilities, host devices, Docker socket/protected host mounts and selected host/provider credential environment keys.
+- These checks are code-level regression gates. They do not prove live Docker daemon state, inspect every dynamically constructed worker request on a founder-owned daemon, prove host file permissions, or replace a founder-Mac adversarial review. The runtime's Docker socket remains a high-privilege exception.
+- CI on PR #133 must pass on the exact head before this code is accepted. NFR-SEC-06 remains PARTIAL until the live daemon, worker lifecycle and host boundary are independently accepted. Phase 1 remains blocked by issue #119.
+
+No container, network, volume, host credential, browser profile or live meeting was touched by this change.
+
+---
+
 # 2026-12-22 implementation addendum — PR #131
 
 This addendum supersedes stale implementation descriptions below where they conflict with the current work-branch source; it does not declare product completion.
