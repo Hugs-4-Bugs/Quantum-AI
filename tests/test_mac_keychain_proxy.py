@@ -17,8 +17,8 @@ class QuantumAIKeychainBackendTests(unittest.TestCase):
         self.helper = Path("/Applications/Quantum-AI.app/Contents/Helpers/QuantumAIKeychainClient")
         self.backend = proxy.QuantumAIKeychainBackend(
             self.helper,
-            "TEAMID.quantumai.broker",
-            'identifier "TEAMID.quantumai.broker" and anchor apple generic',
+            "TEAMID.quantumai.keychain-broker",
+            'identifier "TEAMID.quantumai.keychain-broker" and anchor apple generic',
             'identifier "com.paragonel.quantumai" and anchor apple generic',
             'identifier "com.paragonel.quantumai.backend" and anchor apple generic',
             'identifier "com.paragonel.quantumai.keychain-client" and anchor apple generic',
@@ -45,8 +45,8 @@ class QuantumAIKeychainBackendTests(unittest.TestCase):
         self.assertEqual(
             command[-8:],
             [
-                "TEAMID.quantumai.broker",
-                'identifier "TEAMID.quantumai.broker" and anchor apple generic',
+                "TEAMID.quantumai.keychain-broker",
+                'identifier "TEAMID.quantumai.keychain-broker" and anchor apple generic',
                 'identifier "com.paragonel.quantumai" and anchor apple generic',
                 'identifier "com.paragonel.quantumai.backend" and anchor apple generic',
                 'identifier "com.paragonel.quantumai.keychain-client" and anchor apple generic',
@@ -129,11 +129,38 @@ class QuantumAIKeychainBackendTests(unittest.TestCase):
             backend.chmod(0o755)
             helper.chmod(0o755)
             instance = proxy.QuantumAIKeychainBackend(
-                helper, "TEAMID.quantumai.broker", "requirement",
+                helper, "TEAMID.quantumai.keychain-broker", "requirement",
                 "host-requirement", "backend-requirement", "helper-requirement",
             )
             with patch.object(proxy.sys, "executable", str(backend)):
                 self.assertTrue(instance.app_bound)
+
+    def test_from_environment_requires_the_dedicated_keychain_service(self):
+        environment = {
+            "QUANTUM_AI_KEYCHAIN_HELPER": "/Applications/Quantum-AI.app/Contents/Helpers/QuantumAIKeychainClient",
+            "QUANTUM_AI_KEYCHAIN_XPC_SERVICE_NAME": "TEAMID.quantumai.keychain-broker",
+            "QUANTUM_AI_XPC_TRUSTED_KEYCHAIN_BROKER_REQUIREMENT": 'identifier "TEAMID.quantumai.keychain-broker" and anchor apple generic',
+            "QUANTUM_AI_XPC_TRUSTED_HOST_REQUIREMENT": 'identifier "com.paragonel.quantumai" and anchor apple generic',
+            "QUANTUM_AI_XPC_TRUSTED_BACKEND_REQUIREMENT": 'identifier "com.paragonel.quantumai.backend" and anchor apple generic',
+            "QUANTUM_AI_XPC_TRUSTED_HELPER_REQUIREMENT": 'identifier "com.paragonel.quantumai.keychain-client" and anchor apple generic',
+        }
+        with patch.dict("os.environ", environment, clear=True):
+            backend = proxy.QuantumAIKeychainBackend.from_environment()
+        self.assertEqual(backend._service_name, "TEAMID.quantumai.keychain-broker")
+        self.assertIn("keychain-broker", backend._broker_requirement)
+
+    def test_legacy_shared_approval_service_is_not_accepted_as_keychain_service(self):
+        environment = {
+            "QUANTUM_AI_KEYCHAIN_HELPER": "/Applications/Quantum-AI.app/Contents/Helpers/QuantumAIKeychainClient",
+            "QUANTUM_AI_XPC_SERVICE_NAME": "TEAMID.quantumai.broker",
+            "QUANTUM_AI_XPC_TRUSTED_BROKER_REQUIREMENT": 'identifier "TEAMID.quantumai.broker"',
+            "QUANTUM_AI_XPC_TRUSTED_HOST_REQUIREMENT": 'identifier "com.paragonel.quantumai"',
+            "QUANTUM_AI_XPC_TRUSTED_BACKEND_REQUIREMENT": 'identifier "com.paragonel.quantumai.backend"',
+            "QUANTUM_AI_XPC_TRUSTED_HELPER_REQUIREMENT": 'identifier "com.paragonel.quantumai.keychain-client"',
+        }
+        with patch.dict("os.environ", environment, clear=True):
+            with self.assertRaises(RuntimeError):
+                proxy.QuantumAIKeychainBackend.from_environment()
 
     def test_helper_path_rejects_locations_outside_the_quantum_ai_bundle(self):
         with tempfile.TemporaryDirectory() as tmp:
