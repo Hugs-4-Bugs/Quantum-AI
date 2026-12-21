@@ -11,6 +11,7 @@ private let protectedRoutes: [String: Set<String>] = [
         "/api/message",
         "/api/messages",
         "/api/reports",
+        "/api/reports/detail",
         "/api/reports/download",
         "/api/snapshot",
     ],
