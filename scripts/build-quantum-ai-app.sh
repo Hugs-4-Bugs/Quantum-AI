@@ -176,6 +176,7 @@ app = {
     "QuantumAITrustedBrokerRequirement": service_requirement,
     "QuantumAITrustedHostRequirement": host_requirement,
     "QuantumAITrustedBackendRequirement": backend_requirement,
+    "QuantumAITrustedKeychainClientRequirement": keychain_client_requirement,
     "QuantumAIAppGroupIdentifier": group,
     "QuantumAIBundleMode": mode,
 }
