@@ -55,7 +55,7 @@ class QuantumAIKeychainBackendTests(unittest.TestCase):
                 "founder",
             ],
         )
-        self.assertNotIn("credential-value", command)
+        self.assertNotIn(expected_value, command)
 
     def test_missing_record_returns_none(self):
         with patch.object(proxy.subprocess, "run", return_value=self.completed({
