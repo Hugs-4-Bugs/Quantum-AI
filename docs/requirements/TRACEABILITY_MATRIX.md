@@ -141,7 +141,7 @@ The source PRD currently defines FR-01–FR-27, FR-31–FR-27 etc.; FR-42–FR-4
 
 ## Canonical PRD source-line map
 
-The following links identify the exact normative source line in `docs/PRODUCT_REQUIREMENTS.md` for each requirement. FR-42–FR-48 intentionally have two rows each because the source PRD reuses those identifiers in two distinct ADR contexts; the identifiers must remain context-qualified. FR-28–FR-30 are reserved gaps and have no source requirement.
+The following links identify the exact normative source line in `docs/PRODUCT_REQUIREMENTS.md` for each requirement. FR-42–FR-48 intentionally have two rows each because the source PRD reuses those identifiers in two distinct ADR contexts; the identifiers must remain context-qualified. FR-28–FR-30 are reserved gaps and have no source requirement. FR-73 records the founder's single-application boundary.
 
 | Requirement | Source context | Exact PRD line |
 |---|---|---|
@@ -179,6 +179,7 @@ The following links identify the exact normative source line in `docs/PRODUCT_RE
 | FR-70 | Participant intelligence | [PRODUCT_REQUIREMENTS.md#L53](PRODUCT_REQUIREMENTS.md#L53) |
 | FR-71 | Participant intelligence | [PRODUCT_REQUIREMENTS.md#L54](PRODUCT_REQUIREMENTS.md#L54) |
 | FR-72 | Participant intelligence | [PRODUCT_REQUIREMENTS.md#L55](PRODUCT_REQUIREMENTS.md#L55) |
+| FR-73 | Single Quantum-AI application boundary | [PRODUCT_REQUIREMENTS.md#L56](PRODUCT_REQUIREMENTS.md#L56) |
 | FR-31 | ADR-0017 — capture-only operation | [PRODUCT_REQUIREMENTS.md#L71](PRODUCT_REQUIREMENTS.md#L71) |
 | FR-32 | ADR-0017 — capture-only operation | [PRODUCT_REQUIREMENTS.md#L72](PRODUCT_REQUIREMENTS.md#L72) |
 | FR-33 | ADR-0017 — capture-only operation | [PRODUCT_REQUIREMENTS.md#L73](PRODUCT_REQUIREMENTS.md#L73) |
@@ -304,6 +305,7 @@ Each non-reserved FR has a positive/implementation reference and a negative/fail
 | FR-70 | `test_reads_platform_labels_without_claiming_speaker_attribution`; `test_capture_displays_roster_and_includes_it_in_private_report`; `test_platform_roster_is_rendered_as_metadata_not_speaker_attribution` | `test_from_vault_rejects_google_identity_mismatch`; `test_platform_roster_is_rendered_as_metadata_not_speaker_attribution` rejects caller-supplied JSON provenance | Live Meet roster and report consistency pending. |
 | FR-71 | `test_uses_meeting_timezone_not_host_timezone`; `test_afternoon_and_evening_are_time_aware`; `test_late_night_uses_neutral_hello` | `test_naive_time_is_rejected`; `test_invalid_timezone_is_rejected` | Live meeting timezone source pending. |
 | FR-72 | No positive conversational speech test by design; helper only formats greeting when approved | `test_capture_only_and_notes_only_cannot_greet`; `test_missing_consent_or_inference_entitlement_blocks_greeting`; `test_unknown_or_unverified_identity_is_rejected` | Blocked pending provider authorization and Go eligibility; no speech enabled. |
+| FR-73 | Existing Quantum-AI dashboard and local runtime are the only founder-facing product surface; internal host/broker/worker components must be packaged and operated as components of the same Quantum-AI product. | Architecture/repository review: no separate recorder/meeting client is accepted as a substitute; ADR-0031 demotes Vexa Desktop to optional experiment only. | **IMPLEMENTATION AUDIT OPEN** — native host/XPC prototype is not integrated into the production dashboard; no second user-facing application may be introduced. |
 | FR-73 | Existing Quantum-AI dashboard and local runtime remain the only founder-facing product surface; internal host/broker/worker components must be packaged and operated as components of the same Quantum-AI product. | Architecture/repository review: no separate recorder/meeting client is accepted as a substitute; PR #130/ADR-0031 explicitly demotes Vexa Desktop to optional experiment only. | **PRODUCT ARCHITECTURE REQUIREMENT / IMPLEMENTATION AUDIT OPEN** — native host/XPC prototype is not yet integrated into the production dashboard; no second user-facing application may be introduced. |
 
 ### Crosswalk limitations
