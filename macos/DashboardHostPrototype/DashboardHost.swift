@@ -574,7 +574,7 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
     }
 
     private func verifyBridgeResult(in webView: WKWebView, deadline: Date) {
-        let expression = "({bridge: document.body.dataset.bridgeResult, subframe: document.body.dataset.subframeResult, unsupported: document.body.dataset.unsupportedOperationResult, authorization: document.body.dataset.authorizationProofResult})"
+        let expression = "({bridge: document.body.dataset.bridgeResult, bridgeError: document.body.dataset.bridgeError, subframe: document.body.dataset.subframeResult, unsupported: document.body.dataset.unsupportedOperationResult, authorization: document.body.dataset.authorizationProofResult, authorizationError: document.body.dataset.authorizationError})"
         webView.evaluateJavaScript(expression) { value, error in
             guard error == nil, let results = value as? [String: Any] else {
                 fputs("WKWebView bridge result inspection failed: \(String(describing: error))\n", stderr)
