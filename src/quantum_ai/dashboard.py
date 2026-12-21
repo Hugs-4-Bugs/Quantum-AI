@@ -157,6 +157,36 @@ def resolve_private_json_report(directory: str | Path, name: str) -> Path | None
         return None
 
 
+def load_private_report_json(directory: str | Path, name: str):
+    """Read and validate one owner-private structured report without following links."""
+    import os
+    import stat
+    from .report_export import ReportExportError, report_from_dict
+
+    source = resolve_private_json_report(directory, name)
+    if source is None:
+        return None
+    try:
+        fd = os.open(source, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        with os.fdopen(fd, "rb") as stream:
+            info = os.fstat(stream.fileno())
+            if (
+                not stat.S_ISREG(info.st_mode)
+                or info.st_mode & 0o077
+                or (hasattr(os, "getuid") and info.st_uid != os.getuid())
+                or info.st_size > 1_000_000
+            ):
+                return None
+            raw = stream.read(1_000_001)
+        if len(raw) > 1_000_000:
+            return None
+        payload = json.loads(raw.decode("utf-8"))
+        report = report_from_dict(payload)
+        return source, payload, report
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError, ReportExportError, TypeError, ValueError):
+        return None
+
+
 def _calendar_snapshot(path: Path) -> dict:
     if not path.exists():
         return {"connected": False, "events": [], "last_sync": None, "event_count": 0}
