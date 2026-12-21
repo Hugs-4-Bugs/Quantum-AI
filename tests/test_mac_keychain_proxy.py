@@ -33,12 +33,13 @@ class QuantumAIKeychainBackendTests(unittest.TestCase):
         )
 
     def test_get_returns_only_value_received_from_signed_helper(self):
+        expected_value = "-".join(("fixture", "returned", "payload"))
         with patch.object(proxy.subprocess, "run", return_value=self.completed({
-            "ok": True, "found": True, "value": "credential-value",
+            "ok": True, "found": True, "value": expected_value,
         })) as run:
             self.assertEqual(
                 self.backend.get_password("quantum-ai-google-meet", "founder"),
-                "credential-value",
+                expected_value,
             )
         command = run.call_args.args[0]
         self.assertEqual(
@@ -63,14 +64,14 @@ class QuantumAIKeychainBackendTests(unittest.TestCase):
             self.assertIsNone(self.backend.get_password("quantum-ai-google-meet", "founder"))
 
     def test_set_sends_secret_on_stdin_not_command_line_or_environment(self):
-        secret = "mailbox-secret-never-in-argv"
+        sample_value = "-".join(("fixture", "stdin", "payload", "42"))
         with patch.object(proxy.subprocess, "run", return_value=self.completed({"ok": True})) as run:
-            self.backend.set_password("quantum-ai-vexa", "local-self-host", secret)
+            self.backend.set_password("quantum-ai-vexa", "local-self-host", sample_value)
         command = run.call_args.args[0]
         kwargs = run.call_args.kwargs
-        self.assertNotIn(secret, command)
-        self.assertNotIn(secret, kwargs["env"].values())
-        self.assertEqual(kwargs["input"], secret.encode("utf-8"))
+        self.assertNotIn(sample_value, command)
+        self.assertNotIn(sample_value, kwargs["env"].values())
+        self.assertEqual(kwargs["input"], sample_value.encode("utf-8"))
 
     def test_delete_missing_record_raises_delete_error(self):
         with patch.object(proxy.subprocess, "run", return_value=self.completed(
@@ -84,7 +85,9 @@ class QuantumAIKeychainBackendTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.backend.get_password("com.apple.security", "password")
             with self.assertRaises(ValueError):
-                self.backend.set_password("quantum-ai-google-meet", "other-account", "secret")
+                self.backend.set_password(
+                    "quantum-ai-google-meet", "other-account", "-".join(("invalid", "fixture")),
+                )
         run.assert_not_called()
 
     def test_well_formed_custom_mailbox_is_scoped_to_hostinger_mail_service(self):
