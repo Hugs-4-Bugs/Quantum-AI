@@ -50,7 +50,10 @@ class AppGroupMigrationTests(unittest.TestCase):
         self._write_private(self.legacy_data / "active-roster.json", b'{"participants":[]}\n')
         self._write_private(self.legacy_config / "host-id", b"urn:uuid:existing-host\n")
         self._write_private(self.legacy_config / "chatgpt-client-id", b"oaiapp_existing\n")
-        report = self.legacy_data / "reports" / "meet-artifacts" / "private.json"
+        reports_root = self.legacy_data / "reports"
+        reports_root.mkdir(mode=0o700)
+        (reports_root / "meet-artifacts").mkdir(mode=0o700)
+        report = reports_root / "meet-artifacts" / "private.json"
         self._write_private(report, b'{"status":"private"}\n')
 
         result = migrate_legacy_data(
