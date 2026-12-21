@@ -208,14 +208,24 @@ def validated_roster(value: Any) -> tuple[dict[str, str | bool | None], ...]:
     for item in value:
         if not isinstance(item, dict) or set(item) - allowed_roster_fields:
             raise ReportExportError("A platform_roster entry has an unexpected field.")
+        if not {"display_label", "identity_kind"}.issubset(item):
+            raise ReportExportError("A platform_roster entry requires display_label and identity_kind.")
+        if not any(key in item for key in ("identity_verified", "signed_in_user_resource_present")):
+            raise ReportExportError("A platform_roster entry requires an explicit identity-presence flag.")
         entry: dict[str, str | bool | None] = {}
         for key, field_value in item.items():
-            if field_value is None or isinstance(field_value, bool):
+            if key in {"identity_verified", "signed_in_user_resource_present", "speaker_attribution_confirmed"}:
+                if not isinstance(field_value, bool):
+                    raise ReportExportError("A platform_roster identity flag must be boolean.")
                 entry[key] = field_value
-            elif isinstance(field_value, str) and len(field_value) <= 500:
+            elif field_value is None or isinstance(field_value, str) and len(field_value) <= 500:
                 entry[key] = field_value
             else:
                 raise ReportExportError("A platform_roster field has an invalid value.")
+        if not entry["display_label"] or not str(entry["display_label"]).strip():
+            raise ReportExportError("A platform_roster display_label is required.")
+        if not entry["identity_kind"] or not str(entry["identity_kind"]).strip():
+            raise ReportExportError("A platform_roster identity_kind is required.")
         result.append(entry)
     return tuple(result)
 
