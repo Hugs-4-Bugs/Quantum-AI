@@ -50,6 +50,47 @@ class XPCServiceSeparationContractTests(unittest.TestCase):
         self.assertIn('"$KEYCHAIN_XPC_PATH/Contents/MacOS/QuantumAIKeychainBroker"', builder)
         self.assertGreaterEqual(builder.count('codesign --force'), 8)
 
+    def test_app_group_entitlement_is_limited_to_host_and_backend(self):
+        builder = self.read("scripts/build-quantum-ai-app.sh")
+        self.assertIn("quantum-ai-host-backend.entitlements.plist", builder)
+        self.assertNotIn("quantum-ai.entitlements.plist", builder)
+
+        signing = builder.split('echo "[6/7] Sign nested code before the enclosing app"', 1)[1]
+        signing = signing.split('echo "[7/7] Verify bundle structure and embedded backend"', 1)[0]
+        commands = []
+        current = ""
+        for line in signing.splitlines():
+            current += (" " if current else "") + line.strip()
+            if current.endswith("\\\\"):
+                current = current[:-1].rstrip()
+                continue
+            if current.startswith("codesign "):
+                commands.append(current)
+            current = ""
+
+        self.assertGreaterEqual(len(commands), 16)
+        for command in commands:
+            if any(
+                target in command
+                for target in (
+                    "$CONTENTS/Helpers/QuantumAIKeychainClient",
+                    "$XPC_PATH/Contents/MacOS/QuantumAIBroker",
+                    '"$XPC_PATH"',
+                    "$KEYCHAIN_XPC_PATH/Contents/MacOS/QuantumAIKeychainBroker",
+                    '"$KEYCHAIN_XPC_PATH"',
+                )
+            ):
+                self.assertNotIn("--entitlements", command, command)
+            elif any(
+                target in command
+                for target in (
+                    "$CONTENTS/Helpers/QuantumAIBackend",
+                    "$CONTENTS/MacOS/QuantumAIHost",
+                    '"$APP_PATH"',
+                )
+            ):
+                self.assertIn("quantum-ai-host-backend.entitlements.plist", command, command)
+
     def test_native_host_passes_keychain_helper_only_the_dedicated_service_contract(self):
         host = self.read("macos/DashboardHostPrototype/DashboardHost.swift")
         self.assertIn('"QUANTUM_AI_KEYCHAIN_XPC_SERVICE_NAME": keychainServiceName', host)
