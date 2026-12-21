@@ -147,6 +147,7 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
     private var dashboardProcess: Process?
     private var backendOutputPipe: Pipe?
     private var isTerminating = false
+    private var dashboardReady = false
     private var window: NSWindow?
     private var webView: WKWebView?
     private var bridge: DashboardBridge?
@@ -296,6 +297,12 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
         process.standardInput = FileHandle.nullDevice
         dashboardProcess = process
         backendOutputPipe = pipe
+        process.terminationHandler = { [weak self] child in
+            DispatchQueue.main.async {
+                guard let self, !self.isTerminating else { return }
+                self.failStartup("the protected dashboard process exited (status \(child.terminationStatus))")
+            }
+        }
         do {
             try process.run()
         } catch {
@@ -303,13 +310,10 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
             return
         }
 
-        process.terminationHandler = { [weak self] child in
-            DispatchQueue.main.async {
-                guard let self, !self.isTerminating else { return }
-                self.failStartup("the protected dashboard process exited (status \(child.terminationStatus))")
-            }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in
+            guard let self, !self.dashboardReady, !self.isTerminating else { return }
+            self.failStartup("the backend did not bind an ephemeral loopback port within 15 seconds")
         }
-
         pipe.fileHandleForReading.readabilityHandler = { [weak self] handle in
             let data = handle.availableData
             guard !data.isEmpty, let output = String(data: data, encoding: .utf8) else { return }
@@ -327,6 +331,7 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
                 }
                 self.dashboardPort = port
                 self.bridge?.setDashboardPort(port)
+                self.dashboardReady = true
                 webView.load(URLRequest(url: dashboardURL))
             }
         }
