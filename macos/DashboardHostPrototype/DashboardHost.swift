@@ -231,10 +231,17 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
         let executablePath = executableURL.resolvingSymlinksInPath().standardizedFileURL.path
         let bundleRoot = Bundle.main.bundleURL.resolvingSymlinksInPath().standardizedFileURL.path
         let bundlePrefix = bundleRoot.hasSuffix("/") ? bundleRoot : bundleRoot + "/"
+        let keychainHelperURL = Bundle.main.bundleURL
+            .appendingPathComponent("Contents/Helpers/QuantumAIKeychainClient", isDirectory: false)
+        let keychainHelperPath = keychainHelperURL.resolvingSymlinksInPath().standardizedFileURL.path
         guard executableURL.isFileURL,
               executablePath.hasPrefix(bundlePrefix),
-              FileManager.default.isExecutableFile(atPath: executablePath) else {
-            failStartup("the dashboard executable must be executable and located inside the signed Quantum-AI application bundle")
+              FileManager.default.isExecutableFile(atPath: executablePath),
+              keychainHelperURL.isFileURL,
+              keychainHelperPath.hasPrefix(bundlePrefix),
+              FileManager.default.isExecutableFile(atPath: keychainHelperPath),
+              appGroupContainerURL != nil else {
+            failStartup("the backend, Keychain helper and App Group container must be present inside the signed Quantum-AI app installation")
             return
         }
 
@@ -308,9 +315,14 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
             "TMPDIR": NSTemporaryDirectory(),
             "QUANTUM_DASHBOARD_VERIFICATION_KEY": base64URL(publicKey),
         ]
-        if let appGroupContainerURL {
-            process.environment?["QUANTUM_AI_APP_GROUP_CONTAINER"] = appGroupContainerURL.path
+        guard let appGroupContainerURL else {
+            failStartup("the protected Quantum-AI App Group container is unavailable")
+            return
         }
+        process.environment?["QUANTUM_AI_APP_GROUP_CONTAINER"] = appGroupContainerURL.path
+        process.environment?["QUANTUM_AI_KEYCHAIN_HELPER"] = keychainHelperPath
+        process.environment?["QUANTUM_AI_XPC_SERVICE_NAME"] = serviceName
+        process.environment?["QUANTUM_AI_XPC_TRUSTED_BROKER_REQUIREMENT"] = trustedServiceRequirement
 
         let pipe = Pipe()
         process.standardOutput = pipe
