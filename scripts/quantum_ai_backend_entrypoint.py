@@ -4,6 +4,7 @@ from __future__ import annotations
 import sys
 
 from quantum_ai.mac_keychain_proxy import install_bundled_backend
+from quantum_ai.cli import main
 
 
 def _run_internal_keychain_health_probe() -> int:
@@ -31,4 +32,4 @@ if __name__ == "__main__":
     install_bundled_backend()
     if sys.argv[1:] == ["--internal-keychain-health-probe"]:
         raise SystemExit(_run_internal_keychain_health_probe())
-    raise SystemExit(__import__("quantum_ai.cli", fromlist=["main"]).main())
+    raise SystemExit(main())
