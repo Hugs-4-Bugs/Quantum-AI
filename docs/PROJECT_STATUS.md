@@ -1,3 +1,12 @@
+## 2026-12-21 — Current requirement audit disposition (authoritative)
+
+- The complete PRD is **NOT 100% complete**. See [REQUIREMENT_COMPLETION_AUDIT_2026-12-21.md](requirements/REQUIREMENT_COMPLETION_AUDIT_2026-12-21.md) for the requirement/phase inventory and blockers.
+- Phase 0 is **PARTIAL / audit closure not proven**: the traceability matrix is a first pass, not a full assertion-by-assertion or exact source-line audit; NFRs remain unnumbered and historical status notes conflict.
+- Phase 1 is **BLOCKED** by issue #119. Existing XPC and WKWebView proofs are prototypes; production dashboard routes remain directly accessible to same-UID loopback callers.
+- Phase 2 has substantial implementation and tests, but live Mac/provider/LaunchAgent acceptance is outstanding. Phase 3 live meeting runtime is blocked. Phase 4 participant-facing reasoning/speech is blocked by the current provider authorization boundary. Phase 5 is partial. Phase 6 is not ready.
+- **FR-73 / single application:** all founder-facing product workflows remain inside the existing Quantum-AI application and responsive dashboard. Do not create or require a separate recorder, meeting client, companion app or replacement UI. Internal native/XPC/container components may only be components of the same Quantum-AI product/package.
+- Preserve all existing user data and the ₹0 / ChatGPT Go-only / consent / delegation / no-outbound-side-effect constraints. No later phase is marked complete by mocks, prototypes or CI alone.
+
 ## Canonical execution order — founder-approved (2026-12-18)
 
 The complete product must be delivered through the seven mandatory phases in `docs/PROJECT_ROADMAP.md`: **Phase 0** Complete repository audit → **Phase 1** Architecture and security → **Phase 2** Core integrations → **Phase 3** Meeting runtime → **Phase 4** Intelligence and conversation → **Phase 5** Reports and governance → **Phase 6** Full acceptance.
