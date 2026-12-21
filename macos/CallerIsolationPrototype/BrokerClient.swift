@@ -162,7 +162,7 @@ struct BrokerClientMain {
                 ]
                 if let proofData = try? JSONSerialization.data(withJSONObject: proofPayload, options: [.sortedKeys]),
                    let proofText = String(data: proofData, encoding: .utf8) {
-                    print("PROOF_JSON:\\(proofText)")
+                    print("PROOF_JSON:\(proofText)")
                 } else {
                     fail("could not serialize the native proof interoperability fixture")
                 }
