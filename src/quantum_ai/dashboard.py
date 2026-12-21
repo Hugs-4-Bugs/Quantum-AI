@@ -603,7 +603,41 @@ a{color:#175da8;text-decoration:none}a:hover{text-decoration:underline}
 <div id="attendance-summary"></div>
 <div class="panel" style="margin-top:14px"><h3>Delegate an Inbox/Sent meeting invitation</h3><div class="muted">Selecting a mail candidate explicitly confirms that exact invitation for attendance. The verified Google account must still be an organizer/attendee or have a separately authorized meeting-space membership. No invitations are sent automatically.</div><div id="attendance-mail-events"></div></div>
 <div class="panel" style="margin-top:14px"><h3>Your attendance instructions</h3><div id="attendance-intents"></div></div></div>
-<div id="reports" class="section panel"><h3>Private meeting reports</h3><div class="notice">Reports are stored locally. Only private DOCX/PDF metadata is listed here. Automatic email delivery or external sharing is disabled.</div><div id="reports-list"><div class="empty">Loading local reports…</div></div></div>
+<div id="reports" class="section panel">
+<h3>Private meeting reports</h3>
+<div class="notice">Reports and structured evidence sources stay owner-private on this Mac. Review and correct evidence before exporting a reviewed document. Quantum-AI never emails or externally shares a report.</div>
+<div id="reports-list"><div class="empty">Loading local reports…</div></div>
+<div id="report-review-panel" class="panel" hidden style="margin-top:16px">
+ <div class="row"><h3 id="report-review-title">Evidence review</h3><button id="report-review-close" type="button">Close review</button></div>
+ <div class="row"><span class="muted">Founder review status</span><b id="report-review-status">PENDING_FOUNDER_REVIEW</b></div>
+ <div class="notice">Each correction creates a new private JSON file. The original source is never changed. Confirm each evidence item individually; unsupported statements should remain unverified or be corrected. Export is enabled only after every evidence item is founder-confirmed.</div>
+ <div id="report-evidence-list"></div>
+ <form id="report-correction-form" style="margin-top:14px">
+  <label for="report-evidence-ref">Evidence reference</label>
+  <select id="report-evidence-ref" required></select>
+  <label for="report-evidence-replacement" style="display:block;margin-top:10px">Corrected statement (leave unchanged to confirm the existing wording)</label>
+  <textarea id="report-evidence-replacement" rows="4" maxlength="4000" required></textarea>
+  <label for="report-evidence-kind" style="display:block;margin-top:10px">Evidence classification</label>
+  <select id="report-evidence-kind" required>
+   <option value="participant_assertion">Participant assertion</option>
+   <option value="fact">Fact (founder-confirmed)</option>
+   <option value="hypothesis">Hypothesis</option>
+   <option value="inference">Inference</option>
+   <option value="request">Request</option>
+   <option value="decision">Decision</option>
+   <option value="commitment">Commitment (record only; no external action)</option>
+   <option value="open_question">Open question</option>
+  </select>
+  <label for="report-founder-note" style="display:block;margin-top:10px">Founder review note (required)</label>
+  <textarea id="report-founder-note" rows="3" maxlength="2000" required placeholder="Why is this wording/classification correct?"></textarea>
+  <div class="row" style="margin-top:10px"><button id="report-correction-submit" type="submit">Save correction as new private report</button><span class="muted" id="report-review-message" aria-live="polite"></span></div>
+ </form>
+ <div class="row" style="margin-top:14px">
+  <button id="report-export-docx" type="button" disabled>Export reviewed DOCX</button>
+  <button id="report-export-pdf" type="button" disabled>Export reviewed PDF</button>
+ </div>
+</div>
+</div>
 <div id="integrations" class="section">
   <div class="notice">Credentials are saved only in the macOS Keychain. Passwords, OAuth client secrets and tokens are never written to .env, returned to this browser, or logged. Open this dashboard only on this Mac.</div>
   <div class="grid">
