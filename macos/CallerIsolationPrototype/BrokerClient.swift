@@ -33,7 +33,7 @@ private func verifyNativeProof(_ envelopeValue: String, publicKeyData: Data) -> 
           let publicKey = try? Curve25519.Signing.PublicKey(rawRepresentation: publicKeyData)
     else { return false }
 
-    let body = Data("{\\"scope\\":\\"mail\\"}".utf8)
+    let body = (try? JSONSerialization.data(withJSONObject: ["scope": "mail"], options: [.sortedKeys])) ?? Data()
     let digest = Data(SHA256.hash(data: body)).map { String(format: "%02x", $0) }.joined()
     let canonical = [
         "quantum-ai-dashboard-request-v1",
@@ -101,7 +101,7 @@ struct BrokerClientMain {
             case .proof:
                 proxy.verificationPublicKey { key in
                     publicKey = key
-                    let body = Data("{\\"scope\\":\\"mail\\"}".utf8)
+                    let body = (try? JSONSerialization.data(withJSONObject: ["scope": "mail"], options: [.sortedKeys])) ?? Data()
                     proxy.authorizeRequest(
                         method: "POST",
                         target: "/api/refresh?source=bridge-proof-test",
