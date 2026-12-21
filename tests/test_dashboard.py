@@ -949,17 +949,13 @@ class DashboardNativeAuthorizationTests(unittest.TestCase):
 
     def test_real_loopback_http_routes_deny_direct_get_and_post_before_data_or_side_effects(self):
         import http.client
-        import socket
         import threading
         import time
         from unittest.mock import Mock, patch
 
-        with socket.socket() as probe:
-            probe.bind(("127.0.0.1", 0))
-            port = probe.getsockname()[1]
         with tempfile.TemporaryDirectory() as tmp:
             server = self._server(tmp)
-            server.port = port
+            server.port = 0
             delegate = Mock(return_value={"status": "delegated"})
             server.attendance_store.delegate = delegate
             thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -971,6 +967,8 @@ class DashboardNativeAuthorizationTests(unittest.TestCase):
                     while not hasattr(server, "_http_server") and time.monotonic() < deadline:
                         time.sleep(0.01)
                     self.assertTrue(hasattr(server, "_http_server"), "loopback server did not start")
+                    port = server.port
+                    self.assertGreaterEqual(port, 1024)
 
                     connection = http.client.HTTPConnection("127.0.0.1", port, timeout=3)
                     connection.request(
