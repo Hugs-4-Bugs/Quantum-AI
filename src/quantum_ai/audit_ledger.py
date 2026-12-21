@@ -56,7 +56,10 @@ def _validate_private_parent(path: Path, *, create: bool = False) -> None:
 def _open_owner_private(path: Path, flags: int, mode: int = 0o600) -> int:
     """Open only a regular owner-private ledger file without following a symlink."""
     flags |= getattr(os, "O_NOFOLLOW", 0)
-    fd = os.open(path, flags, mode)
+    try:
+        fd = os.open(path, flags, mode)
+    except OSError as exc:
+        raise AuditLedgerError(f"Audit ledger open failed ({type(exc).__name__}).") from None
     try:
         info = os.fstat(fd)
         if (
