@@ -56,6 +56,38 @@ Quantum-AI is a founder-controlled AI business representative for Paragonel Tech
 - FR-73 (Single Quantum-AI application boundary) All founder-facing workflows and product capabilities must be delivered through the existing Quantum-AI application and its primary responsive dashboard. Do not require or create a separate user-facing recorder, meeting client, companion app, or replacement application to satisfy a Quantum-AI requirement. Internal implementation components (for example, a signed native host, XPC broker, or container worker) are permitted only as components of the same Quantum-AI product/package and must not create a second product experience or separate setup burden. Existing user data and optional experiments must be preserved; they must not be made mandatory product dependencies.
 
 ## Non-functional requirements
+
+### Reliability
+- NFR-REL-01 Fail closed on missing permission, consent, authority or official entitlement.
+
+### Privacy
+- NFR-PRIV-01 Enforce least privilege, minimal retention and deletion for private mailbox, participant, transcript and report data.
+
+### Security
+- NFR-SEC-01 Derive local caller identity from an OS-authenticated channel; loopback binding and caller-supplied Host/Origin headers are not caller authentication.
+- NFR-SEC-02 Enumerate every protected dashboard route and resource. No protected operation may remain directly reachable through unauthenticated loopback HTTP or a legacy fallback path.
+- NFR-SEC-03 Authorize each protected request with a short-lived, one-use proof bound to the exact HTTP method, raw request target/query and exact body bytes. Verify signature, timestamp/freshness, nonce uniqueness and key generation; reject altered, expired, replayed, revoked and unverifiable proofs.
+- NFR-SEC-04 Keep signing private keys and macOS Keychain operations inside the trusted native Quantum-AI host/broker. Do not persist reusable bearer tokens or secrets in ordinary files, browser storage, .env, container environments, logs, reports or Git.
+- NFR-SEC-05 Protect sensitive local data against unrelated same-UID applications using a verified OS data boundary (selected direction: macOS 15+ App Group container SIP). Founder-Mac acceptance must demonstrate that an unrelated app denied access cannot read or modify protected data. If the required signing/entitlement mechanism is unavailable at zero incremental cost, stop before data migration.
+- NFR-SEC-06 Treat Docker ports, daemon/socket access, container identities, volume mounts and host IPC as part of the threat model. Workers must not receive Docker socket access, Keychain credentials or protected App Group data.
+- NFR-SEC-07 Preserve all existing user data, databases, reports, credentials, browser profiles, model assets and Docker volumes. Any future data-boundary migration must be copy-and-verify, reversible, and must retain originals until founder-Mac acceptance is complete.
+- NFR-SEC-08 Test signature mismatch, route/body tampering, replay, revocation/key rotation, process restart, app upgrade, broker failure/crash and recovery. Failure must leave protected operations inaccessible.
+- NFR-SEC-09 Keep the existing responsive Quantum-AI dashboard as the only founder-facing product surface; all native host, XPC and worker components are internal parts of that same Quantum-AI application/package.
+- NFR-SEC-10 Validate the signed package, entitlements, Keychain ACL, restart/recovery and protected data access on the founder's exact macOS release and exact release build. CI-only/ad-hoc signing is not production acceptance.
+- NFR-SEC-11 Do not expose LAN, public, tunnel or remote dashboard endpoints until local caller isolation and independent remote identity/command authorization are accepted.
+- NFR-SEC-12 State residual risk precisely: the selected boundary does not guarantee protection against macOS administrator/root, kernel compromise, fully compromised Quantum-AI host code, or user-approved access by a hostile app.
+
+### Observability
+- NFR-OBS-01 Use redacted logs, correlation identifiers and privacy-minimized audit events; never log request signatures, secret material or mailbox/report content.
+
+### Maintainability
+- NFR-MAINT-01 Keep security policy independent from platform adapters, use typed contracts, pinned dependencies and versioned ADRs.
+
+### Cost
+- NFR-COST-01 Incremental operating and implementation cost remains ₹0; no paid entitlement, managed provider or bypass is introduced without an explicit product decision.
+
+### Accessibility
+- NFR-ACC-01 Accessibility and multilingual behavior are acceptance-tested on the actual supported product UI before being claimed.
 Reliability: fail closed on missing permission/consent/authority/entitlement. Privacy: least privilege, minimal retention, deletion. Security: tenant isolation, secrets hygiene, injection resistance. Observability: redacted logs, trace IDs, audit events. Maintainability: adapter ports, typed contracts, pinned dependencies, ADRs. Cost: zero incremental monetary spend. Accessibility: multilingual support only after actual tests.
 
 ## Product truth
