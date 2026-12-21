@@ -83,6 +83,50 @@ class AppendOnlyAuditLedgerTests(unittest.TestCase):
         with self.assertRaises(AuditLedgerError):
             self.ledger.verify()
 
+    def test_symlinked_ledger_is_rejected_for_append_verify_and_read(self):
+        target = self.path.parent / "target.jsonl"
+        target.write_text("", encoding="utf-8")
+        target.chmod(0o600)
+        self.path.symlink_to(target)
+        with self.assertRaises(AuditLedgerError):
+            self.ledger.append(self.event("report_created"))
+        with self.assertRaises(AuditLedgerError):
+            self.ledger.verify()
+        with self.assertRaises(AuditLedgerError):
+            self.ledger.read_recent(limit=5)
+        self.assertEqual(target.read_text(encoding="utf-8"), "")
+
+    def test_group_or_world_readable_existing_ledger_is_rejected(self):
+        self.path.write_text("", encoding="utf-8")
+        self.path.chmod(0o640)
+        with self.assertRaises(AuditLedgerError):
+            self.ledger.append(self.event("report_created"))
+        with self.assertRaises(AuditLedgerError):
+            self.ledger.verify()
+        with self.assertRaises(AuditLedgerError):
+            self.ledger.read_recent(limit=5)
+
+    def test_group_or_world_accessible_parent_directory_is_rejected(self):
+        self.path.parent.chmod(0o755)
+        with self.assertRaises(AuditLedgerError):
+            self.ledger.append(self.event("report_created"))
+        self.assertFalse(self.path.exists())
+        with self.assertRaises(AuditLedgerError):
+            self.ledger.verify()
+        with self.assertRaises(AuditLedgerError):
+            self.ledger.read_recent(limit=5)
+
+    def test_symlinked_parent_directory_is_rejected(self):
+        real_parent = self.path.parent / "real-ledger-dir"
+        real_parent.mkdir(mode=0o700)
+        real_parent.chmod(0o700)
+        linked_parent = self.path.parent / "linked-ledger-dir"
+        linked_parent.symlink_to(real_parent, target_is_directory=True)
+        linked_ledger = AppendOnlyAuditLedger(linked_parent / "audit.jsonl")
+        with self.assertRaises(AuditLedgerError):
+            linked_ledger.append(self.event("report_created"))
+        self.assertFalse((real_parent / "audit.jsonl").exists())
+
     def test_file_permissions_are_private(self):
         self.ledger.append(self.event("consent_granted"))
         self.assertEqual(os.stat(self.path).st_mode & 0o777, 0o600)
