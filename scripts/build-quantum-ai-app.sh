@@ -6,7 +6,8 @@ readonly REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 readonly MACOS_DIR="$REPO_ROOT/macos"
 readonly PACKAGE_DIR="$MACOS_DIR"
 readonly APP_BUNDLE_ID="com.paragonel.quantumai"
-readonly KEYCHAIN_CLIENT_ID="${APP_BUNDLE_ID}.keychain-client"\n
+readonly KEYCHAIN_CLIENT_ID="${APP_BUNDLE_ID}.keychain-client"
+
 
 for command in python3 swift codesign plutil; do
   command -v "$command" >/dev/null 2>&1 || {
