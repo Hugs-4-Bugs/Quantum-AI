@@ -960,8 +960,8 @@ class DashboardNativeAuthorizationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             server = self._server(tmp)
             server.port = port
-            sync_sources = Mock(return_value={"mail": {"status": "ok"}})
-            server._sync_sources = sync_sources
+            delegate = Mock(return_value={"status": "delegated"})
+            server.attendance_store.delegate = delegate
             thread = threading.Thread(target=server.serve_forever, daemon=True)
             with patch("quantum_ai.dashboard.build_dashboard_snapshot",
                        side_effect=AssertionError("snapshot must not execute before authorization")):
@@ -981,9 +981,9 @@ class DashboardNativeAuthorizationTests(unittest.TestCase):
                     get_response.read()
                     self.assertEqual(get_response.status, 403)
 
-                    body = b'{"scope":"all"}'
+                    body = b'{"event_id":"unapproved-event","mode":"WITH_FOUNDER"}'
                     connection.request(
-                        "POST", "/api/refresh", body=body,
+                        "POST", "/api/attendance/delegate", body=body,
                         headers={
                             "Host": f"127.0.0.1:{port}",
                             "Origin": f"http://127.0.0.1:{port}",
@@ -995,7 +995,7 @@ class DashboardNativeAuthorizationTests(unittest.TestCase):
                     post_response.read()
                     self.assertEqual(post_response.status, 403)
                     connection.close()
-                    sync_sources.assert_not_called()
+                    delegate.assert_not_called()
                 finally:
                     if hasattr(server, "_http_server"):
                         server._http_server.shutdown()
