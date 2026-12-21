@@ -135,13 +135,13 @@ verifier.verify(
 print("PASS: Python production verifier accepted the exact native XPC proof")
 PY
 
-echo "[6/7] Confirm a different same-user executable is rejected"
+echo "[7/8] Confirm a different same-user executable is rejected"
 if ! "$ROGUE_PATH" "$SERVICE_NAME" "$SERVICE_REQUIREMENT" deny; then
   cat "$WORK_DIR/service.stdout.log" "$WORK_DIR/service.stderr.log" 2>/dev/null || true
   exit 1
 fi
 
-echo "[7/7] Confirm broker remains healthy after rejecting the rogue client"
+echo "[8/8] Confirm broker remains healthy after rejecting the rogue client"
 if ! "$CLIENT_PATH" "$SERVICE_NAME" "$SERVICE_REQUIREMENT" allow; then
   cat "$WORK_DIR/service.stdout.log" "$WORK_DIR/service.stderr.log" 2>/dev/null || true
   exit 1
