@@ -97,6 +97,20 @@ class FounderApprovalVerifierTests(unittest.TestCase):
         self.assertEqual(rows[0]["event_type"], "founder_approval.consumed")
         self.assertNotIn(summary, self.audit.path.read_text(encoding="utf-8"))
 
+    def test_receipt_replay_is_blocked_after_verifier_reconstruction(self):
+        summary = "Offer up to USD 500 discount."
+        evidence = self.evidence(summary=summary)
+        self.assertTrue(self.verifier(evidence))
+        restarted_verifier = FounderApprovalVerifier(
+            self.public,
+            founder_principal=self.principal,
+            audit_ledger=self.audit,
+            delegation_id="delegation-test",
+            clock=lambda: self.now.timestamp(),
+        )
+        self.assertFalse(restarted_verifier(evidence))
+        self.assertEqual(self.audit.verify()[0], 1)
+
     def test_receipt_cannot_be_reused_for_another_action_summary(self):
         evidence = self.evidence()
         result = may_make_commitment(
