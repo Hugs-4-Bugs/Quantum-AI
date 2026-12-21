@@ -1,5 +1,75 @@
+import Darwin
 import Foundation
 import QuantumAIContract
+import Security
+
+
+private func processPath(_ pid: pid_t) -> String? {
+    var buffer = [CChar](repeating: 0, count: Int(PROC_PIDPATHINFO_MAXSIZE))
+    let count = proc_pidpath(pid, &buffer, UInt32(buffer.count))
+    guard count > 0 else { return nil }
+    return String(cString: buffer)
+}
+
+private func parentProcessID(_ pid: pid_t) -> pid_t? {
+    var info = proc_bsdinfo()
+    let size = Int32(MemoryLayout<proc_bsdinfo>.size)
+    let count = proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size)
+    guard count == size, info.pbi_ppid > 0 else { return nil }
+    return pid_t(info.pbi_ppid)
+}
+
+private func hasCodeIdentity(_ pid: pid_t, requirement: String) -> Bool {
+    guard pid > 0,
+          let secRequirement = try? createRequirement(requirement)
+    else { return false }
+
+    let attributes: [String: Any] = [
+        kSecGuestAttributePid as String: NSNumber(value: pid)
+    ]
+    var guest: SecCode?
+    guard SecCodeCopyGuestWithAttributes(
+        nil,
+        attributes as CFDictionary,
+        SecCSFlags(),
+        &guest
+    ) == errSecSuccess, let guest else { return false }
+
+    return SecCodeCheckValidity(guest, SecCSFlags(), secRequirement) == errSecSuccess
+}
+
+private func createRequirement(_ text: String) throws -> SecRequirement {
+    var requirement: SecRequirement?
+    let status = SecRequirementCreateWithString(text as CFString, SecCSFlags(), &requirement)
+    guard status == errSecSuccess, let requirement else {
+        throw NSError(domain: NSOSStatusErrorDomain, code: Int(status))
+    }
+    return requirement
+}
+
+private func validateQuantumAIProcessChain(
+    backendRequirement: String,
+    hostRequirement: String
+) -> Bool {
+    let backendPID = getppid()
+    guard let hostPID = parentProcessID(backendPID),
+          let backendPath = processPath(backendPID),
+          let hostPath = processPath(hostPID) else { return false }
+
+    let appRoot = Bundle.main.bundleURL.standardizedFileURL.path
+    let expectedBackend = URL(fileURLWithPath: appRoot)
+        .appendingPathComponent("Contents/Helpers/QuantumAIBackend").standardizedFileURL.path
+    let expectedHost = URL(fileURLWithPath: appRoot)
+        .appendingPathComponent("Contents/MacOS/QuantumAIHost").standardizedFileURL.path
+
+    guard URL(fileURLWithPath: backendPath).standardizedFileURL.path == expectedBackend,
+          URL(fileURLWithPath: hostPath).standardizedFileURL.path == expectedHost,
+          hasCodeIdentity(backendPID, requirement: backendRequirement),
+          hasCodeIdentity(hostPID, requirement: hostRequirement) else {
+        return false
+    }
+    return true
+}
 
 func fail(_ message: String, code: Int32 = 1) -> Never {
     fputs("Quantum-AI Keychain client: \(message)\\n", stderr)
@@ -9,14 +79,23 @@ func fail(_ message: String, code: Int32 = 1) -> Never {
 @main
 struct QuantumAIKeychainClientMain {
     static func main() {
-        guard CommandLine.arguments.count == 6 else {
-            fail("expected SERVICE_NAME TRUSTED_BROKER_REQUIREMENT OPERATION KEYCHAIN_SERVICE ACCOUNT", code: 64)
+        guard CommandLine.arguments.count == 8 else {
+            fail("expected SERVICE_NAME BROKER_REQUIREMENT HOST_REQUIREMENT BACKEND_REQUIREMENT OPERATION KEYCHAIN_SERVICE ACCOUNT", code: 64)
         }
         let serviceName = CommandLine.arguments[1]
         let brokerRequirement = CommandLine.arguments[2]
-        let operation = CommandLine.arguments[3]
-        let keychainService = CommandLine.arguments[4]
-        let account = CommandLine.arguments[5]
+        let hostRequirement = CommandLine.arguments[3]
+        let backendRequirement = CommandLine.arguments[4]
+        let operation = CommandLine.arguments[5]
+        let keychainService = CommandLine.arguments[6]
+        let account = CommandLine.arguments[7]
+
+        guard validateQuantumAIProcessChain(
+            backendRequirement: backendRequirement,
+            hostRequirement: hostRequirement
+        ) else {
+            fail("Keychain access is permitted only to the signed Quantum-AI backend launched by the signed Quantum-AI host", code: 77)
+        }
 
         guard ["get", "set", "delete"].contains(operation) else {
             fail("unsupported Keychain operation", code: 64)
