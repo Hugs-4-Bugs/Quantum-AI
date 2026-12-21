@@ -142,6 +142,63 @@ verifier.verify(
 print("PASS: Python production verifier accepted the exact native XPC proof")
 PY
 
+echo "[7/8] Verify a real CryptoKit-signed approval receipt with the production Python verifier"
+APPROVAL_OUTPUT="$("$CLIENT_PATH" "$SERVICE_NAME" "$SERVICE_REQUIREMENT" approval)" || {
+  cat "$WORK_DIR/service.stdout.log" "$WORK_DIR/service.stderr.log" 2>/dev/null || true
+  exit 1
+}
+printf '%s\\n' "$APPROVAL_OUTPUT"
+APPROVAL_JSON="$(printf '%s\\n' "$APPROVAL_OUTPUT" | sed -n 's/^APPROVAL_JSON://p' | tail -n 1)"
+if [[ -z "$APPROVAL_JSON" ]]; then
+  echo "XPC client did not emit the founder approval interoperability fixture." >&2
+  exit 1
+fi
+PYTHONPATH="$REPO_ROOT/src" "${QUANTUM_TEST_PYTHON:-python3}" - "$APPROVAL_JSON" <<'PY'
+import json
+import os
+import sys
+import tempfile
+from quantum_ai.audit_ledger import AppendOnlyAuditLedger
+from quantum_ai.dashboard_auth import decode_public_key
+from quantum_ai.founder_approval import FounderApprovalVerifier, evidence_from_receipt
+from quantum_ai.policy import GateDecision, may_make_commitment
+
+fixture = json.loads(sys.argv[1])
+receipt = json.loads(fixture["receipt"])
+summary = "Offer up to USD 500 discount."
+evidence = evidence_from_receipt(receipt)
+with tempfile.TemporaryDirectory() as directory:
+    ledger = AppendOnlyAuditLedger(os.path.join(directory, "approval-audit.jsonl"))
+    verifier = FounderApprovalVerifier(
+        decode_public_key(fixture["public_key"]),
+        audit_ledger=ledger,
+        delegation_id="macos-xpc-interop",
+    )
+    result = may_make_commitment(
+        "pricing",
+        meeting_id="ci-meeting-probe",
+        founder_approval=evidence,
+        approval_verifier=verifier,
+        action_summary=summary,
+    )
+    if result.decision is not GateDecision.ALLOW:
+        raise SystemExit("Python rejected the Swift-signed approval receipt: " + result.reason)
+    replay = may_make_commitment(
+        "pricing",
+        meeting_id="ci-meeting-probe",
+        founder_approval=evidence,
+        approval_verifier=verifier,
+        action_summary=summary,
+    )
+    if replay.decision is not GateDecision.BLOCK:
+        raise SystemExit("Python accepted a replayed native founder approval receipt.")
+    count, _, rows = ledger.read_recent(limit=10)
+    if count != 1 or rows[0]["event_type"] != "founder_approval.consumed":
+        raise SystemExit("Approval receipt consumption was not durably audited.")
+    print("PASS: Python verified the real CryptoKit Ed25519 signature and exact meeting/action binding.")
+    print("PASS: the native founder approval receipt was accepted exactly once and replay was denied.")
+PY
+
 echo "[7/8] Confirm a different same-user executable is rejected"
 if ! "$ROGUE_PATH" "$SERVICE_NAME" "$SERVICE_REQUIREMENT" deny; then
   cat "$WORK_DIR/service.stdout.log" "$WORK_DIR/service.stderr.log" 2>/dev/null || true
