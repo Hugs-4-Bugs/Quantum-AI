@@ -27,6 +27,22 @@ class AppendOnlyAuditLedgerTests(unittest.TestCase):
         self.assertFalse(second)
         self.assertEqual(self.ledger.verify()[0], 1)
 
+    def test_concurrent_append_once_has_exactly_one_winner(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+
+        barrier = Barrier(12)
+
+        def attempt(_index):
+            barrier.wait()
+            return self.ledger.append_once(self.event("one_native_receipt"))
+
+        with ThreadPoolExecutor(max_workers=12) as executor:
+            results = list(executor.map(attempt, range(12)))
+        self.assertEqual(results.count(True), 1)
+        self.assertEqual(results.count(False), 11)
+        self.assertEqual(self.ledger.verify()[0], 1)
+
     def test_appends_hash_chained_records(self):
         first = self.ledger.append(self.event("consent_granted"))
         second = self.ledger.append(self.event("bot_join_authorized"))
