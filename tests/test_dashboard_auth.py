@@ -216,6 +216,14 @@ class DashboardRequestVerifierTests(unittest.TestCase):
             authorization=old_proof,
         )
 
+    def test_every_literal_dashboard_api_path_is_in_the_authenticated_route_allowlist(self):
+        import re
+        from pathlib import Path
+        from quantum_ai.dashboard_auth import PROTECTED_ROUTES
+        source = (Path(__file__).parents[1] / "src" / "quantum_ai" / "dashboard.py").read_text()
+        dashboard_paths = set(re.findall(r"[\"'](/api/[A-Za-z0-9_/-]+)", source))
+        protected_paths = set().union(*PROTECTED_ROUTES.values())
+        self.assertEqual(dashboard_paths, protected_paths)
     def test_swift_broker_route_allowlist_matches_python_verifier(self):
         import re
         from pathlib import Path
