@@ -214,7 +214,7 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
     }
 
     private func failStartup(_ message: String) {
-        fputs("Quantum-AI startup failed: \(message)\\n", stderr)
+        fputs("Quantum-AI startup failed: \(message)\n", stderr)
         isTerminating = true
         dashboardProcess?.terminate()
         NSApp.terminate(nil)
@@ -341,7 +341,7 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
             return
         }
 
-        while let newline = backendOutputBuffer.firstIndex(of: "\\n") {
+        while let newline = backendOutputBuffer.firstIndex(of: "\n") {
             let line = String(backendOutputBuffer[..<newline])
             backendOutputBuffer.removeSubrange(...newline)
             let marker = "Quantum-AI local dashboard: http://127.0.0.1:"
@@ -351,7 +351,7 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
                 failStartup("dashboard reported an invalid loopback port")
                 return
             }
-            guard let dashboardURL = URL(string: "http://127.0.0.1:\\(port)/") else {
+            guard let dashboardURL = URL(string: "http://127.0.0.1:\(port)/") else {
                 failStartup("dashboard loopback URL is invalid")
                 return
             }
