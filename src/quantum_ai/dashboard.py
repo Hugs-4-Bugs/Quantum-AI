@@ -1276,7 +1276,7 @@ class LocalDashboardServer:
                     from .dashboard_auth import PROTECTED_ROUTES, AUTHORIZATION_HEADER
                     if path in PROTECTED_ROUTES["POST"] and not outer._request_is_authorized(
                         method="POST", target=self.path, body=raw_body,
-                        authorization=self.headers.get(AUTHORIZATION_HEADER, ""),
+                        authorization=self._native_authorization_header(),
                     ):
                         self.send_error(403, "Native Quantum-AI authorization required")
                         return
@@ -1408,6 +1408,7 @@ class LocalDashboardServer:
                 return
 
         server = ThreadingHTTPServer(("127.0.0.1", self.port), Handler)
+        self._http_server = server
         print(f"Quantum-AI local dashboard: http://127.0.0.1:{self.port}")
         print("Loopback only; read-only Calendar/mail sync runs every {} seconds while this process is open.".format(outer.sync_interval_seconds))
         print("Attendance controls only record/revoke intents and never start a bot. Stop with Ctrl-C.")
