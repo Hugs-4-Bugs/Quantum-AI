@@ -147,9 +147,11 @@ class ReportReviewContractTests(unittest.TestCase):
             save_report_json(source_payload, source_path)
             original_bytes = source_path.read_bytes()
 
+            audit_path = root / "audit.jsonl"
             server = LocalDashboardServer(
                 calendar_db_path=root / "calendar.sqlite3",
                 reports_dir=reports,
+                audit_path=audit_path,
                 mailbox="founder@example.com",
                 authorization_verifier=verifier,
                 port=0,
@@ -237,6 +239,19 @@ class ReportReviewContractTests(unittest.TestCase):
                 self.assertTrue(exported.is_file())
                 self.assertEqual(stat.S_IMODE(exported.stat().st_mode), 0o600)
                 self.assertEqual(exported.suffix, ".docx")
+
+                from quantum_ai.audit_ledger import AppendOnlyAuditLedger
+                audit_count, _last_hash, recent = AppendOnlyAuditLedger(audit_path).read_recent(limit=10)
+                self.assertEqual(audit_count, 2)
+                self.assertEqual(
+                    {item["event_type"] for item in recent},
+                    {"report.corrected", "report.exported"},
+                )
+                self.assertEqual(stat.S_IMODE(audit_path.stat().st_mode), 0o600)
+                raw_audit = audit_path.read_text(encoding="utf-8")
+                self.assertNotIn("client-discovery", raw_audit)
+                self.assertNotIn("written estimate", raw_audit)
+                self.assertNotIn("founder@example.com", raw_audit)
             finally:
                 http_server = getattr(server, "_http_server", None)
                 if http_server is not None:
