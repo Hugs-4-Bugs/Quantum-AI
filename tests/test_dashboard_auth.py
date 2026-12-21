@@ -191,7 +191,7 @@ class DashboardRequestVerifierTests(unittest.TestCase):
         import re
         from pathlib import Path
         swift = (Path(__file__).parents[1] / "macos" / "CallerIsolationPrototype" / "BrokerService.swift").read_text()
-        matches = re.findall(r'"(GET|POST)":\\s*\\[(.*?)\\]', swift, flags=re.S)
+        matches = re.findall(r'"(GET|POST)":\s*\[(.*?)\]', swift, flags=re.S)
         swift_routes = {
             method: set(re.findall(r'"(/api/[^"]+)"', block))
             for method, block in matches
