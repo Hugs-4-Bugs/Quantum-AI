@@ -60,7 +60,19 @@ jobs:
           plutil -lint "$APP/Contents/XPCServices/com.paragonel.quantumai.broker.xpc/Contents/Info.plist"
           codesign --verify --deep --strict "$APP"
           "$APP/Contents/Helpers/QuantumAIBackend" --help >/dev/null
+      - name: Launch the embedded XPC service from the single app bundle
+        env:
+          APP_PATH: ${{ runner.temp }}/quantum-ai-bundle/Quantum-AI.app
+          WEB_ROOT: ${{ github.workspace }}/macos/DashboardHostPrototype/Web
+        run: |
+          SERVICE_NAME="com.paragonel.quantumai.broker"
+          SERVICE_REQUIREMENT='identifier "com.paragonel.quantumai.broker"'
+          timeout 45 "$APP_PATH/Contents/MacOS/QuantumAIHost" \
+            "$SERVICE_NAME" "$SERVICE_REQUIREMENT" "$WEB_ROOT" \
+            --test-embedded-service
+
       - name: Explicitly classify CI package evidence
         run: |
-          echo "PASS: one Quantum-AI.app bundle contains the existing dashboard host, XPC broker and Python backend."
+          echo "PASS: one Quantum-AI.app bundle contains the existing dashboard host, embedded XPC broker, Keychain helper and Python backend."
+          echo "PASS: the embedded XPC service launched through NSXPCConnection(serviceName:) and served the real WKWebView bridge acceptance test."
           echo "LIMITATION: validation signing does not provision App Group SIP, Keychain ACL, Developer ID identity or founder-Mac acceptance."
