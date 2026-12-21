@@ -199,7 +199,11 @@ service = {
     "CFBundleShortVersionString": "1.0.0",
     "CFBundleVersion": "1",
     "QuantumAITrustedClientRequirement": trusted_client_requirement,
-    "XPCService": {"ServiceType": "Application"},
+    "XPCService": {
+        "ServiceType": "Application",
+        "RunLoopType": "NSRunLoop",
+        "JoinExistingSession": True,
+    },
 }
 app_info_path.write_bytes(plistlib.dumps(app, fmt=plistlib.FMT_XML, sort_keys=True))
 service_info_path.write_bytes(plistlib.dumps(service, fmt=plistlib.FMT_XML, sort_keys=True))
