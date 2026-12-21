@@ -229,6 +229,7 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
     private var bridge: DashboardBridge?
     private var finished = false
     private var blockedExternalNavigationCount = 0
+    private let testKeychainXPCProbe = CommandLine.arguments.contains("--test-keychain-xpc")
 
     init(
         serviceName: String,
@@ -662,7 +663,11 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
                 print("PASS: unsupported native operation rejected")
                 print("PASS: main-frame authorization request received a broker-issued Ed25519 proof")
                 print("PASS: external navigation rejected before leaving bundled content")
-                exit(0)
+                if self.testKeychainXPCProbe {
+                    self.runBundledKeychainXPCProbe()
+                } else {
+                    exit(0)
+                }
             }
 
             guard Date() < deadline else {
@@ -672,6 +677,107 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
                 self.verifyBridgeResult(in: webView, deadline: deadline)
             }
+        }
+    }
+
+    private func runBundledKeychainXPCProbe() {
+        guard let info = Bundle.main.infoDictionary,
+              let serviceName = info["QuantumAIKeychainServiceName"] as? String,
+              !serviceName.isEmpty,
+              let brokerRequirement = info["QuantumAITrustedKeychainBrokerRequirement"] as? String,
+              !brokerRequirement.isEmpty, brokerRequirement != "UNCONFIGURED",
+              let hostRequirement = info["QuantumAITrustedHostRequirement"] as? String,
+              !hostRequirement.isEmpty, hostRequirement != "UNCONFIGURED",
+              let backendRequirement = info["QuantumAITrustedBackendRequirement"] as? String,
+              !backendRequirement.isEmpty, backendRequirement != "UNCONFIGURED",
+              let helperRequirement = info["QuantumAITrustedKeychainClientRequirement"] as? String,
+              !helperRequirement.isEmpty, helperRequirement != "UNCONFIGURED" else {
+            fputs("Keychain XPC probe failed: sealed helper/broker trust metadata is incomplete.\\n", stderr)
+            exit(1)
+        }
+
+        let appBundle = Bundle.main.bundleURL
+        let backend = appBundle.appendingPathComponent(
+            "Contents/Helpers/QuantumAIBackend", isDirectory: false
+        )
+        let helper = appBundle.appendingPathComponent(
+            "Contents/Helpers/QuantumAIKeychainClient", isDirectory: false
+        )
+        guard FileManager.default.isExecutableFile(atPath: backend.path),
+              FileManager.default.isExecutableFile(atPath: helper.path) else {
+            fputs("Keychain XPC probe failed: bundled backend/helper is missing.\\n", stderr)
+            exit(1)
+        }
+
+        // A temporary private directory supplies the minimum local runtime
+        // context for validation. This test never writes to the App Group or
+        // mutates Keychain; the probe performs one allowlisted read only.
+        let probeRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("quantum-ai-keychain-xpc-probe-\\(UUID().uuidString)", isDirectory: true)
+        do {
+            try FileManager.default.createDirectory(
+                at: probeRoot,
+                withIntermediateDirectories: true,
+                attributes: [.posixPermissions: 0o700]
+            )
+        } catch {
+            fputs("Keychain XPC probe failed: could not create private temporary directory.\\n", stderr)
+            exit(1)
+        }
+
+        let process = Process()
+        process.executableURL = backend
+        process.arguments = ["--internal-keychain-health-probe"]
+        process.standardInput = FileHandle.nullDevice
+        let output = Pipe()
+        let errors = Pipe()
+        process.standardOutput = output
+        process.standardError = errors
+        process.environment = [
+            "HOME": NSHomeDirectory(),
+            "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
+            "LANG": "en_US.UTF-8",
+            "TMPDIR": probeRoot.path,
+            "QUANTUM_AI_KEYCHAIN_HELPER": helper.path,
+            "QUANTUM_AI_KEYCHAIN_XPC_SERVICE_NAME": serviceName,
+            "QUANTUM_AI_XPC_TRUSTED_KEYCHAIN_BROKER_REQUIREMENT": brokerRequirement,
+            "QUANTUM_AI_XPC_TRUSTED_HOST_REQUIREMENT": hostRequirement,
+            "QUANTUM_AI_XPC_TRUSTED_BACKEND_REQUIREMENT": backendRequirement,
+            "QUANTUM_AI_XPC_TRUSTED_HELPER_REQUIREMENT": helperRequirement,
+        ]
+
+        process.terminationHandler = { child in
+            let standardOutput = output.fileHandleForReading.readDataToEndOfFile()
+            let standardError = errors.fileHandleForReading.readDataToEndOfFile()
+            let outputText = String(data: standardOutput, encoding: .utf8) ?? ""
+            let errorText = String(data: standardError, encoding: .utf8) ?? ""
+            DispatchQueue.main.async {
+                try? FileManager.default.removeItem(at: probeRoot)
+                guard child.terminationStatus == 0,
+                      outputText.contains("PASS: signed Keychain helper reached the helper-only XPC broker") else {
+                    fputs("Keychain XPC helper probe failed (exit=\\(child.terminationStatus)): \\(errorText.prefix(2_000))\\n", stderr)
+                    exit(1)
+                }
+                print("PASS: host launched the bundled backend; its signed helper validated the host/backend process chain and reached the helper-only Keychain XPC broker.")
+                print("PASS: Keychain XPC smoke test performed one allowlisted read; no credential value was printed or modified.")
+                exit(0)
+            }
+        }
+
+        do {
+            try process.run()
+        } catch {
+            try? FileManager.default.removeItem(at: probeRoot)
+            fputs("Keychain XPC probe failed: could not launch bundled backend (\\(type(of: error))).\\n", stderr)
+            exit(1)
+        }
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + 20) {
+            guard process.isRunning else { return }
+            process.terminate()
+            try? FileManager.default.removeItem(at: probeRoot)
+            fputs("Keychain XPC helper probe timed out after 20 seconds.\\n", stderr)
+            exit(124)
         }
     }
 }
