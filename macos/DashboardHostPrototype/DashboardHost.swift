@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import WebKit
+import QuantumAIContract
 
 @MainActor
 final class DashboardBridge: NSObject, WKScriptMessageHandlerWithReply {
@@ -435,24 +436,40 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
 struct DashboardHostMain {
     @MainActor
     static func main() {
-        guard CommandLine.arguments.count >= 4 else {
-            fputs("usage: DashboardHost MACH_SERVICE_NAME TRUSTED_SERVER_REQUIREMENT WEB_ROOT [DASHBOARD_PORT] [--test]\n", stderr)
-            exit(64)
+        let isTest = CommandLine.arguments.contains("--test")
+        let delegate: DashboardHostApp
+
+        if isTest {
+            guard CommandLine.arguments.count >= 4 else {
+                fputs("usage: DashboardHost MACH_SERVICE_NAME TRUSTED_SERVER_REQUIREMENT WEB_ROOT [--test]\\n", stderr)
+                exit(64)
+            }
+            delegate = DashboardHostApp(
+                serviceName: CommandLine.arguments[1],
+                trustedServiceRequirement: CommandLine.arguments[2],
+                webRoot: URL(fileURLWithPath: CommandLine.arguments[3], isDirectory: true),
+                dashboardPort: 8765
+            )
+        } else {
+            guard let info = Bundle.main.infoDictionary,
+                  let serviceName = info["QuantumAIServiceName"] as? String,
+                  !serviceName.isEmpty,
+                  let serviceRequirement = info["QuantumAITrustedBrokerRequirement"] as? String,
+                  !serviceRequirement.isEmpty,
+                  serviceRequirement != "UNCONFIGURED",
+                  let resourceURL = Bundle.main.resourceURL else {
+                fputs("Quantum-AI app bundle is missing its sealed XPC trust configuration.\\n", stderr)
+                exit(78)
+            }
+            delegate = DashboardHostApp(
+                serviceName: serviceName,
+                trustedServiceRequirement: serviceRequirement,
+                webRoot: resourceURL,
+                dashboardPort: 0
+            )
         }
+
         let app = NSApplication.shared
-        let delegate = DashboardHostApp(
-            serviceName: CommandLine.arguments[1],
-            trustedServiceRequirement: CommandLine.arguments[2],
-            webRoot: URL(fileURLWithPath: CommandLine.arguments[3], isDirectory: true),
-            dashboardPort: {
-                if let index = CommandLine.arguments.firstIndex(of: "--test"),
-                   index + 1 < CommandLine.arguments.count,
-                   let candidate = Int(CommandLine.arguments[index + 1]) { return candidate }
-                if CommandLine.arguments.count > 4,
-                   let candidate = Int(CommandLine.arguments[4]) { return candidate }
-                return 8765
-            }()
-        )
         app.setActivationPolicy(.regular)
         app.delegate = delegate
         withExtendedLifetime(delegate) {
