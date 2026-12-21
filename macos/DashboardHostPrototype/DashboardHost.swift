@@ -157,6 +157,8 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
     private let serviceName: String
     private let trustedServiceRequirement: String
     private let webRoot: URL
+    private let usesLaunchdTestService: Bool
+    private let isTestMode: Bool
     private var dashboardPort: Int
     private var dashboardProcess: Process?
     private var backendOutputPipe: Pipe?
