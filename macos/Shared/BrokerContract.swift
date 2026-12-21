@@ -9,6 +9,12 @@ import Foundation
         body: Data,
         reply: @escaping (String?) -> Void
     )
+    func issueFounderApproval(
+        meetingID: String,
+        commitmentType: String,
+        actionSummary: String,
+        reply: @escaping (Data?) -> Void
+    )
     func keychainGet(
         service: String,
         account: String,
