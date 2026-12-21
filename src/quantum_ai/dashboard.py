@@ -702,6 +702,45 @@ async function loadMailPage(folder){
  $(folder+"-prev").disabled=!result.has_previous;
  $(folder+"-next").disabled=!result.has_next;
 }
+let activeReviewReportName=null;
+let activeReviewReport=null;
+function renderReportEvidence(report,name){
+ activeReviewReportName=name;
+ activeReviewReport=report;
+ const panel=$("report-review-panel");
+ panel.hidden=false;
+ $("report-review-title").textContent=report.meeting_title||name;
+ $("report-review-status").textContent=report.review_status||"PENDING_FOUNDER_REVIEW";
+ const evidence=report.evidence_register||[];
+ $("report-evidence-list").innerHTML=evidence.length?evidence.map(item=>
+  '<div class="row" style="align-items:flex-start"><div style="min-width:0;flex:1"><b>'+esc(item.kind)+'</b><div class="muted">'+esc(item.source_ref)+' · '+esc(item.speaker||"Unverified speaker")+' · '+esc(item.confidence||"unverified")+'</div><div style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(item.statement)+'</div></div><span class="tag">'+(item.verified_by_founder?'Founder-confirmed':'Needs review')+'</span></div>'
+ ).join(''):'<div class="empty">This report has no classified evidence items to review.</div>';
+ $("report-evidence-ref").innerHTML=evidence.map(item=>
+  '<option value="'+esc(item.source_ref)+'">'+esc(item.source_ref)+' · '+esc(item.kind)+'</option>'
+ ).join('');
+ $("report-correction-form").hidden=!evidence.length;
+ const allReviewed=evidence.length>0 && evidence.every(item=>item.verified_by_founder===true) && report.review_status==="FOUNDER_REVIEWED";
+ $("report-export-docx").disabled=!allReviewed;
+ $("report-export-pdf").disabled=!allReviewed;
+ $("report-review-message").textContent=allReviewed
+  ?"All evidence items have founder confirmation. Private local export is available."
+  :"Confirm or correct each evidence reference. Export remains disabled until all items are reviewed.";
+ const updateSelected=()=>{
+  const item=evidence.find(row=>row.source_ref===$("report-evidence-ref").value);
+  $("report-evidence-replacement").value=item?item.statement:"";
+  $("report-evidence-kind").value=item?item.kind:"participant_assertion";
+ };
+ $("report-evidence-ref").onchange=updateSelected;
+ if(evidence.length){$("report-evidence-ref").value=evidence[0].source_ref;updateSelected();}
+ panel.scrollIntoView({behavior:"smooth",block:"start"});
+}
+async function openReportReview(name){
+ $("report-review-message").textContent="Loading private structured evidence…";
+ const response=await quantumFetch("/api/reports/detail?name="+encodeURIComponent(name),{cache:"no-store"});
+ const data=await response.json().catch(()=>({}));
+ if(!response.ok)throw Error(data.error||"Private structured report could not be opened.");
+ renderReportEvidence(data.report,data.name);
+}
 async function loadReports(){
  const target=$("reports-list");
  try{
@@ -709,9 +748,73 @@ async function loadReports(){
   if(!response.ok)throw Error("Report index unavailable");
   const data=await response.json();
   const rows=data.reports||[];
-  target.innerHTML=rows.length?'<table><thead><tr><th>Report</th><th>Format</th><th>Size</th><th>Modified</th><th>Download</th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+esc(x.format.toUpperCase())+'</td><td>'+esc((x.size_bytes/1024).toFixed(1))+' KB</td><td>'+date(x.modified_at)+'</td><td><a href="/api/reports/download?name='+encodeURIComponent(x.name)+'" data-native-report-download="'+esc(x.name)+'" rel="noopener">Download '+esc(x.format.toUpperCase())+'</a></td></tr>').join('')+'</tbody></table>':'<div class="empty">No private DOCX/PDF reports found in the configured reports folder.</div>';
- }catch(_){target.innerHTML='<div class="empty">Local report index is unavailable.</div>';}
+  target.innerHTML=rows.length
+   ?'<table><thead><tr><th>Report</th><th>Type</th><th>Size</th><th>Modified</th><th>Founder review / action</th></tr></thead><tbody>'+rows.map(x=>{
+      const label=x.meeting_title||x.name;
+      const action=x.reviewable
+       ?'<div><span class="tag">'+esc(x.review_status||"PENDING_FOUNDER_REVIEW")+'</span><div style="margin-top:6px"><button type="button" data-review-report="'+esc(x.name)+'">Review evidence ('+esc(x.evidence_count??0)+')</button></div></div>'
+       :'<a href="/api/reports/download?name='+encodeURIComponent(x.name)+'" data-native-report-download="'+esc(x.name)+'" rel="noopener">Download '+esc(x.format.toUpperCase())+'</a>';
+      return '<tr><td><b>'+esc(label)+'</b><div class="muted">'+esc(x.name)+'</div></td><td>'+esc(x.format.toUpperCase())+'</td><td>'+esc((x.size_bytes/1024).toFixed(1))+' KB</td><td>'+date(x.modified_at)+'</td><td>'+action+'</td></tr>';
+     }).join('')+'</tbody></table>'
+   :'<div class="empty">No private reports found. Completed consented captures create a structured JSON source and a local DOCX/PDF export.</div>';
+ }catch(error){target.innerHTML='<div class="empty">Local report index is unavailable: '+esc(error.message)+'</div>';}
 }
+document.addEventListener("click",async event=>{
+ const button=event.target.closest("[data-review-report]");
+ if(!button)return;
+ button.disabled=true;
+ try{await openReportReview(button.dataset.reviewReport);}
+ catch(error){$("report-review-message").textContent="Review could not open: "+error.message;}
+ finally{button.disabled=false;}
+});
+$("report-review-close").addEventListener("click",()=>{
+ $("report-review-panel").hidden=true;
+ activeReviewReportName=null;
+ activeReviewReport=null;
+});
+$("report-correction-form").addEventListener("submit",async event=>{
+ event.preventDefault();
+ if(!activeReviewReportName)return;
+ const button=$("report-correction-submit");
+ button.disabled=true;
+ $("report-review-message").textContent="Saving a new immutable founder-corrected report…";
+ const payload={
+  source_name:activeReviewReportName,
+  source_ref:$("report-evidence-ref").value,
+  replacement:$("report-evidence-replacement").value.trim()||null,
+  kind:$("report-evidence-kind").value,
+  founder_note:$("report-founder-note").value.trim()
+ };
+ try{
+  const response=await quantumFetch("/api/reports/correct",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok)throw Error(result.error||"Correction was rejected.");
+  $("report-founder-note").value="";
+  await openReportReview(result.name);
+  $("report-review-message").textContent="Saved "+result.name+". The original report is unchanged.";
+  await loadReports();
+ }catch(error){$("report-review-message").textContent="Correction blocked: "+error.message;}
+ finally{button.disabled=false;}
+});
+async function exportReviewedReport(format){
+ if(!activeReviewReportName)return;
+ const button=format==="docx"?$("report-export-docx"):$("report-export-pdf");
+ button.disabled=true;
+ $("report-review-message").textContent="Creating private reviewed "+format.toUpperCase()+"…";
+ try{
+  const response=await quantumFetch("/api/reports/export",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:activeReviewReportName,format})});
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok)throw Error(result.error||"Reviewed export was rejected.");
+  $("report-review-message").textContent="Created "+result.name+". It remains local and private.";
+  await loadReports();
+ }catch(error){$("report-review-message").textContent="Export blocked: "+error.message;}
+ finally{
+  const reviewed=activeReviewReport&&activeReviewReport.review_status==="FOUNDER_REVIEWED"&&(activeReviewReport.evidence_register||[]).every(item=>item.verified_by_founder===true);
+  button.disabled=!reviewed;
+ }
+}
+$("report-export-docx").addEventListener("click",()=>exportReviewedReport("docx"));
+$("report-export-pdf").addEventListener("click",()=>exportReviewedReport("pdf"));
 function render(d){
 const attendeeSummary=event=>(event.attendees||[]).slice(0,12).map(x=>Array.isArray(x)?esc(x[0])+" ("+esc(x[1]||"response unknown")+")":(typeof x==="string"?esc(x):esc(x.email||"unknown attendee"))).join(", ")||"No attendee metadata";
 $("updated").textContent="Updated "+date(d.generated_at);
