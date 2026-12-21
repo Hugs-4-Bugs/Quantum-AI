@@ -106,17 +106,23 @@ if ! "$CLIENT_PATH" "$SERVICE_NAME" "$SERVICE_REQUIREMENT" allow; then
   exit 1
 fi
 
-echo "[5/6] Confirm a different same-user executable is rejected"
+echo "[5/7] Confirm the XPC broker issues an Ed25519 proof bound to a dashboard request"
+if ! "$CLIENT_PATH" "$SERVICE_NAME" "$SERVICE_REQUIREMENT" proof; then
+  cat "$WORK_DIR/service.stdout.log" "$WORK_DIR/service.stderr.log" 2>/dev/null || true
+  exit 1
+fi
+
+echo "[6/7] Confirm a different same-user executable is rejected"
 if ! "$ROGUE_PATH" "$SERVICE_NAME" "$SERVICE_REQUIREMENT" deny; then
   cat "$WORK_DIR/service.stdout.log" "$WORK_DIR/service.stderr.log" 2>/dev/null || true
   exit 1
 fi
 
-echo "[6/7] Confirm broker remains healthy after rejecting the rogue client"
+echo "[7/7] Confirm broker remains healthy after rejecting the rogue client"
 if ! "$CLIENT_PATH" "$SERVICE_NAME" "$SERVICE_REQUIREMENT" allow; then
   cat "$WORK_DIR/service.stdout.log" "$WORK_DIR/service.stderr.log" 2>/dev/null || true
   exit 1
 fi
 
-echo "PASS: XPC accepted the pinned client CDHash, rejected a different same-user executable, and remained healthy for a subsequent trusted call."
+echo "PASS: XPC accepted the pinned client CDHash, issued a request-bound Ed25519 proof, rejected a different same-user executable, and remained healthy for a subsequent trusted call."
 echo "LIMITATION: this proves only XPC peer code-identity matching; it does not protect HTTP dashboard routes until all bypasses are removed."
