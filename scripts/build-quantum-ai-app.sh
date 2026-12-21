@@ -205,12 +205,16 @@ if [[ "$SIGNING_IDENTITY" == "-" ]]; then
   codesign --force --sign - "$CONTENTS/Frameworks/libQuantumAIContract.dylib"
   codesign --force --sign - --identifier "$KEYCHAIN_CLIENT_ID" "$CONTENTS/Helpers/QuantumAIKeychainClient"
   codesign --force --sign - "$CONTENTS/Helpers/QuantumAIBackend"
-  codesign --force --sign - --entitlements "$TEMP_DIR/quantum-ai.entitlements.plist" \
+  codesign --force --sign - --identifier "$SERVICE_BUNDLE_ID" \
+    --entitlements "$TEMP_DIR/quantum-ai.entitlements.plist" \
     "$XPC_PATH/Contents/MacOS/QuantumAIBroker"
-  codesign --force --sign - --entitlements "$TEMP_DIR/quantum-ai.entitlements.plist" "$XPC_PATH"
-  codesign --force --sign - --entitlements "$TEMP_DIR/quantum-ai.entitlements.plist" \
+  codesign --force --sign - --identifier "$SERVICE_BUNDLE_ID" \
+    --entitlements "$TEMP_DIR/quantum-ai.entitlements.plist" "$XPC_PATH"
+  codesign --force --sign - --identifier "$APP_BUNDLE_ID" \
+    --entitlements "$TEMP_DIR/quantum-ai.entitlements.plist" \
     "$CONTENTS/MacOS/QuantumAIHost"
-  codesign --force --sign - --entitlements "$TEMP_DIR/quantum-ai.entitlements.plist" "$APP_PATH"
+  codesign --force --sign - --identifier "$APP_BUNDLE_ID" \
+    --entitlements "$TEMP_DIR/quantum-ai.entitlements.plist" "$APP_PATH"
 else
   codesign --force --options runtime --timestamp --sign "$SIGNING_IDENTITY" \
     "$CONTENTS/Frameworks/libQuantumAIContract.dylib"
@@ -219,14 +223,16 @@ else
     "$CONTENTS/Helpers/QuantumAIKeychainClient"
   codesign --force --options runtime --timestamp --sign "$SIGNING_IDENTITY" \
     --entitlements "$TEMP_DIR/quantum-ai.entitlements.plist" "$CONTENTS/Helpers/QuantumAIBackend"
-  codesign --force --options runtime --timestamp --sign "$SIGNING_IDENTITY" \
-    --entitlements "$TEMP_DIR/quantum-ai.entitlements.plist" "$XPC_PATH/Contents/MacOS/QuantumAIBroker"
-  codesign --force --options runtime --timestamp --sign "$SIGNING_IDENTITY" \
-    --entitlements "$TEMP_DIR/quantum-ai.entitlements.plist" "$XPC_PATH"
-  codesign --force --options runtime --timestamp --sign "$SIGNING_IDENTITY" \
-    --entitlements "$TEMP_DIR/quantum-ai.entitlements.plist" "$CONTENTS/MacOS/QuantumAIHost"
-  codesign --force --options runtime --timestamp --sign "$SIGNING_IDENTITY" \
-    --entitlements "$TEMP_DIR/quantum-ai.entitlements.plist" "$APP_PATH"
+  codesign --force --options runtime --timestamp --identifier "$SERVICE_BUNDLE_ID" \
+    --sign "$SIGNING_IDENTITY" --entitlements "$TEMP_DIR/quantum-ai.entitlements.plist" \
+    "$XPC_PATH/Contents/MacOS/QuantumAIBroker"
+  codesign --force --options runtime --timestamp --identifier "$SERVICE_BUNDLE_ID" \
+    --sign "$SIGNING_IDENTITY" --entitlements "$TEMP_DIR/quantum-ai.entitlements.plist" "$XPC_PATH"
+  codesign --force --options runtime --timestamp --identifier "$APP_BUNDLE_ID" \
+    --sign "$SIGNING_IDENTITY" --entitlements "$TEMP_DIR/quantum-ai.entitlements.plist" \
+    "$CONTENTS/MacOS/QuantumAIHost"
+  codesign --force --options runtime --timestamp --identifier "$APP_BUNDLE_ID" \
+    --sign "$SIGNING_IDENTITY" --entitlements "$TEMP_DIR/quantum-ai.entitlements.plist" "$APP_PATH"
 fi
 
 echo "[7/7] Verify bundle structure and embedded backend"
