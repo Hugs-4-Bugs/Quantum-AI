@@ -123,8 +123,8 @@ class QuantumAIKeychainBackend(KeyringBackend):
     @classmethod
     def from_environment(cls) -> "QuantumAIKeychainBackend":
         helper_raw = os.environ.get("QUANTUM_AI_KEYCHAIN_HELPER", "")
-        service_name = os.environ.get("QUANTUM_AI_XPC_SERVICE_NAME", "")
-        broker_requirement = os.environ.get("QUANTUM_AI_XPC_TRUSTED_BROKER_REQUIREMENT", "")
+        service_name = os.environ.get("QUANTUM_AI_KEYCHAIN_XPC_SERVICE_NAME", "")
+        broker_requirement = os.environ.get("QUANTUM_AI_XPC_TRUSTED_KEYCHAIN_BROKER_REQUIREMENT", "")
         host_requirement = os.environ.get("QUANTUM_AI_XPC_TRUSTED_HOST_REQUIREMENT", "")
         backend_requirement = os.environ.get("QUANTUM_AI_XPC_TRUSTED_BACKEND_REQUIREMENT", "")
         helper_requirement = os.environ.get("QUANTUM_AI_XPC_TRUSTED_HELPER_REQUIREMENT", "")
