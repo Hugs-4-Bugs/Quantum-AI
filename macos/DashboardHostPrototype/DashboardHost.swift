@@ -208,10 +208,123 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
         } else {
             let executable = Bundle.main.bundleURL
                 .appendingPathComponent("Contents/Helpers/QuantumAIBackend", isDirectory: false)
-            startDashboardBackend(executableURL: executable, webView: webView)
+            prepareProtectedStorageAndStart(executableURL: executable, webView: webView)
         }
     }
 
+
+    private func protectedBackendEnvironment() throws -> [String: String] {
+        guard let root = appGroupContainerURL else {
+            throw NSError(domain: "QuantumAIStorage", code: 1)
+        }
+        let appBundle = Bundle.main.bundleURL
+        let helper = appBundle
+            .appendingPathComponent("Contents/Helpers/QuantumAIKeychainClient", isDirectory: false)
+        guard FileManager.default.isExecutableFile(atPath: helper.path) else {
+            throw NSError(domain: "QuantumAIStorage", code: 2)
+        }
+        let groupRoot = root.standardizedFileURL
+        return [
+            "HOME": NSHomeDirectory(),
+            "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
+            "LANG": "en_US.UTF-8",
+            "TMPDIR": NSTemporaryDirectory(),
+            "QUANTUM_AI_APP_GROUP_CONTAINER": groupRoot.path,
+            "QUANTUM_AI_REQUIRE_APP_GROUP": "1",
+            "QUANTUM_REPORTS_DIR": groupRoot.appendingPathComponent("Reports", isDirectory: true).path,
+            "QUANTUM_AUDIT_PATH": groupRoot.appendingPathComponent("Data/audit.jsonl").path,
+            "QUANTUM_AI_KEYCHAIN_HELPER": helper.path,
+            "QUANTUM_AI_XPC_SERVICE_NAME": serviceName,
+            "QUANTUM_AI_XPC_TRUSTED_BROKER_REQUIREMENT": trustedServiceRequirement,
+        ]
+    }
+
+    private nonisolated static func runBundledStorageCommand(
+        executableURL: URL,
+        arguments: [String],
+        environment: [String: String]
+    ) -> Int32? {
+        let process = Process()
+        process.executableURL = executableURL
+        process.arguments = arguments
+        process.environment = environment
+        process.standardInput = FileHandle.nullDevice
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        do {
+            try process.run()
+            process.waitUntilExit()
+            return process.terminationStatus
+        } catch {
+            return nil
+        }
+    }
+
+    private func prepareProtectedStorageAndStart(executableURL: URL, webView: WKWebView) {
+        guard let environment = try? protectedBackendEnvironment() else {
+            failStartup("the signed app does not have a usable protected App Group and Keychain helper")
+            return
+        }
+        let verification = Self.runBundledStorageCommand(
+            executableURL: executableURL,
+            arguments: ["storage", "verify-app-group"],
+            environment: environment
+        )
+        if verification == 0 {
+            startDashboardBackend(executableURL: executableURL, webView: webView)
+            return
+        }
+
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = "Protect existing Quantum-AI data"
+        alert.informativeText = """
+        Quantum-AI must copy its existing private databases, reports and non-secret configuration metadata into its macOS-protected App Group container before opening the dashboard.
+
+        This is a copy-and-verify operation. Original files are never moved, overwritten or deleted. The Vexa Compose checkout, authenticated browser profile, external Granola database, model assets and Docker volumes are excluded and remain untouched.
+
+        Only the canonical Quantum-AI data folder and its reports subfolder plus the non-secret ChatGPT host/client reference files are automatically discovered. If you previously configured custom report or audit paths outside that folder, cancel startup; include those paths in a reviewed migration before proceeding.
+        """
+        alert.addButton(withTitle: "Copy and verify existing data")
+        alert.addButton(withTitle: "Cancel")
+        guard alert.runModal() == .alertFirstButtonReturn else {
+            failStartup("protected storage migration was cancelled; the dashboard remains closed")
+            return
+        }
+
+        let dataRoot = URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true)
+            .appendingPathComponent(".local/share/quantum-ai", isDirectory: true)
+        let configRoot = URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true)
+            .appendingPathComponent(".config/quantum-ai", isDirectory: true)
+        let migrationArguments = [
+            "storage", "migrate-app-group",
+            "--source-data-root", dataRoot.path,
+            "--source-config-root", configRoot.path,
+            "--confirm-copy-only",
+        ]
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let migrated = Self.runBundledStorageCommand(
+                executableURL: executableURL,
+                arguments: migrationArguments,
+                environment: environment
+            )
+            let verified = migrated == 0
+                ? Self.runBundledStorageCommand(
+                    executableURL: executableURL,
+                    arguments: ["storage", "verify-app-group"],
+                    environment: environment
+                )
+                : nil
+            DispatchQueue.main.async {
+                guard let self, !self.isTerminating else { return }
+                guard migrated == 0, verified == 0 else {
+                    self.failStartup("copy-and-verify migration failed; the original data remains in place")
+                    return
+                }
+                self.startDashboardBackend(executableURL: executableURL, webView: webView)
+            }
+        }
+    }
 
     private func base64URL(_ data: Data) -> String {
         data.base64EncodedString()
@@ -308,21 +421,12 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
         process.arguments = ["dashboard", "--port", "0"]
         // Do not inherit developer shells, Python injection hooks, dynamic
         // library overrides, or unrelated API/model credentials into the app.
-        guard let appGroupContainerURL else {
-            failStartup("the protected Quantum-AI App Group container is unavailable")
+        guard var environment = try? protectedBackendEnvironment() else {
+            failStartup("the protected App Group and Keychain helper configuration is unavailable")
             return
         }
-        process.environment = [
-            "HOME": NSHomeDirectory(),
-            "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
-            "LANG": "en_US.UTF-8",
-            "TMPDIR": NSTemporaryDirectory(),
-            "QUANTUM_DASHBOARD_VERIFICATION_KEY": base64URL(publicKey),
-            "QUANTUM_AI_APP_GROUP_CONTAINER": appGroupContainerURL.path,
-            "QUANTUM_AI_KEYCHAIN_HELPER": keychainHelperPath,
-            "QUANTUM_AI_XPC_SERVICE_NAME": serviceName,
-            "QUANTUM_AI_XPC_TRUSTED_BROKER_REQUIREMENT": trustedServiceRequirement,
-        ]
+        environment["QUANTUM_DASHBOARD_VERIFICATION_KEY"] = base64URL(publicKey)
+        process.environment = environment
 
         let pipe = Pipe()
         process.standardOutput = pipe
