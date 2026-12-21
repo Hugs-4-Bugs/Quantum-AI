@@ -94,6 +94,15 @@ class ReportReviewContractTests(unittest.TestCase):
         self.assertFalse(payload["evidence_register"][0]["verified_by_founder"])
         self.assertEqual(payload["review_status"], "PENDING_FOUNDER_REVIEW")
 
+    def test_duplicate_evidence_source_references_are_rejected(self):
+        report = self.make_report()
+        duplicate = replace(
+            report,
+            evidence_register=tuple(report.evidence_register) + tuple(report.evidence_register),
+        )
+        with self.assertRaises(ReportExportError):
+            report_to_dict(duplicate)
+
     def test_private_json_source_is_owner_only_indexed_and_never_overwritten(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "reports"
