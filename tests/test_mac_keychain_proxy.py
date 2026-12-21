@@ -101,12 +101,18 @@ class QuantumAIKeychainBackendTests(unittest.TestCase):
             "quantum-ai-hostinger-mail", "not-an-email",
         ))
 
-    def test_only_the_primary_hostinger_mailbox_is_allowed(self):
+    def test_valid_alternate_hostinger_mailboxes_are_allowed_but_malformed_accounts_are_not(self):
         self.assertTrue(proxy._approved_record(
             "quantum-ai-hostinger-mail", "contact@prabhat.online",
         ))
+        self.assertTrue(proxy._approved_record(
+            "quantum-ai-hostinger-mail", "ops+finance@example.co.uk",
+        ))
         self.assertFalse(proxy._approved_record(
-            "quantum-ai-hostinger-mail", "other@example.com",
+            "quantum-ai-hostinger-mail", "not-an-email",
+        ))
+        self.assertFalse(proxy._approved_record(
+            "quantum-ai-google-meet", "ops+finance@example.co.uk",
         ))
 
     def test_app_bound_property_requires_both_executables_in_same_signed_bundle_layout(self):
