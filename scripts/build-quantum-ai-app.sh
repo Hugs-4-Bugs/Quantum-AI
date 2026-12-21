@@ -122,9 +122,9 @@ app_id = "com.paragonel.quantumai"
 service_id = app_id + ".broker"
 if mode == "release":
     host_requirement = (
-        f'identifer "{app_id}" and anchor apple generic and '
+        f'identifier "{app_id}" and anchor apple generic and '
         f'certificate leaf[subject.OU] = "{team}"'
-    ).replace("identifer", "identifier")
+    )
     service_requirement = (
         f'identifier "{service_id}" and anchor apple generic and '
         f'certificate leaf[subject.OU] = "{team}"'
