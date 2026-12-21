@@ -250,7 +250,7 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
             return
         }
 
-        proxy.verificationPublicKey { [weak self] publicKey in
+        proxy.beginDashboardSession { [weak self] publicKey in
             DispatchQueue.main.async {
                 guard !completed else { return }
                 completed = true
