@@ -99,7 +99,7 @@ struct BrokerClientMain {
                     semaphore.signal()
                 }
             case .proof:
-                proxy.verificationPublicKey { key in
+                proxy.beginDashboardSession { key in
                     publicKey = key
                     let body = (try? JSONSerialization.data(withJSONObject: ["scope": "mail"], options: [.sortedKeys])) ?? Data()
                     proxy.authorizeRequest(
