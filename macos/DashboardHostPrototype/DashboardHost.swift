@@ -8,15 +8,23 @@ final class DashboardBridge: NSObject, WKScriptMessageHandlerWithReply {
     private let trustedWebRoot: URL
     private let serviceName: String
     private let trustedServiceRequirement: String
+    private let usesLaunchdTestService: Bool
     private var dashboardPort: Int
 
     func setDashboardPort(_ port: Int) { self.dashboardPort = port }
 
-    init(webRoot: URL, serviceName: String, trustedServiceRequirement: String, dashboardPort: Int) {
+    init(
+        webRoot: URL,
+        serviceName: String,
+        trustedServiceRequirement: String,
+        dashboardPort: Int,
+        usesLaunchdTestService: Bool
+    ) {
         self.trustedWebRoot = webRoot.standardizedFileURL
         self.serviceName = serviceName
         self.trustedServiceRequirement = trustedServiceRequirement
         self.dashboardPort = dashboardPort
+        self.usesLaunchdTestService = usesLaunchdTestService
     }
 
     private func isTrustedLocalPage(_ frameInfo: WKFrameInfo) -> Bool {
@@ -91,7 +99,12 @@ final class DashboardBridge: NSObject, WKScriptMessageHandlerWithReply {
             return
         }
 
-        let connection = NSXPCConnection(serviceName: serviceName)
+        let connection: NSXPCConnection
+        if usesLaunchdTestService {
+            connection = NSXPCConnection(machServiceName: serviceName, options: [])
+        } else {
+            connection = NSXPCConnection(serviceName: serviceName)
+        }
         if #available(macOS 13.0, *) {
             connection.setCodeSigningRequirement(trustedServiceRequirement)
         } else {
@@ -162,13 +175,15 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
         trustedServiceRequirement: String,
         webRoot: URL,
         dashboardPort: Int,
-        appGroupContainerURL: URL? = nil
+        appGroupContainerURL: URL? = nil,
+        usesLaunchdTestService: Bool = false
     ) {
         self.serviceName = serviceName
         self.trustedServiceRequirement = trustedServiceRequirement
         self.webRoot = webRoot.standardizedFileURL
         self.dashboardPort = dashboardPort
         self.appGroupContainerURL = appGroupContainerURL?.standardizedFileURL
+        self.usesLaunchdTestService = usesLaunchdTestService
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -177,7 +192,8 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
             webRoot: webRoot,
             serviceName: serviceName,
             trustedServiceRequirement: trustedServiceRequirement,
-            dashboardPort: dashboardPort
+            dashboardPort: dashboardPort,
+            usesLaunchdTestService: usesLaunchdTestService
         )
         self.bridge = bridge
         contentController.addScriptMessageHandler(bridge, contentWorld: .page, name: "quantumAI")
@@ -608,7 +624,8 @@ struct DashboardHostMain {
                 trustedServiceRequirement: CommandLine.arguments[2],
                 webRoot: URL(fileURLWithPath: CommandLine.arguments[3], isDirectory: true),
                 dashboardPort: 8765,
-                appGroupContainerURL: nil
+                appGroupContainerURL: nil,
+                usesLaunchdTestService: true
             )
         } else {
             guard let info = Bundle.main.infoDictionary,
