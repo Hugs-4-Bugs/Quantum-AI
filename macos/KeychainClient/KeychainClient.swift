@@ -143,7 +143,7 @@ struct QuantumAIKeychainClientMain {
         } else {
             fail("macOS 13 or newer is required for XPC peer identity validation", code: 78)
         }
-        connection.remoteObjectInterface = NSXPCInterface(with: QuantumXPCBrokerProtocol.self)
+        connection.remoteObjectInterface = NSXPCInterface(with: QuantumAIKeychainBrokerProtocol.self)
         connection.resume()
 
         let semaphore = DispatchSemaphore(value: 0)
