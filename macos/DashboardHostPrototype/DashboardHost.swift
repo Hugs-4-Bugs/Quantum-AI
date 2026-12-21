@@ -314,6 +314,10 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
             "LANG": "en_US.UTF-8",
             "TMPDIR": NSTemporaryDirectory(),
             "QUANTUM_DASHBOARD_VERIFICATION_KEY": base64URL(publicKey),
+            "QUANTUM_AI_KEYCHAIN_HELPER": Bundle.main.bundleURL
+                .appendingPathComponent("Contents/Helpers/QuantumAIKeychainClient", isDirectory: false).path,
+            "QUANTUM_AI_XPC_SERVICE_NAME": serviceName,
+            "QUANTUM_AI_XPC_TRUSTED_BROKER_REQUIREMENT": trustedServiceRequirement,
         ]
         guard let appGroupContainerURL else {
             failStartup("the protected Quantum-AI App Group container is unavailable")
