@@ -15,6 +15,9 @@ import Foundation
         actionSummary: String,
         reply: @escaping (Data?) -> Void
     )
+}
+
+@objc public protocol QuantumAIKeychainBrokerProtocol {
     func keychainGet(
         service: String,
         account: String,
