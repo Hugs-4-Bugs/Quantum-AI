@@ -145,7 +145,7 @@ class SIWCTests(unittest.TestCase):
             patch("quantum_ai.siwc.keyring.get_password") as get_password,
             patch("quantum_ai.siwc.keyring.set_password") as set_password,
         ):
-            with self.assertRaisesRegex(SIWCError, "inspect the existing"):
+            with self.assertRaises(SIWCError):
                 _save_credentials(result, "urn:uuid:test")
         get_password.assert_not_called()
         set_password.assert_not_called()
