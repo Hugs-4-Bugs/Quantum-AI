@@ -1572,8 +1572,12 @@ class LocalDashboardServer:
                             self._json_response(404, {"ok": False, "error": "The private source report was not found."})
                             return
                         _, _, report = loaded
-                        if report.review_status != "FOUNDER_REVIEWED" or any(
-                            not item.verified_by_founder for item in report.evidence_register
+                        review_rows = tuple(report.evidence_register) + tuple(
+                            item for item in report.decisions
+                            if all(row.source_ref != item.source_ref for row in report.evidence_register)
+                        )
+                        if report.review_status != "FOUNDER_REVIEWED" or not review_rows or any(
+                            not item.verified_by_founder for item in review_rows
                         ):
                             self._json_response(409, {"ok": False, "error": "Review every evidence item before exporting a reviewed DOCX/PDF."})
                             return
