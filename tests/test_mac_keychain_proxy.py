@@ -1,0 +1,111 @@
+from __future__ import annotations
+
+import json
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from keyring.errors import PasswordDeleteError, PasswordSetError
+
+from quantum_ai import mac_keychain_proxy as proxy
+
+
+class QuantumAIKeychainBackendTests(unittest.TestCase):
+    def setUp(self):
+        self.helper = Path("/Applications/Quantum-AI.app/Contents/Helpers/QuantumAIKeychainClient")
+        self.backend = proxy.QuantumAIKeychainBackend(
+            self.helper,
+            "TEAMID.quantumai.broker",
+            'identifier "TEAMID.quantumai.broker" and anchor apple generic',
+        )
+
+    def completed(self, payload: dict, returncode: int = 0):
+        return subprocess.CompletedProcess(
+            args=["QuantumAIKeychainClient"],
+            returncode=returncode,
+            stdout=json.dumps(payload).encode("utf-8"),
+            stderr=b"",
+        )
+
+    def test_get_returns_only_value_received_from_signed_helper(self):
+        with patch.object(proxy.subprocess, "run", return_value=self.completed({
+            "ok": True, "found": True, "value": "credential-value",
+        })) as run:
+            self.assertEqual(
+                self.backend.get_password("quantum-ai-google-meet", "founder"),
+                "credential-value",
+            )
+        command = run.call_args.args[0]
+        self.assertEqual(command[-3:], ["get", "quantum-ai-google-meet", "founder"])
+        self.assertNotIn("credential-value", command)
+
+    def test_missing_record_returns_none(self):
+        with patch.object(proxy.subprocess, "run", return_value=self.completed({
+            "ok": True, "found": False,
+        })):
+            self.assertIsNone(self.backend.get_password("quantum-ai-google-meet", "founder"))
+
+    def test_set_sends_secret_on_stdin_not_command_line_or_environment(self):
+        secret = "mailbox-secret-never-in-argv"
+        with patch.object(proxy.subprocess, "run", return_value=self.completed({"ok": True})) as run:
+            self.backend.set_password("quantum-ai-vexa", "local-self-host", secret)
+        command = run.call_args.args[0]
+        kwargs = run.call_args.kwargs
+        self.assertNotIn(secret, command)
+        self.assertNotIn(secret, kwargs["env"].values())
+        self.assertEqual(kwargs["input"], secret.encode("utf-8"))
+
+    def test_delete_missing_record_raises_delete_error(self):
+        with patch.object(proxy.subprocess, "run", return_value=self.completed(
+            {"ok": False, "error": "not_found"}, returncode=2,
+        )):
+            with self.assertRaises(PasswordDeleteError):
+                self.backend.delete_password("quantum-ai-vexa", "local-self-host")
+
+    def test_unapproved_keychain_service_or_account_is_rejected_before_process_launch(self):
+        with patch.object(proxy.subprocess, "run") as run:
+            with self.assertRaises(ValueError):
+                self.backend.get_password("com.apple.security", "password")
+            with self.assertRaises(ValueError):
+                self.backend.set_password("quantum-ai-google-meet", "other-account", "secret")
+        run.assert_not_called()
+
+    def test_only_the_primary_hostinger_mailbox_is_allowed(self):
+        self.assertTrue(proxy._approved_record(
+            "quantum-ai-hostinger-mail", "contact@prabhat.online",
+        ))
+        self.assertFalse(proxy._approved_record(
+            "quantum-ai-hostinger-mail", "other@example.com",
+        ))
+
+    def test_app_bound_property_requires_both_executables_in_same_signed_bundle_layout(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            app = Path(tmp) / "Quantum-AI.app"
+            helpers = app / "Contents" / "Helpers"
+            helpers.mkdir(parents=True)
+            (app / "Contents" / "Info.plist").write_bytes(b"plist")
+            backend = helpers / "QuantumAIBackend"
+            helper = helpers / "QuantumAIKeychainClient"
+            backend.write_text("backend")
+            helper.write_text("helper")
+            backend.chmod(0o755)
+            helper.chmod(0o755)
+            instance = proxy.QuantumAIKeychainBackend(
+                helper, "TEAMID.quantumai.broker", "requirement",
+            )
+            with patch.object(proxy.sys, "executable", str(backend)):
+                self.assertTrue(instance.app_bound)
+
+    def test_helper_path_rejects_locations_outside_the_quantum_ai_bundle(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            outside = Path(tmp) / "QuantumAIKeychainClient"
+            outside.write_text("not-bundled")
+            outside.chmod(0o755)
+            with self.assertRaises(RuntimeError):
+                proxy._bundled_helper_path(str(outside))
+
+
+if __name__ == "__main__":
+    unittest.main()
