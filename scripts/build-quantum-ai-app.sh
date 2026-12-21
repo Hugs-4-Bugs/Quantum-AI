@@ -101,10 +101,10 @@ readonly SWIFT_BIN="$TEMP_DIR/swift-build/release"
   echo "Swift package did not produce all three native executables." >&2
   exit 1
 }
-readonly CONTRACT_LIBRARY="$(find "$SWIFT_BIN" -maxdepth 2 -type f -name 'libQuantumAIContract.dylib' -print -quit)"
+readonly CONTRACT_LIBRARY="$(find "$TEMP_DIR/swift-build" -type f -name 'libQuantumAIContract.dylib' -print -quit)"
 [[ -n "$CONTRACT_LIBRARY" && -f "$CONTRACT_LIBRARY" ]] || {
-  echo "Swift package did not produce the shared XPC contract library under $SWIFT_BIN." >&2
-  find "$TEMP_DIR/swift-build" -maxdepth 5 -iname '*QuantumAIContract*' -print >&2
+  echo "Swift package did not produce the shared XPC contract library under $TEMP_DIR/swift-build." >&2
+  find "$TEMP_DIR/swift-build" -iname '*QuantumAIContract*' -print >&2
   exit 1
 }
 
