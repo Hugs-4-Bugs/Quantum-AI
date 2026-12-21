@@ -188,7 +188,7 @@ class MeetingCaptureSupervisor:
             meeting_title=meeting_title, ended_at=ended_at,
             ai_disclosure=ai_disclosure, platform_roster=platform_roster,
         )
-        source_path = default_report_output_path(meeting_title, "json")
+        source_path = default_report_output_path(meeting_title, "json", directory=__import__("pathlib").Path(output_path).expanduser().parent)
         save_report_json(report_to_dict(report), source_path)
         result = export_report(report, output_path, file_format)
         self._audit(AuditEventType.REPORT_CREATED, "founder_report_exported_with_structured_source")
