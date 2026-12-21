@@ -180,7 +180,7 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
             backing: .buffered,
             defer: false
         )
-        window.title = "Quantum-AI Native Dashboard Bridge Prototype"
+        window.title = "Quantum-AI"
         window.contentView = webView
         window.center()
         window.makeKeyAndOrderFront(nil)
@@ -189,10 +189,10 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
 
         if CommandLine.arguments.contains("--test") {
             webView.loadFileURL(webRoot.appendingPathComponent("index.html"), allowingReadAccessTo: webRoot)
-        } else if let dashboardURL = URL(string: "http://127.0.0.1:\\(dashboardPort)/") {
+        } else if let dashboardURL = URL(string: "http://127.0.0.1:\(dashboardPort)/") {
             webView.load(URLRequest(url: dashboardURL))
         } else {
-            fputs("Quantum-AI dashboard URL is invalid\\n", stderr)
+            fputs("Quantum-AI dashboard URL is invalid\n", stderr)
             NSApp.terminate(nil)
         }
     }
