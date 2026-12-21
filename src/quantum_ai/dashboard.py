@@ -49,22 +49,36 @@ def list_report_metadata(directory: str | Path) -> list[dict]:
         records = []
         for item in root.iterdir():
             try:
-                if item.is_symlink() or not item.is_file() or item.suffix.lower() not in {".docx", ".pdf"}:
+                if item.is_symlink() or not item.is_file() or item.suffix.lower() not in {".docx", ".pdf", ".json"}:
                     continue
                 resolved = item.resolve(strict=True)
                 if resolved.parent != root:
                     continue
                 info = item.stat()
-                if info.st_mode & 0o077:
+                if info.st_mode & 0o077 or info.st_size > 1_000_000 and item.suffix.lower() == ".json":
                     continue
-                records.append({
+                record = {
                     "name": item.name,
                     "format": item.suffix[1:].lower(),
                     "size_bytes": info.st_size,
                     "modified_at": datetime.fromtimestamp(info.st_mtime, timezone.utc).isoformat(),
                     "path": str(resolved),
                     "private": True,
-                })
+                    "reviewable": item.suffix.lower() == ".json",
+                }
+                if item.suffix.lower() == ".json":
+                    from .report_export import report_from_dict
+                    fd = os.open(resolved, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+                    with os.fdopen(fd, "r", encoding="utf-8") as report_file:
+                        opened = os.fstat(report_file.fileno())
+                        if not stat.S_ISREG(opened.st_mode) or opened.st_mode & 0o077 or opened.st_size > 1_000_000:
+                            continue
+                        payload = json.load(report_file)
+                    report = report_from_dict(payload)
+                    record["meeting_title"] = report.meeting_title
+                    record["review_status"] = report.review_status
+                    record["evidence_count"] = len(report.evidence_register)
+                records.append(record)
             except (OSError, RuntimeError):
                 continue
         return sorted(records, key=lambda record: record["modified_at"], reverse=True)[:200]
@@ -102,6 +116,41 @@ def resolve_private_report(directory: str | Path, name: str) -> Path | None:
             return None
         info = resolved.stat()
         if not stat.S_ISREG(info.st_mode) or info.st_mode & 0o077:
+            return None
+        return resolved
+    except (OSError, RuntimeError):
+        return None
+
+
+def resolve_private_json_report(directory: str | Path, name: str) -> Path | None:
+    """Resolve one owner-private structured report by basename; reject traversal and symlinks."""
+    import os
+    import stat
+
+    if not isinstance(name, str) or not name or Path(name).name != name or name in {".", ".."}:
+        return None
+    if Path(name).suffix.lower() != ".json":
+        return None
+    root = Path(directory).expanduser()
+    try:
+        if root.is_symlink():
+            return None
+        root = root.resolve(strict=True)
+        root_info = root.stat()
+        if (
+            not stat.S_ISDIR(root_info.st_mode)
+            or stat.S_IMODE(root_info.st_mode) & 0o077
+            or (hasattr(os, "getuid") and root_info.st_uid != os.getuid())
+        ):
+            return None
+        candidate = root / name
+        if candidate.is_symlink():
+            return None
+        resolved = candidate.resolve(strict=True)
+        if resolved.parent != root:
+            return None
+        info = resolved.stat()
+        if not stat.S_ISREG(info.st_mode) or info.st_mode & 0o077 or info.st_size > 1_000_000:
             return None
         return resolved
     except (OSError, RuntimeError):
