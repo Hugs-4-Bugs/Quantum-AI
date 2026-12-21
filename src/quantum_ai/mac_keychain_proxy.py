@@ -78,19 +78,28 @@ class QuantumAIKeychainBackend(KeyringBackend):
     def priority(self) -> float:
         return 100.0
 
-    def __init__(self, helper: Path, service_name: str, broker_requirement: str) -> None:
+    def __init__(
+        self, helper: Path, service_name: str, broker_requirement: str,
+        host_requirement: str,
+    ) -> None:
         self._helper = helper
         self._service_name = service_name
         self._broker_requirement = broker_requirement
+        self._host_requirement = host_requirement
 
     @classmethod
     def from_environment(cls) -> "QuantumAIKeychainBackend":
         helper_raw = os.environ.get("QUANTUM_AI_KEYCHAIN_HELPER", "")
         service_name = os.environ.get("QUANTUM_AI_XPC_SERVICE_NAME", "")
         broker_requirement = os.environ.get("QUANTUM_AI_XPC_TRUSTED_BROKER_REQUIREMENT", "")
-        if not helper_raw or not service_name or not broker_requirement or broker_requirement == "UNCONFIGURED":
+        host_requirement = os.environ.get("QUANTUM_AI_XPC_TRUSTED_HOST_REQUIREMENT", "")
+        if (
+            not helper_raw or not service_name or not broker_requirement
+            or not host_requirement or broker_requirement == "UNCONFIGURED"
+            or host_requirement == "UNCONFIGURED"
+        ):
             raise RuntimeError("The bundled Quantum-AI XPC Keychain configuration is incomplete.")
-        return cls(_bundled_helper_path(helper_raw), service_name, broker_requirement)
+        return cls(_bundled_helper_path(helper_raw), service_name, broker_requirement, host_requirement)
 
     @property
     def app_bound(self) -> bool:
@@ -131,6 +140,7 @@ class QuantumAIKeychainBackend(KeyringBackend):
             str(self._helper),
             self._service_name,
             self._broker_requirement,
+            self._host_requirement,
             operation,
             service,
             username,
