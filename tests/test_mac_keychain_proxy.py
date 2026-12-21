@@ -41,7 +41,19 @@ class QuantumAIKeychainBackendTests(unittest.TestCase):
                 "credential-value",
             )
         command = run.call_args.args[0]
-        self.assertEqual(command[-3:], ["get", "quantum-ai-google-meet", "founder"])
+        self.assertEqual(
+            command[-8:],
+            [
+                "TEAMID.quantumai.broker",
+                'identifier "TEAMID.quantumai.broker" and anchor apple generic',
+                'identifier "com.paragonel.quantumai" and anchor apple generic',
+                'identifier "com.paragonel.quantumai.backend" and anchor apple generic',
+                'identifier "com.paragonel.quantumai.keychain-client" and anchor apple generic',
+                "get",
+                "quantum-ai-google-meet",
+                "founder",
+            ],
+        )
         self.assertNotIn("credential-value", command)
 
     def test_missing_record_returns_none(self):
@@ -74,6 +86,17 @@ class QuantumAIKeychainBackendTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.backend.set_password("quantum-ai-google-meet", "other-account", "secret")
         run.assert_not_called()
+
+    def test_well_formed_custom_mailbox_is_scoped_to_hostinger_mail_service(self):
+        self.assertTrue(proxy._approved_record(
+            "quantum-ai-hostinger-mail", "billing+ops@example.co.uk",
+        ))
+        self.assertFalse(proxy._approved_record(
+            "quantum-ai-google-meet", "billing+ops@example.co.uk",
+        ))
+        self.assertFalse(proxy._approved_record(
+            "quantum-ai-hostinger-mail", "not-an-email",
+        ))
 
     def test_only_the_primary_hostinger_mailbox_is_allowed(self):
         self.assertTrue(proxy._approved_record(
