@@ -196,12 +196,10 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
 
         if CommandLine.arguments.contains("--test") {
             webView.loadFileURL(webRoot.appendingPathComponent("index.html"), allowingReadAccessTo: webRoot)
-        } else if CommandLine.arguments.count > 5 {
-            let executable = URL(fileURLWithPath: CommandLine.arguments[5])
-            startDashboardBackend(executableURL: executable, webView: webView)
         } else {
-            fputs("Quantum-AI host requires the bundled dashboard executable argument\n", stderr)
-            NSApp.terminate(nil)
+            let executable = Bundle.main.bundleURL
+                .appendingPathComponent("Contents/Helpers/QuantumAIBackend", isDirectory: false)
+            startDashboardBackend(executableURL: executable, webView: webView)
         }
     }
 
