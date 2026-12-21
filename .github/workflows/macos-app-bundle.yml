@@ -85,6 +85,17 @@ jobs:
           except subprocess.TimeoutExpired:
               print("Embedded XPC/WKWebView acceptance timed out after 45 seconds.", file=sys.stderr)
               raise SystemExit(124)
+          if result.returncode != 0:
+              diagnostics = subprocess.run(
+                  [
+                      "/usr/bin/log", "show", "--style", "compact", "--last", "2m",
+                      "--predicate",
+                      'process == "QuantumAIBroker" OR process == "QuantumAIHost"',
+                  ],
+                  check=False, capture_output=True, text=True,
+              )
+              print("Recent Quantum-AI host/XPC unified logs:", file=sys.stderr)
+              print((diagnostics.stdout or diagnostics.stderr)[-12000:], file=sys.stderr)
           raise SystemExit(result.returncode)
           PY
 
