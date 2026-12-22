@@ -9,6 +9,7 @@ final class DashboardBridge: NSObject, WKScriptMessageHandlerWithReply {
     private let serviceName: String
     private let trustedServiceRequirement: String
     private let usesLaunchdTestService: Bool
+    private let onBrokerFailure: (String) -> Void
     private var dashboardPort: Int
 
     func setDashboardPort(_ port: Int) { self.dashboardPort = port }
@@ -18,13 +19,15 @@ final class DashboardBridge: NSObject, WKScriptMessageHandlerWithReply {
         serviceName: String,
         trustedServiceRequirement: String,
         dashboardPort: Int,
-        usesLaunchdTestService: Bool
+        usesLaunchdTestService: Bool,
+        onBrokerFailure: @escaping (String) -> Void
     ) {
         self.trustedWebRoot = webRoot.standardizedFileURL
         self.serviceName = serviceName
         self.trustedServiceRequirement = trustedServiceRequirement
         self.dashboardPort = dashboardPort
         self.usesLaunchdTestService = usesLaunchdTestService
+        self.onBrokerFailure = onBrokerFailure
     }
 
     private func isTrustedLocalPage(_ frameInfo: WKFrameInfo) -> Bool {
@@ -147,12 +150,18 @@ final class DashboardBridge: NSObject, WKScriptMessageHandlerWithReply {
             }
         }
 
-        let proxy = connection.remoteObjectProxyWithErrorHandler { error in
+        let proxy = connection.remoteObjectProxyWithErrorHandler { [onBrokerFailure] error in
             let detail = error as NSError
-            complete(
-                nil,
-                "XPC broker call failed [\(detail.domain):\(detail.code)]: \(detail.localizedDescription)"
-            )
+            let message = "XPC broker call failed [\(detail.domain):\(detail.code)]: \(detail.localizedDescription)"
+            complete(nil, message)
+            // A broker restart rotates the Ed25519 session key. The running
+            // backend still trusts the previous public key, so continuing to
+            // use the UI would leave it in a permanently stale authorization
+            // session. Terminate fail-closed; relaunch obtains a fresh key and
+            // starts a new backend session.
+            DispatchQueue.main.async {
+                onBrokerFailure(message)
+            }
         } as? QuantumXPCBrokerProtocol
 
         guard let proxy else {
@@ -256,7 +265,12 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
             serviceName: serviceName,
             trustedServiceRequirement: trustedServiceRequirement,
             dashboardPort: dashboardPort,
-            usesLaunchdTestService: usesLaunchdTestService
+            usesLaunchdTestService: usesLaunchdTestService,
+            onBrokerFailure: { [weak self] _ in
+                self?.failStartup(
+                    "The native authorization broker restarted or became unavailable. Quit and relaunch Quantum-AI to establish a fresh authenticated dashboard session."
+                )
+            }
         )
         self.bridge = bridge
         contentController.addScriptMessageHandler(bridge, contentWorld: .page, name: "quantumAI")
