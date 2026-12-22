@@ -163,6 +163,8 @@ class XPCServiceSeparationContractTests(unittest.TestCase):
         self.assertIn("onBrokerFailure: @escaping (String) -> Void", host)
         self.assertIn("onBrokerFailure(message)", host)
         self.assertIn("self.bridge?.setDashboardSessionID(sessionID)", host)
+        self.assertIn("private var brokerConnection: NSXPCConnection?", host)
+        self.assertIn("connection.interruptionHandler", host)
         self.assertIn('errorCode == "session_not_found"', host)
         self.assertIn("The native authorization broker restarted or became unavailable.", host)
         self.assertIn("Quit and relaunch Quantum-AI to establish a fresh authenticated dashboard session.", host)
