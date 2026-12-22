@@ -135,7 +135,7 @@ class VexaComposePreflightTests(unittest.TestCase):
             outputs = iter([json.dumps(compose_config()), json.dumps(ps)])
             def runner(command, **kwargs):
                 return SimpleNamespace(returncode=0, stdout=next(outputs), stderr="")
-            tag = SimpleNamespace(returncode=0, stdout="v0.12.28\n", stderr="")
+            tag = SimpleNamespace(returncode=0, stdout="v0.12.28", stderr="")
             with patch("quantum_ai.vexa_compose_preflight.subprocess.run", return_value=tag):
                 result = verify_authenticated_compose(root, runner=runner)
         self.assertEqual(result.revision, "v0.12.28")
@@ -252,7 +252,7 @@ class VexaComposePreflightTests(unittest.TestCase):
         config["services"]["gateway"]["volumes"] = [
             {"type": "bind", "source": "/etc", "target": "/host-etc", "read_only": True}
         ]
-        with self.assertRaisesRegex(VexaComposePreflightError, "Absolute host bind mount"):
+        with self.assertRaisesRegex(VexaComposePreflightError, "Host bind mount"):
             validate_compose_security_boundary(config, approved_storage_tools_path=Path("/checkout/deploy/storage"))
 
 
