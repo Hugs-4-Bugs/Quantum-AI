@@ -158,11 +158,18 @@ class XPCServiceSeparationContractTests(unittest.TestCase):
 
     def test_dashboard_fails_closed_after_broker_restart_requires_fresh_session(self):
         host = self.read("macos/DashboardHostPrototype/DashboardHost.swift")
+        broker = self.read("macos/CallerIsolationPrototype/BrokerService.swift")
+        contract = self.read("macos/Shared/BrokerContract.swift")
         self.assertIn("onBrokerFailure: @escaping (String) -> Void", host)
         self.assertIn("onBrokerFailure(message)", host)
+        self.assertIn("self.bridge?.setDashboardSessionID(sessionID)", host)
+        self.assertIn('errorCode == "session_not_found"', host)
         self.assertIn("The native authorization broker restarted or became unavailable.", host)
         self.assertIn("Quit and relaunch Quantum-AI to establish a fresh authenticated dashboard session.", host)
         self.assertIn("self?.failStartup(", host)
+        self.assertIn("sessionSigningKeys", broker)
+        self.assertIn('reply(nil, "session_not_found")', broker)
+        self.assertIn("sessionID: String", contract)
 
     def test_xpc_harness_restarts_crashed_broker_and_rejects_stale_session_proof(self):
         harness = self.read("scripts/test-macos-xpc-peer-isolation.sh")
