@@ -187,19 +187,25 @@ export function getJoinBrowserArgs(): string[] {
     # never click by position or infer an unlabeled control.
     selectors = replace_once(
         selectors_current,
+        '  \'//button[.//span[text()="Ask to join"]]\',\n'
         '  \'button:has-text("Ask to join")\',\n',
+        '  \'//button[.//span[text()="Ask to join"]]\',\n'
+        '  \'//button[.//span[text()="Kérvényezés a csatlakozásra"]]\',\n'
+        '  \'//button[.//span[text()="参加をリクエスト"]]\',\n'
+        '  \'button:has-text("Ask to join")\',\n'
+        '  \'button:has-text("Kérvényezés a csatlakozásra")\',\n'
+        '  \'button:has-text("参加をリクエスト")\',\n',
+        "localized Google Meet join button selectors",
+    )
+    selectors = replace_once(
+        selectors,
+        '  \'button:has-text("Switch here")\',\n'
+        '  \'button:has-text("Ask to join")\',\n',
+        '  \'button:has-text("Switch here")\',\n'
         '  \'button:has-text("Ask to join")\',\n'
         '  \'button:has-text("Kérvényezés a csatlakozásra")\',\n'
         '  \'button:has-text("参加をリクエスト")\',\n',
         "localized authenticated Google Meet join CTAs",
-    )
-    selectors = replace_once(
-        selectors,
-        '  \'//button[.//span[text()="Ask to join"]]\',\n',
-        '  \'//button[.//span[text()="Ask to join"]]\',\n'
-        '  \'//button[.//span[text()="Kérvényezés a csatlakozásra"]]\',\n'
-        '  \'//button[.//span[text()="参加をリクエスト"]]\',\n',
-        "localized Google Meet join button XPath selectors",
     )
 
     join_env_dockerfile = replace_once(
