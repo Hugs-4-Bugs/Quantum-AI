@@ -13,7 +13,6 @@ final class DashboardBridge: NSObject, WKScriptMessageHandlerWithReply {
     private var dashboardSessionID: String?
     private var dashboardPort: Int
     private var brokerConnection: NSXPCConnection?
-    private var brokerProxy: QuantumXPCBrokerProtocol?
 
     func setDashboardPort(_ port: Int) { self.dashboardPort = port }
 
@@ -42,19 +41,7 @@ final class DashboardBridge: NSObject, WKScriptMessageHandlerWithReply {
             }
         }
         connection.resume()
-        let proxy = connection.remoteObjectProxyWithErrorHandler { [onBrokerFailure] error in
-            let detail = error as NSError
-            DispatchQueue.main.async {
-                onBrokerFailure("XPC broker call failed [\\(detail.domain):\\(detail.code)]: \\(detail.localizedDescription)")
-            }
-        } as? QuantumXPCBrokerProtocol
-        guard let proxy else {
-            connection.invalidate()
-            onBrokerFailure("The native XPC broker proxy is unavailable.")
-            return
-        }
         brokerConnection = connection
-        brokerProxy = proxy
     }
 
     init(
@@ -177,7 +164,20 @@ final class DashboardBridge: NSObject, WKScriptMessageHandlerWithReply {
             }
         }
 
-        guard let proxy = brokerProxy else {
+        guard let connection = brokerConnection else {
+            complete(nil, "XPC broker connection unavailable")
+            onBrokerFailure("XPC broker connection unavailable")
+            return
+        }
+        let proxy = connection.remoteObjectProxyWithErrorHandler { [onBrokerFailure] error in
+            let detail = error as NSError
+            let message = "XPC broker call failed [\\(detail.domain):\\(detail.code)]: \\(detail.localizedDescription)"
+            complete(nil, message)
+            DispatchQueue.main.async {
+                onBrokerFailure(message)
+            }
+        } as? QuantumXPCBrokerProtocol
+        guard let proxy else {
             complete(nil, "XPC broker proxy unavailable")
             onBrokerFailure("XPC broker proxy unavailable")
             return
