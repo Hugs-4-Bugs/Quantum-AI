@@ -10,9 +10,11 @@ final class DashboardBridge: NSObject, WKScriptMessageHandlerWithReply {
     private let trustedServiceRequirement: String
     private let usesLaunchdTestService: Bool
     private let onBrokerFailure: (String) -> Void
+    private var dashboardSessionID: String?
     private var dashboardPort: Int
 
     func setDashboardPort(_ port: Int) { self.dashboardPort = port }
+    func setDashboardSessionID(_ sessionID: String) { self.dashboardSessionID = sessionID }
 
     init(
         webRoot: URL,
@@ -190,7 +192,13 @@ final class DashboardBridge: NSObject, WKScriptMessageHandlerWithReply {
                 complete(nil, "founder approval was cancelled")
                 return
             }
+            guard let sessionID = dashboardSessionID else {
+                complete(nil, "the authenticated dashboard broker session is unavailable")
+                onBrokerFailure("The authenticated dashboard broker session is unavailable.")
+                return
+            }
             proxy.issueFounderApproval(
+                sessionID: sessionID,
                 meetingID: approval.meetingID,
                 commitmentType: approval.commitmentType,
                 actionSummary: approval.actionSummary
@@ -198,6 +206,9 @@ final class DashboardBridge: NSObject, WKScriptMessageHandlerWithReply {
                 guard let receiptData,
                       let receipt = try? JSONSerialization.jsonObject(with: receiptData) as? [String: Any] else {
                     complete(nil, "the XPC broker could not issue a founder approval receipt")
+                    DispatchQueue.main.async {
+                        onBrokerFailure("The native broker no longer recognizes the active dashboard session.")
+                    }
                     return
                 }
                 complete(["receipt": receipt], nil)
@@ -209,9 +220,24 @@ final class DashboardBridge: NSObject, WKScriptMessageHandlerWithReply {
         } else if let method = requestedMethod,
                   let target = requestedTarget,
                   let bodyData = requestedBody {
-            proxy.authorizeRequest(method: method, target: target, body: bodyData) { proof in
+            guard let sessionID = dashboardSessionID else {
+                complete(nil, "the authenticated dashboard broker session is unavailable")
+                onBrokerFailure("The authenticated dashboard broker session is unavailable.")
+                return
+            }
+            proxy.authorizeRequest(
+                sessionID: sessionID,
+                method: method,
+                target: target,
+                body: bodyData
+            ) { proof, errorCode in
                 guard let proof else {
                     complete(nil, "the requested dashboard route is not authorized")
+                    if errorCode == "session_not_found" {
+                        DispatchQueue.main.async {
+                            onBrokerFailure("The native broker restarted and no longer recognizes the active dashboard session.")
+                        }
+                    }
                     return
                 }
                 complete(["authorization": proof], nil)
@@ -499,15 +525,17 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
             return
         }
 
-        proxy.beginDashboardSession { [weak self] publicKey in
+        let sessionID = UUID().uuidString.lowercased()
+        proxy.beginDashboardSession(sessionID: sessionID) { [weak self] publicKey in
             DispatchQueue.main.async {
                 guard !completed else { return }
                 completed = true
                 connection.invalidate()
-                guard publicKey.count == 32, let self else {
-                    self?.failStartup("XPC broker returned an invalid Ed25519 public key")
+                guard let publicKey, publicKey.count == 32, let self else {
+                    self?.failStartup("XPC broker could not establish an authenticated dashboard session")
                     return
                 }
+                self.bridge?.setDashboardSessionID(sessionID)
                 self.launchDashboardProcess(
                     executableURL: executableURL,
                     publicKey: publicKey,
