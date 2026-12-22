@@ -64,7 +64,7 @@ def new_audit_event(
     delegation_id = validate_identifier(delegation_id, "delegation_id")
     meeting_id = validate_identifier(meeting_id, "meeting_id")
     actor_ref = validate_identifier(actor_ref, "actor_ref")
-    if not isinstance(reason_code, str) or not re.fullmatch(r"[a-z0-9_.-]{1,80}", reason_code):
+    if not isinstance(reason_code, str) or not re.fullmatch(r"[a-z0-9_.-]{1,160}", reason_code):
         raise ValueError("audit reason_code must be a registered-style lowercase code")
 
     return AuditEvent(
