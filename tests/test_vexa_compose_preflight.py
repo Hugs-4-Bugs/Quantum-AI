@@ -311,6 +311,22 @@ class VexaComposePreflightTests(unittest.TestCase):
                     config, approved_storage_tools_path=Path("/checkout/deploy/storage")
                 )
 
+    def test_compose_boundary_rejects_host_or_external_networks(self):
+        from quantum_ai.vexa_compose_preflight import validate_compose_security_boundary
+        cases = (
+            {"driver": "host"},
+            {"external": True, "name": "host"},
+        )
+        for network in cases:
+            config = compose_config()
+            config["networks"] = {"untrusted": network}
+            with self.subTest(network=network), self.assertRaisesRegex(
+                VexaComposePreflightError, "network"
+            ):
+                validate_compose_security_boundary(
+                    config, approved_storage_tools_path=Path("/checkout/deploy/storage")
+                )
+
     def test_compose_boundary_rejects_custom_volume_driver_host_bind(self):
         from quantum_ai.vexa_compose_preflight import validate_compose_security_boundary
         config = compose_config()
