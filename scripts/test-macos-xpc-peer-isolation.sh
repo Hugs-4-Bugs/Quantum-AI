@@ -144,6 +144,11 @@ PY
 
 echo "[7/9] Kill and relaunch the XPC broker; prove the old session key is invalidated"
 launchctl kill SIGKILL "$DOMAIN/$LABEL"
+# A MachServices-only job is demand-launched, not KeepAlive. Explicitly
+# kickstart it after the crash so the test proves restart rather than relying
+# on a new Mach lookup to happen to wake the service.
+launchctl kickstart -k "$DOMAIN/$LABEL"
+launchctl print "$DOMAIN/$LABEL" >/dev/null
 RESTART_PROOF_OUTPUT="$("$CLIENT_PATH" "$SERVICE_NAME" "$SERVICE_REQUIREMENT" proof)" || {
   cat "$WORK_DIR/service.stdout.log" "$WORK_DIR/service.stderr.log" 2>/dev/null || true
   exit 1
