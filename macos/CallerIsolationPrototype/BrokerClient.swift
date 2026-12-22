@@ -95,6 +95,7 @@ struct BrokerClientMain {
             var publicKey: Data?
             var approvalData: Data?
             var didRotateSessionKey = false
+            var sessionIDForOutput: String?
             var connectionError: NSError?
             let proxy = connection.remoteObjectProxyWithErrorHandler { error in
                 connectionError = error as NSError
@@ -115,6 +116,7 @@ struct BrokerClientMain {
             case .proof:
                 let firstSessionID = UUID().uuidString.lowercased()
                 let activeSessionID = UUID().uuidString.lowercased()
+                sessionIDForOutput = activeSessionID
                 proxy.beginDashboardSession(sessionID: firstSessionID) { firstKey in
                     proxy.beginDashboardSession(sessionID: activeSessionID) { key in
                         publicKey = key
@@ -200,8 +202,11 @@ struct BrokerClientMain {
                 }
                 print("PASS: a new dashboard session rotated the broker Ed25519 key")
                 print("PASS: XPC broker issued a fresh Ed25519 proof bound to method, target and body; a modified target failed verification")
+                guard let sessionIDForOutput else {
+                    fail("broker proof omitted its dashboard session identifier")
+                }
                 let proofPayload: [String: String] = [
-                    "session_id": activeSessionID,
+                    "session_id": sessionIDForOutput,
                     "public_key": encodeBase64URL(publicKey),
                     "authorization": response,
                 ]
