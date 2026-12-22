@@ -295,7 +295,7 @@ class MailboxMonitorTests(unittest.TestCase):
                 mailbox_client=FakeMailbox(), meeting_registry=FakeRegistry(),
                 database_path=Path(tmp) / "monitor.sqlite3",
             )
-            for invalid in ("", "  ", "x" * 255, "founder@example.com\\n"):
+            for invalid in ("", "  ", "x" * 255, "founder@example.com\n"):
                 with self.subTest(invalid=invalid), self.assertRaises(ValueError):
                     monitor.forget_mailbox_index(invalid)
 
