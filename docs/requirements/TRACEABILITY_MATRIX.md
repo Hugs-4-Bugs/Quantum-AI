@@ -396,4 +396,4 @@ These tests cover local parent directory ownership/mode enforcement. They are de
 | NFR-OBS-01 | `src/quantum_ai/audit.py`, redacted adapters and log controls. | PARTIAL — exhaustive log/egress review pending. |
 | NFR-MAINT-01 | ADR inventory, adapter ports and typed contracts. | PARTIAL — full module-level architecture audit pending. |
 | NFR-COST-01 | `AGENTS.md`, ADR-0005, signing feasibility gate in ADR-0032. | POLICY RECORDED / zero-cost entitlement feasibility unproven. |
-| NFR-ACC-01 | Existing dashboard UI and future accessibility test suite. | GAP — actual supported UI accessibility test evidence incomplete. |
+| NFR-ACC-01 | `src/quantum_ai/dashboard.py::_PAGE`; `tests/test_dashboard_accessibility.py` — programmatic names for form controls, ARIA tab/panel relationships, arrow/Home/End keyboard navigation, skip link, main landmark, visible focus and unique IDs. | IMPLEMENTED IN SOURCE / FOUNDATION-TESTED — deterministic accessibility contract checks exist. Actual VoiceOver/screen-reader behavior, contrast and founder-Mac usability acceptance remain pending. |
