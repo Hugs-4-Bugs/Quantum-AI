@@ -18,6 +18,8 @@ readonly WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/quantum-ai-xpc-proof.XXXXXX")"
 readonly SERVICE_NAME="com.paragonel.quantumai.xpc-proof.$RANDOM.$RANDOM"
 readonly LABEL="$SERVICE_NAME"
 readonly SERVICE_PATH="$WORK_DIR/quantum-ai-xpc-service"
+readonly SERVICE_V1_BACKUP="$WORK_DIR/quantum-ai-xpc-service-v1"
+readonly SERVICE_V2_PATH="$WORK_DIR/quantum-ai-xpc-service-v2"
 readonly CLIENT_PATH="$WORK_DIR/quantum-ai-xpc-client"
 readonly ROGUE_PATH="$WORK_DIR/quantum-ai-xpc-rogue"
 readonly PLIST_PATH="$WORK_DIR/$LABEL.plist"
@@ -60,6 +62,9 @@ swiftc -emit-library -emit-module -module-name QuantumAIContract \
 swiftc -parse-as-library -warnings-as-errors -I "$WORK_DIR" -L "$WORK_DIR" -lQuantumAIContract \
   -Xlinker -rpath -Xlinker "$WORK_DIR" -o "$SERVICE_PATH" \
   "$SOURCE_DIR/BrokerService.swift"
+swiftc -parse-as-library -D BROKER_UPGRADE_TEST -warnings-as-errors -I "$WORK_DIR" -L "$WORK_DIR" -lQuantumAIContract \
+  -Xlinker -rpath -Xlinker "$WORK_DIR" -o "$SERVICE_V2_PATH" \
+  "$SOURCE_DIR/BrokerService.swift"
 swiftc -parse-as-library -warnings-as-errors -I "$WORK_DIR" -L "$WORK_DIR" -lQuantumAIContract \
   -Xlinker -rpath -Xlinker "$WORK_DIR" -o "$CLIENT_PATH" \
   "$SOURCE_DIR/BrokerClient.swift"
@@ -69,7 +74,9 @@ swiftc -parse-as-library -D ROGUE_CLIENT -warnings-as-errors -I "$WORK_DIR" -L "
 
 echo "[2/10] Ad-hoc sign three independent executables"
 sign_binary "$SERVICE_PATH" "com.paragonel.quantumai.xpc-service"
+sign_binary "$SERVICE_V2_PATH" "com.paragonel.quantumai.xpc-service"
 sign_binary "$CLIENT_PATH" "com.paragonel.quantumai.native-client"
+cp "$SERVICE_PATH" "$SERVICE_V1_BACKUP"
 sign_binary "$ROGUE_PATH" "com.paragonel.quantumai.native-client"
 
 SERVICE_CDHASH="$(code_directory_hash "$SERVICE_PATH")"
@@ -84,7 +91,7 @@ echo "Client CDHash:  $CLIENT_CDHASH"
 echo "Rogue CDHash:   $ROGUE_CDHASH"
 
 CLIENT_REQUIREMENT="cdhash H\"$CLIENT_CDHASH\""
-SERVICE_REQUIREMENT="cdhash H\"$SERVICE_CDHASH\""
+SERVICE_REQUIREMENT='identifier "com.paragonel.quantumai.xpc-service"'
 
 echo "[3/10] Register the broker as a temporary per-user launchd Mach service"
 python3 - "$PLIST_PATH" "$LABEL" "$SERVICE_PATH" "$SERVICE_NAME" "$CLIENT_REQUIREMENT" "$WORK_DIR" <<'PY'
@@ -193,7 +200,73 @@ print("PASS: launchd restarted the broker and it issued a fresh Ed25519 session 
 print("PASS: the previous session proof was rejected by the restarted broker's public key.")
 PY
 
-echo "[8/10] Verify a real CryptoKit-signed approval receipt with the production Python verifier"
+echo "[8/12] Upgrade the signed broker binary and reject the old session"
+UPGRADE_OLD_SESSION_ID="$("${QUANTUM_TEST_PYTHON:-python3}" -c 'import json,sys; print(json.loads(sys.argv[1])["session_id"])' "$RESTART_PROOF_JSON")"
+launchctl kill SIGKILL "$DOMAIN/$LABEL"
+cp "$SERVICE_V2_PATH" "$SERVICE_PATH"
+codesign --verify --strict --verbose=2 "$SERVICE_PATH"
+launchctl kickstart -k "$DOMAIN/$LABEL"
+if ! "$CLIENT_PATH" "$SERVICE_NAME" "$SERVICE_REQUIREMENT" stale-session "$UPGRADE_OLD_SESSION_ID"; then
+  echo "Upgraded broker unexpectedly accepted the pre-upgrade session ID." >&2
+  exit 1
+fi
+"$CLIENT_PATH" "$SERVICE_NAME" "$SERVICE_REQUIREMENT" allow
+UPGRADE_PROOF_OUTPUT="$("$CLIENT_PATH" "$SERVICE_NAME" "$SERVICE_REQUIREMENT" proof)"
+printf '%s\n' "$UPGRADE_PROOF_OUTPUT"
+UPGRADE_PROOF_JSON="$(printf '%s\n' "$UPGRADE_PROOF_OUTPUT" | sed -n 's/^PROOF_JSON://p' | tail -n 1)"
+if [[ -z "$UPGRADE_PROOF_JSON" ]]; then
+  echo "Upgraded broker did not issue a new session proof." >&2
+  exit 1
+fi
+
+echo "[9/12] Roll back to the previous signed broker binary and reject the upgraded session"
+ROLLBACK_OLD_SESSION_ID="$("${QUANTUM_TEST_PYTHON:-python3}" -c 'import json,sys; print(json.loads(sys.argv[1])["session_id"])' "$UPGRADE_PROOF_JSON")"
+launchctl kill SIGKILL "$DOMAIN/$LABEL"
+cp "$SERVICE_V1_BACKUP" "$SERVICE_PATH"
+codesign --verify --strict --verbose=2 "$SERVICE_PATH"
+launchctl kickstart -k "$DOMAIN/$LABEL"
+if ! "$CLIENT_PATH" "$SERVICE_NAME" "$SERVICE_REQUIREMENT" stale-session "$ROLLBACK_OLD_SESSION_ID"; then
+  echo "Rolled-back broker unexpectedly accepted the pre-rollback session ID." >&2
+  exit 1
+fi
+"$CLIENT_PATH" "$SERVICE_NAME" "$SERVICE_REQUIREMENT" allow
+ROLLBACK_PROOF_OUTPUT="$("$CLIENT_PATH" "$SERVICE_NAME" "$SERVICE_REQUIREMENT" proof)"
+printf '%s\n' "$ROLLBACK_PROOF_OUTPUT"
+ROLLBACK_PROOF_JSON="$(printf '%s\n' "$ROLLBACK_PROOF_OUTPUT" | sed -n 's/^PROOF_JSON://p' | tail -n 1)"
+if [[ -z "$ROLLBACK_PROOF_JSON" ]]; then
+  echo "Rolled-back broker did not issue a new session proof." >&2
+  exit 1
+fi
+PYTHONPATH="$REPO_ROOT/src" "${QUANTUM_TEST_PYTHON:-python3}" - "$UPGRADE_PROOF_JSON" "$ROLLBACK_PROOF_JSON" <<'PY'
+import json
+import sys
+from quantum_ai.dashboard_auth import DashboardAuthorizationError, DashboardRequestVerifier, decode_public_key
+
+upgrade, rollback = [json.loads(value) for value in sys.argv[1:]]
+upgrade_verifier = DashboardRequestVerifier(decode_public_key(upgrade["public_key"]))
+rollback_verifier = DashboardRequestVerifier(decode_public_key(rollback["public_key"]))
+
+def verify(verifier, fixture):
+    verifier.verify(
+        method="POST",
+        target="/api/refresh?source=bridge-proof-test",
+        body=b'{"scope":"mail"}',
+        authorization=fixture["authorization"],
+    )
+
+verify(upgrade_verifier, upgrade)
+verify(rollback_verifier, rollback)
+try:
+    verify(rollback_verifier, upgrade)
+except DashboardAuthorizationError:
+    pass
+else:
+    raise SystemExit("A proof from the upgraded broker remained valid after rollback.")
+print("PASS: signed broker upgrade and rollback both rotated session keys.")
+print("PASS: stale sessions and pre-upgrade proofs were rejected across update and rollback.")
+PY
+
+echo "[10/12] Verify a real CryptoKit-signed approval receipt with the production Python verifier"
 APPROVAL_OUTPUT="$("$CLIENT_PATH" "$SERVICE_NAME" "$SERVICE_REQUIREMENT" approval)" || {
   cat "$WORK_DIR/service.stdout.log" "$WORK_DIR/service.stderr.log" 2>/dev/null || true
   exit 1
@@ -250,13 +323,13 @@ with tempfile.TemporaryDirectory() as directory:
     print("PASS: the native founder approval receipt was accepted exactly once and replay was denied.")
 PY
 
-echo "[9/10] Confirm a different same-user executable is rejected"
+echo "[11/12] Confirm a different same-user executable is rejected"
 if ! "$ROGUE_PATH" "$SERVICE_NAME" "$SERVICE_REQUIREMENT" deny; then
   cat "$WORK_DIR/service.stdout.log" "$WORK_DIR/service.stderr.log" 2>/dev/null || true
   exit 1
 fi
 
-echo "[10/10] Confirm broker remains healthy after rejecting the rogue client"
+echo "[12/12] Confirm broker remains healthy after rejecting the rogue client"
 if ! "$CLIENT_PATH" "$SERVICE_NAME" "$SERVICE_REQUIREMENT" allow; then
   cat "$WORK_DIR/service.stdout.log" "$WORK_DIR/service.stderr.log" 2>/dev/null || true
   exit 1
