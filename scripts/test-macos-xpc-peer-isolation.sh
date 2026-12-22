@@ -209,6 +209,7 @@ def verify_signature(public_key, fixture):
         signature, canonical.encode("utf-8")
     )
 
+verify_signature(before["public_key"], before)
 verify_current(new_verifier, after)
 try:
     verify_signature(after["public_key"], before)
@@ -306,7 +307,8 @@ def verify_signature(public_key, fixture):
         signature, canonical.encode("utf-8")
     )
 
-verify_current(upgrade_verifier, upgrade)
+verify_signature(upgrade["public_key"], upgrade)
+verify_signature(rollback["public_key"], rollback)
 verify_current(rollback_verifier, rollback)
 try:
     verify_signature(rollback["public_key"], upgrade)
