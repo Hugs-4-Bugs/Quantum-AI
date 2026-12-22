@@ -1,3 +1,11 @@
+## Broker restart recovery correction — 2026-12-22
+
+The native host now treats an XPC broker call failure as a fatal session-boundary event: it terminates the current dashboard/backend rather than continuing with the stale Ed25519 public key. The operator must relaunch Quantum-AI, which obtains a fresh broker key and starts a new backend session. The macOS XPC harness now kills the launchd-managed broker, reconnects, verifies a new session key and proves that a pre-crash request proof is rejected by the restarted broker's key.
+
+This is fail-closed operator recovery, not transparent in-process rekeying. The exact-head macOS workflow must pass, and founder-Mac crash/restart acceptance remains required.
+
+---
+
 # 2026-12-22 implementation reconciliation — PR #131 and Docker boundary follow-up
 
 This dated addendum supersedes earlier status statements in this file that say production dashboard route mediation is not implemented. It does **not** supersede the remaining founder-Mac, production-signing or live acceptance gates.
