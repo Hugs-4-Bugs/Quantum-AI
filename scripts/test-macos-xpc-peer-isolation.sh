@@ -196,7 +196,7 @@ def verify_signature(public_key, fixture):
     envelope = json.loads(base64.urlsafe_b64decode(token + "=" * (-len(token) % 4)))
     body = b'{"scope":"mail"}'
     digest = hashlib.sha256(body).hexdigest()
-    canonical = "\\n".join([
+    canonical = "\n".join([
         "quantum-ai-dashboard-request-v1",
         "POST",
         "/api/refresh?source=bridge-proof-test",
@@ -293,7 +293,7 @@ def verify_signature(public_key, fixture):
     envelope = json.loads(base64.urlsafe_b64decode(token + "=" * (-len(token) % 4)))
     body = b'{"scope":"mail"}'
     digest = hashlib.sha256(body).hexdigest()
-    canonical = "\\n".join([
+    canonical = "\n".join([
         "quantum-ai-dashboard-request-v1",
         "POST",
         "/api/refresh?source=bridge-proof-test",
