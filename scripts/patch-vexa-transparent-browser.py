@@ -190,6 +190,12 @@ export function getJoinBrowserArgs(): string[] {
     # never click by position or infer an unlabeled control.
     selectors = replace_once(
         selectors_current,
+        "// Exact text FIRST — correct by construction now the UI locale is pinned (#856).",
+        "// Exact visible-text labels FIRST; localized labels precede structural fallbacks.",
+        "Google Meet selector ordering comment",
+    )
+    selectors = replace_once(
+        selectors,
         '  \'//button[.//span[text()="Ask to join"]]\',\n'
         '  \'button:has-text("Ask to join")\',\n',
         '  \'//button[.//span[text()="Ask to join"]]\',\n'
