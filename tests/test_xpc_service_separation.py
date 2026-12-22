@@ -171,7 +171,13 @@ class XPCServiceSeparationContractTests(unittest.TestCase):
         self.assertIn("self?.failStartup(", host)
         self.assertIn("sessionSigningKeys", broker)
         self.assertIn('reply(nil, "session_not_found")', broker)
+        self.assertIn("BROKER_UPGRADE_TEST", broker)
         self.assertIn("sessionID: String", contract)
+        harness = self.read("scripts/test-macos-xpc-peer-isolation.sh")
+        self.assertIn("SERVICE_V1_BACKUP", harness)
+        self.assertIn("SERVICE_V2_PATH", harness)
+        self.assertIn("quantum-ai-xpc-peer-authorized-v2", harness)
+        self.assertIn("signed broker upgrade and rollback both rotated session keys", harness)
 
     def test_xpc_harness_restarts_crashed_broker_and_rejects_stale_session_proof(self):
         harness = self.read("scripts/test-macos-xpc-peer-isolation.sh")
