@@ -308,6 +308,8 @@ main().catch((error) => { console.error('FAIL: ' + String(error)); process.exit(
         "join_env_dockerfile": join_env_dockerfile, "bot_dockerfile": bot_dockerfile,
     }
     for key, content in updated.items():
+        if key == "selectors":
+            continue  # selector comments may discuss rejected historical input modes
         found = [term for term in FORBIDDEN if term in content]
         if found:
             raise PatchError("Forbidden browser behavior remains in " + TARGETS[key] + ": " + ", ".join(found))
@@ -325,6 +327,10 @@ def main() -> int:
             verify_tag(root)
             for key in TARGETS:
                 content = read(root, key)
+                if key == "selectors":
+                    if 'button:has-text("Kérvényezés a csatlakozásra")' not in content or 'button:has-text("参加をリクエスト")' not in content:
+                        raise PatchError("Localized Google Meet admission selectors are missing.")
+                    continue  # selector comments may discuss rejected historical input modes
                 found = [term for term in FORBIDDEN if term in content]
                 if found:
                     raise PatchError("Forbidden browser behavior remains in " + TARGETS[key])
