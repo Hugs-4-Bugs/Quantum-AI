@@ -1,3 +1,11 @@
+# 2026-12-22 implementation addendum — superseded technical candidate status
+
+ADR-0029 remains the accepted threat-model decision: hostile processes under the founder's same macOS UID are in scope. Its older investigation text below predates the selected architecture in ADR-0032. ADR-0032 selected and PR #131 implemented the native WKWebView + code-signing-pinned XPC broker + one-use Ed25519 protected-request proof boundary, with a separate helper-only Keychain XPC service. PR #134 adds broker crash/restart and ad-hoc signed upgrade/rollback contract tests, fail-closed operator relaunch behavior, dashboard accessibility contracts and Docker/worker host-boundary checks.
+
+This is not production release acceptance. Developer ID signing, authorized App Group entitlement, macOS 15+ SIP behavior, real Keychain ACL/process-chain, production-signed upgrade/rollback and founder-Mac adversarial acceptance remain open. Do not treat synthetic/ad-hoc CI as proof of the founder's release build. Keep issue #119 open until those gates pass.
+
+---
+
 # ADR-0029: Local dashboard same-user trust boundary
 
 - **Status:** ACCEPTED — threat-model decision selected; technical implementation and macOS acceptance OPEN.
