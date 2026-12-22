@@ -9,22 +9,55 @@ final class DashboardBridge: NSObject, WKScriptMessageHandlerWithReply {
     private let serviceName: String
     private let trustedServiceRequirement: String
     private let usesLaunchdTestService: Bool
+    private let onBrokerFailure: (String) -> Void
+    private var dashboardSessionID: String?
     private var dashboardPort: Int
+    private var brokerConnection: NSXPCConnection?
 
     func setDashboardPort(_ port: Int) { self.dashboardPort = port }
+
+    func setDashboardSessionID(_ sessionID: String) {
+        guard UUID(uuidString: sessionID) != nil else {
+            onBrokerFailure("The native broker supplied an invalid dashboard session identifier.")
+            return
+        }
+        dashboardSessionID = sessionID
+        let connection: NSXPCConnection
+        if usesLaunchdTestService {
+            connection = NSXPCConnection(machServiceName: serviceName, options: [])
+        } else {
+            connection = NSXPCConnection(serviceName: serviceName)
+        }
+        if #available(macOS 13.0, *) {
+            connection.setCodeSigningRequirement(trustedServiceRequirement)
+        } else {
+            onBrokerFailure("macOS 13 or newer is required for XPC code-signing enforcement.")
+            return
+        }
+        connection.remoteObjectInterface = NSXPCInterface(with: QuantumXPCBrokerProtocol.self)
+        connection.interruptionHandler = { [onBrokerFailure] in
+            DispatchQueue.main.async {
+                onBrokerFailure("The native authorization broker was interrupted. Relaunch Quantum-AI to establish a new session.")
+            }
+        }
+        connection.resume()
+        brokerConnection = connection
+    }
 
     init(
         webRoot: URL,
         serviceName: String,
         trustedServiceRequirement: String,
         dashboardPort: Int,
-        usesLaunchdTestService: Bool
+        usesLaunchdTestService: Bool,
+        onBrokerFailure: @escaping (String) -> Void
     ) {
         self.trustedWebRoot = webRoot.standardizedFileURL
         self.serviceName = serviceName
         self.trustedServiceRequirement = trustedServiceRequirement
         self.dashboardPort = dashboardPort
         self.usesLaunchdTestService = usesLaunchdTestService
+        self.onBrokerFailure = onBrokerFailure
     }
 
     private func isTrustedLocalPage(_ frameInfo: WKFrameInfo) -> Bool {
@@ -122,42 +155,31 @@ final class DashboardBridge: NSObject, WKScriptMessageHandlerWithReply {
             return
         }
 
-        let connection: NSXPCConnection
-        if usesLaunchdTestService {
-            connection = NSXPCConnection(machServiceName: serviceName, options: [])
-        } else {
-            connection = NSXPCConnection(serviceName: serviceName)
-        }
-        if #available(macOS 13.0, *) {
-            connection.setCodeSigningRequirement(trustedServiceRequirement)
-        } else {
-            replyHandler(nil, "macOS 13 or newer is required for XPC code-signing enforcement")
-            return
-        }
-        connection.remoteObjectInterface = NSXPCInterface(with: QuantumXPCBrokerProtocol.self)
-        connection.resume()
-
         var didReply = false
         let complete: (Any?, String?) -> Void = { value, errorMessage in
             DispatchQueue.main.async {
                 guard !didReply else { return }
                 didReply = true
                 replyHandler(value, errorMessage)
-                connection.invalidate()
             }
         }
 
-        let proxy = connection.remoteObjectProxyWithErrorHandler { error in
+        guard let connection = brokerConnection else {
+            complete(nil, "XPC broker connection unavailable")
+            onBrokerFailure("XPC broker connection unavailable")
+            return
+        }
+        let proxy = connection.remoteObjectProxyWithErrorHandler { [onBrokerFailure] error in
             let detail = error as NSError
-            complete(
-                nil,
-                "XPC broker call failed [\(detail.domain):\(detail.code)]: \(detail.localizedDescription)"
-            )
+            let message = "XPC broker call failed [\(detail.domain):\(detail.code)]: \(detail.localizedDescription)"
+            complete(nil, message)
+            DispatchQueue.main.async {
+                onBrokerFailure(message)
+            }
         } as? QuantumXPCBrokerProtocol
-
         guard let proxy else {
-            connection.invalidate()
-            replyHandler(nil, "XPC broker proxy unavailable")
+            complete(nil, "XPC broker proxy unavailable")
+            onBrokerFailure("XPC broker proxy unavailable")
             return
         }
 
@@ -180,7 +202,13 @@ final class DashboardBridge: NSObject, WKScriptMessageHandlerWithReply {
                 complete(nil, "founder approval was cancelled")
                 return
             }
+            guard let sessionID = dashboardSessionID else {
+                complete(nil, "the authenticated dashboard broker session is unavailable")
+                onBrokerFailure("The authenticated dashboard broker session is unavailable.")
+                return
+            }
             proxy.issueFounderApproval(
+                sessionID: sessionID,
                 meetingID: approval.meetingID,
                 commitmentType: approval.commitmentType,
                 actionSummary: approval.actionSummary
@@ -188,6 +216,9 @@ final class DashboardBridge: NSObject, WKScriptMessageHandlerWithReply {
                 guard let receiptData,
                       let receipt = try? JSONSerialization.jsonObject(with: receiptData) as? [String: Any] else {
                     complete(nil, "the XPC broker could not issue a founder approval receipt")
+                    DispatchQueue.main.async {
+                        self.onBrokerFailure("The native broker no longer recognizes the active dashboard session.")
+                    }
                     return
                 }
                 complete(["receipt": receipt], nil)
@@ -199,9 +230,24 @@ final class DashboardBridge: NSObject, WKScriptMessageHandlerWithReply {
         } else if let method = requestedMethod,
                   let target = requestedTarget,
                   let bodyData = requestedBody {
-            proxy.authorizeRequest(method: method, target: target, body: bodyData) { proof in
+            guard let sessionID = dashboardSessionID else {
+                complete(nil, "the authenticated dashboard broker session is unavailable")
+                onBrokerFailure("The authenticated dashboard broker session is unavailable.")
+                return
+            }
+            proxy.authorizeRequest(
+                sessionID: sessionID,
+                method: method,
+                target: target,
+                body: bodyData
+            ) { proof, errorCode in
                 guard let proof else {
                     complete(nil, "the requested dashboard route is not authorized")
+                    if errorCode == "session_not_found" {
+                        DispatchQueue.main.async {
+                            self.onBrokerFailure("The native broker restarted and no longer recognizes the active dashboard session.")
+                        }
+                    }
                     return
                 }
                 complete(["authorization": proof], nil)
@@ -256,7 +302,12 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
             serviceName: serviceName,
             trustedServiceRequirement: trustedServiceRequirement,
             dashboardPort: dashboardPort,
-            usesLaunchdTestService: usesLaunchdTestService
+            usesLaunchdTestService: usesLaunchdTestService,
+            onBrokerFailure: { [weak self] _ in
+                self?.failStartup(
+                    "The native authorization broker restarted or became unavailable. Quit and relaunch Quantum-AI to establish a fresh authenticated dashboard session."
+                )
+            }
         )
         self.bridge = bridge
         contentController.addScriptMessageHandler(bridge, contentWorld: .page, name: "quantumAI")
@@ -484,15 +535,17 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
             return
         }
 
-        proxy.beginDashboardSession { [weak self] publicKey in
+        let sessionID = UUID().uuidString.lowercased()
+        proxy.beginDashboardSession(sessionID: sessionID) { [weak self] publicKey in
             DispatchQueue.main.async {
                 guard !completed else { return }
                 completed = true
                 connection.invalidate()
-                guard publicKey.count == 32, let self else {
-                    self?.failStartup("XPC broker returned an invalid Ed25519 public key")
+                guard let publicKey, publicKey.count == 32, let self else {
+                    self?.failStartup("XPC broker could not establish an authenticated dashboard session")
                     return
                 }
+                self.bridge?.setDashboardSessionID(sessionID)
                 self.launchDashboardProcess(
                     executableURL: executableURL,
                     publicKey: publicKey,
@@ -713,7 +766,7 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
         // context for validation. This test never writes to the App Group or
         // mutates Keychain; the probe performs one allowlisted read only.
         let probeRoot = FileManager.default.temporaryDirectory
-            .appendingPathComponent("quantum-ai-keychain-xpc-probe-\\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("quantum-ai-keychain-xpc-probe-\(UUID().uuidString)", isDirectory: true)
         do {
             try FileManager.default.createDirectory(
                 at: probeRoot,
@@ -768,7 +821,7 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
             try process.run()
         } catch {
             try? FileManager.default.removeItem(at: probeRoot)
-            fputs("Keychain XPC probe failed: could not launch bundled backend (\\(type(of: error))).\\n", stderr)
+            fputs("Keychain XPC probe failed: could not launch bundled backend (\(type(of: error))).\\n", stderr)
             exit(1)
         }
 

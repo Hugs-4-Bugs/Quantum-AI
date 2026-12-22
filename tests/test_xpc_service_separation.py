@@ -156,6 +156,37 @@ class XPCServiceSeparationContractTests(unittest.TestCase):
         self.assertIn("NSXPCInterface(with: QuantumAIKeychainBrokerProtocol.self)", helper)
         self.assertIn("PASS: signed Keychain helper reached the helper-only XPC broker", entrypoint)
 
+    def test_dashboard_fails_closed_after_broker_restart_requires_fresh_session(self):
+        host = self.read("macos/DashboardHostPrototype/DashboardHost.swift")
+        broker = self.read("macos/CallerIsolationPrototype/BrokerService.swift")
+        contract = self.read("macos/Shared/BrokerContract.swift")
+        self.assertIn("onBrokerFailure: @escaping (String) -> Void", host)
+        self.assertIn("onBrokerFailure(message)", host)
+        self.assertIn("self.bridge?.setDashboardSessionID(sessionID)", host)
+        self.assertIn("private var brokerConnection: NSXPCConnection?", host)
+        self.assertIn("connection.interruptionHandler", host)
+        self.assertIn('errorCode == "session_not_found"', host)
+        self.assertIn("The native authorization broker restarted or became unavailable.", host)
+        self.assertIn("Quit and relaunch Quantum-AI to establish a fresh authenticated dashboard session.", host)
+        self.assertIn("self?.failStartup(", host)
+        self.assertIn("sessionSigningKeys", broker)
+        self.assertIn('reply(nil, "session_not_found")', broker)
+        self.assertIn("BROKER_UPGRADE_TEST", broker)
+        self.assertIn("sessionID: String", contract)
+        harness = self.read("scripts/test-macos-xpc-peer-isolation.sh")
+        self.assertIn("SERVICE_V1_BACKUP", harness)
+        self.assertIn("SERVICE_V2_PATH", harness)
+        self.assertIn("quantum-ai-xpc-peer-authorized-v2", harness)
+        self.assertIn("signed broker upgrade and rollback both rotated session keys", harness)
+
+    def test_xpc_harness_restarts_crashed_broker_and_rejects_stale_session_proof(self):
+        harness = self.read("scripts/test-macos-xpc-peer-isolation.sh")
+        self.assertIn('launchctl kill SIGKILL "$DOMAIN/$LABEL"', harness)
+        self.assertIn("RESTART_PROOF_JSON", harness)
+        self.assertIn('verify_signature(after["public_key"], before)', harness)
+        self.assertIn("A pre-crash proof signature remained valid under the restarted broker", harness)
+        self.assertIn("launchd restarted the broker and it issued a fresh Ed25519 session key", harness)
+
     def test_swift_package_builds_two_distinct_xpc_service_executables(self):
         package = self.read("macos/Package.swift")
         self.assertIn('.executable(name: "QuantumAIBroker", targets: ["QuantumAIBroker"])', package)

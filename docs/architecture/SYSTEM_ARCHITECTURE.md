@@ -1,3 +1,9 @@
+# 2026-12-22 implementation reconciliation — local-first/XPC boundary
+
+This addendum supersedes the older "Target requirement, not implemented" and same-UID dashboard statements below. The local single-app architecture is now implemented in source: the existing dashboard runs inside the Quantum-AI native WKWebView host; protected HTTP routes require one-use XPC-signed request proofs; approval/request and Keychain capabilities are split into distinct embedded XPC services; and the Docker Compose boundary has rendered-config and worker-create regression gates in PR #134. This is implemented in source / CI under exact-head validation, not release-accepted. Production Developer ID signing, App Group/SIP, real Keychain ACL/process chain, live Docker daemon review, VoiceOver and founder-Mac adversarial acceptance remain open. Phone-browser remote access remains future and unauthorized. CAPTURE_ONLY remains the permitted runtime; no participant-facing inference or speech is enabled.
+
+---
+
 # System Architecture
 
 ## Single application boundary (FR-73)

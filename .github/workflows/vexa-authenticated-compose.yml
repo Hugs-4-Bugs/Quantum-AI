@@ -107,6 +107,35 @@ jobs:
           python3 scripts/patch-vexa-docker-extra-network.py --vexa-dir vexa-upstream
           python3 scripts/patch-vexa-docker-extra-network.py --vexa-dir vexa-upstream --check-only
 
+      - name: Validate the actual pinned Vexa rendered Compose host boundary
+        run: |
+          set -euo pipefail
+          docker compose -f vexa-upstream/deploy/compose/docker-compose.yml config --format json > "${RUNNER_TEMP}/vexa-compose-rendered.json"
+          PYTHONPATH=src python3 - "${RUNNER_TEMP}/vexa-compose-rendered.json" <<'PY'
+          import json
+          import sys
+          import types
+          from pathlib import Path
+
+          # The preflight policy module only needs this type at import time for
+          # annotations. Stub the unrelated Keychain/OAuth adapter so this
+          # workflow exercises the real policy code without installing secrets
+          # or invoking credential providers.
+          identity = types.ModuleType("quantum_ai.vexa_identity")
+          identity.VexaGoogleIdentity = object
+          sys.modules["quantum_ai.vexa_identity"] = identity
+
+          from quantum_ai.vexa_compose_preflight import validate_compose_security_boundary
+
+          config = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+          checkout = Path("vexa-upstream").resolve()
+          validate_compose_security_boundary(
+              config,
+              approved_storage_tools_path=(checkout / "deploy" / "storage").resolve(),
+          )
+          print("PASS: actual pinned Vexa rendered Compose config satisfies Quantum-AI host-boundary policy.")
+          PY
+
       - name: Assert prohibited behavior and dependencies are absent
         run: |
           ! grep -R -n -E 'puppeteer-extra-plugin-stealth|StealthPlugin|AutomationControlled|use-fake-ui-for-media-stream|use-file-for-fake-video-capture|autoplay-policy=no-user-gesture-required|HumanizedInteractor|MOCAP_LIBRARY|deviceMemory|WebGLRenderingContext' \

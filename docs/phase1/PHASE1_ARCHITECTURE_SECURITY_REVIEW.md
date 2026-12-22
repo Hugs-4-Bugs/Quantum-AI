@@ -1,3 +1,38 @@
+## Broker restart recovery correction — 2026-12-22
+
+The native host now treats an XPC broker call failure as a fatal session-boundary event: it terminates the current dashboard/backend rather than continuing with the stale Ed25519 public key. The operator must relaunch Quantum-AI, which obtains a fresh broker key and starts a new backend session. The macOS XPC harness now kills the launchd-managed broker, reconnects, verifies a new session key and proves that a pre-crash request proof is rejected by the restarted broker's key.
+
+The launchd harness now also compiles two ad-hoc signed broker versions with the same stable service identifier, upgrades and rolls back the executable, checks the expected version marker, and rejects stale session IDs and old proofs across both transitions. This is CI-level update/rollback contract evidence, not production Developer ID-signed release acceptance. Recovery is fail-closed operator relaunch, not transparent in-process rekeying. The exact-head macOS workflow must pass, and founder-Mac crash/restart acceptance remains required.
+
+---
+
+# 2026-12-22 implementation reconciliation — PR #131 and Docker boundary follow-up
+
+This dated addendum supersedes earlier status statements in this file that say production dashboard route mediation is not implemented. It does **not** supersede the remaining founder-Mac, production-signing or live acceptance gates.
+
+- PR #131 is merged to `main` as `f334fedca97c6f4b7b031d2added91a07ff7a206`.
+- The merged code now routes enumerated sensitive dashboard GET/POST operations through one-use Ed25519 request proofs issued by the native XPC broker and delivered by the trusted WKWebView main-frame bridge. Python verifies the exact method, request target/query, body digest, timestamp and nonce. The ordinary HTTP path fails closed without a valid proof. Deterministic tests cover direct same-UID GET/POST denial before protected handlers, proof tampering, expiry, replay, session rotation and route parity.
+- The one-app build packages separate approval and Keychain XPC trust domains, a signed helper, backend, dashboard host and App Group migration path. CI ad-hoc signatures and synthetic XPC tests are not production signing, authorized App Group/SIP acceptance or real Keychain ACL evidence.
+- PR #134 adds a rendered Compose boundary validator, actual pinned upstream Compose validation, adversarial DockerBackend worker create-payload checks, broker crash/restart and ad-hoc signed upgrade/rollback contracts, dashboard accessibility contracts and localized visible Meet admission selectors. Its Foundation exact-head run passed 604 deterministic tests and traceability validation (70 normative FR IDs, 73 crosswalk rows and 240 cited test names). Its Vexa authenticated Compose workflow is still the outstanding exact-head check at the time of this update.
+
+## Corrected Phase 1 disposition
+
+**Production dashboard route mediation:** IMPLEMENTED IN SOURCE / DETERMINISTICALLY TESTED. Do not repeat the older claim that all protected dashboard routes remain directly accessible without native proof.
+
+**Phase 1 exit:** STILL BLOCKED / NOT MAC-ACCEPTED. The following remain outstanding:
+1. Production Developer ID signing identity, provisioning and authorized App Group entitlement.
+2. macOS 15+ outside-group App Group SIP denial/prompt behavior on the founder's Mac.
+3. Real Keychain ACL and backend → host → signed helper → Keychain XPC process-chain acceptance, including preservation of existing credentials.
+4. Broker/XPC crash, restart, revocation, update, rollback and stale-session recovery tests on the production release build.
+5. Complete source-to-sink data-flow, egress, telemetry, developer-tool and Docker/host boundary acceptance. PR #134's static Compose gate and mocked worker create-payload contract are additional code evidence, not live daemon proof.
+6. Supported dashboard accessibility/usability acceptance on the founder's Mac.
+7. Native founder-approval receipt signing, verification and one-use audit consumption are implemented and Foundation-tested. There is deliberately no consequential side-effect executor while CAPTURE_ONLY is the permitted mode; do not implement one without a separately approved product/authority decision.
+8. All issue #119 acceptance points evidenced and reviewed.
+
+No live Mac service, Keychain item, App Group directory, Docker container/network/volume, browser profile, credential, or meeting was modified by these PRs. Do not move to live Meet/pilot or mark Phase 1 complete based solely on CI.
+
+---
+
 # Phase 1 — Architecture and security review
 
 **Verified baseline:** `a0b0d55b864ab32581c7a7780085e4ed533be4fe` (PR #124 merge; 2026-12-19).  

@@ -245,6 +245,60 @@ class MailboxMonitorTests(unittest.TestCase):
 
 
 
+    def test_forget_mailbox_index_deletes_only_selected_mailbox_metadata(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "monitor.sqlite3"
+            monitor = HostingerMailboxMonitor(
+                mailbox_client=FakeMailbox(), meeting_registry=FakeRegistry(), database_path=path,
+            )
+            with monitor._connect() as db:
+                for mailbox, uid in (("founder@example.com", "10"), ("other@example.com", "20")):
+                    db.execute(
+                        """INSERT INTO mailbox_messages
+                        (mailbox,folder,uidvalidity,uid,role,sender,recipients_json,subject,
+                         message_date,attachments_json,meeting_candidate,scanned_at)
+                        VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
+                        (mailbox, "INBOX", "1", uid, "inbox", "sender@example.com", "[]",
+                         "Private subject", "2026-12-22T00:00:00+00:00", "[]", 0,
+                         "2026-12-22T00:00:00+00:00"),
+                    )
+                    db.execute(
+                        "INSERT INTO mailbox_cursors VALUES (?,?,?,?,?)",
+                        (mailbox, "INBOX", "1", 10, "2026-12-22T00:00:00+00:00"),
+                    )
+                    db.execute(
+                        "INSERT INTO mailbox_monitor_state VALUES (?,?,?,?,?,?,?,?,?,?)",
+                        (mailbox, "2026-12-22T00:00:00+00:00", "ok", 1, 1, 0, 0, 0, 0, ""),
+                    )
+            result = monitor.forget_mailbox_index("FOUNDER@example.com")
+            self.assertEqual(result, {
+                "messages_deleted": 1, "cursors_deleted": 1, "states_deleted": 1,
+            })
+            with monitor._connect() as db:
+                self.assertEqual(db.execute(
+                    "SELECT COUNT(*) FROM mailbox_messages WHERE mailbox='founder@example.com'"
+                ).fetchone()[0], 0)
+                self.assertEqual(db.execute(
+                    "SELECT COUNT(*) FROM mailbox_cursors WHERE mailbox='founder@example.com'"
+                ).fetchone()[0], 0)
+                self.assertEqual(db.execute(
+                    "SELECT COUNT(*) FROM mailbox_monitor_state WHERE mailbox='founder@example.com'"
+                ).fetchone()[0], 0)
+                self.assertEqual(db.execute(
+                    "SELECT COUNT(*) FROM mailbox_messages WHERE mailbox='other@example.com'"
+                ).fetchone()[0], 1)
+            self.assertTrue(path.exists())
+
+    def test_forget_mailbox_index_rejects_invalid_mailbox_without_mutation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            monitor = HostingerMailboxMonitor(
+                mailbox_client=FakeMailbox(), meeting_registry=FakeRegistry(),
+                database_path=Path(tmp) / "monitor.sqlite3",
+            )
+            for invalid in ("", "  ", "x" * 255, "founder@example.com\n"):
+                with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                    monitor.forget_mailbox_index(invalid)
+
     def test_persistent_mail_index_schema_contains_metadata_only_columns(self):
         with tempfile.TemporaryDirectory() as tmp:
             monitor = HostingerMailboxMonitor(

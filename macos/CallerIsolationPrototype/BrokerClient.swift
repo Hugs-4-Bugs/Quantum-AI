@@ -7,6 +7,7 @@ enum ExpectedResult {
     case deny
     case proof
     case approval
+    case staleSession
 }
 
 #if ROGUE_CLIENT
@@ -67,8 +68,8 @@ func fail(_ message: String, code: Int32 = 1) -> Never {
 @main
 struct BrokerClientMain {
     static func main() {
-        guard CommandLine.arguments.count == 4 else {
-            fail("expected MACH_SERVICE_NAME, TRUSTED_SERVER_REQUIREMENT and allow|deny|proof")
+        guard CommandLine.arguments.count == 4 || CommandLine.arguments.count == 5 else {
+            fail("expected MACH_SERVICE_NAME, TRUSTED_SERVER_REQUIREMENT and allow|deny|proof|approval|stale-session [SESSION_ID]")
         }
 
         if #available(macOS 13.0, *) {
@@ -80,7 +81,8 @@ struct BrokerClientMain {
             case "deny": expected = .deny
             case "proof": expected = .proof
             case "approval": expected = .approval
-            default: fail("expected result must be allow, deny, proof or approval")
+            case "stale-session": expected = .staleSession
+            default: fail("expected result must be allow, deny, proof, approval or stale-session")
             }
 
             let connection = NSXPCConnection(machServiceName: serviceName, options: [])
@@ -93,6 +95,7 @@ struct BrokerClientMain {
             var publicKey: Data?
             var approvalData: Data?
             var didRotateSessionKey = false
+            var sessionIDForOutput: String?
             var connectionError: NSError?
             let proxy = connection.remoteObjectProxyWithErrorHandler { error in
                 connectionError = error as NSError
@@ -111,25 +114,34 @@ struct BrokerClientMain {
                     semaphore.signal()
                 }
             case .proof:
-                proxy.beginDashboardSession { firstKey in
-                    proxy.beginDashboardSession { key in
+                let firstSessionID = UUID().uuidString.lowercased()
+                let activeSessionID = UUID().uuidString.lowercased()
+                sessionIDForOutput = activeSessionID
+                proxy.beginDashboardSession(sessionID: firstSessionID) { firstKey in
+                    proxy.beginDashboardSession(sessionID: activeSessionID) { key in
                         publicKey = key
                         didRotateSessionKey = firstKey != key
                         let body = (try? JSONSerialization.data(withJSONObject: ["scope": "mail"], options: [.sortedKeys])) ?? Data()
                         proxy.authorizeRequest(
+                            sessionID: activeSessionID,
                             method: "POST",
                             target: "/api/refresh?source=bridge-proof-test",
                             body: body
-                        ) { value in
+                        ) { value, error in
                             response = value
+                            if let error {
+                                connectionError = NSError(domain: "QuantumAI.XPC", code: 1, userInfo: [NSLocalizedDescriptionKey: error])
+                            }
                             semaphore.signal()
                         }
                     }
                 }
             case .approval:
-                proxy.beginDashboardSession { key in
+                let sessionID = UUID().uuidString.lowercased()
+                proxy.beginDashboardSession(sessionID: sessionID) { key in
                     publicKey = key
                     proxy.issueFounderApproval(
+                        sessionID: sessionID,
                         meetingID: "ci-meeting-probe",
                         commitmentType: "pricing",
                         actionSummary: "Offer up to USD 500 discount."
@@ -137,6 +149,24 @@ struct BrokerClientMain {
                         approvalData = receipt
                         semaphore.signal()
                     }
+                }
+            case .staleSession:
+                guard CommandLine.arguments.count == 5 else {
+                    fail("stale-session requires a previously issued SESSION_ID")
+                }
+                let sessionID = CommandLine.arguments[4]
+                let body = (try? JSONSerialization.data(withJSONObject: ["scope": "mail"], options: [.sortedKeys])) ?? Data()
+                proxy.authorizeRequest(
+                    sessionID: sessionID,
+                    method: "POST",
+                    target: "/api/refresh?source=bridge-proof-test",
+                    body: body
+                ) { value, error in
+                    response = value
+                    if let error {
+                        connectionError = NSError(domain: "QuantumAI.XPC", code: 1, userInfo: [NSLocalizedDescriptionKey: error])
+                    }
+                    semaphore.signal()
                 }
             }
 
@@ -148,10 +178,10 @@ struct BrokerClientMain {
 
             switch expected {
             case .allow:
-                guard response == "quantum-ai-xpc-peer-authorized" else {
+                guard response?.hasPrefix("quantum-ai-xpc-peer-authorized") == true else {
                     fail("trusted client did not receive the broker response; error=\(String(describing: connectionError))")
                 }
-                print("PASS: \(callerBuildVariant) signed client was accepted by the XPC broker")
+                print("PASS: \(callerBuildVariant) signed client was accepted by the XPC broker (\(response ?? "no response"))")
                 exit(0)
             case .deny:
                 guard response == nil, let error = connectionError else {
@@ -172,7 +202,11 @@ struct BrokerClientMain {
                 }
                 print("PASS: a new dashboard session rotated the broker Ed25519 key")
                 print("PASS: XPC broker issued a fresh Ed25519 proof bound to method, target and body; a modified target failed verification")
+                guard let sessionIDForOutput else {
+                    fail("broker proof omitted its dashboard session identifier")
+                }
                 let proofPayload: [String: String] = [
+                    "session_id": sessionIDForOutput,
                     "public_key": encodeBase64URL(publicKey),
                     "authorization": response,
                 ]
@@ -199,6 +233,12 @@ struct BrokerClientMain {
                 } else {
                     fail("could not serialize the native approval interoperability fixture")
                 }
+                exit(0)
+            case .staleSession:
+                guard response == nil, connectionError?.localizedDescription == "session_not_found" else {
+                    fail("broker accepted a stale session after restart")
+                }
+                print("PASS: broker rejected the pre-crash dashboard session ID")
                 exit(0)
             }
         } else {

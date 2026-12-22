@@ -2,14 +2,16 @@ import Foundation
 
 @objc public protocol QuantumXPCBrokerProtocol {
     func healthCheck(reply: @escaping (String) -> Void)
-    func beginDashboardSession(reply: @escaping (Data) -> Void)
+    func beginDashboardSession(sessionID: String, reply: @escaping (Data?) -> Void)
     func authorizeRequest(
+        sessionID: String,
         method: String,
         target: String,
         body: Data,
-        reply: @escaping (String?) -> Void
+        reply: @escaping (String?, String?) -> Void
     )
     func issueFounderApproval(
+        sessionID: String,
         meetingID: String,
         commitmentType: String,
         actionSummary: String,

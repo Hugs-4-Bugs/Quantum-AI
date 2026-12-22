@@ -1,3 +1,17 @@
+# 2026-12-22 — current integration disposition
+
+This entry supersedes older repository-state snapshots below. PR #131 is merged to `main` as `f334fedca97c6f4b7b031d2added91a07ff7a206`; its production dashboard route-proof and one-app XPC/Keychain/App Group/report-review implementation is in main. PR #134 is the current mainline-based Docker host-boundary follow-up and is not yet merged.
+
+The remaining items in this document are not all code tasks. Founder-Mac and provider acceptance cannot be fabricated by CI:
+- Hostinger and Google OAuth/Calendar: real credentials, read-only sync, Keychain persistence/restart and LaunchAgent behavior on the founder Mac.
+- Meet: actual supported platform access, disclosure, participant consent, manual host admission, live media/transcript, remote leave and evidence-backed report.
+- Participant-facing inference: blocked until the intended ChatGPT Go use is officially authorized; no API or alternate-model substitution.
+- Audio: physical device selection, loopback audibility, echo, latency, interruption and cancellation tests on the founder Mac.
+- Reports/governance: live report evidence, founder correction/export, privacy separation, retention/deletion and rollback acceptance.
+- Security: production signing/App Group/SIP, Keychain ACL/process chain, broker lifecycle recovery, Docker daemon/worker boundary and accessibility acceptance.
+
+A code test or successful container health check is not a live meeting acceptance result. No live Mac resource or user data is changed by PR #134.
+
 # 2026-12-18 — Dashboard integration setup implementation note
 
 Dashboard → Integrations now provides Hostinger and Google Calendar credential setup. Hostinger credentials and mailbox selection are stored in macOS Keychain, followed by a bounded real read-only Inbox/Sent sync. Google Desktop OAuth credentials are passed to the existing PKCE/state browser flow; after identity/scope verification, the OAuth record is stored in Keychain and Calendar sync runs. The UI reports non-secret status only.

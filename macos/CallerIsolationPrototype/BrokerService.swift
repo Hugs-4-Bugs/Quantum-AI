@@ -60,13 +60,18 @@ private func validRequestTarget(_ target: String, method: String) -> Bool {
 
 final class Broker: NSObject, QuantumXPCBrokerProtocol {
     private let signingKeyLock = NSLock()
-    private var signingKey = Curve25519.Signing.PrivateKey()
+    private var sessionSigningKeys: [String: Curve25519.Signing.PrivateKey] = [:]
 
     func healthCheck(reply: @escaping (String) -> Void) {
+#if BROKER_UPGRADE_TEST
+        reply("quantum-ai-xpc-peer-authorized-v2")
+#else
         reply("quantum-ai-xpc-peer-authorized")
+#endif
     }
 
     func issueFounderApproval(
+        sessionID: String,
         meetingID: String,
         commitmentType: String,
         actionSummary: String,
@@ -104,9 +109,11 @@ final class Broker: NSObject, QuantumXPCBrokerProtocol {
         ].joined(separator: "\n")
 
         signingKeyLock.lock()
-        let activeKey = signingKey
+        let activeKey = sessionSigningKeys[sessionID]
         signingKeyLock.unlock()
-        guard let signature = try? activeKey.signature(for: Data(canonical.utf8)) else {
+        guard UUID(uuidString: sessionID) != nil,
+              let activeKey,
+              let signature = try? activeKey.signature(for: Data(canonical.utf8)) else {
             reply(nil)
             return
         }
@@ -127,28 +134,41 @@ final class Broker: NSObject, QuantumXPCBrokerProtocol {
         reply(encoded)
     }
 
-    func beginDashboardSession(reply: @escaping (Data) -> Void) {
-        // Each host/backend session receives a fresh key. Any request proof
-        // from an older dashboard process becomes invalid after restart.
+    func beginDashboardSession(sessionID: String, reply: @escaping (Data?) -> Void) {
+        guard UUID(uuidString: sessionID) != nil else {
+            reply(nil)
+            return
+        }
+        // Session keys are memory-only and bound to an unguessable host-issued
+        // UUID. A broker crash clears the map; old session IDs then fail closed
+        // instead of silently signing with a new process key.
+        let key = Curve25519.Signing.PrivateKey()
         signingKeyLock.lock()
-        signingKey = Curve25519.Signing.PrivateKey()
-        let publicKey = signingKey.publicKey.rawRepresentation
+        sessionSigningKeys.removeAll()
+        sessionSigningKeys[sessionID] = key
         signingKeyLock.unlock()
-        reply(publicKey)
+        reply(key.publicKey.rawRepresentation)
     }
 
-
     func authorizeRequest(
+        sessionID: String,
         method: String,
         target: String,
         body: Data,
-        reply: @escaping (String?) -> Void
+        reply: @escaping (String?, String?) -> Void
     ) {
+        signingKeyLock.lock()
+        let activeKey = sessionSigningKeys[sessionID]
+        signingKeyLock.unlock()
+        guard UUID(uuidString: sessionID) != nil, let activeKey else {
+            reply(nil, "session_not_found")
+            return
+        }
         guard validRequestTarget(target, method: method),
               body.count <= 16_384,
               (method != "GET" || body.isEmpty)
         else {
-            reply(nil)
+            reply(nil, "request_not_authorized")
             return
         }
 
@@ -165,14 +185,11 @@ final class Broker: NSObject, QuantumXPCBrokerProtocol {
             base64URL(nonce),
         ].joined(separator: "\n")
         guard let message = canonical.data(using: .utf8) else {
-            reply(nil)
+            reply(nil, "signing_failed")
             return
         }
-        signingKeyLock.lock()
-        let activeKey = signingKey
-        signingKeyLock.unlock()
         guard let signature = try? activeKey.signature(for: message) else {
-            reply(nil)
+            reply(nil, "signing_failed")
             return
         }
 
@@ -183,10 +200,10 @@ final class Broker: NSObject, QuantumXPCBrokerProtocol {
             "sig": base64URL(signature),
         ]
         guard let json = try? JSONSerialization.data(withJSONObject: envelope, options: [.sortedKeys]) else {
-            reply(nil)
+            reply(nil, "signing_failed")
             return
         }
-        reply(base64URL(json))
+        reply(base64URL(json), nil)
     }
 }
 

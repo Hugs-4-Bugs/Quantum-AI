@@ -1,3 +1,11 @@
+# 2026-12-22 authoritative reconciliation — Phase 1 gate evidence
+
+This supersedes the older pre-PR #131 status snapshots and the first addendum below that labels PR #131 unmerged. PR #131 is merged to main (f334fedca97c6f4b7b031d2added91a07ff7a206) and implements the protected dashboard XPC proof boundary, separated approval/Keychain XPC trust domains, native founder-approval receipts and founder report review/correction. PR #134 extends this with broker crash/restart and ad-hoc signed upgrade/rollback contracts, dashboard accessibility source checks, rendered Compose/worker host-boundary checks and localized visible Meet admission selectors.
+
+The current exact-head PR #134 workflow status must be read from GitHub Actions for its current head; older run numbers and intermediate heads below are historical. Phase 1 remains BLOCKED until production Developer ID signing, authorized App Group/SIP, real Keychain ACL/process-chain, production-signed release recovery, live Docker/host boundary, real accessibility and founder-Mac adversarial acceptance pass. CAPTURE_ONLY remains the permitted mode. Native founder approval receipts are implemented, but no consequential side-effect executor is enabled. No live Mac or meeting acceptance is inferred from CI.
+
+---
+
 # 2026-12-22 work-branch implementation addendum — PR #131 (NOT MERGED)
 
 **Work branch:** `audit/requirements-and-single-application-contract`  

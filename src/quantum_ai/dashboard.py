@@ -573,37 +573,40 @@ th,td{padding:10px 9px;border-bottom:1px solid #edf1f4;vertical-align:top}td{ove
 .ok{background:#eaf7ef;border-color:#cbe8d4;color:#225a37}.empty{padding:22px;color:#738196;text-align:center}
 .row{display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid #edf1f4;padding:10px 0;font-size:13px}
 a{color:#175da8;text-decoration:none}a:hover{text-decoration:underline}
+.skip-link{position:absolute;left:8px;top:-60px;z-index:1000;background:#fff;color:#101b2a;border:2px solid #175da8;border-radius:6px;padding:10px 14px}
+.skip-link:focus{top:8px}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid #175da8;outline-offset:2px}
 @media(max-width:900px){.shell{grid-template-columns:1fr}aside{padding:16px}nav{display:flex;overflow:auto}nav button{white-space:nowrap;width:auto}main{padding:18px}.cards{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:1fr}}
 </style></head>
-<body><div class="shell">
-<aside><h1>Quantum-AI</h1><p>Paragonel Technologies · Local Operations</p><nav id="nav">
-<button class="active" data-tab="overview">Overview</button><button data-tab="inbox">Inbox</button>
-<button data-tab="sent">Sent</button><button data-tab="pipeline">Meeting Pipeline</button>
-<button data-tab="upcoming">Upcoming Schedule</button><button data-tab="attendance">Attendance Queue</button>
-<button data-tab="reports">Reports</button><button data-tab="integrations">Integrations</button><button data-tab="health">System Health</button></nav></aside>
-<main><div class="top"><div><h2 id="heading">Overview</h2><div class="sub">Automatically indexed from Hostinger Inbox/Sent and Google Calendar</div></div>
+<body><a class="skip-link" href="#main-content">Skip to main content</a><div class="shell">
+<aside><h1>Quantum-AI</h1><p>Paragonel Technologies · Local Operations</p><nav id="nav" aria-label="Primary navigation" role="tablist" aria-orientation="vertical">
+<button id="tab-overview" class="active" role="tab" aria-controls="overview" aria-selected="true" tabindex="0" data-tab="overview">Overview</button><button id="tab-inbox" role="tab" aria-controls="inbox" aria-selected="false" tabindex="-1" data-tab="inbox">Inbox</button>
+<button id="tab-sent" role="tab" aria-controls="sent" aria-selected="false" tabindex="-1" data-tab="sent">Sent</button><button id="tab-pipeline" role="tab" aria-controls="pipeline" aria-selected="false" tabindex="-1" data-tab="pipeline">Meeting Pipeline</button>
+<button id="tab-upcoming" role="tab" aria-controls="upcoming" aria-selected="false" tabindex="-1" data-tab="upcoming">Upcoming Schedule</button><button id="tab-attendance" role="tab" aria-controls="attendance" aria-selected="false" tabindex="-1" data-tab="attendance">Attendance Queue</button>
+<button id="tab-reports" role="tab" aria-controls="reports" aria-selected="false" tabindex="-1" data-tab="reports">Reports</button><button id="tab-integrations" role="tab" aria-controls="integrations" aria-selected="false" tabindex="-1" data-tab="integrations">Integrations</button><button id="tab-health" role="tab" aria-controls="health" aria-selected="false" tabindex="-1" data-tab="health">System Health</button></nav></aside>
+<main id="main-content" tabindex="-1"><div class="top"><div><h2 id="heading">Overview</h2><div class="sub">Automatically indexed from Hostinger Inbox/Sent and Google Calendar</div></div>
 <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button id="refresh-all">Refresh all</button><button id="voice-toggle">🎙 Voice</button><span class="pill" id="updated">Loading status…</span></div></div>
 <div id="refresh-status" class="muted" aria-live="polite">Refresh status: idle</div>
 <div id="voice-status" class="notice" hidden aria-live="polite">Voice commands control this dashboard only. Meeting audio remains separately consent-gated.</div>
-<div id="overview" class="section active"><div class="cards" id="metrics"></div><div class="grid">
+<div id="overview" class="section active" role="tabpanel" aria-labelledby="tab-overview" tabindex="0"><div class="cards" id="metrics"></div><div class="grid">
 <div class="panel"><h3>Upcoming from Google Calendar</h3><div id="overview-upcoming"></div></div>
 <div class="panel"><h3>Monitoring summary</h3><div id="monitor-summary"></div></div></div><div class="panel" style="margin-top:16px"><h3>Live Google Meet participants</h3><div class="muted">Platform display labels only — not proof of who spoke.</div><div id="live-roster"><div class="empty">No active consented meeting capture.</div></div></div>
 <div class="grid" style="margin-top:16px">
 <div class="panel"><h3>Meeting operations — pending / completed / failed</h3><div class="cards" id="task-metrics"></div><div id="task-register"></div></div>
 <div class="panel"><h3>Verified AI activity</h3><div class="muted" id="audit-health"></div><div id="activity-feed"></div></div>
 </div></div>
-<div id="inbox" class="section panel"><div class="row"><h3>Inbox — received client correspondence</h3><button data-refresh-scope="mail">Refresh Inbox</button></div><div class="row"><input id="inbox-search" type="search" placeholder="Search sender, recipient or subject"><button id="inbox-search-button">Search</button><button id="inbox-prev">Previous</button><button id="inbox-next">Next</button><span id="inbox-page" class="muted"></span></div><div id="inbox-table"></div></div>
-<div id="sent" class="section panel"><div class="row"><h3>Sent — founder's outgoing correspondence</h3><button data-refresh-scope="mail">Refresh Sent</button></div><div class="row"><input id="sent-search" type="search" placeholder="Search recipient, sender or subject"><button id="sent-search-button">Search</button><button id="sent-prev">Previous</button><button id="sent-next">Next</button><span id="sent-page" class="muted"></span></div><div id="sent-table"></div></div>
+<div id="inbox" class="section panel" role="tabpanel" aria-labelledby="tab-inbox" tabindex="0"><div class="row"><h3>Inbox — received client correspondence</h3><button data-refresh-scope="mail">Refresh Inbox</button></div><div class="row"><input id="inbox-search" type="search" aria-label="Search inbox sender, recipient or subject" placeholder="Search sender, recipient or subject"><button id="inbox-search-button">Search</button><button id="inbox-prev">Previous</button><button id="inbox-next">Next</button><span id="inbox-page" class="muted"></span></div><div id="inbox-table"></div></div>
+<div id="sent" class="section panel" role="tabpanel" aria-labelledby="tab-sent" tabindex="0"><div class="row"><h3>Sent — founder's outgoing correspondence</h3><button data-refresh-scope="mail">Refresh Sent</button></div><div class="row"><input id="sent-search" type="search" aria-label="Search sent mail recipient, sender or subject" placeholder="Search recipient, sender or subject"><button id="sent-search-button">Search</button><button id="sent-prev">Previous</button><button id="sent-next">Next</button><span id="sent-page" class="muted"></span></div><div id="sent-table"></div></div>
 <div id="message-detail" class="panel" hidden style="margin-top:16px"><div class="row"><h3>Message details</h3><button id="message-close">Close</button></div><div id="message-detail-content"></div></div>
-<div id="pipeline" class="section panel"><div class="row"><h3>Meeting candidates and invitation provenance</h3><button data-refresh-scope="all">Refresh pipeline</button></div><div id="pipeline-table"></div></div>
-<div id="upcoming" class="section panel"><h3>Meeting schedule and history</h3><div class="cards" id="lifecycle-metrics"></div><div id="upcoming-table"></div><h3 style="margin-top:18px">Ongoing</h3><div id="ongoing-table"></div><h3 style="margin-top:18px">Past meetings</h3><div id="past-table"></div><h3 style="margin-top:18px">Cancelled</h3><div id="cancelled-table"></div></div>
-<div id="attendance" class="section">
+<div id="pipeline" class="section panel" role="tabpanel" aria-labelledby="tab-pipeline" tabindex="0"><div class="row"><h3>Meeting candidates and invitation provenance</h3><button data-refresh-scope="all">Refresh pipeline</button></div><div id="pipeline-table"></div></div>
+<div id="upcoming" class="section panel" role="tabpanel" aria-labelledby="tab-upcoming" tabindex="0"><h3>Meeting schedule and history</h3><div class="cards" id="lifecycle-metrics"></div><div id="upcoming-table"></div><h3 style="margin-top:18px">Ongoing</h3><div id="ongoing-table"></div><h3 style="margin-top:18px">Past meetings</h3><div id="past-table"></div><h3 style="margin-top:18px">Cancelled</h3><div id="cancelled-table"></div></div>
+<div id="attendance" class="section" role="tabpanel" aria-labelledby="tab-attendance" tabindex="0">
 <div class="notice">Choose one exact upcoming Google Calendar event and an attendance mode. Delegation is recorded locally, but joining remains blocked until authenticated Vexa identity, normal Google access, disclosure and consent gates are verified. Current mode: CAPTURE_ONLY — no speaking, answers, negotiation or commitments.</div>
 <div class="panel"><div class="row"><h3>Delegate an upcoming Calendar event</h3><button data-refresh-scope="calendar">Refresh Calendar</button></div><div id="attendance-events"></div></div>
 <div id="attendance-summary"></div>
 <div class="panel" style="margin-top:14px"><h3>Delegate an Inbox/Sent meeting invitation</h3><div class="muted">Selecting a mail candidate explicitly confirms that exact invitation for attendance. The verified Google account must still be an organizer/attendee or have a separately authorized meeting-space membership. No invitations are sent automatically.</div><div id="attendance-mail-events"></div></div>
 <div class="panel" style="margin-top:14px"><h3>Your attendance instructions</h3><div id="attendance-intents"></div></div></div>
-<div id="reports" class="section panel">
+<div id="reports" class="section panel" role="tabpanel" aria-labelledby="tab-reports" tabindex="0">
 <h3>Private meeting reports</h3>
 <div class="notice">Reports and structured evidence sources stay owner-private on this Mac. Review and correct evidence before exporting a reviewed document. Quantum-AI never emails or externally shares a report.</div>
 <div id="reports-list"><div class="empty">Loading local reports…</div></div>
@@ -638,7 +641,7 @@ a{color:#175da8;text-decoration:none}a:hover{text-decoration:underline}
  </div>
 </div>
 </div>
-<div id="integrations" class="section">
+<div id="integrations" class="section" role="tabpanel" aria-labelledby="tab-integrations" tabindex="0">
   <div class="notice">Credentials are saved only in the macOS Keychain. Passwords, OAuth client secrets and tokens are never written to .env, returned to this browser, or logged. Open this dashboard only on this Mac.</div>
   <div class="grid">
    <div class="panel">
@@ -667,7 +670,7 @@ a{color:#175da8;text-decoration:none}a:hover{text-decoration:underline}
   </div>
   <div class="panel" style="margin-top:14px"><h3>Connection policy</h3><div class="muted">Hostinger: read-only Inbox/Sent. Google: read-only Calendar and Meet identity scopes. Gmail message monitoring is not enabled in this phase. Disconnecting removes this app's local Keychain credential only; it does not revoke Google's remote grant.</div></div>
  </div>
-<div id="health" class="section"><div class="cards" id="health-cards"></div><div class="panel"><h3>System details</h3><div id="health-details"></div></div></div>
+<div id="health" class="section" role="tabpanel" aria-labelledby="tab-health" tabindex="0"><div class="cards" id="health-cards"></div><div class="panel"><h3>System details</h3><div id="health-details"></div></div></div>
 </main></div>
 <script>
 async function quantumRequestFounderApprovalReceipt({meetingId,commitmentType,actionSummary}){
@@ -703,7 +706,7 @@ async function quantumFetch(input, options={}){
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const date=v=>{if(!v)return "Time unavailable";const d=new Date(v);return Number.isNaN(d.getTime())?esc(v):d.toLocaleString()};
-function table(rows,cols){if(!rows.length)return '<div class="empty">No indexed records yet.</div>';return '<table><thead><tr>'+cols.map(c=>'<th>'+esc(c[1])+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+cols.map(c=>'<td>'+((c[2]||((x)=>esc(x)))(row[c[0]],row))+'</td>').join('')+'</tr>').join('')+'</tbody></table>'}
+function table(rows,cols){if(!rows.length)return '<div class="empty">No indexed records yet.</div>';return '<table><thead><tr>'+cols.map(c=>'<th scope="col">'+esc(c[1])+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+cols.map(c=>'<td>'+((c[2]||((x)=>esc(x)))(row[c[0]],row))+'</td>').join('')+'</tr>').join('')+'</tbody></table>'}
 const mailPages={inbox:1,sent:1};
 async function loadMailPage(folder){
  const query=$(folder+"-search").value.trim();
@@ -974,7 +977,32 @@ $("google-disconnect").addEventListener("click",async()=>{
  catch(err){$("google-message").textContent="Disconnect failed: "+esc(err.message);}
  finally{$("google-disconnect").disabled=false;await loadIntegrations();}
 });
-document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll("nav button").forEach(x=>x.classList.remove("active"));document.querySelectorAll(".section").forEach(x=>x.classList.remove("active"));b.classList.add("active");$(b.dataset.tab).classList.add("active");$("heading").textContent=b.textContent;}));
+const navTabs=[...document.querySelectorAll('#nav [role="tab"]')];
+function activateDashboardTab(button,moveFocus=false){
+ navTabs.forEach(tab=>{
+  const selected=tab===button;
+  tab.classList.toggle("active",selected);
+  tab.setAttribute("aria-selected",String(selected));
+  tab.tabIndex=selected?0:-1;
+  const panel=$(tab.dataset.tab);
+  if(panel)panel.classList.toggle("active",selected);
+ });
+ $("heading").textContent=button.textContent.trim();
+ if(moveFocus)button.focus();
+}
+navTabs.forEach((button,index)=>{
+ button.addEventListener("click",()=>activateDashboardTab(button));
+ button.addEventListener("keydown",event=>{
+  let next=index;
+  if(event.key==="ArrowDown"||event.key==="ArrowRight")next=(index+1)%navTabs.length;
+  else if(event.key==="ArrowUp"||event.key==="ArrowLeft")next=(index-1+navTabs.length)%navTabs.length;
+  else if(event.key==="Home")next=0;
+  else if(event.key==="End")next=navTabs.length-1;
+  else return;
+  event.preventDefault();
+  activateDashboardTab(navTabs[next],true);
+ });
+});
 for(const folder of ["inbox","sent"]){
  $(folder+"-search-button").addEventListener("click",()=>{mailPages[folder]=1;loadMailPage(folder).catch(()=>{});});
  $(folder+"-search").addEventListener("keydown",event=>{if(event.key==="Enter"){mailPages[folder]=1;loadMailPage(folder).catch(()=>{});}});

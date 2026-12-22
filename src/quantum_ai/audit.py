@@ -4,6 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from enum import StrEnum
+import re
 from uuid import uuid4
 
 
@@ -47,8 +48,25 @@ def new_audit_event(
     reason_code: str,
 ) -> AuditEvent:
     """Create metadata-only event. Do not pass audio, transcript, secrets or PII."""
-    if not all((delegation_id, meeting_id, actor_ref, reason_code)):
-        raise ValueError("audit identifiers and reason_code are required")
+    if not isinstance(event_type, AuditEventType):
+        raise ValueError("audit event type must be a registered AuditEventType")
+
+    # Audit fields are opaque identifiers/reason codes, never free-form content.
+    # Reject email addresses, URLs, whitespace/control characters and secret-like
+    # values before they can enter the append-only ledger.
+    def validate_identifier(value: str, field: str) -> str:
+        if not isinstance(value, str) or not value or len(value) > 256:
+            raise ValueError(f"audit {field} must be a bounded opaque identifier")
+        if "://" in value or "@" in value or not re.fullmatch(r"[A-Za-z0-9._:/-]+", value):
+            raise ValueError(f"audit {field} must not contain free-form or personal content")
+        return value
+
+    delegation_id = validate_identifier(delegation_id, "delegation_id")
+    meeting_id = validate_identifier(meeting_id, "meeting_id")
+    actor_ref = validate_identifier(actor_ref, "actor_ref")
+    if not isinstance(reason_code, str) or not re.fullmatch(r"[a-z0-9_.:-]{1,160}", reason_code):
+        raise ValueError("audit reason_code must be a registered-style lowercase code")
+
     return AuditEvent(
         event_id=str(uuid4()),
         event_type=event_type,

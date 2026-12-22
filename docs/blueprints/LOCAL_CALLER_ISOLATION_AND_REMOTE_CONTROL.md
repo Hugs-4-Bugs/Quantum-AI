@@ -1,3 +1,9 @@
+# 2026-12-22 implementation status reconciliation
+
+ADR-0032 is now the selected architecture and PR #131 has merged its protected dashboard request-proof implementation into main. PR #134 adds broker restart/upgrade/rollback contracts, rendered Vexa Compose and worker-payload host-boundary checks, and accessibility source contracts. The older baseline and route inventory below are historical design inputs, not current implementation status. Current code evidence is recorded in docs/phase1/PHASE1_ARCHITECTURE_SECURITY_REVIEW.md and the requirement matrix. Production signing, App Group/SIP, real Keychain ACL/process-chain and founder-Mac adversarial acceptance remain open. Future remote phone access remains unauthorized and unimplemented.
+
+---
+
 # Local caller isolation and remote dashboard control blueprint
 
 **Status:** SELECTED DIRECTION — PARTIALLY IMPLEMENTED IN SOURCE / NOT RELEASE-ACCEPTED. ADR-0032 is authoritative for the selected architecture. Sections 9–11 below are dated historical prototype snapshots; section 12 records the current implementation and remaining gates.

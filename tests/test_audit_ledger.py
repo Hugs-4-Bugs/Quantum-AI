@@ -20,6 +20,40 @@ class AppendOnlyAuditLedgerTests(unittest.TestCase):
         return new_audit_event(AuditEventType.CONSENT_GRANTED, "delegation-opaque",
                                "meeting-opaque", "founder", reason)
 
+    def test_audit_event_accepts_opaque_resource_identifiers(self):
+        event = new_audit_event(
+            AuditEventType.CONSENT_GRANTED,
+            "delegation-opaque",
+            "conferenceRecords/abc/participants/p1",
+            "founder",
+            "consent_granted",
+        )
+        self.assertEqual(event.meeting_id, "conferenceRecords/abc/participants/p1")
+
+    def test_audit_event_rejects_free_form_pii_and_secret_like_metadata(self):
+        invalid = (
+            {"delegation_id": "founder@example.com"},
+            {"meeting_id": "https://meet.google.com/abc-defg-hij"},
+            {"actor_ref": "Prabhat Kumar"},
+            {"reason_code": "client name Prabhat"},
+            {"reason_code": "token=secret"},
+            {"reason_code": "consent granted"},
+        )
+        for override in invalid:
+            args = {
+                "delegation_id": "delegation-opaque",
+                "meeting_id": "meeting-opaque",
+                "actor_ref": "founder",
+                "reason_code": "consent_granted",
+            }
+            args.update(override)
+            with self.subTest(override=override), self.assertRaises(ValueError):
+                new_audit_event(AuditEventType.CONSENT_GRANTED, **args)
+
+    def test_audit_event_rejects_unregistered_event_type(self):
+        with self.assertRaises(ValueError):
+            new_audit_event("consent.granted", "delegation-opaque", "meeting-opaque", "founder", "consent_granted")
+
     def test_append_once_durably_rejects_duplicate_event_key(self):
         first = self.ledger.append_once(self.event("same_receipt_ref"))
         second = self.ledger.append_once(self.event("same_receipt_ref"))
