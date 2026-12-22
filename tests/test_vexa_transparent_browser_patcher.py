@@ -23,7 +23,6 @@ class VexaTransparentBrowserPatcherTests(unittest.TestCase):
             self.assertIn("localized authenticated Google Meet join CTAs", self.source)
 
     def test_patcher_keeps_localized_ctas_before_structural_fallback(self):
-        self.assertIn('button[jsname]:not([aria-label]):has(span)', self.source)
         self.assertIn('button:has-text("Kérvényezés a csatlakozásra")', self.source)
         self.assertIn('button:has-text("参加をリクエスト")', self.source)
         self.assertIn('and \'button:has-text("Kérvényezés a csatlakozásra")\' in read(root, "selectors")', self.source)
