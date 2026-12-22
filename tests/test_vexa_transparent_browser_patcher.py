@@ -14,6 +14,7 @@ class VexaTransparentBrowserPatcherTests(unittest.TestCase):
 
     def test_patcher_targets_the_pinned_google_meet_selector_module(self):
         self.assertIn('"selectors": "core/meetings/modules/join/src/googlemeet/selectors.ts"', self.source)
+        self.assertIn('"join_cta_test": "core/meetings/modules/join/src/googlemeet/join-cta.test.ts"', self.source)
         self.assertIn('selectors = replace_once(', self.source)
 
     def test_patcher_adds_exact_hungarian_and_japanese_admission_ctas(self):
