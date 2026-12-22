@@ -181,7 +181,7 @@ final class Broker: NSObject, QuantumXPCBrokerProtocol {
             base64URL(nonce),
         ].joined(separator: "\n")
         guard let message = canonical.data(using: .utf8) else {
-            reply(nil)
+            reply(nil, "signing_failed")
             return
         }
         guard let signature = try? activeKey.signature(for: message) else {
@@ -196,7 +196,7 @@ final class Broker: NSObject, QuantumXPCBrokerProtocol {
             "sig": base64URL(signature),
         ]
         guard let json = try? JSONSerialization.data(withJSONObject: envelope, options: [.sortedKeys]) else {
-            reply(nil)
+            reply(nil, "signing_failed")
             return
         }
         reply(base64URL(json), nil)
