@@ -142,7 +142,48 @@ verifier.verify(
 print("PASS: Python production verifier accepted the exact native XPC proof")
 PY
 
-echo "[7/8] Verify a real CryptoKit-signed approval receipt with the production Python verifier"
+echo "[7/9] Kill and relaunch the XPC broker; prove the old session key is invalidated"
+launchctl kill SIGKILL "$DOMAIN/$LABEL"
+RESTART_PROOF_OUTPUT="$("$CLIENT_PATH" "$SERVICE_NAME" "$SERVICE_REQUIREMENT" proof)" || {
+  cat "$WORK_DIR/service.stdout.log" "$WORK_DIR/service.stderr.log" 2>/dev/null || true
+  exit 1
+}
+printf '%s\n' "$RESTART_PROOF_OUTPUT"
+RESTART_PROOF_JSON="$(printf '%s\n' "$RESTART_PROOF_OUTPUT" | sed -n 's/^PROOF_JSON://p' | tail -n 1)"
+if [[ -z "$RESTART_PROOF_JSON" ]]; then
+  echo "XPC broker did not relaunch and emit a fresh request proof." >&2
+  exit 1
+fi
+PYTHONPATH="$REPO_ROOT/src" "\${QUANTUM_TEST_PYTHON:-python3}" - "$PROOF_JSON" "$RESTART_PROOF_JSON" <<'PY'
+import json
+import sys
+from quantum_ai.dashboard_auth import DashboardAuthorizationError, DashboardRequestVerifier, decode_public_key
+
+before, after = [json.loads(value) for value in sys.argv[1:]]
+old_verifier = DashboardRequestVerifier(decode_public_key(before["public_key"]))
+new_verifier = DashboardRequestVerifier(decode_public_key(after["public_key"]))
+
+def verify(verifier, fixture):
+    verifier.verify(
+        method="POST",
+        target="/api/refresh?source=bridge-proof-test",
+        body=b'{"scope":"mail"}',
+        authorization=fixture["authorization"],
+    )
+
+verify(old_verifier, before)
+verify(new_verifier, after)
+try:
+    verify(new_verifier, before)
+except DashboardAuthorizationError:
+    pass
+else:
+    raise SystemExit("A proof from the crashed broker session remained valid after broker restart.")
+print("PASS: launchd restarted the broker and it issued a fresh Ed25519 session key.")
+print("PASS: the previous session proof was rejected by the restarted broker's public key.")
+PY
+
+echo "[8/9] Verify a real CryptoKit-signed approval receipt with the production Python verifier"
 APPROVAL_OUTPUT="$("$CLIENT_PATH" "$SERVICE_NAME" "$SERVICE_REQUIREMENT" approval)" || {
   cat "$WORK_DIR/service.stdout.log" "$WORK_DIR/service.stderr.log" 2>/dev/null || true
   exit 1
