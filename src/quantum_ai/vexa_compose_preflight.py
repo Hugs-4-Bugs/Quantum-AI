@@ -233,20 +233,50 @@ def validate_compose_security_boundary(
     expected_storage_source = Path(approved_storage_tools_path).expanduser().resolve()
     services = config["services"]
     docker_socket_services: set[str] = set()
+    # This product is CAPTURE_ONLY and has no authorized third-party model/API
+    # inference path. Empty Compose placeholders are harmless; configured
+    # provider credentials or credential-file paths are not permitted.
+    forbidden_inference_credentials = {
+        "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL",
+        "ANTHROPIC_MODEL", "ANTHROPIC_DEFAULT_OPUS_MODEL",
+        "ANTHROPIC_DEFAULT_SONNET_MODEL", "ANTHROPIC_DEFAULT_HAIKU_MODEL",
+        "OPENAI_API_KEY", "OPENROUTER_API_KEY", "GEMINI_API_KEY",
+        "CLAUDE_CODE_OAUTH_TOKEN", "HOST_CLAUDE_CREDENTIALS",
+    }
     forbidden_host_fragments = (
         "/appgroup", "app-group", "keychains", "/library/keychains",
         "/.local/share/quantum-ai", "/.config/quantum-ai",
     )
+
+    volumes_definition = config.get("volumes", {}) or {}
+    if not isinstance(volumes_definition, dict):
+        raise VexaComposePreflightError("Rendered Compose top-level volumes map is invalid.")
+    for volume_name, definition in volumes_definition.items():
+        if not isinstance(definition, dict):
+            raise VexaComposePreflightError("Rendered Compose volume definition is invalid.")
+        # A local-driver bind can smuggle arbitrary host paths through a named
+        # volume and bypass service-level bind-source inspection.
+        if definition.get("driver_opts"):
+            raise VexaComposePreflightError(
+                f"Custom volume driver options require explicit host-boundary review: {volume_name}."
+            )
 
     for name, service in services.items():
         if not isinstance(service, dict):
             raise VexaComposePreflightError("Rendered Compose service definition is invalid.")
         if service.get("privileged") is True:
             raise VexaComposePreflightError(f"Privileged container is prohibited: {name}.")
-        for field in ("network_mode", "pid", "ipc", "userns_mode"):
+        for field in ("network_mode", "pid", "ipc", "userns_mode", "uts", "cgroup", "cgroupns"):
             value = str(service.get(field, "")).strip().lower()
-            if value == "host":
-                raise VexaComposePreflightError(f"Host {field} namespace is prohibited: {name}.")
+            if value == "host" or value.startswith(("service:", "container:")):
+                raise VexaComposePreflightError(f"Host/shared {field} namespace is prohibited: {name}.")
+        service_env = _compose_env_map(service)
+        for key in forbidden_inference_credentials:
+            value = service_env.get(key, "").strip()
+            if value and not (key == "HOST_CLAUDE_CREDENTIALS" and value == "/dev/null"):
+                raise VexaComposePreflightError(
+                    f"Unapproved inference credential or credential-file path is prohibited in Compose: {name}."
+                )
         if service.get("cap_add"):
             raise VexaComposePreflightError(f"Additional Linux capabilities are prohibited: {name}.")
         if service.get("devices"):
@@ -315,7 +345,18 @@ def validate_compose_security_boundary(
                     and source == "/var/run/docker.sock"
                     and target == "/var/run/docker.sock"
                 )
-                if not approved_storage_tools and not approved_docker_socket:
+                # Upstream Vexa declares a /dev/null sentinel mount when no
+                # optional host Claude credential file is configured. Only
+                # this exact read-only sentinel is allowed; real host credential
+                # paths are rejected above and by the provider-auth policy.
+                approved_null_sentinel = (
+                    name == "runtime"
+                    and source == "/dev/null"
+                    and target == "/var/lib/vexa/host-claude-credentials"
+                    and isinstance(volume, dict)
+                    and volume.get("read_only") is True
+                )
+                if not approved_storage_tools and not approved_docker_socket and not approved_null_sentinel:
                     raise VexaComposePreflightError(
                         f"Host bind mount requires explicit review and is prohibited: {name}."
                     )
