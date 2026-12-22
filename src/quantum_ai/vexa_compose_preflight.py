@@ -248,6 +248,17 @@ def validate_compose_security_boundary(
         "/.local/share/quantum-ai", "/.config/quantum-ai",
     )
 
+    networks_definition = config.get("networks", {}) or {}
+    if not isinstance(networks_definition, dict):
+        raise VexaComposePreflightError("Rendered Compose top-level networks map is invalid.")
+    for network_name, definition in networks_definition.items():
+        if not isinstance(definition, dict):
+            raise VexaComposePreflightError("Rendered Compose network definition is invalid.")
+        if str(definition.get("driver", "")).strip().lower() == "host" or definition.get("external") is True:
+            raise VexaComposePreflightError(
+                f"Host or externally managed network requires explicit boundary review: {network_name}."
+            )
+
     volumes_definition = config.get("volumes", {}) or {}
     if not isinstance(volumes_definition, dict):
         raise VexaComposePreflightError("Rendered Compose top-level volumes map is invalid.")
