@@ -171,7 +171,7 @@ final class DashboardBridge: NSObject, WKScriptMessageHandlerWithReply {
         }
         let proxy = connection.remoteObjectProxyWithErrorHandler { [onBrokerFailure] error in
             let detail = error as NSError
-            let message = "XPC broker call failed [\\(detail.domain):\\(detail.code)]: \\(detail.localizedDescription)"
+            let message = "XPC broker call failed [\(detail.domain):\(detail.code)]: \(detail.localizedDescription)"
             complete(nil, message)
             DispatchQueue.main.async {
                 onBrokerFailure(message)
@@ -766,7 +766,7 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
         // context for validation. This test never writes to the App Group or
         // mutates Keychain; the probe performs one allowlisted read only.
         let probeRoot = FileManager.default.temporaryDirectory
-            .appendingPathComponent("quantum-ai-keychain-xpc-probe-\\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("quantum-ai-keychain-xpc-probe-\(UUID().uuidString)", isDirectory: true)
         do {
             try FileManager.default.createDirectory(
                 at: probeRoot,
@@ -821,7 +821,7 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
             try process.run()
         } catch {
             try? FileManager.default.removeItem(at: probeRoot)
-            fputs("Keychain XPC probe failed: could not launch bundled backend (\\(type(of: error))).\\n", stderr)
+            fputs("Keychain XPC probe failed: could not launch bundled backend (\(type(of: error))).\\n", stderr)
             exit(1)
         }
 
