@@ -1,4 +1,6 @@
-# 2026-12-22 addendum — Docker boundary code gate
+# 2026-12-22 addendum — Docker boundary and broker lifecycle code gates
+- Dashboard accessibility now has deterministic code checks for labelled controls, tab/panel relationships, keyboard navigation, skip link, main landmark, focus visibility and unique IDs; actual VoiceOver/screen-reader/contrast acceptance remains founder-Mac work.
+- Broker session IDs are now bound to ephemeral per-session signing keys. The host holds a persistent code-signing-pinned XPC connection and fails closed on interruption or stale session; the launchd harness explicitly restarts the broker and checks stale-session and old-proof rejection. This is operator relaunch recovery, not transparent in-process rekeying.
 
 PR #133 adds a rendered-configuration security gate to the authenticated Vexa Compose preflight and extends the actual DockerBackend create-payload test.
 
