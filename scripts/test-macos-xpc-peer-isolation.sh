@@ -53,7 +53,7 @@ code_directory_hash() {
   printf '%s' "$hash"
 }
 
-echo "[1/9] Compile native XPC broker and clients"
+echo "[1/10] Compile native XPC broker and clients"
 swiftc -emit-library -emit-module -module-name QuantumAIContract \
   -Xlinker -install_name -Xlinker @rpath/libQuantumAIContract.dylib \
   -o "$WORK_DIR/libQuantumAIContract.dylib" "$SHARED_DIR/BrokerContract.swift"
@@ -67,7 +67,7 @@ swiftc -parse-as-library -D ROGUE_CLIENT -warnings-as-errors -I "$WORK_DIR" -L "
   -lQuantumAIContract -Xlinker -rpath -Xlinker "$WORK_DIR" -o "$ROGUE_PATH" \
   "$SOURCE_DIR/BrokerClient.swift"
 
-echo "[2/9] Ad-hoc sign three independent executables"
+echo "[2/10] Ad-hoc sign three independent executables"
 sign_binary "$SERVICE_PATH" "com.paragonel.quantumai.xpc-service"
 sign_binary "$CLIENT_PATH" "com.paragonel.quantumai.native-client"
 sign_binary "$ROGUE_PATH" "com.paragonel.quantumai.native-client"
@@ -86,7 +86,7 @@ echo "Rogue CDHash:   $ROGUE_CDHASH"
 CLIENT_REQUIREMENT="cdhash H\"$CLIENT_CDHASH\""
 SERVICE_REQUIREMENT="cdhash H\"$SERVICE_CDHASH\""
 
-echo "[3/9] Register the broker as a temporary per-user launchd Mach service"
+echo "[3/10] Register the broker as a temporary per-user launchd Mach service"
 python3 - "$PLIST_PATH" "$LABEL" "$SERVICE_PATH" "$SERVICE_NAME" "$CLIENT_REQUIREMENT" "$WORK_DIR" <<'PY'
 import plistlib
 import sys
@@ -107,13 +107,13 @@ Path(plist_path).write_bytes(plistlib.dumps(payload, fmt=plistlib.FMT_XML, sort_
 PY
 launchctl bootstrap "$DOMAIN" "$PLIST_PATH"
 
-echo "[4/9] Confirm mutual authentication for the exact trusted code hash"
+echo "[4/10] Confirm mutual authentication for the exact trusted code hash"
 if ! "$CLIENT_PATH" "$SERVICE_NAME" "$SERVICE_REQUIREMENT" allow; then
   cat "$WORK_DIR/service.stdout.log" "$WORK_DIR/service.stderr.log" 2>/dev/null || true
   exit 1
 fi
 
-echo "[5/9] Confirm the XPC broker issues an Ed25519 proof bound to a dashboard request"
+echo "[5/10] Confirm the XPC broker issues an Ed25519 proof bound to a dashboard request"
 PROOF_OUTPUT="$("$CLIENT_PATH" "$SERVICE_NAME" "$SERVICE_REQUIREMENT" proof)" || {
   cat "$WORK_DIR/service.stdout.log" "$WORK_DIR/service.stderr.log" 2>/dev/null || true
   exit 1
@@ -125,7 +125,7 @@ if [[ -z "$PROOF_JSON" ]]; then
   exit 1
 fi
 
-echo "[6/9] Verify the exact XPC proof with the production Python verifier"
+echo "[6/10] Verify the exact XPC proof with the production Python verifier"
 PYTHONPATH="$REPO_ROOT/src" "${QUANTUM_TEST_PYTHON:-python3}" - "$PROOF_JSON" <<'PY'
 import json
 import sys
@@ -142,7 +142,7 @@ verifier.verify(
 print("PASS: Python production verifier accepted the exact native XPC proof")
 PY
 
-echo "[7/9] Kill and relaunch the XPC broker; prove the old session key is invalidated"
+echo "[7/10] Kill and relaunch the XPC broker; prove the old session key is invalidated"
 launchctl kill SIGKILL "$DOMAIN/$LABEL"
 # A MachServices-only job is demand-launched, not KeepAlive. Explicitly
 # kickstart it after the crash so the test proves restart rather than relying
@@ -164,7 +164,7 @@ if [[ -z "$RESTART_PROOF_JSON" ]]; then
   echo "XPC broker did not relaunch and emit a fresh request proof." >&2
   exit 1
 fi
-PYTHONPATH="$REPO_ROOT/src" "\${QUANTUM_TEST_PYTHON:-python3}" - "$PROOF_JSON" "$RESTART_PROOF_JSON" <<'PY'
+PYTHONPATH="$REPO_ROOT/src" "${QUANTUM_TEST_PYTHON:-python3}" - "$PROOF_JSON" "$RESTART_PROOF_JSON" <<'PY'
 import json
 import sys
 from quantum_ai.dashboard_auth import DashboardAuthorizationError, DashboardRequestVerifier, decode_public_key
@@ -193,7 +193,7 @@ print("PASS: launchd restarted the broker and it issued a fresh Ed25519 session 
 print("PASS: the previous session proof was rejected by the restarted broker's public key.")
 PY
 
-echo "[8/9] Verify a real CryptoKit-signed approval receipt with the production Python verifier"
+echo "[8/10] Verify a real CryptoKit-signed approval receipt with the production Python verifier"
 APPROVAL_OUTPUT="$("$CLIENT_PATH" "$SERVICE_NAME" "$SERVICE_REQUIREMENT" approval)" || {
   cat "$WORK_DIR/service.stdout.log" "$WORK_DIR/service.stderr.log" 2>/dev/null || true
   exit 1
@@ -250,13 +250,13 @@ with tempfile.TemporaryDirectory() as directory:
     print("PASS: the native founder approval receipt was accepted exactly once and replay was denied.")
 PY
 
-echo "[8/9] Confirm a different same-user executable is rejected"
+echo "[9/10] Confirm a different same-user executable is rejected"
 if ! "$ROGUE_PATH" "$SERVICE_NAME" "$SERVICE_REQUIREMENT" deny; then
   cat "$WORK_DIR/service.stdout.log" "$WORK_DIR/service.stderr.log" 2>/dev/null || true
   exit 1
 fi
 
-echo "[9/9] Confirm broker remains healthy after rejecting the rogue client"
+echo "[10/10] Confirm broker remains healthy after rejecting the rogue client"
 if ! "$CLIENT_PATH" "$SERVICE_NAME" "$SERVICE_REQUIREMENT" allow; then
   cat "$WORK_DIR/service.stdout.log" "$WORK_DIR/service.stderr.log" 2>/dev/null || true
   exit 1
