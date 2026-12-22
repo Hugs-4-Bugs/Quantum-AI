@@ -1,3 +1,17 @@
+# 2026-12-22 addendum — Docker boundary code gate
+
+PR #133 adds a rendered-configuration security gate to the authenticated Vexa Compose preflight and extends the actual DockerBackend create-payload test.
+
+- The rendered Compose gate rejects privileged containers, host network/PID/IPC/user namespaces, added Linux capabilities, host devices, unconfined security profiles, cross-container volume inheritance, published ports without explicit loopback binding, protected App Group/Keychain host mounts, and unapproved absolute host bind mounts.
+- The Docker socket is allowed only for the pinned Vexa `runtime` orchestrator because it creates/starts worker containers. It is rejected for every other Compose service. The only additional absolute bind mount allowed is the pinned read-only `deploy/storage` source mounted at `/vexa-storage-tools` for storage-init.
+- The DockerBackend integration contract now inspects the actual worker create request and rejects privileged mode, host namespaces, added capabilities, host devices, Docker socket/protected host mounts and selected host/provider credential environment keys.
+- These checks are code-level regression gates. They do not prove live Docker daemon state, inspect every dynamically constructed worker request on a founder-owned daemon, prove host file permissions, or replace a founder-Mac adversarial review. The runtime's Docker socket remains a high-privilege exception.
+- CI on PR #133 must pass on the exact head before this code is accepted. NFR-SEC-06 remains PARTIAL until the live daemon, worker lifecycle and host boundary are independently accepted. Phase 1 remains blocked by issue #119.
+
+No container, network, volume, host credential, browser profile or live meeting was touched by this change.
+
+---
+
 # 2026-12-22 implementation addendum — PR #131
 
 This addendum supersedes stale implementation descriptions below where they conflict with the current work-branch source; it does not declare product completion.
@@ -7,7 +21,7 @@ This addendum supersedes stale implementation descriptions below where they conf
 - Founder approval receipt signing now follows a native confirmation dialog in the existing app. The XPC broker signs an exact meeting/type/action-bound short-lived receipt; the Python verifier checks the current broker session key, macOS UID, signature, action digest, freshness and nonce. Receipt consumption is atomically recorded by a hash-chain-verified append-once event, including replay denial after verifier reconstruction.
 - This receipt flow is not an external-action executor. The current capture runner remains CAPTURE_ONLY; the supervisor returns only a policy decision and does not send mail, mutate Calendar, make payments, commit legal terms or execute hiring/resource actions. No consequential action adapter or participant-facing reasoning/speech is enabled.
 - The existing Reports tab includes private structured JSON sources, evidence-linked founder correction as a new immutable 0600 artifact, reviewed-only local DOCX/PDF export, and metadata-only audit events.
-- Foundation #1222 passed **594 deterministic tests** and traceability passed for **70 normative FR IDs, 73 crosswalk rows and 233 resolved test references** on exact head `66cab70bd7bc295470f907dd240e16fb1d137c77`; GitGuardian passed. macOS bundle #134, caller-isolation #181, WKWebView bridge #235 and optional legacy importer contract #119 all passed. The bundle test launched the single app through LaunchServices and exercised a read-only helper-to-Keychain XPC probe; caller isolation verified Swift-to-Python request/approval signatures, durable one-use replay denial and rogue same-UID rejection. WKWebView bridge acceptance remains a synthetic page test. Vexa #650 passed patched worker/runtime image builds and inspection, DockerBackend network tests and a spawned workload reaching the disposable local STT HTTP health endpoint; no Whisper model or live Google Meet transcription was run. The separate Vexa Desktop build workflow is retired; optional importer #119 does not build or require a second recorder.
+- Foundation #1217 passed **594 deterministic tests** and traceability passed for **70 normative FR IDs, 73 crosswalk rows and 233 resolved test references** on exact head `e5e180b53f2937e608e0d085b60ce8b2629ff59f`; GitGuardian passed. macOS bundle #129, caller-isolation #176, WKWebView bridge #230 and optional legacy importer contract #114 all passed. The bundle test launched the single app through LaunchServices and exercised a read-only helper-to-Keychain XPC probe; caller isolation verified Swift-to-Python request/approval signatures, durable one-use replay denial, and rogue same-UID rejection. WKWebView bridge acceptance remains a synthetic page test. Vexa #645 was still building the actual patched worker image when checked; no live Google Meet/Whisper transcription was run.
 - **Phase 1 remains BLOCKED by issue #119.** The two-XPC bundle's exact macOS build/launch and CryptoKit-to-Python approval interoperability have not yet been reported green on the current head. Production signing/App Group entitlement, founder-Mac SIP denial, real Keychain ACL/process chain, Docker boundary, crash/restart/upgrade recovery, data preservation and accessibility/adversarial acceptance remain outstanding. No client/pilot readiness is claimed.
 
 ---
