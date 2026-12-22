@@ -35,7 +35,7 @@ class AppendOnlyAuditLedgerTests(unittest.TestCase):
             {"delegation_id": "founder@example.com"},
             {"meeting_id": "https://meet.google.com/abc-defg-hij"},
             {"actor_ref": "Prabhat Kumar"},
-            {"reason_code": "client_name_prabhat"},
+            {"reason_code": "client name Prabhat"},
             {"reason_code": "token=secret"},
             {"reason_code": "consent granted"},
         )
