@@ -56,9 +56,9 @@ The PRD and traceability matrix were inspected. Matrix coverage includes FR-01�
 ### Identifier/traceability issues
 - FR-42–FR-48 are reused across ADR-0023 mail/calendar and ADR-0025 authenticated Vexa browser contexts. Keep section-qualified references; do not silently renumber. A controlled PRD normalization decision is required before bare IDs are used as unique keys.
 - FR-28/29 are reserved gaps; FR-30 is also treated as reserved in the current matrix disposition. Confirm authoritative PRD numbering before assigning it.
-- NFRs remain unnumbered; assign stable NFR IDs only through controlled PRD change.
+- The source PRD still expresses NFRs without stable identifiers; the traceability matrix assigns controlled working IDs (NFR-REL-01, NFR-PRIV-01, NFR-SEC-01–12, NFR-OBS-01, NFR-MAINT-01, NFR-COST-01, NFR-ACC-01). These IDs must be promoted into the PRD through a controlled requirements change before they are treated as canonical.
 - FR-11 conflict: older crosswalk says evidence classification is not implemented; newer 2026-12-18 entry records conservative participant_assertion classification/evidence references. Reconcile: raw assertion classification is implemented/unit-tested; objective truth and decision/commitment promotion remain restricted and founder-reviewed.
-- FR-19 CLI correction exists; dashboard editing remains unimplemented.
+- FR-19 now has a source-driven founder review workflow in the existing Reports tab: private JSON sources, native-proof-protected detail/correction/export routes, evidence-reference-bound founder notes, immutable owner-only corrected artifacts, and reviewed-only DOCX/PDF export. This is implemented and deterministically tested; production Mac signing and founder usability acceptance remain separate.
 - FR-20 negative API-surface tests are not network-egress proof.
 - FR-36 deterministic capture-only/no-inference checks are not call-graph/egress or Mac acceptance.
 - FR-51 installer tests do not prove real macOS launchctl/login/sleep-wake behavior.
