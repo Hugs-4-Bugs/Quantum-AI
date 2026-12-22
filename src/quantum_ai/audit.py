@@ -57,7 +57,7 @@ def new_audit_event(
     def validate_identifier(value: str, field: str) -> str:
         if not isinstance(value, str) or not value or len(value) > 256:
             raise ValueError(f"audit {field} must be a bounded opaque identifier")
-        if not re.fullmatch(r"[A-Za-z0-9._:/-]+", value):
+        if "://" in value or "@" in value or not re.fullmatch(r"[A-Za-z0-9._:/-]+", value):
             raise ValueError(f"audit {field} must not contain free-form or personal content")
         return value
 
