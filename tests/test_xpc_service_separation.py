@@ -164,6 +164,14 @@ class XPCServiceSeparationContractTests(unittest.TestCase):
         self.assertIn("Quit and relaunch Quantum-AI to establish a fresh authenticated dashboard session.", host)
         self.assertIn("self?.failStartup(", host)
 
+    def test_xpc_harness_restarts_crashed_broker_and_rejects_stale_session_proof(self):
+        harness = self.read("scripts/test-macos-xpc-peer-isolation.sh")
+        self.assertIn('launchctl kill SIGKILL "$DOMAIN/$LABEL"', harness)
+        self.assertIn("RESTART_PROOF_JSON", harness)
+        self.assertIn("new_verifier, before", harness)
+        self.assertIn("A proof from the crashed broker session remained valid", harness)
+        self.assertIn("launchd restarted the broker and it issued a fresh Ed25519 session key", harness)
+
     def test_swift_package_builds_two_distinct_xpc_service_executables(self):
         package = self.read("macos/Package.swift")
         self.assertIn('.executable(name: "QuantumAIBroker", targets: ["QuantumAIBroker"])', package)
