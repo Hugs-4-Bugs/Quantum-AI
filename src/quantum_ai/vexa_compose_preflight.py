@@ -361,7 +361,7 @@ def validate_compose_security_boundary(
                 # this exact read-only sentinel is allowed; real host credential
                 # paths are rejected above and by the provider-auth policy.
                 approved_null_sentinel = (
-                    name == "runtime"
+                    name in {"runtime", "agent-api"}
                     and source == "/dev/null"
                     and target == "/var/lib/vexa/host-claude-credentials"
                     and isinstance(volume, dict)
