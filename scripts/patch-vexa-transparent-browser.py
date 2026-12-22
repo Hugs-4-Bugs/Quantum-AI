@@ -13,6 +13,7 @@ TARGETS = {
     "join_args": "core/meetings/modules/join/src/browser-args.ts",
     "join": "core/meetings/modules/join/src/googlemeet/join.ts",
     "selectors": "core/meetings/modules/join/src/googlemeet/selectors.ts",
+    "join_cta_test": "core/meetings/modules/join/src/googlemeet/join-cta.test.ts",
     "auth_test": "core/meetings/modules/remote-browser/src/auth.smoke.test.ts",
     "join_env_dockerfile": "core/meetings/modules/join/Dockerfile.env",
     "bot_dockerfile": "core/meetings/services/bot/Dockerfile",
@@ -57,6 +58,7 @@ def apply(root: Path, verify: bool = True) -> None:
     join_args_current = read(root, "join_args")
     join_current = read(root, "join")
     selectors_current = read(root, "selectors")
+    join_cta_test_current = read(root, "join_cta_test")
     join_env_dockerfile = read(root, "join_env_dockerfile")
     bot_dockerfile = read(root, "bot_dockerfile")
     if ("StealthPlugin" not in browser and "const spoof" not in browser
@@ -67,6 +69,7 @@ def apply(root: Path, verify: bool = True) -> None:
             and "TRANSPARENT_BROWSER_POLICY_TEST" in read(root, "auth_test")
             and 'button:has-text("Kérvényezés a csatlakozásra")' in read(root, "selectors")
             and 'button:has-text("参加をリクエスト")' in read(root, "selectors")
+            and "localized selector resolves the CTA" in read(root, "join_cta_test")
             and "xdotool" not in join_env_dockerfile
             and "humanized-X11" not in bot_dockerfile):
         return  # already patched; safe and idempotent
@@ -208,6 +211,19 @@ export function getJoinBrowserArgs(): string[] {
         "localized authenticated Google Meet join CTAs",
     )
 
+    join_cta_test = replace_once(
+        join_cta_test_current,
+        "    assert(hu.el === null,\n      'hu lobby, aria-labelled CTA: NO selector in googleJoinButtonSelectors matches (this is the reported failure)');",
+        "    assert(isCta(hu.el),\n      'hu lobby, aria-labelled CTA: localized selector resolves the CTA');",
+        "Hungarian labelled Google Meet CTA regression expectation",
+    )
+    join_cta_test = replace_once(
+        join_cta_test,
+        "    assert(huNoJsname.el === null,\n      'hu lobby, CTA without jsname: NO selector matches either (the other way the structural entry misses)');",
+        "    assert(isCta(huNoJsname.el),\n      'hu lobby, CTA without jsname: localized visible-text selector resolves the CTA');",
+        "Hungarian CTA without jsname regression expectation",
+    )
+
     join_env_dockerfile = replace_once(
         join_env_dockerfile,
         "#   - humanized X11 input: xvfb + xdotool + xclip  (without these the brick\n#     silently degrades to synthetic input and gets bot-blocked)\n",
@@ -304,12 +320,12 @@ main().catch((error) => { console.error('FAIL: ' + String(error)); process.exit(
 
     updated = {
         "browser": browser, "args": args, "join_args": join_args, "join": join,
-        "selectors": selectors, "auth_test": auth_test,
+        "selectors": selectors, "auth_test": auth_test, "join_cta_test": join_cta_test,
         "join_env_dockerfile": join_env_dockerfile, "bot_dockerfile": bot_dockerfile,
     }
     for key, content in updated.items():
-        if key == "selectors":
-            continue  # selector comments may discuss rejected historical input modes
+        if key in {"selectors", "join_cta_test"}:
+            continue  # selector/test comments may discuss rejected historical input modes
         found = [term for term in FORBIDDEN if term in content]
         if found:
             raise PatchError("Forbidden browser behavior remains in " + TARGETS[key] + ": " + ", ".join(found))
@@ -331,6 +347,10 @@ def main() -> int:
                     if 'button:has-text("Kérvényezés a csatlakozásra")' not in content or 'button:has-text("参加をリクエスト")' not in content:
                         raise PatchError("Localized Google Meet admission selectors are missing.")
                     continue  # selector comments may discuss rejected historical input modes
+                if key == "join_cta_test":
+                    if "localized selector resolves the CTA" not in content:
+                        raise PatchError("Hungarian Google Meet CTA regression test is missing.")
+                    continue
                 found = [term for term in FORBIDDEN if term in content]
                 if found:
                     raise PatchError("Forbidden browser behavior remains in " + TARGETS[key])
