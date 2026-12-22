@@ -193,6 +193,11 @@ class VexaComposePreflightTests(unittest.TestCase):
         config["services"]["runtime"]["volumes"].append(
             {"type": "bind", "source": "/dev/null", "target": "/var/lib/vexa/host-claude-credentials", "read_only": True}
         )
+        config["services"]["agent-api"] = {
+            "volumes": [
+                {"type": "bind", "source": "/dev/null", "target": "/var/lib/vexa/host-claude-credentials", "read_only": True}
+            ]
+        }
         validate_compose_security_boundary(config, approved_storage_tools_path=Path("/checkout/deploy/storage"))
 
     def test_compose_boundary_rejects_publicly_bound_host_port(self):
