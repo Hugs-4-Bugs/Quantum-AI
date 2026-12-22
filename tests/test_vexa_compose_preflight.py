@@ -190,6 +190,9 @@ class VexaComposePreflightTests(unittest.TestCase):
         config["services"]["storage-init"]["volumes"] = [
             {"type": "bind", "source": "/checkout/deploy/storage", "target": "/vexa-storage-tools", "read_only": True}
         ]
+        config["services"]["runtime"]["volumes"].append(
+            {"type": "bind", "source": "/dev/null", "target": "/var/lib/vexa/host-claude-credentials", "read_only": True}
+        )
         validate_compose_security_boundary(config, approved_storage_tools_path=Path("/checkout/deploy/storage"))
 
     def test_compose_boundary_rejects_publicly_bound_host_port(self):
@@ -287,6 +290,65 @@ class VexaComposePreflightTests(unittest.TestCase):
                 validate_compose_security_boundary(
                     config,
                     approved_storage_tools_path=Path("/checkout/deploy/storage"),
+                )
+
+    def test_compose_boundary_rejects_unapproved_inference_credentials(self):
+        from quantum_ai.vexa_compose_preflight import validate_compose_security_boundary
+        cases = (
+            {"ANTHROPIC_API_KEY": "not-a-real-key"},
+            {"ANTHROPIC_AUTH_TOKEN": "not-a-real-token"},
+            {"OPENAI_API_KEY": "not-a-real-key"},
+            {"OPENROUTER_API_KEY": "not-a-real-key"},
+            {"HOST_CLAUDE_CREDENTIALS": "/Users/founder/.claude/credentials.json"},
+        )
+        for environment in cases:
+            config = compose_config()
+            config["services"]["runtime"]["environment"] = environment
+            with self.subTest(environment=tuple(environment)), self.assertRaisesRegex(
+                VexaComposePreflightError, "inference credential"
+            ):
+                validate_compose_security_boundary(
+                    config, approved_storage_tools_path=Path("/checkout/deploy/storage")
+                )
+
+    def test_compose_boundary_rejects_custom_volume_driver_host_bind(self):
+        from quantum_ai.vexa_compose_preflight import validate_compose_security_boundary
+        config = compose_config()
+        config["volumes"] = {
+            "host-root": {
+                "driver": "local",
+                "driver_opts": {"type": "none", "o": "bind", "device": "/"},
+            }
+        }
+        with self.assertRaisesRegex(VexaComposePreflightError, "volume driver options"):
+            validate_compose_security_boundary(
+                config, approved_storage_tools_path=Path("/checkout/deploy/storage")
+            )
+
+    def test_compose_boundary_rejects_shared_host_namespaces(self):
+        from quantum_ai.vexa_compose_preflight import validate_compose_security_boundary
+        for field, value in (
+            ("uts", "host"), ("cgroup", "host"), ("cgroupns", "host"),
+            ("pid", "service:runtime"), ("ipc", "container:runtime"),
+        ):
+            config = compose_config()
+            config["services"]["runtime"][field] = value
+            with self.subTest(field=field, value=value), self.assertRaises(VexaComposePreflightError):
+                validate_compose_security_boundary(
+                    config, approved_storage_tools_path=Path("/checkout/deploy/storage")
+                )
+
+    def test_compose_boundary_allows_only_read_only_dev_null_sentinel(self):
+        from quantum_ai.vexa_compose_preflight import validate_compose_security_boundary
+        for volume in (
+            {"type": "bind", "source": "/dev/null", "target": "/tmp/secret"},
+            {"type": "bind", "source": "/dev/null", "target": "/var/lib/vexa/host-claude-credentials"},
+        ):
+            config = compose_config()
+            config["services"]["runtime"]["volumes"] = [volume]
+            with self.subTest(volume=volume), self.assertRaises(VexaComposePreflightError):
+                validate_compose_security_boundary(
+                    config, approved_storage_tools_path=Path("/checkout/deploy/storage")
                 )
 
     def test_normal_authenticated_preflight_enforces_boundary_before_checking_running_services(self):
