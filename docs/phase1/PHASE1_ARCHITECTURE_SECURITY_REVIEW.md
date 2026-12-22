@@ -2,7 +2,7 @@
 
 The native host now treats an XPC broker call failure as a fatal session-boundary event: it terminates the current dashboard/backend rather than continuing with the stale Ed25519 public key. The operator must relaunch Quantum-AI, which obtains a fresh broker key and starts a new backend session. The macOS XPC harness now kills the launchd-managed broker, reconnects, verifies a new session key and proves that a pre-crash request proof is rejected by the restarted broker's key.
 
-This is fail-closed operator recovery, not transparent in-process rekeying. The exact-head macOS workflow must pass, and founder-Mac crash/restart acceptance remains required.
+The launchd harness now also compiles two ad-hoc signed broker versions with the same stable service identifier, upgrades and rolls back the executable, checks the expected version marker, and rejects stale session IDs and old proofs across both transitions. This is CI-level update/rollback contract evidence, not production Developer ID-signed release acceptance. Recovery is fail-closed operator relaunch, not transparent in-process rekeying. The exact-head macOS workflow must pass, and founder-Mac crash/restart acceptance remains required.
 
 ---
 
