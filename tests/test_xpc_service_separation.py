@@ -183,8 +183,8 @@ class XPCServiceSeparationContractTests(unittest.TestCase):
         harness = self.read("scripts/test-macos-xpc-peer-isolation.sh")
         self.assertIn('launchctl kill SIGKILL "$DOMAIN/$LABEL"', harness)
         self.assertIn("RESTART_PROOF_JSON", harness)
-        self.assertIn("new_verifier, before", harness)
-        self.assertIn("A proof from the crashed broker session remained valid", harness)
+        self.assertIn('verify_signature(after["public_key"], before)', harness)
+        self.assertIn("A pre-crash proof signature remained valid under the restarted broker", harness)
         self.assertIn("launchd restarted the broker and it issued a fresh Ed25519 session key", harness)
 
     def test_swift_package_builds_two_distinct_xpc_service_executables(self):
