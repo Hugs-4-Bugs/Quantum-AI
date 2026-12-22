@@ -706,7 +706,7 @@ async function quantumFetch(input, options={}){
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const date=v=>{if(!v)return "Time unavailable";const d=new Date(v);return Number.isNaN(d.getTime())?esc(v):d.toLocaleString()};
-function table(rows,cols){if(!rows.length)return '<div class="empty">No indexed records yet.</div>';return '<table><thead><tr>'+cols.map(c=>'<th>'+esc(c[1])+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+cols.map(c=>'<td>'+((c[2]||((x)=>esc(x)))(row[c[0]],row))+'</td>').join('')+'</tr>').join('')+'</tbody></table>'}
+function table(rows,cols){if(!rows.length)return '<div class="empty">No indexed records yet.</div>';return '<table><thead><tr>'+cols.map(c=>'<th scope="col">'+esc(c[1])+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+cols.map(c=>'<td>'+((c[2]||((x)=>esc(x)))(row[c[0]],row))+'</td>').join('')+'</tr>').join('')+'</tbody></table>'}
 const mailPages={inbox:1,sent:1};
 async function loadMailPage(folder){
  const query=$(folder+"-search").value.trim();
