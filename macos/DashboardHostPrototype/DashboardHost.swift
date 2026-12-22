@@ -167,6 +167,7 @@ final class DashboardBridge: NSObject, WKScriptMessageHandlerWithReply {
         guard let proxy else {
             connection.invalidate()
             replyHandler(nil, "XPC broker proxy unavailable")
+            onBrokerFailure("XPC broker proxy unavailable")
             return
         }
 
