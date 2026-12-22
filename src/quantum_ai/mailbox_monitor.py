@@ -158,9 +158,9 @@ class HostingerMailboxMonitor:
         """
         if not isinstance(mailbox, str) or not mailbox.strip() or len(mailbox) > 254:
             raise ValueError("A valid mailbox address is required.")
-        normalized = mailbox.strip().casefold()
-        if any(ord(char) < 32 or ord(char) == 127 for char in normalized):
+        if any(ord(char) < 32 or ord(char) == 127 for char in mailbox):
             raise ValueError("Mailbox address contains invalid control characters.")
+        normalized = mailbox.strip().casefold()
         with self._connect() as db:
             messages = db.execute(
                 "DELETE FROM mailbox_messages WHERE mailbox=?", (normalized,)
