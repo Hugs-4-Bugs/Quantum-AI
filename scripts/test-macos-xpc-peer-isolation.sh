@@ -114,7 +114,7 @@ Path(plist_path).write_bytes(plistlib.dumps(payload, fmt=plistlib.FMT_XML, sort_
 PY
 launchctl bootstrap "$DOMAIN" "$PLIST_PATH"
 
-echo "[4/10] Confirm mutual authentication for the exact trusted code hash"
+echo "[4/10] Confirm exact trusted client hash and stable broker service identifier"
 if ! "$CLIENT_PATH" "$SERVICE_NAME" "$SERVICE_REQUIREMENT" allow; then
   cat "$WORK_DIR/service.stdout.log" "$WORK_DIR/service.stderr.log" 2>/dev/null || true
   exit 1
