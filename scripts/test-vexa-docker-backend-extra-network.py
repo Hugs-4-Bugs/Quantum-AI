@@ -2,6 +2,7 @@
 """Exercise the patched Vexa DockerBackend from inside the built runtime image."""
 from __future__ import annotations
 
+import copy
 import os
 
 from runtime_kernel.docker_backend import DockerBackend
@@ -44,11 +45,8 @@ def make_backend(connect_status: int = 200) -> tuple[DockerBackend, FakeSession]
     return backend, session
 
 
-def assert_worker_isolation(session: FakeSession) -> None:
-    """Assert the actual Docker create payload does not hand host authority to a worker."""
-    create_calls = [call for call in session.calls if call[1].startswith("/containers/create?")]
-    assert len(create_calls) == 1, "expected exactly one worker create request"
-    payload = create_calls[0][2].get("json", {})
+def assert_worker_isolation_payload(payload: dict) -> None:
+    """Reject host authority and secret material in the actual worker create payload."""
     host = payload.get("HostConfig", {})
     assert host.get("Privileged") is not True, "worker must not be privileged"
     assert not host.get("Devices"), "worker must not receive host devices"
@@ -56,6 +54,14 @@ def assert_worker_isolation(session: FakeSession) -> None:
     assert str(host.get("PidMode", "")).lower() != "host", "worker must not share host PID namespace"
     assert str(host.get("IpcMode", "")).lower() != "host", "worker must not share host IPC namespace"
     assert str(host.get("NetworkMode", "")).lower() != "host", "worker must not share host network namespace"
+    assert not host.get("VolumesFrom"), "worker must not inherit another container's volumes"
+    security_options = host.get("SecurityOpt") or []
+    if isinstance(security_options, str):
+        security_options = [security_options]
+    assert not any("unconfined" in str(value).lower() for value in security_options), (
+        "worker must not disable its container security profile"
+    )
+    assert not host.get("PortBindings"), "worker must not publish host ports"
 
     binds = host.get("Binds") or []
     mounts = host.get("Mounts") or []
@@ -78,8 +84,43 @@ def assert_worker_isolation(session: FakeSession) -> None:
         "HOST_CLAUDE_CREDENTIALS", "QUANTUM_AI_APP_GROUP_CONTAINER",
         "QUANTUM_DASHBOARD_VERIFICATION_KEY",
     }
-    leaked = sorted(env_names & forbidden_env)
+    sensitive_markers = ("SECRET", "PASSWORD", "TOKEN", "API_KEY", "CREDENTIAL", "APP_GROUP", "KEYCHAIN")
+    leaked = sorted(name for name in env_names if name in forbidden_env or any(m in name for m in sensitive_markers))
     assert not leaked, "worker received host/provider credential environment keys: " + ", ".join(leaked)
+
+
+def assert_worker_isolation(session: FakeSession) -> None:
+    """Assert the actual Docker create payload does not hand host authority to a worker."""
+    create_calls = [call for call in session.calls if call[1].startswith("/containers/create?")]
+    assert len(create_calls) == 1, "expected exactly one worker create request"
+    assert_worker_isolation_payload(create_calls[0][2].get("json", {}))
+
+
+def assert_worker_isolation_rejects_adversarial_payloads(payload: dict) -> None:
+    """Exercise each worker authority check against an adversarially modified payload."""
+    mutations = (
+        ("privileged", lambda p: p["HostConfig"].update({"Privileged": True})),
+        ("device", lambda p: p["HostConfig"].update({"Devices": ["/dev/snd:/dev/snd"]})),
+        ("capability", lambda p: p["HostConfig"].update({"CapAdd": ["SYS_ADMIN"]})),
+        ("host pid", lambda p: p["HostConfig"].update({"PidMode": "host"})),
+        ("host ipc", lambda p: p["HostConfig"].update({"IpcMode": "host"})),
+        ("host network", lambda p: p["HostConfig"].update({"NetworkMode": "host"})),
+        ("volume inheritance", lambda p: p["HostConfig"].update({"VolumesFrom": ["host-secrets"]})),
+        ("unconfined profile", lambda p: p["HostConfig"].update({"SecurityOpt": ["seccomp=unconfined"]})),
+        ("published port", lambda p: p["HostConfig"].update({"PortBindings": {"8080/tcp": [{"HostIp": "0.0.0.0", "HostPort": "8080"}]}})),
+        ("Docker socket", lambda p: p["HostConfig"].update({"Binds": ["/var/run/docker.sock:/var/run/docker.sock"]})),
+        ("protected host mount", lambda p: p["HostConfig"].update({"Mounts": [{"Source": "/Users/founder/Library/Keychains", "Target": "/keys"}]})),
+        ("provider secret", lambda p: p["Config"].update({"Env": ["AWS_SECRET_ACCESS_KEY=not-a-real-secret"]})),
+        ("generic credential", lambda p: p["Config"].update({"Env": ["CUSTOM_PROVIDER_TOKEN=not-a-real-secret"]})),
+    )
+    for label, mutate in mutations:
+        candidate = copy.deepcopy(payload)
+        mutate(candidate)
+        try:
+            assert_worker_isolation_payload(candidate)
+        except AssertionError:
+            continue
+        raise AssertionError("worker isolation accepted adversarial " + label + " payload")
 
 
 def main() -> None:
@@ -93,6 +134,7 @@ def main() -> None:
     assert paths[2] == "/containers/container-123/start"
     assert session.calls[0][2]["json"]["HostConfig"]["NetworkMode"] == "vexa-stack_bots"
     assert_worker_isolation(session)
+    assert_worker_isolation_rejects_adversarial_payloads(session.calls[0][2]["json"])
     assert session.calls[1][2]["json"] == {"Container": "container-123"}
 
     os.environ.pop("DOCKER_EXTRA_NETWORK")
