@@ -217,7 +217,7 @@ final class DashboardBridge: NSObject, WKScriptMessageHandlerWithReply {
                       let receipt = try? JSONSerialization.jsonObject(with: receiptData) as? [String: Any] else {
                     complete(nil, "the XPC broker could not issue a founder approval receipt")
                     DispatchQueue.main.async {
-                        onBrokerFailure("The native broker no longer recognizes the active dashboard session.")
+                        self.onBrokerFailure("The native broker no longer recognizes the active dashboard session.")
                     }
                     return
                 }
@@ -245,7 +245,7 @@ final class DashboardBridge: NSObject, WKScriptMessageHandlerWithReply {
                     complete(nil, "the requested dashboard route is not authorized")
                     if errorCode == "session_not_found" {
                         DispatchQueue.main.async {
-                            onBrokerFailure("The native broker restarted and no longer recognizes the active dashboard session.")
+                            self.onBrokerFailure("The native broker restarted and no longer recognizes the active dashboard session.")
                         }
                     }
                     return
