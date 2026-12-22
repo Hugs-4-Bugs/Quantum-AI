@@ -149,6 +149,11 @@ launchctl kill SIGKILL "$DOMAIN/$LABEL"
 # on a new Mach lookup to happen to wake the service.
 launchctl kickstart -k "$DOMAIN/$LABEL"
 launchctl print "$DOMAIN/$LABEL" >/dev/null
+OLD_SESSION_ID="$("${QUANTUM_TEST_PYTHON:-python3}" -c 'import json,sys; print(json.loads(sys.argv[1])["session_id"])' "$PROOF_JSON")"
+if ! "$CLIENT_PATH" "$SERVICE_NAME" "$SERVICE_REQUIREMENT" stale-session "$OLD_SESSION_ID"; then
+  echo "Restarted broker unexpectedly accepted the old dashboard session ID." >&2
+  exit 1
+fi
 RESTART_PROOF_OUTPUT="$("$CLIENT_PATH" "$SERVICE_NAME" "$SERVICE_REQUIREMENT" proof)" || {
   cat "$WORK_DIR/service.stdout.log" "$WORK_DIR/service.stderr.log" 2>/dev/null || true
   exit 1
