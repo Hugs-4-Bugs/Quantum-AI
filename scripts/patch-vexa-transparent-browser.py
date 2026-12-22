@@ -70,6 +70,7 @@ def apply(root: Path, verify: bool = True) -> None:
             and 'button:has-text("Kérvényezés a csatlakozásra")' in read(root, "selectors")
             and 'button:has-text("参加をリクエスト")' in read(root, "selectors")
             and "localized selector resolves the CTA" in read(root, "join_cta_test")
+            and "localized visible-text selector resolves the CTA" in read(root, "join_cta_test")
             and "xdotool" not in join_env_dockerfile
             and "humanized-X11" not in bot_dockerfile):
         return  # already patched; safe and idempotent
@@ -354,8 +355,8 @@ def main() -> int:
                         raise PatchError("Localized Google Meet admission selectors are missing.")
                     continue  # selector comments may discuss rejected historical input modes
                 if key == "join_cta_test":
-                    if "localized selector resolves the CTA" not in content:
-                        raise PatchError("Hungarian Google Meet CTA regression test is missing.")
+                    if "localized selector resolves the CTA" not in content or "localized visible-text selector resolves the CTA" not in content:
+                        raise PatchError("Hungarian Google Meet CTA regression tests are missing.")
                     continue
                 found = [term for term in FORBIDDEN if term in content]
                 if found:
