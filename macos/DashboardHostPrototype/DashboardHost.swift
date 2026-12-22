@@ -12,9 +12,50 @@ final class DashboardBridge: NSObject, WKScriptMessageHandlerWithReply {
     private let onBrokerFailure: (String) -> Void
     private var dashboardSessionID: String?
     private var dashboardPort: Int
+    private var brokerConnection: NSXPCConnection?
+    private var brokerProxy: QuantumXPCBrokerProtocol?
 
     func setDashboardPort(_ port: Int) { self.dashboardPort = port }
-    func setDashboardSessionID(_ sessionID: String) { self.dashboardSessionID = sessionID }
+
+    func setDashboardSessionID(_ sessionID: String) {
+        guard UUID(uuidString: sessionID) != nil else {
+            onBrokerFailure("The native broker supplied an invalid dashboard session identifier.")
+            return
+        }
+        dashboardSessionID = sessionID
+        let connection: NSXPCConnection
+        if usesLaunchdTestService {
+            connection = NSXPCConnection(machServiceName: serviceName, options: [])
+        } else {
+            connection = NSXPCConnection(serviceName: serviceName)
+        }
+        if #available(macOS 13.0, *) {
+            connection.setCodeSigningRequirement(trustedServiceRequirement)
+        } else {
+            onBrokerFailure("macOS 13 or newer is required for XPC code-signing enforcement.")
+            return
+        }
+        connection.remoteObjectInterface = NSXPCInterface(with: QuantumXPCBrokerProtocol.self)
+        connection.interruptionHandler = { [onBrokerFailure] in
+            DispatchQueue.main.async {
+                onBrokerFailure("The native authorization broker was interrupted. Relaunch Quantum-AI to establish a new session.")
+            }
+        }
+        connection.resume()
+        let proxy = connection.remoteObjectProxyWithErrorHandler { [onBrokerFailure] error in
+            let detail = error as NSError
+            DispatchQueue.main.async {
+                onBrokerFailure("XPC broker call failed [\\(detail.domain):\\(detail.code)]: \\(detail.localizedDescription)")
+            }
+        } as? QuantumXPCBrokerProtocol
+        guard let proxy else {
+            connection.invalidate()
+            onBrokerFailure("The native XPC broker proxy is unavailable.")
+            return
+        }
+        brokerConnection = connection
+        brokerProxy = proxy
+    }
 
     init(
         webRoot: URL,
@@ -127,48 +168,17 @@ final class DashboardBridge: NSObject, WKScriptMessageHandlerWithReply {
             return
         }
 
-        let connection: NSXPCConnection
-        if usesLaunchdTestService {
-            connection = NSXPCConnection(machServiceName: serviceName, options: [])
-        } else {
-            connection = NSXPCConnection(serviceName: serviceName)
-        }
-        if #available(macOS 13.0, *) {
-            connection.setCodeSigningRequirement(trustedServiceRequirement)
-        } else {
-            replyHandler(nil, "macOS 13 or newer is required for XPC code-signing enforcement")
-            return
-        }
-        connection.remoteObjectInterface = NSXPCInterface(with: QuantumXPCBrokerProtocol.self)
-        connection.resume()
-
         var didReply = false
         let complete: (Any?, String?) -> Void = { value, errorMessage in
             DispatchQueue.main.async {
                 guard !didReply else { return }
                 didReply = true
                 replyHandler(value, errorMessage)
-                connection.invalidate()
             }
         }
 
-        let proxy = connection.remoteObjectProxyWithErrorHandler { [onBrokerFailure] error in
-            let detail = error as NSError
-            let message = "XPC broker call failed [\(detail.domain):\(detail.code)]: \(detail.localizedDescription)"
-            complete(nil, message)
-            // A broker restart rotates the Ed25519 session key. The running
-            // backend still trusts the previous public key, so continuing to
-            // use the UI would leave it in a permanently stale authorization
-            // session. Terminate fail-closed; relaunch obtains a fresh key and
-            // starts a new backend session.
-            DispatchQueue.main.async {
-                onBrokerFailure(message)
-            }
-        } as? QuantumXPCBrokerProtocol
-
-        guard let proxy else {
-            connection.invalidate()
-            replyHandler(nil, "XPC broker proxy unavailable")
+        guard let proxy = brokerProxy else {
+            complete(nil, "XPC broker proxy unavailable")
             onBrokerFailure("XPC broker proxy unavailable")
             return
         }
