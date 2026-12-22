@@ -121,8 +121,8 @@ def assert_worker_isolation_rejects_adversarial_payloads(payload: dict) -> None:
         ("Docker socket", lambda p: p["HostConfig"].update({"Binds": ["/var/run/docker.sock:/var/run/docker.sock"]})),
         ("arbitrary host bind", lambda p: p["HostConfig"].update({"Binds": ["/etc/shadow:/host-shadow:ro"]})),
         ("protected host mount", lambda p: p["HostConfig"].update({"Mounts": [{"Type": "bind", "Source": "/Users/founder/Library/Keychains", "Target": "/keys"}]})),
-        ("provider secret", lambda p: p["Config"].update({"Env": ["AWS_SECRET_ACCESS_KEY=not-a-real-secret"]})),
-        ("generic credential", lambda p: p["Config"].update({"Env": ["CUSTOM_PROVIDER_TOKEN=not-a-real-secret"]})),
+        ("provider secret", lambda p: p.setdefault("Config", {}).update({"Env": ["AWS_SECRET_ACCESS_KEY=not-a-real-secret"]})),
+        ("generic credential", lambda p: p.setdefault("Config", {}).update({"Env": ["CUSTOM_PROVIDER_TOKEN=not-a-real-secret"]})),
     )
     for label, mutate in mutations:
         candidate = copy.deepcopy(payload)
