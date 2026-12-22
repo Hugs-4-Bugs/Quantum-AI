@@ -156,6 +156,14 @@ class XPCServiceSeparationContractTests(unittest.TestCase):
         self.assertIn("NSXPCInterface(with: QuantumAIKeychainBrokerProtocol.self)", helper)
         self.assertIn("PASS: signed Keychain helper reached the helper-only XPC broker", entrypoint)
 
+    def test_dashboard_fails_closed_after_broker_restart_requires_fresh_session(self):
+        host = self.read("macos/DashboardHostPrototype/DashboardHost.swift")
+        self.assertIn("onBrokerFailure: @escaping (String) -> Void", host)
+        self.assertIn("onBrokerFailure(message)", host)
+        self.assertIn("The native authorization broker restarted or became unavailable.", host)
+        self.assertIn("Quit and relaunch Quantum-AI to establish a fresh authenticated dashboard session.", host)
+        self.assertIn("self?.failStartup(", host)
+
     def test_swift_package_builds_two_distinct_xpc_service_executables(self):
         package = self.read("macos/Package.swift")
         self.assertIn('.executable(name: "QuantumAIBroker", targets: ["QuantumAIBroker"])', package)
