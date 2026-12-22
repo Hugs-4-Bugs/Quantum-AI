@@ -72,7 +72,7 @@ swiftc -parse-as-library -D ROGUE_CLIENT -warnings-as-errors -I "$WORK_DIR" -L "
   -lQuantumAIContract -Xlinker -rpath -Xlinker "$WORK_DIR" -o "$ROGUE_PATH" \
   "$SOURCE_DIR/BrokerClient.swift"
 
-echo "[2/10] Ad-hoc sign three independent executables"
+echo "[2/10] Ad-hoc sign four independent executables"
 sign_binary "$SERVICE_PATH" "com.paragonel.quantumai.xpc-service"
 sign_binary "$SERVICE_V2_PATH" "com.paragonel.quantumai.xpc-service"
 sign_binary "$CLIENT_PATH" "com.paragonel.quantumai.native-client"
@@ -210,7 +210,12 @@ if ! "$CLIENT_PATH" "$SERVICE_NAME" "$SERVICE_REQUIREMENT" stale-session "$UPGRA
   echo "Upgraded broker unexpectedly accepted the pre-upgrade session ID." >&2
   exit 1
 fi
-"$CLIENT_PATH" "$SERVICE_NAME" "$SERVICE_REQUIREMENT" allow
+UPGRADE_HEALTH_OUTPUT="$("$CLIENT_PATH" "$SERVICE_NAME" "$SERVICE_REQUIREMENT" allow)"
+printf '%s\n' "$UPGRADE_HEALTH_OUTPUT"
+if [[ "$UPGRADE_HEALTH_OUTPUT" != *"quantum-ai-xpc-peer-authorized-v2"* ]]; then
+  echo "Broker upgrade did not start the expected v2 signed executable." >&2
+  exit 1
+fi
 UPGRADE_PROOF_OUTPUT="$("$CLIENT_PATH" "$SERVICE_NAME" "$SERVICE_REQUIREMENT" proof)"
 printf '%s\n' "$UPGRADE_PROOF_OUTPUT"
 UPGRADE_PROOF_JSON="$(printf '%s\n' "$UPGRADE_PROOF_OUTPUT" | sed -n 's/^PROOF_JSON://p' | tail -n 1)"
@@ -229,7 +234,12 @@ if ! "$CLIENT_PATH" "$SERVICE_NAME" "$SERVICE_REQUIREMENT" stale-session "$ROLLB
   echo "Rolled-back broker unexpectedly accepted the pre-rollback session ID." >&2
   exit 1
 fi
-"$CLIENT_PATH" "$SERVICE_NAME" "$SERVICE_REQUIREMENT" allow
+ROLLBACK_HEALTH_OUTPUT="$("$CLIENT_PATH" "$SERVICE_NAME" "$SERVICE_REQUIREMENT" allow)"
+printf '%s\n' "$ROLLBACK_HEALTH_OUTPUT"
+if [[ "$ROLLBACK_HEALTH_OUTPUT" != *"quantum-ai-xpc-peer-authorized)"* ]]; then
+  echo "Broker rollback did not restore the expected v1 signed executable." >&2
+  exit 1
+fi
 ROLLBACK_PROOF_OUTPUT="$("$CLIENT_PATH" "$SERVICE_NAME" "$SERVICE_REQUIREMENT" proof)"
 printf '%s\n' "$ROLLBACK_PROOF_OUTPUT"
 ROLLBACK_PROOF_JSON="$(printf '%s\n' "$ROLLBACK_PROOF_OUTPUT" | sed -n 's/^PROOF_JSON://p' | tail -n 1)"
