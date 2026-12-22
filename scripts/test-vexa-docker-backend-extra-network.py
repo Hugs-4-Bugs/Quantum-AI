@@ -64,7 +64,17 @@ def assert_worker_isolation_payload(payload: dict) -> None:
     assert not host.get("PortBindings"), "worker must not publish host ports"
 
     binds = host.get("Binds") or []
+    for bind in binds:
+        source = str(bind).split(":", 1)[0]
+        assert not source.startswith(("/", ".", "~")), "worker must not receive an absolute/relative host bind mount"
     mounts = host.get("Mounts") or []
+    for mount in mounts:
+        if isinstance(mount, dict):
+            assert str(mount.get("Type", "")).lower() != "bind", (
+                "worker must not receive any host bind mount"
+            )
+        else:
+            assert "type=bind" not in str(mount).lower(), "worker must not receive a host bind mount"
     mount_text = " ".join(str(item) for item in [*binds, *mounts]).lower()
     forbidden_mounts = (
         "/var/run/docker.sock", "group containers", "appgroup", "keychains",
@@ -109,7 +119,8 @@ def assert_worker_isolation_rejects_adversarial_payloads(payload: dict) -> None:
         ("unconfined profile", lambda p: p["HostConfig"].update({"SecurityOpt": ["seccomp=unconfined"]})),
         ("published port", lambda p: p["HostConfig"].update({"PortBindings": {"8080/tcp": [{"HostIp": "0.0.0.0", "HostPort": "8080"}]}})),
         ("Docker socket", lambda p: p["HostConfig"].update({"Binds": ["/var/run/docker.sock:/var/run/docker.sock"]})),
-        ("protected host mount", lambda p: p["HostConfig"].update({"Mounts": [{"Source": "/Users/founder/Library/Keychains", "Target": "/keys"}]})),
+        ("arbitrary host bind", lambda p: p["HostConfig"].update({"Binds": ["/etc/shadow:/host-shadow:ro"]})),
+        ("protected host mount", lambda p: p["HostConfig"].update({"Mounts": [{"Type": "bind", "Source": "/Users/founder/Library/Keychains", "Target": "/keys"}]})),
         ("provider secret", lambda p: p["Config"].update({"Env": ["AWS_SECRET_ACCESS_KEY=not-a-real-secret"]})),
         ("generic credential", lambda p: p["Config"].update({"Env": ["CUSTOM_PROVIDER_TOKEN=not-a-real-secret"]})),
     )
