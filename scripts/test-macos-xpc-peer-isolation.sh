@@ -53,7 +53,7 @@ code_directory_hash() {
   printf '%s' "$hash"
 }
 
-echo "[1/6] Compile native XPC broker and clients"
+echo "[1/9] Compile native XPC broker and clients"
 swiftc -emit-library -emit-module -module-name QuantumAIContract \
   -Xlinker -install_name -Xlinker @rpath/libQuantumAIContract.dylib \
   -o "$WORK_DIR/libQuantumAIContract.dylib" "$SHARED_DIR/BrokerContract.swift"
@@ -67,7 +67,7 @@ swiftc -parse-as-library -D ROGUE_CLIENT -warnings-as-errors -I "$WORK_DIR" -L "
   -lQuantumAIContract -Xlinker -rpath -Xlinker "$WORK_DIR" -o "$ROGUE_PATH" \
   "$SOURCE_DIR/BrokerClient.swift"
 
-echo "[2/6] Ad-hoc sign three independent executables"
+echo "[2/9] Ad-hoc sign three independent executables"
 sign_binary "$SERVICE_PATH" "com.paragonel.quantumai.xpc-service"
 sign_binary "$CLIENT_PATH" "com.paragonel.quantumai.native-client"
 sign_binary "$ROGUE_PATH" "com.paragonel.quantumai.native-client"
@@ -86,7 +86,7 @@ echo "Rogue CDHash:   $ROGUE_CDHASH"
 CLIENT_REQUIREMENT="cdhash H\"$CLIENT_CDHASH\""
 SERVICE_REQUIREMENT="cdhash H\"$SERVICE_CDHASH\""
 
-echo "[3/6] Register the broker as a temporary per-user launchd Mach service"
+echo "[3/9] Register the broker as a temporary per-user launchd Mach service"
 python3 - "$PLIST_PATH" "$LABEL" "$SERVICE_PATH" "$SERVICE_NAME" "$CLIENT_REQUIREMENT" "$WORK_DIR" <<'PY'
 import plistlib
 import sys
@@ -107,13 +107,13 @@ Path(plist_path).write_bytes(plistlib.dumps(payload, fmt=plistlib.FMT_XML, sort_
 PY
 launchctl bootstrap "$DOMAIN" "$PLIST_PATH"
 
-echo "[4/6] Confirm mutual authentication for the exact trusted code hash"
+echo "[4/9] Confirm mutual authentication for the exact trusted code hash"
 if ! "$CLIENT_PATH" "$SERVICE_NAME" "$SERVICE_REQUIREMENT" allow; then
   cat "$WORK_DIR/service.stdout.log" "$WORK_DIR/service.stderr.log" 2>/dev/null || true
   exit 1
 fi
 
-echo "[5/7] Confirm the XPC broker issues an Ed25519 proof bound to a dashboard request"
+echo "[5/9] Confirm the XPC broker issues an Ed25519 proof bound to a dashboard request"
 PROOF_OUTPUT="$("$CLIENT_PATH" "$SERVICE_NAME" "$SERVICE_REQUIREMENT" proof)" || {
   cat "$WORK_DIR/service.stdout.log" "$WORK_DIR/service.stderr.log" 2>/dev/null || true
   exit 1
@@ -125,7 +125,7 @@ if [[ -z "$PROOF_JSON" ]]; then
   exit 1
 fi
 
-echo "[6/7] Verify the exact XPC proof with the production Python verifier"
+echo "[6/9] Verify the exact XPC proof with the production Python verifier"
 PYTHONPATH="$REPO_ROOT/src" "${QUANTUM_TEST_PYTHON:-python3}" - "$PROOF_JSON" <<'PY'
 import json
 import sys
