@@ -12,6 +12,7 @@ TARGETS = {
     "args": "core/meetings/modules/remote-browser/src/args.ts",
     "join_args": "core/meetings/modules/join/src/browser-args.ts",
     "join": "core/meetings/modules/join/src/googlemeet/join.ts",
+    "selectors": "core/meetings/modules/join/src/googlemeet/selectors.ts",
     "auth_test": "core/meetings/modules/remote-browser/src/auth.smoke.test.ts",
     "join_env_dockerfile": "core/meetings/modules/join/Dockerfile.env",
     "bot_dockerfile": "core/meetings/services/bot/Dockerfile",
@@ -55,6 +56,7 @@ def apply(root: Path, verify: bool = True) -> None:
     args_current = read(root, "args")
     join_args_current = read(root, "join_args")
     join_current = read(root, "join")
+    selectors_current = read(root, "selectors")
     join_env_dockerfile = read(root, "join_env_dockerfile")
     bot_dockerfile = read(root, "bot_dockerfile")
     if ("StealthPlugin" not in browser and "const spoof" not in browser
@@ -63,6 +65,8 @@ def apply(root: Path, verify: bool = True) -> None:
             and "AutomationControlled" not in args_current + join_args_current
             and "Use ordinary Playwright interactions only." in join_current
             and "TRANSPARENT_BROWSER_POLICY_TEST" in read(root, "auth_test")
+            and 'button:has-text("Kérvényezés a csatlakozásra")' in read(root, "selectors")
+            and 'button:has-text("参加をリクエスト")' in read(root, "selectors")
             and "xdotool" not in join_env_dockerfile
             and "humanized-X11" not in bot_dockerfile):
         return  # already patched; safe and idempotent
@@ -178,6 +182,26 @@ export function getJoinBrowserArgs(): string[] {
 '''
     join = before + standard + next_marker + after
 
+    # Google Meet may render its admission CTA in the user's selected UI
+    # locale. Add exact visible labels before the broad structural fallback;
+    # never click by position or infer an unlabeled control.
+    selectors = replace_once(
+        selectors_current,
+        '  \'button:has-text("Ask to join")\',\n',
+        '  \'button:has-text("Ask to join")\',\n'
+        '  \'button:has-text("Kérvényezés a csatlakozásra")\',\n'
+        '  \'button:has-text("参加をリクエスト")\',\n',
+        "localized authenticated Google Meet join CTAs",
+    )
+    selectors = replace_once(
+        selectors,
+        '  \'//button[.//span[text()="Ask to join"]]\',\n',
+        '  \'//button[.//span[text()="Ask to join"]]\',\n'
+        '  \'//button[.//span[text()="Kérvényezés a csatlakozásra"]]\',\n'
+        '  \'//button[.//span[text()="参加をリクエスト"]]\',\n',
+        "localized Google Meet join button XPath selectors",
+    )
+
     join_env_dockerfile = replace_once(
         join_env_dockerfile,
         "#   - humanized X11 input: xvfb + xdotool + xclip  (without these the brick\n#     silently degrades to synthetic input and gets bot-blocked)\n",
@@ -274,8 +298,8 @@ main().catch((error) => { console.error('FAIL: ' + String(error)); process.exit(
 
     updated = {
         "browser": browser, "args": args, "join_args": join_args, "join": join,
-        "auth_test": auth_test, "join_env_dockerfile": join_env_dockerfile,
-        "bot_dockerfile": bot_dockerfile,
+        "selectors": selectors, "auth_test": auth_test,
+        "join_env_dockerfile": join_env_dockerfile, "bot_dockerfile": bot_dockerfile,
     }
     for key, content in updated.items():
         found = [term for term in FORBIDDEN if term in content]
