@@ -68,7 +68,7 @@ func fail(_ message: String, code: Int32 = 1) -> Never {
 struct BrokerClientMain {
     static func main() {
         guard CommandLine.arguments.count == 4 else {
-            fail("expected MACH_SERVICE_NAME, TRUSTED_SERVER_REQUIREMENT and allow|deny|proof")
+            fail("expected MACH_SERVICE_NAME, TRUSTED_SERVER_REQUIREMENT and allow|deny|proof|approval")
         }
 
         if #available(macOS 13.0, *) {
