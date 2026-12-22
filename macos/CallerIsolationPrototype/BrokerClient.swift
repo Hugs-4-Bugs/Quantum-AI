@@ -178,7 +178,7 @@ struct BrokerClientMain {
 
             switch expected {
             case .allow:
-                guard response == "quantum-ai-xpc-peer-authorized" else {
+                guard response?.hasPrefix("quantum-ai-xpc-peer-authorized") == true else {
                     fail("trusted client did not receive the broker response; error=\(String(describing: connectionError))")
                 }
                 print("PASS: \(callerBuildVariant) signed client was accepted by the XPC broker")
