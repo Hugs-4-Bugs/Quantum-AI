@@ -159,7 +159,7 @@ class VexaComposePreflightTests(unittest.TestCase):
             outputs = iter([json.dumps(compose_config()), json.dumps(ps)])
             def runner(command, **kwargs):
                 return SimpleNamespace(returncode=0, stdout=next(outputs), stderr="")
-            tag = SimpleNamespace(returncode=0, stdout="v0.12.28\n", stderr="")
+            tag = SimpleNamespace(returncode=0, stdout="v0.12.28", stderr="")
             with patch("quantum_ai.vexa_compose_preflight.subprocess.run", return_value=tag):
                 with self.assertRaisesRegex(VexaComposePreflightError, "storage-init"):
                     verify_authenticated_compose(root, runner=runner)
@@ -314,7 +314,7 @@ class VexaComposePreflightTests(unittest.TestCase):
                 calls.append(command)
                 return SimpleNamespace(returncode=0, stdout=json.dumps(rendered), stderr="")
 
-            tag = SimpleNamespace(returncode=0, stdout="v0.12.28\\n", stderr="")
+            tag = SimpleNamespace(returncode=0, stdout="v0.12.28", stderr="")
             with patch("quantum_ai.vexa_compose_preflight.subprocess.run", return_value=tag):
                 with self.assertRaisesRegex(VexaComposePreflightError, "loopback"):
                     verify_authenticated_compose(root, runner=runner)
