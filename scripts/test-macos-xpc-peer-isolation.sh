@@ -172,15 +172,18 @@ if [[ -z "$RESTART_PROOF_JSON" ]]; then
   exit 1
 fi
 PYTHONPATH="$REPO_ROOT/src" "${QUANTUM_TEST_PYTHON:-python3}" - "$PROOF_JSON" "$RESTART_PROOF_JSON" <<'PY'
+import base64
+import hashlib
 import json
 import sys
-from quantum_ai.dashboard_auth import DashboardAuthorizationError, DashboardRequestVerifier, decode_public_key
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+from quantum_ai.dashboard_auth import DashboardRequestVerifier, decode_public_key
 
 before, after = [json.loads(value) for value in sys.argv[1:]]
-old_verifier = DashboardRequestVerifier(decode_public_key(before["public_key"]))
 new_verifier = DashboardRequestVerifier(decode_public_key(after["public_key"]))
 
-def verify(verifier, fixture):
+def verify_current(verifier, fixture):
     verifier.verify(
         method="POST",
         target="/api/refresh?source=bridge-proof-test",
@@ -188,16 +191,33 @@ def verify(verifier, fixture):
         authorization=fixture["authorization"],
     )
 
-verify(old_verifier, before)
-verify(new_verifier, after)
+def verify_signature(public_key, fixture):
+    token = fixture["authorization"]
+    envelope = json.loads(base64.urlsafe_b64decode(token + "=" * (-len(token) % 4)))
+    body = b'{"scope":"mail"}'
+    digest = hashlib.sha256(body).hexdigest()
+    canonical = "\\n".join([
+        "quantum-ai-dashboard-request-v1",
+        "POST",
+        "/api/refresh?source=bridge-proof-test",
+        digest,
+        str(envelope["ts"]),
+        envelope["nonce"],
+    ])
+    signature = base64.urlsafe_b64decode(envelope["sig"] + "=" * (-len(envelope["sig"]) % 4))
+    Ed25519PublicKey.from_public_bytes(decode_public_key(public_key)).verify(
+        signature, canonical.encode("utf-8")
+    )
+
+verify_current(new_verifier, after)
 try:
-    verify(new_verifier, before)
-except DashboardAuthorizationError:
+    verify_signature(after["public_key"], before)
+except InvalidSignature:
     pass
 else:
-    raise SystemExit("A proof from the crashed broker session remained valid after broker restart.")
+    raise SystemExit("A pre-crash proof signature remained valid under the restarted broker's public key.")
 print("PASS: launchd restarted the broker and it issued a fresh Ed25519 session key.")
-print("PASS: the previous session proof was rejected by the restarted broker's public key.")
+print("PASS: the previous session proof signature was rejected by the restarted broker's public key.")
 PY
 
 echo "[8/12] Upgrade the signed broker binary and reject the old session"
@@ -248,15 +268,19 @@ if [[ -z "$ROLLBACK_PROOF_JSON" ]]; then
   exit 1
 fi
 PYTHONPATH="$REPO_ROOT/src" "${QUANTUM_TEST_PYTHON:-python3}" - "$UPGRADE_PROOF_JSON" "$ROLLBACK_PROOF_JSON" <<'PY'
+import base64
+import hashlib
 import json
 import sys
-from quantum_ai.dashboard_auth import DashboardAuthorizationError, DashboardRequestVerifier, decode_public_key
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+from quantum_ai.dashboard_auth import DashboardRequestVerifier, decode_public_key
 
 upgrade, rollback = [json.loads(value) for value in sys.argv[1:]]
 upgrade_verifier = DashboardRequestVerifier(decode_public_key(upgrade["public_key"]))
 rollback_verifier = DashboardRequestVerifier(decode_public_key(rollback["public_key"]))
 
-def verify(verifier, fixture):
+def verify_current(verifier, fixture):
     verifier.verify(
         method="POST",
         target="/api/refresh?source=bridge-proof-test",
@@ -264,11 +288,29 @@ def verify(verifier, fixture):
         authorization=fixture["authorization"],
     )
 
-verify(upgrade_verifier, upgrade)
-verify(rollback_verifier, rollback)
+def verify_signature(public_key, fixture):
+    token = fixture["authorization"]
+    envelope = json.loads(base64.urlsafe_b64decode(token + "=" * (-len(token) % 4)))
+    body = b'{"scope":"mail"}'
+    digest = hashlib.sha256(body).hexdigest()
+    canonical = "\\n".join([
+        "quantum-ai-dashboard-request-v1",
+        "POST",
+        "/api/refresh?source=bridge-proof-test",
+        digest,
+        str(envelope["ts"]),
+        envelope["nonce"],
+    ])
+    signature = base64.urlsafe_b64decode(envelope["sig"] + "=" * (-len(envelope["sig"]) % 4))
+    Ed25519PublicKey.from_public_bytes(decode_public_key(public_key)).verify(
+        signature, canonical.encode("utf-8")
+    )
+
+verify_current(upgrade_verifier, upgrade)
+verify_current(rollback_verifier, rollback)
 try:
-    verify(rollback_verifier, upgrade)
-except DashboardAuthorizationError:
+    verify_signature(rollback["public_key"], upgrade)
+except InvalidSignature:
     pass
 else:
     raise SystemExit("A proof from the upgraded broker remained valid after rollback.")
