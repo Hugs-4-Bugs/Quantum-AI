@@ -100,6 +100,7 @@ class DashboardAccessibilityTests(unittest.TestCase):
         self.assertIn('event.key==="Home"', self.page)
         self.assertIn('event.key==="End"', self.page)
         self.assertIn(":focus-visible", self.page)
+        self.assertIn('<th scope="col">', self.page)
 
     def test_static_button_controls_have_visible_or_programmatic_names(self):
         unnamed = [
