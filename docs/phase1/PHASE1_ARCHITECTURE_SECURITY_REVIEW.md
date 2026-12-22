@@ -13,7 +13,7 @@ This dated addendum supersedes earlier status statements in this file that say p
 - PR #131 is merged to `main` as `f334fedca97c6f4b7b031d2added91a07ff7a206`.
 - The merged code now routes enumerated sensitive dashboard GET/POST operations through one-use Ed25519 request proofs issued by the native XPC broker and delivered by the trusted WKWebView main-frame bridge. Python verifies the exact method, request target/query, body digest, timestamp and nonce. The ordinary HTTP path fails closed without a valid proof. Deterministic tests cover direct same-UID GET/POST denial before protected handlers, proof tampering, expiry, replay, session rotation and route parity.
 - The one-app build packages separate approval and Keychain XPC trust domains, a signed helper, backend, dashboard host and App Group migration path. CI ad-hoc signatures and synthetic XPC tests are not production signing, authorized App Group/SIP acceptance or real Keychain ACL evidence.
-- PR #134 adds a rendered Compose boundary validator and DockerBackend worker create-payload regression checks. Its Foundation exact-head run passed 604 deterministic tests and traceability validation (70 normative FR IDs, 73 crosswalk rows and 240 cited test names). Its Vexa authenticated Compose workflow is still the outstanding exact-head check at the time of this update.
+- PR #134 adds a rendered Compose boundary validator, actual pinned upstream Compose validation, adversarial DockerBackend worker create-payload checks, broker crash/restart and ad-hoc signed upgrade/rollback contracts, dashboard accessibility contracts and localized visible Meet admission selectors. Its Foundation exact-head run passed 604 deterministic tests and traceability validation (70 normative FR IDs, 73 crosswalk rows and 240 cited test names). Its Vexa authenticated Compose workflow is still the outstanding exact-head check at the time of this update.
 
 ## Corrected Phase 1 disposition
 
@@ -26,7 +26,7 @@ This dated addendum supersedes earlier status statements in this file that say p
 4. Broker/XPC crash, restart, revocation, update, rollback and stale-session recovery tests on the production release build.
 5. Complete source-to-sink data-flow, egress, telemetry, developer-tool and Docker/host boundary acceptance. PR #134's static Compose gate and mocked worker create-payload contract are additional code evidence, not live daemon proof.
 6. Supported dashboard accessibility/usability acceptance on the founder's Mac.
-7. Remaining explicit founder approval/delegation verifier wiring. Consequential commitments must remain blocked unless a real authenticated approval path is available.
+7. Native founder-approval receipt signing, verification and one-use audit consumption are implemented and Foundation-tested. There is deliberately no consequential side-effect executor while CAPTURE_ONLY is the permitted mode; do not implement one without a separately approved product/authority decision.
 8. All issue #119 acceptance points evidenced and reviewed.
 
 No live Mac service, Keychain item, App Group directory, Docker container/network/volume, browser profile, credential, or meeting was modified by these PRs. Do not move to live Meet/pilot or mark Phase 1 complete based solely on CI.
