@@ -81,6 +81,7 @@ class HostingerMailboxMonitor:
     @contextmanager
     def _connect(self):
         db = sqlite3.connect(self.database_path, timeout=10)
+        db.execute("PRAGMA secure_delete=ON")
         db.row_factory = sqlite3.Row
         try:
             with db:
@@ -145,6 +146,41 @@ class HostingerMailboxMonitor:
                 db.execute("""INSERT INTO mailbox_monitor_state
                     VALUES (?,?,?,?,?,?,?,?,?,?)""",
                     (mailbox.casefold(), failed_at, "failed", 0, 0, 0, 0, 0, 0, error_code))
+
+    def forget_mailbox_index(self, mailbox: str) -> dict[str, int]:
+        """Delete one mailbox's persisted discovery metadata without touching IMAP.
+
+        This removes only the local Quantum-AI index/cursors/status rows. It does
+        not delete or alter messages at Hostinger, meeting-intent records, reports,
+        external backups, or other mailboxes. SQLite secure_delete plus VACUUM
+        reduces recoverable deleted page content in this database; filesystem and
+        backup-level erasure still depends on the host's storage/backup policy.
+        """
+        if not isinstance(mailbox, str) or not mailbox.strip() or len(mailbox) > 254:
+            raise ValueError("A valid mailbox address is required.")
+        normalized = mailbox.strip().casefold()
+        if any(ord(char) < 32 or ord(char) == 127 for char in normalized):
+            raise ValueError("Mailbox address contains invalid control characters.")
+        with self._connect() as db:
+            messages = db.execute(
+                "DELETE FROM mailbox_messages WHERE mailbox=?", (normalized,)
+            ).rowcount
+            cursors = db.execute(
+                "DELETE FROM mailbox_cursors WHERE mailbox=?", (normalized,)
+            ).rowcount
+            states = db.execute(
+                "DELETE FROM mailbox_monitor_state WHERE mailbox=?", (normalized,)
+            ).rowcount
+        # Compact the local SQLite file after the deletion transaction. Do not
+        # expose SQL/OS errors as success; caller must report deletion failure.
+        with self._connect() as db:
+            db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+            db.execute("VACUUM")
+        return {
+            "messages_deleted": max(0, messages),
+            "cursors_deleted": max(0, cursors),
+            "states_deleted": max(0, states),
+        }
 
     def scan_once(self, *, mailbox: str | None = None, username: str | None = None,
                   password: str | None = None) -> MailMonitorResult:
