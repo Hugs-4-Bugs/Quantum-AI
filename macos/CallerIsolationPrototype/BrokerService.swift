@@ -63,7 +63,11 @@ final class Broker: NSObject, QuantumXPCBrokerProtocol {
     private var sessionSigningKeys: [String: Curve25519.Signing.PrivateKey] = [:]
 
     func healthCheck(reply: @escaping (String) -> Void) {
+#if BROKER_UPGRADE_TEST
+        reply("quantum-ai-xpc-peer-authorized-v2")
+#else
         reply("quantum-ai-xpc-peer-authorized")
+#endif
     }
 
     func issueFounderApproval(
