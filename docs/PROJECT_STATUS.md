@@ -1,3 +1,11 @@
+# 2026-12-24 — production dashboard XPC session lifecycle correction (PR #137 OPEN)
+
+- The founder's v4 app opened a blank native window and then exited. Source-path analysis found a concrete lifecycle defect consistent with that symptom: production startup created an in-memory broker session on one `NSXPCConnection`, invalidated it after receiving the public key, then attached the bridge to a new connection. Broker session keys are process-memory-only, so launchd may retire the broker between connections; the replacement process cannot recognize the previous session ID and the dashboard intentionally terminates on `session_not_found`.
+- PR #137 retains the exact XPC connection that created the session and uses the same retention method in test and production paths. Regression checks cover the retained connection and fail/timeout cleanup.
+- PR #137 exact-head Foundation, macOS WKWebView/XPC and single-app bundle CI is pending. The initial Foundation run exposed two stale test expectations; both were updated to check the successful handshake path while preserving timeout cleanup.
+- The founder's Mac has not yet been re-tested with a rebuilt app containing this fix. The earlier v4 launch is a FAIL; no end-to-end runtime acceptance is claimed.
+- Issue #119 remains OPEN. Production App Group/SIP, Keychain, Docker boundary, restart/upgrade and founder-Mac adversarial acceptance remain outstanding. This fix does not change CAPTURE_ONLY, consent, cost or no-external-side-effect restrictions.
+ 
 # 2026-12-22 — authoritative post-merge status reconciliation
 
 This entry supersedes earlier statements below that PR #131 is unmerged or that production dashboard route mediation is absent.

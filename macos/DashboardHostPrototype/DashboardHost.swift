@@ -16,31 +16,28 @@ final class DashboardBridge: NSObject, WKScriptMessageHandlerWithReply {
 
     func setDashboardPort(_ port: Int) { self.dashboardPort = port }
 
-    func setDashboardSessionID(_ sessionID: String) {
+    func setDashboardSessionID(_ sessionID: String, connection: NSXPCConnection) {
         guard UUID(uuidString: sessionID) != nil else {
+            connection.invalidate()
             onBrokerFailure("The native broker supplied an invalid dashboard session identifier.")
             return
         }
+
+        // Keep the exact connection that created the in-memory broker session.
+        // Closing it can let launchd retire the XPC service and discard its
+        // sessionSigningKeys map; a replacement connection would then present
+        // a session ID the new broker process cannot recognize.
         dashboardSessionID = sessionID
-        let connection: NSXPCConnection
-        if usesLaunchdTestService {
-            connection = NSXPCConnection(machServiceName: serviceName, options: [])
-        } else {
-            connection = NSXPCConnection(serviceName: serviceName)
-        }
-        if #available(macOS 13.0, *) {
-            connection.setCodeSigningRequirement(trustedServiceRequirement)
-        } else {
-            onBrokerFailure("macOS 13 or newer is required for XPC code-signing enforcement.")
-            return
-        }
-        connection.remoteObjectInterface = NSXPCInterface(with: QuantumXPCBrokerProtocol.self)
         connection.interruptionHandler = { [onBrokerFailure] in
             DispatchQueue.main.async {
                 onBrokerFailure("The native authorization broker was interrupted. Relaunch Quantum-AI to establish a new session.")
             }
         }
-        connection.resume()
+        connection.invalidationHandler = { [onBrokerFailure] in
+            DispatchQueue.main.async {
+                onBrokerFailure("The native authorization broker connection was invalidated. Relaunch Quantum-AI to establish a new session.")
+            }
+        }
         brokerConnection = connection
     }
 
@@ -117,9 +114,9 @@ final class DashboardBridge: NSObject, WKScriptMessageHandlerWithReply {
                     return
                 }
 
-                // Keep this authenticated connection alive for all bridge calls.
-                self.dashboardSessionID = sessionID
-                self.brokerConnection = connection
+                // The test session is retained on the same XPC connection
+                // that issued its key, matching the production lifecycle.
+                self.setDashboardSessionID(sessionID, connection: connection)
                 finish(true)
             }
         }
@@ -627,12 +624,17 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
             DispatchQueue.main.async {
                 guard !completed else { return }
                 completed = true
-                connection.invalidate()
-                guard let publicKey, publicKey.count == 32, let self else {
+                guard let publicKey, publicKey.count == 32, let self,
+                      let bridge = self.bridge else {
+                    connection.invalidate()
                     self?.failStartup("XPC broker could not establish an authenticated dashboard session")
                     return
                 }
-                self.bridge?.setDashboardSessionID(sessionID)
+
+                // Do not invalidate this connection after beginDashboardSession.
+                // It owns the broker process's in-memory session and must remain
+                // alive for every subsequent bridge request.
+                bridge.setDashboardSessionID(sessionID, connection: connection)
                 self.launchDashboardProcess(
                     executableURL: executableURL,
                     publicKey: publicKey,
