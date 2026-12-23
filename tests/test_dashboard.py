@@ -952,9 +952,10 @@ class DashboardNativeAuthorizationTests(unittest.TestCase):
         import threading
         import time
         from unittest.mock import Mock, patch
+        from quantum_ai.dashboard_auth import DashboardRequestVerifier
 
         with tempfile.TemporaryDirectory() as tmp:
-            server = self._server(tmp)
+            server = self._server(tmp, DashboardRequestVerifier(bytes(32)))
             server.port = 0
             delegate = Mock(return_value={"status": "delegated"})
             server.attendance_store.delegate = delegate

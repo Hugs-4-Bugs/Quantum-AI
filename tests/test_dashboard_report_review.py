@@ -116,7 +116,7 @@ class ReportReviewContractTests(unittest.TestCase):
             with self.assertRaises(ReportExportError):
                 save_report_json(payload, path)
             self.assertEqual(saved.read_bytes(), original)
-            self.assertEqual(resolve_private_json_report(root, saved.name), saved)
+            self.assertEqual(resolve_private_json_report(root, saved.name), saved.resolve(strict=True))
             metadata = list_report_metadata(root)
             self.assertEqual(len(metadata), 1)
             self.assertTrue(metadata[0]["reviewable"])

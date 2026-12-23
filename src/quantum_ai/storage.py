@@ -117,8 +117,16 @@ def reports_dir(*, create: bool = True) -> Path:
         return path
     expected = _ensure_private_child(root, _REPORTS_DIR) if create else root / _REPORTS_DIR
     configured = os.environ.get("QUANTUM_REPORTS_DIR", "").strip()
-    if configured and Path(configured).absolute() != expected.absolute():
-        raise StorageConfigurationError("App-bundled reports must remain inside the protected App Group container.")
+    if configured:
+        try:
+            configured_path = Path(configured).expanduser().resolve(strict=True)
+            expected_path = expected.resolve(strict=True)
+        except (OSError, RuntimeError):
+            raise StorageConfigurationError(
+                "App-bundled reports must resolve to the protected App Group container."
+            ) from None
+        if configured_path != expected_path:
+            raise StorageConfigurationError("App-bundled reports must remain inside the protected App Group container.")
     return expected
 
 

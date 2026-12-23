@@ -26,21 +26,40 @@ class ProtectedStoragePathTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "group-container"
             root.mkdir(mode=0o700)
+            canonical_root = root.resolve(strict=True)
             with patch.dict(os.environ, {
                 "QUANTUM_AI_APP_GROUP_CONTAINER": str(root),
                 "QUANTUM_AI_REQUIRE_APP_GROUP": "1",
                 "QUANTUM_REPORTS_DIR": str(root / "Reports"),
             }, clear=True):
                 expected = {
-                    data_dir(): root / "Data",
-                    config_dir(): root / "Config",
-                    reports_dir(): root / "Reports",
+                    data_dir(): canonical_root / "Data",
+                    config_dir(): canonical_root / "Config",
+                    reports_dir(): canonical_root / "Reports",
                 }
                 for actual, wanted in expected.items():
                     self.assertEqual(actual, wanted)
                     self.assertTrue(actual.is_dir())
                     self.assertEqual(actual.stat().st_mode & 0o777, 0o700)
-                self.assertEqual(data_path("calendar.sqlite3"), root / "Data" / "calendar.sqlite3")
+                self.assertEqual(data_path("calendar.sqlite3"), canonical_root / "Data" / "calendar.sqlite3")
+
+    def test_bundled_reports_override_cannot_escape_app_group(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            root = base / "group-container"
+            outside = base / "outside-reports"
+            root.mkdir(mode=0o700)
+            outside.mkdir(mode=0o700)
+            root.chmod(0o700)
+            outside.chmod(0o700)
+
+            with patch.dict(os.environ, {
+                "QUANTUM_AI_APP_GROUP_CONTAINER": str(root),
+                "QUANTUM_AI_REQUIRE_APP_GROUP": "1",
+                "QUANTUM_REPORTS_DIR": str(outside),
+            }, clear=True):
+                with self.assertRaises(StorageConfigurationError):
+                    reports_dir()
 
     def test_required_mode_fails_closed_when_host_does_not_supply_group_container(self):
         with patch.dict(os.environ, {"QUANTUM_AI_REQUIRE_APP_GROUP": "1"}, clear=True):
