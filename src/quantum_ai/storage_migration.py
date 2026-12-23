@@ -56,7 +56,9 @@ def _lstat_regular(path: Path, label: str) -> os.stat_result:
     return info
 
 
-def _validate_source_root(path: Path, label: str) -> bool:
+def _validate_source_root(
+    path: Path, label: str, *, require_private: bool = True
+) -> bool:
     try:
         info = path.lstat()
     except FileNotFoundError:
@@ -67,8 +69,24 @@ def _validate_source_root(path: Path, label: str) -> bool:
         raise StorageMigrationError(f"Legacy {label} path must be a real directory, not a symlink.")
     if hasattr(os, "getuid") and info.st_uid != os.getuid():
         raise StorageMigrationError(f"Legacy {label} directory is not owned by the current user.")
-    if stat.S_IMODE(info.st_mode) & 0o077:
-        raise StorageMigrationError(f"Legacy {label} directory must have owner-only permissions.")
+
+    mode = stat.S_IMODE(info.st_mode)
+    if require_private:
+        if mode & 0o077:
+            raise StorageMigrationError(f"Legacy {label} directory must have owner-only permissions.")
+    else:
+        # The canonical legacy data root may predate Quantum-AI's private-mode
+        # directory policy (for example, 0755). Its allowlisted files are still
+        # required to be owner-only by _lstat_regular, and the reports subtree
+        # remains strictly private. Never change source permissions here.
+        if (mode & 0o500) != 0o500:
+            raise StorageMigrationError(
+                f"Legacy {label} directory must be readable and searchable by its owner."
+            )
+        if mode & 0o022:
+            raise StorageMigrationError(
+                f"Legacy {label} directory must not be writable by group or others."
+            )
     return True
 
 
@@ -338,7 +356,9 @@ def migrate_legacy_data(
 
     data_root = Path(source_data_root).expanduser()
     config_root = Path(source_config_root).expanduser()
-    data_exists = _validate_source_root(data_root, "data") if data_root.exists() or data_root.is_symlink() else False
+    data_exists = _validate_source_root(
+        data_root, "data", require_private=False
+    ) if data_root.exists() or data_root.is_symlink() else False
     config_exists = _validate_source_root(config_root, "config") if config_root.exists() or config_root.is_symlink() else False
 
     plan: list[tuple[str, Path, Path, bool]] = []
