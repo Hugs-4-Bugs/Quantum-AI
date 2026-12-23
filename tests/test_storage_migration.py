@@ -136,7 +136,7 @@ class AppGroupMigrationTests(unittest.TestCase):
 
     def test_read_only_shared_data_root_is_accepted_without_chmod(self):
         source = self.legacy_data / "audit.jsonl"
-        self._write_private(source, b"event\\n")
+        self._write_private(source, b"event\n")
         self.legacy_data.chmod(0o755)
 
         result = migrate_legacy_data(
@@ -147,12 +147,12 @@ class AppGroupMigrationTests(unittest.TestCase):
         self.assertEqual(result["status"], "complete")
         self.assertEqual(self.legacy_data.stat().st_mode & 0o777, 0o755)
         self.assertEqual(source.stat().st_mode & 0o777, 0o600)
-        self.assertEqual((self.group / "Data" / "audit.jsonl").read_bytes(), b"event\\n")
+        self.assertEqual((self.group / "Data" / "audit.jsonl").read_bytes(), b"event\n")
         self.assertTrue(source.exists(), "legacy source must remain in place")
 
     def test_group_or_world_writable_data_root_is_rejected(self):
         source = self.legacy_data / "audit.jsonl"
-        self._write_private(source, b"event\\n")
+        self._write_private(source, b"event\n")
         self.legacy_data.chmod(0o775)
 
         with self.assertRaisesRegex(
@@ -168,7 +168,7 @@ class AppGroupMigrationTests(unittest.TestCase):
         self.assertFalse((self.group / "Data" / "audit.jsonl").exists())
 
     def test_config_root_still_requires_owner_only_permissions(self):
-        self._write_private(self.legacy_data / "audit.jsonl", b"event\\n")
+        self._write_private(self.legacy_data / "audit.jsonl", b"event\n")
         self.legacy_config.chmod(0o755)
 
         with self.assertRaisesRegex(
