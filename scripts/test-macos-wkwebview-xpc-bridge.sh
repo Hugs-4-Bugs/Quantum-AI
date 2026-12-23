@@ -102,15 +102,44 @@ import sys
 
 command = [sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4], "--test"]
 try:
-    result = subprocess.run(command, check=False, timeout=45)
+    result = subprocess.run(command, timeout=45, capture_output=True, text=True)
 except subprocess.TimeoutExpired:
-    print("WKWebView dashboard-host acceptance timed out after 45 seconds", file=sys.stderr)
+    print("FAIL: WKWebView acceptance timed out.", file=sys.stderr)
     raise SystemExit(124)
-raise SystemExit(result.returncode)
+
+sys.stdout.write(result.stdout or "")
+sys.stderr.write(result.stderr or "")
+output = (result.stdout or "") + "\n" + (result.stderr or "")
+
+if result.returncode != 0 or "Quantum-AI startup failed:" in output:
+    print(f"FAIL: native host acceptance failed (exit={result.returncode}).", file=sys.stderr)
+    raise SystemExit(result.returncode or 1)
+
+required = (
+    "PASS: bundled main-frame JavaScript reached the pinned XPC broker through WKWebView and received its reply",
+    "PASS: subframe bridge call rejected",
+    "PASS: unsupported native operation rejected",
+    "PASS: main-frame authorization request received a broker-issued Ed25519 proof",
+    "PASS: external navigation rejected before leaving bundled content",
+)
+missing = [item for item in required if item not in output]
+if missing:
+    for item in missing:
+        print(f"FAIL: missing evidence: {item}", file=sys.stderr)
+    raise SystemExit(1)
 PY
 
-echo "[5/5] Verify the XPC service remains healthy and cleanup is automatic"
-echo "PASS: WKWebView main-frame bridge called the code-pinned XPC service."
-echo "PASS: subframe message was denied."
-echo "PASS: unsupported operation was denied."
-echo "LIMITATION: sample static UI only; existing Python dashboard APIs are not yet mediated by this host."
+echo "[5/5] Verify the XPC service remains running"
+if ! launchctl print "$DOMAIN/$LABEL" > "$WORK_DIR/service-after-test.txt" 2>&1; then
+  cat "$WORK_DIR/service-after-test.txt" >&2
+  echo "FAIL: launchd cannot find the XPC service." >&2
+  exit 1
+fi
+if ! grep -Eq 'state = running|pid = [1-9][0-9]*' "$WORK_DIR/service-after-test.txt"; then
+  cat "$WORK_DIR/service-after-test.txt" >&2
+  echo "FAIL: launchd does not report a running XPC service." >&2
+  exit 1
+fi
+echo "PASS: launchd reports the XPC service running after bridge calls."
+echo "PASS: all required host-side bridge assertions were observed."
+echo "LIMITATION: static prototype UI only; production dashboard integration remains incomplete."

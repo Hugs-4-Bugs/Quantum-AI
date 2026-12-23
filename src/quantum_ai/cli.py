@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import json
 import getpass
+import os
 import sys
 from .siwc import SIWCError, connection_status, login, logout
 from .vexa import store_local_vexa_key
@@ -199,7 +200,6 @@ def main() -> int:
         return 0
     if args.command == "google" and args.google_command == "auth-login":
         from .google_oauth import GoogleTokenProvider
-        import os
         client_id = os.environ.get("QUANTUM_GOOGLE_CLIENT_ID", "").strip()
         client_secret = os.environ.get("QUANTUM_GOOGLE_CLIENT_SECRET", "")
         if not client_id:
@@ -274,7 +274,6 @@ def main() -> int:
         import json
         try:
             from pathlib import Path
-            import os
             import stat
             source_path = Path(args.input).expanduser()
             if source_path.is_symlink() or not source_path.is_file():
@@ -427,7 +426,6 @@ def main() -> int:
             print(f"Local speech failed: {exc}", file=sys.stderr); return 2
         return 0
     if args.command == "mail" and args.mail_command == "auth-save":
-        import os
         from .mail_intelligence import save_mailbox_password
         mailbox = os.environ.get("QUANTUM_MAIL_ADDRESS", "contact@prabhat.online").strip()
         password = getpass.getpass("Hostinger IMAP password (stored only in macOS Keychain): ")
@@ -438,7 +436,6 @@ def main() -> int:
         print(f"Hostinger credential stored securely for {mailbox}.")
         return 0
     if args.command == "mail" and args.mail_command == "auth-remove":
-        import os
         from .mail_intelligence import remove_mailbox_password
         mailbox = os.environ.get("QUANTUM_MAIL_ADDRESS", "contact@prabhat.online").strip()
         try:
@@ -465,7 +462,6 @@ def main() -> int:
         print("Read-only mode: no message was sent, moved, deleted, flagged or marked as read.")
         return 3 if result.backlog else 0
     if args.command == "mail" and args.mail_command == "status":
-        import os
         from .mail_intelligence import mailbox_from_environment, MailIntelligenceError
         mailbox = os.environ.get("QUANTUM_MAIL_ADDRESS", "contact@prabhat.online").strip()
         username = os.environ.get("QUANTUM_MAIL_IMAP_USERNAME", mailbox).strip()
@@ -559,6 +555,13 @@ def main() -> int:
         print("Discovery only. No invitations were sent and no meeting was joined.")
         return 0 if mail_ok and calendar_ok and not (mail_result.backlog if mail_ok else False) else 2
     if args.command == "dashboard":
+        if not os.environ.get("QUANTUM_DASHBOARD_VERIFICATION_KEY", "").strip():
+            print(
+                "Standalone dashboard startup is disabled: same-UID callers cannot be authenticated. "
+                "Launch the native dashboard app instead.",
+                file=sys.stderr,
+            )
+            return 2
         from .dashboard import LocalDashboardServer
         try:
             LocalDashboardServer(port=args.port).serve_forever()
@@ -772,7 +775,6 @@ def main() -> int:
         print("This does not prove Google Meet admission or a live transcript; those remain founder acceptance gates.")
         return 0
     if args.command == "vexa" and args.vexa_command == "doctor":
-        import os
         from .vexa import VexaClient, load_local_vexa_key
         from .vexa_preflight import verify_local_stt
         try:

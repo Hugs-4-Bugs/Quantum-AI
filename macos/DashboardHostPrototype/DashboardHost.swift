@@ -44,6 +44,87 @@ final class DashboardBridge: NSObject, WKScriptMessageHandlerWithReply {
         brokerConnection = connection
     }
 
+    func establishTestSession(completion: @escaping (Bool) -> Void) {
+        let sessionID = UUID().uuidString.lowercased()
+        let connection: NSXPCConnection
+        if usesLaunchdTestService {
+            connection = NSXPCConnection(machServiceName: serviceName, options: [])
+        } else {
+            connection = NSXPCConnection(serviceName: serviceName)
+        }
+
+        if #available(macOS 13.0, *) {
+            connection.setCodeSigningRequirement(trustedServiceRequirement)
+        } else {
+            onBrokerFailure("macOS 13 or newer is required for XPC code-signing enforcement.")
+            completion(false)
+            return
+        }
+
+        connection.remoteObjectInterface = NSXPCInterface(
+            with: QuantumXPCBrokerProtocol.self
+        )
+
+        var didComplete = false
+        let finish: (Bool) -> Void = { success in
+            DispatchQueue.main.async {
+                guard !didComplete else { return }
+                didComplete = true
+                completion(success)
+            }
+        }
+
+        connection.interruptionHandler = { [onBrokerFailure] in
+            DispatchQueue.main.async {
+                onBrokerFailure("The test XPC broker connection was interrupted.")
+                finish(false)
+            }
+        }
+
+        let proxy = connection.remoteObjectProxyWithErrorHandler { error in
+            let detail = error as NSError
+            DispatchQueue.main.async { [weak self] in
+                self?.onBrokerFailure(
+                    "Test XPC session initialization failed [\(detail.domain):\(detail.code)]: \(detail.localizedDescription)"
+                )
+                finish(false)
+            }
+        } as? QuantumXPCBrokerProtocol
+
+        guard let proxy else {
+            connection.invalidate()
+            onBrokerFailure("The test XPC broker proxy is unavailable.")
+            finish(false)
+            return
+        }
+
+        connection.resume()
+
+        proxy.beginDashboardSession(sessionID: sessionID) { [weak self] publicKey in
+            DispatchQueue.main.async {
+                guard let self else {
+                    connection.invalidate()
+                    finish(false)
+                    return
+                }
+
+                guard let publicKey, publicKey.count == 32 else {
+                    connection.invalidate()
+                    self.onBrokerFailure(
+                        "The test XPC broker did not issue a valid 32-byte session verification key."
+                    )
+                    finish(false)
+                    return
+                }
+
+                // Keep this authenticated connection alive for all bridge calls.
+                self.dashboardSessionID = sessionID
+                self.brokerConnection = connection
+                finish(true)
+            }
+        }
+    }
+
     init(
         webRoot: URL,
         serviceName: String,
@@ -334,7 +415,13 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
         NSApp.activate(ignoringOtherApps: true)
 
         if isTestMode {
-            webView.loadFileURL(webRoot.appendingPathComponent("index.html"), allowingReadAccessTo: webRoot)
+            bridge.establishTestSession { [weak self] established in
+                guard established, let self else { return }
+                webView.loadFileURL(
+                    self.webRoot.appendingPathComponent("index.html"),
+                    allowingReadAccessTo: self.webRoot
+                )
+            }
         } else {
             let executable = Bundle.main.bundleURL
                 .appendingPathComponent("Contents/Helpers/QuantumAIBackend", isDirectory: false)

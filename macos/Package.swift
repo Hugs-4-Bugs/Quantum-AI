@@ -33,7 +33,7 @@ let package = Package(
             name: "QuantumAIBroker",
             dependencies: ["QuantumAIContract"],
             path: "CallerIsolationPrototype",
-            exclude: ["BrokerClient.swift"],
+            exclude: ["BrokerClient.swift", "KeychainBrokerService.swift"],
             sources: ["BrokerService.swift"],
             linkerSettings: [
                 .linkedFramework("Security"),

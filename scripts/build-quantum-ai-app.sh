@@ -80,15 +80,26 @@ SERVICE_NAME="$SERVICE_BUNDLE_ID"
 KEYCHAIN_SERVICE_NAME="$KEYCHAIN_SERVICE_BUNDLE_ID"
 
 echo "[1/7] Build the Python backend as a bundled executable"
-"$PYTHON" -m PyInstaller \
-  --noconfirm --clean --onefile --name QuantumAIBackend \
-  --paths "$REPO_ROOT/src" \
-  --collect-all keyring --collect-all jwt --collect-all cryptography \
-  --hidden-import keyring.backends.macOS \
-  --distpath "$TEMP_DIR/python-dist" \
-  --workpath "$TEMP_DIR/python-work" \
-  --specpath "$TEMP_DIR/python-spec" \
-  "$REPO_ROOT/scripts/quantum_ai_backend_entrypoint.py"
+
+run_backend_pyinstaller() {
+  "$PYTHON" -m PyInstaller \
+    --noconfirm --clean --onefile --name QuantumAIBackend \
+    "$@" \
+    --paths "$REPO_ROOT/src" \
+    --collect-all keyring --collect-all jwt --collect-all cryptography \
+    --hidden-import keyring.backends.macOS \
+    --distpath "$TEMP_DIR/python-dist" \
+    --workpath "$TEMP_DIR/python-work" \
+    --specpath "$TEMP_DIR/python-spec" \
+    "$REPO_ROOT/scripts/quantum_ai_backend_entrypoint.py"
+}
+
+if [[ "$BUILD_MODE" == "release" ]]; then
+  echo "Signing all embedded Python binaries with: $SIGNING_IDENTITY"
+  run_backend_pyinstaller --codesign-identity "$SIGNING_IDENTITY"
+else
+  run_backend_pyinstaller
+fi
 
 echo "[2/7] Build the native Quantum-AI host and embedded XPC broker"
 swift build --package-path "$PACKAGE_DIR" --build-path "$TEMP_DIR/swift-build" \

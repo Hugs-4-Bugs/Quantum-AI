@@ -1370,6 +1370,10 @@ class LocalDashboardServer:
                 break
 
     def serve_forever(self):
+        if self.authorization_verifier is None:
+            raise RuntimeError(
+                "legacy dashboard HTTP server is disabled without native dashboard authorization"
+            )
         outer = self
         class Handler(BaseHTTPRequestHandler):
             def _headers(self, content_type):
@@ -1596,8 +1600,8 @@ class LocalDashboardServer:
                         self.send_error(400)
                         return
                     path = urlsplit(self.path).path
-                    from .dashboard_auth import PROTECTED_ROUTES, AUTHORIZATION_HEADER
-                    if path in PROTECTED_ROUTES["POST"] and not outer._request_is_authorized(
+                    from .dashboard_auth import AUTHORIZATION_HEADER
+                    if (path == "/api" or path.startswith("/api/")) and not outer._request_is_authorized(
                         method="POST", target=self.path, body=raw_body,
                         authorization=self._native_authorization_header(),
                     ):
