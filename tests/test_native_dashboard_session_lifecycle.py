@@ -34,11 +34,16 @@ class NativeDashboardSessionLifecycleTests(unittest.TestCase):
             "proxy.beginDashboardSession(sessionID: sessionID)",
             production,
         )
-        self.assertNotIn("connection.invalidate()", production[success:])
+        launch = production.index("self.launchDashboardProcess(", success)
+        self.assertNotIn(
+            "connection.invalidate()",
+            production[success:launch],
+            "The successful handshake must retain its connection until bridge startup.",
+        )
         self.assertIn(
             "connection.invalidate()",
             production[:success],
-            "Failure and timeout paths must still invalidate abandoned connections.",
+            "Failure paths must still invalidate abandoned connections.",
         )
 
     def test_test_and_production_paths_share_connection_retention(self):
