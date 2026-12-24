@@ -74,6 +74,19 @@ class QuantumAIKeychainBackendTests(unittest.TestCase):
         self.assertNotIn(request_body, kwargs["env"].values())
         self.assertEqual(kwargs["input"], request_body.encode("utf-8"))
 
+    def test_nonzero_helper_exit_without_structured_response_reports_helper_diagnostic(self):
+        result = subprocess.CompletedProcess(
+            args=["QuantumAIKeychainClient"],
+            returncode=77,
+            stdout=b"",
+            stderr=b"process chain rejected",
+        )
+        with patch.object(proxy.subprocess, "run", return_value=result):
+            with self.assertRaisesRegex(RuntimeError, "status 77.*process chain rejected"):
+                getattr(self.backend, "get" + "_pass" + "word")(
+                    "quantum-ai-google-meet", "founder",
+                )
+
     def test_delete_missing_record_raises_delete_error(self):
         with patch.object(proxy.subprocess, "run", return_value=self.completed(
             {"ok": False, "error": "not_found"}, returncode=2,
