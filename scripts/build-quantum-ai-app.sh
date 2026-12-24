@@ -217,24 +217,12 @@ fi
 
 echo "[7/7] Verify bundle structure and embedded backend"
 plutil -lint "$CONTENTS/Info.plist" "$XPC_PATH/Contents/Info.plist" "$KEYCHAIN_XPC_PATH/Contents/Info.plist"
-python3 - "$CONTENTS/Info.plist" "$XPC_PATH/Contents/Info.plist" "$KEYCHAIN_XPC_PATH/Contents/Info.plist" <<'PY'
-import plistlib
-import sys
-
-app, approval, keychain = [
-    plistlib.load(open(path, "rb")) for path in sys.argv[1:]
-]
-app_id = app["CFBundleIdentifier"]
-expected_approval = app_id + ".broker"
-expected_keychain = app_id + ".keychain-broker"
-assert app["QuantumAIServiceName"] == expected_approval
-assert app["QuantumAIKeychainServiceName"] == expected_keychain
-assert approval["CFBundleIdentifier"] == expected_approval
-assert keychain["CFBundleIdentifier"] == expected_keychain
-assert approval["QuantumAITrustedClientRequirement"] == f'identifier "{app_id}"'
-assert keychain["QuantumAITrustedClientRequirement"] == f'identifier "{app_id}.keychain-client"'
-print("PASS: embedded XPC service bundle IDs are stable children of the host app ID.")
-PY
+python3 "$SCRIPT_DIR/verify_quantum_ai_app_bundle.py" \
+  --verify-only \
+  "$CONTENTS/Info.plist" \
+  "$XPC_PATH/Contents/Info.plist" \
+  "$KEYCHAIN_XPC_PATH/Contents/Info.plist" \
+  "$BUILD_MODE" "$TEAM_ID" "$APP_GROUP_ID"
 codesign --verify --deep --strict --verbose=2 "$APP_PATH"
 "$CONTENTS/Helpers/QuantumAIBackend" --help >/dev/null
 

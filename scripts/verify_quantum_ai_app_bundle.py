@@ -185,29 +185,46 @@ def _load_plist(path: str) -> dict[str, Any]:
 
 def main(argv: list[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
+    verify_only = bool(args and args[0] == "--verify-only")
+    if verify_only:
+        args = args[1:]
+
     if len(args) != 6:
+        operation = "[--verify-only] "
         print(
-            "usage: verify_quantum_ai_app_bundle.py APP_INFO APPROVAL_XPC_INFO "
-            "KEYCHAIN_XPC_INFO MODE TEAM_ID APP_GROUP_ID",
+            "usage: verify_quantum_ai_app_bundle.py "
+            + operation
+            + "APP_INFO APPROVAL_XPC_INFO KEYCHAIN_XPC_INFO MODE TEAM_ID APP_GROUP_ID",
             file=sys.stderr,
         )
         return 64
 
     app_path, approval_path, keychain_path, mode, team_id, app_group_id = args
     try:
-        write_bundle_metadata(
-            Path(app_path),
-            Path(approval_path),
-            Path(keychain_path),
-            mode,
-            team_id,
-            app_group_id,
-        )
+        if verify_only:
+            # Read the sealed plists after signing. Never rewrite a signed bundle:
+            # changing even an identical Info.plist invalidates its code signature.
+            app = _load_plist(app_path)
+            approval = _load_plist(approval_path)
+            keychain = _load_plist(keychain_path)
+            verify_bundle_metadata(app, approval, keychain, mode, team_id, app_group_id)
+        else:
+            write_bundle_metadata(
+                Path(app_path),
+                Path(approval_path),
+                Path(keychain_path),
+                mode,
+                team_id,
+                app_group_id,
+            )
     except (OSError, plistlib.InvalidFileException, ValueError) as exc:
         print(f"Quantum-AI bundle metadata validation failed: {exc}", file=sys.stderr)
         return 1
 
-    print("PASS: app and XPC Info.plists generated; App Group namespace, bundle IDs and peer requirements agree.")
+    if verify_only:
+        print("PASS: signed app and XPC Info.plists match the selected release/validation trust contract.")
+    else:
+        print("PASS: app and XPC Info.plists generated; App Group namespace, bundle IDs and peer requirements agree.")
     return 0
 
 
