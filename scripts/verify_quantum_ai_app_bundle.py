@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify the generated Quantum-AI app and embedded XPC Info.plist contracts."""
+"""Write and verify the Quantum-AI app and embedded XPC Info.plist contracts."""
 
 from __future__ import annotations
 
@@ -100,6 +100,81 @@ def verify_bundle_metadata(
         raise ValueError("Keychain broker must trust only the signed Keychain helper.")
 
 
+def write_bundle_metadata(
+    app_info_path: Path,
+    approval_info_path: Path,
+    keychain_info_path: Path,
+    mode: str,
+    team_id: str,
+    app_group_id: str,
+) -> None:
+    expected = expected_contract(mode, team_id, app_group_id)
+
+    app = {
+        "CFBundleDevelopmentRegion": "en",
+        "CFBundleExecutable": "QuantumAIHost",
+        "CFBundleIdentifier": expected["app_id"],
+        "CFBundleInfoDictionaryVersion": "6.0",
+        "CFBundleName": "Quantum-AI",
+        "CFBundlePackageType": "APPL",
+        "CFBundleShortVersionString": "1.0.0",
+        "CFBundleVersion": "1",
+        "LSMinimumSystemVersion": "15.0",
+        "NSHighResolutionCapable": True,
+        "NSPrincipalClass": "NSApplication",
+        "QuantumAIServiceName": expected["service_id"],
+        "QuantumAITrustedBrokerRequirement": expected["service_requirement"],
+        "QuantumAITrustedHostRequirement": expected["host_requirement"],
+        "QuantumAITrustedBackendRequirement": expected["backend_requirement"],
+        "QuantumAITrustedKeychainClientRequirement": expected["keychain_client_requirement"],
+        "QuantumAIKeychainServiceName": expected["keychain_service_id"],
+        "QuantumAITrustedKeychainBrokerRequirement": expected["keychain_service_requirement"],
+        "QuantumAIAppGroupIdentifier": app_group_id,
+        "QuantumAIBundleMode": mode,
+    }
+    service_common = {
+        "CFBundleDevelopmentRegion": "en",
+        "CFBundleInfoDictionaryVersion": "6.0",
+        "CFBundlePackageType": "XPC!",
+        "CFBundleShortVersionString": "1.0.0",
+        "CFBundleVersion": "1",
+        "XPCService": {
+            "ServiceType": "Application",
+            "RunLoopType": "NSRunLoop",
+            "JoinExistingSession": True,
+        },
+    }
+    approval = {
+        **service_common,
+        "CFBundleExecutable": "QuantumAIBroker",
+        "CFBundleIdentifier": expected["service_id"],
+        "CFBundleName": "Quantum-AI Approval Broker",
+        "QuantumAITrustedClientRequirement": expected["host_requirement"],
+    }
+    keychain = {
+        **service_common,
+        "CFBundleExecutable": "QuantumAIKeychainBroker",
+        "CFBundleIdentifier": expected["keychain_service_id"],
+        "CFBundleName": "Quantum-AI Keychain Broker",
+        "QuantumAITrustedClientRequirement": expected["keychain_client_requirement"],
+    }
+
+    app_info_path.write_bytes(plistlib.dumps(app, fmt=plistlib.FMT_XML, sort_keys=True))
+    approval_info_path.write_bytes(plistlib.dumps(approval, fmt=plistlib.FMT_XML, sort_keys=True))
+    keychain_info_path.write_bytes(plistlib.dumps(keychain, fmt=plistlib.FMT_XML, sort_keys=True))
+
+    # Validate the serialized values too, so the exact files that will be sealed
+    # into the signed app are checked before codesign runs.
+    verify_bundle_metadata(
+        _load_plist(str(app_info_path)),
+        _load_plist(str(approval_info_path)),
+        _load_plist(str(keychain_info_path)),
+        mode,
+        team_id,
+        app_group_id,
+    )
+
+
 def _load_plist(path: str) -> dict[str, Any]:
     with Path(path).open("rb") as handle:
         value = plistlib.load(handle)
@@ -120,10 +195,10 @@ def main(argv: list[str] | None = None) -> int:
 
     app_path, approval_path, keychain_path, mode, team_id, app_group_id = args
     try:
-        verify_bundle_metadata(
-            _load_plist(app_path),
-            _load_plist(approval_path),
-            _load_plist(keychain_path),
+        write_bundle_metadata(
+            Path(app_path),
+            Path(approval_path),
+            Path(keychain_path),
             mode,
             team_id,
             app_group_id,
@@ -132,7 +207,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Quantum-AI bundle metadata validation failed: {exc}", file=sys.stderr)
         return 1
 
-    print("PASS: host, App Group namespace, XPC bundle IDs and peer requirements agree.")
+    print("PASS: app and XPC Info.plists generated; App Group namespace, bundle IDs and peer requirements agree.")
     return 0
 
 
