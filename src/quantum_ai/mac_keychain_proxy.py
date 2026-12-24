@@ -192,13 +192,26 @@ class QuantumAIKeychainBackend(KeyringBackend):
                 command,
                 input=payload,
                 stdout=subprocess.PIPE,
-                stderr=subprocess.DEVNULL,
+                stderr=subprocess.PIPE,
                 timeout=_TIMEOUT_SECONDS,
                 check=False,
                 env=environment,
             )
-        except (OSError, subprocess.TimeoutExpired) as exc:
-            raise RuntimeError("The signed Quantum-AI Keychain broker did not respond.") from exc
+        except subprocess.TimeoutExpired as exc:
+            raise RuntimeError(
+                f"Signed Keychain helper exceeded {_TIMEOUT_SECONDS}s "
+                "before returning an XPC response."
+            ) from exc
+        except OSError as exc:
+            raise RuntimeError(
+                f"Signed Keychain helper could not be started ({type(exc).__name__})."
+            ) from exc
+        diagnostic = result.stderr.decode("utf-8", errors="replace").strip()
+        if result.returncode != 0:
+            detail = diagnostic[-1200:] if diagnostic else "no helper diagnostic was emitted"
+            raise RuntimeError(
+                f"Signed Keychain helper exited with status {result.returncode}: {detail}"
+            )
         try:
             response = json.loads(result.stdout.decode("utf-8"))
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
