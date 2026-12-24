@@ -1,3 +1,14 @@
+# 2026-12-24 — correction to PR #138 diagnosis; broker SIGSEGV and release verifier fix (PR #139 OPEN)
+
+This entry supersedes the PR #138 explanation immediately below. The App Group service prefix was not itself the cause of the broker crash.
+
+- Founder supplied two broker crash reports (11:30 and 15:01). Both report `EXC_BAD_ACCESS`, `SIGSEGV`, `KERN_INVALID_ADDRESS at 0xE0`. Their faulting frame is `xpc_connection_set_peer_code_signing_requirement`, called by `-[NSXPCListener setConnectionCodeSigningRequirement:]`, from `BrokerServiceMain.main()`. The observed crash point is the listener-level code-signing call. This does not establish a lower-level Apple framework root cause.
+- The accepted App Group architecture requires release XPC/Mach service identifiers to use the App Group prefix. The PR #138 change that forced release service identifiers under the host application bundle ID conflicted with that accepted namespace decision. PR #139 restores App Group-prefixed release service IDs; validation-only builds without an App Group continue to use the app bundle namespace.
+- PR #139 replaces the listener-wide requirement call in both approval and Keychain brokers with Apple's documented server-side pattern: set the expected code-signing requirement on each incoming `NSXPCConnection` in the listener delegate before calling `resume()`. The approval broker still trusts only the native host; the Keychain broker still trusts only the signed Keychain helper.
+- The founder's first PR #139 staging build produced a signed bundle whose displayed XPC IDs and signature verified, but the build script stopped at its Python metadata assertion. The assertion expected the development/validation requirement string and rejected the valid Team-ID-pinned release requirement. PR #139 moves this into a mode-aware verifier and tests both release and validation metadata; no staged bundle has been accepted or launched.
+- The five pre-existing app bundles and the staging bundle remain untouched. Their LaunchServices cleanup/consolidation is not authorized until a corrected app passes founder-Mac startup and both XPC paths. No databases, App Group content, Keychain items, reports, Docker resources or browser profiles were modified.
+- PR #139 exact-head Foundation, WKWebView/XPC and macOS bundle CI are pending. Founder-Mac confirmation remains mandatory. Issue #119 stays OPEN; Phase 1 is not complete.
+
 # 2026-12-24 — release XPC service identity correction (PR #138 OPEN)
 
 - Founder-Mac v5 launch failed before dashboard startup with `NSCocoaErrorDomain:4097` ("Couldn't communicate with a helper application"). Unified logs show the host attempted the approval broker service named `4VLYZ6PAG2.com.paragonel.quantumai.broker`; the app's own `CFBundleIdentifier` is `com.paragonel.quantumai`. The broker process was briefly spawned, then the connection was interrupted.
