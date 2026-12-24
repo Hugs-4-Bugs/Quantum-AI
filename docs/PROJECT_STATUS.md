@@ -1,3 +1,11 @@
+# 2026-12-24 — release staging verifier false-negative correction (PR #140 OPEN)
+
+- Founder-Mac staging output on main commit `8a88df179fef6ce203fa1ddb6f32ef0c6d457055` showed that the release metadata writer produced App-Group-prefixed XPC service IDs and Team-ID-pinned peer requirements, but the post-sign build step still ran a duplicate legacy assertion that expected validation-only app-bundle IDs and unpinned requirements. The signed staging candidate's printed service IDs and `codesign --verify --deep --strict` both passed; the builder then exited with Python `AssertionError`.
+- PR #139 is merged as `f4c7a9fabc5f6a7c3aceb81133adbad34cd4dfd1`. It corrects the broker crash site by applying peer code-signing requirements to each incoming `NSXPCConnection` before resume, restores App-Group-prefixed release service IDs, and adds a mode-aware plist generator/verifier. Exact-head Foundation, WKWebView/XPC, single-app bundle, caller-isolation and GitGuardian checks passed; all four required post-merge workflows passed.
+- PR #140 adds `--verify-only` to `scripts/verify_quantum_ai_app_bundle.py` and replaces the duplicate post-sign inline assertions with a read-only verification of the exact sealed plists. It does not modify the release trust requirements, XPC service identity scheme, entitlements, migration behavior or user data.
+- Founder-Mac staging candidate at `~/Applications/.Quantum-AI-staging/Quantum-AI.app` is not accepted or launched. Do not install it: its previous builder run exited non-zero despite a valid signature because of the stale assertion. The two old broker crash reports are from pre-PR #139 bundles and show `EXC_BAD_ACCESS` at `NSXPCListener.setConnectionCodeSigningRequirement`; the source correction is in PR #139, but founder-Mac runtime confirmation remains pending.
+- The older five app copies remain untouched. Issue #119 stays OPEN and Phase 1 remains BLOCKED pending exact founder-Mac signed-bundle, App Group/SIP, Keychain process-chain, Docker boundary, recovery and adversarial acceptance.
+
 # 2026-12-24 — correction to PR #138 diagnosis; broker SIGSEGV and release verifier fix (PR #139 MERGED)
 
 This entry supersedes the PR #138 explanation immediately below. The App Group service prefix was not itself the cause of the broker crash.
