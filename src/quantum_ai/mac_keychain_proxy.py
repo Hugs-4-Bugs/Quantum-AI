@@ -207,17 +207,28 @@ class QuantumAIKeychainBackend(KeyringBackend):
                 f"Signed Keychain helper could not be started ({type(exc).__name__})."
             ) from exc
         diagnostic = result.stderr.decode("utf-8", errors="replace").strip()
-        if result.returncode != 0:
+        try:
+            response = json.loads(result.stdout.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            detail = diagnostic[-1200:] if diagnostic else "no helper diagnostic was emitted"
+            raise RuntimeError(
+                f"Signed Keychain helper exited with status {result.returncode} "
+                f"without a valid broker response: {detail}"
+            ) from exc
+        if not isinstance(response, dict) or not isinstance(response.get("ok"), bool):
+            detail = diagnostic[-1200:] if diagnostic else "no helper diagnostic was emitted"
+            raise RuntimeError(
+                f"Signed Keychain helper exited with status {result.returncode} "
+                f"without a valid broker response: {detail}"
+            )
+        # The helper uses exit status 2 for a valid, structured broker rejection
+        # (for example, deleting an absent record). Preserve that API contract.
+        # Nonzero exits without a valid response are process/transport failures.
+        if result.returncode not in {0, 2}:
             detail = diagnostic[-1200:] if diagnostic else "no helper diagnostic was emitted"
             raise RuntimeError(
                 f"Signed Keychain helper exited with status {result.returncode}: {detail}"
             )
-        try:
-            response = json.loads(result.stdout.decode("utf-8"))
-        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-            raise RuntimeError("The Quantum-AI Keychain broker returned an invalid response.") from exc
-        if not isinstance(response, dict) or not isinstance(response.get("ok"), bool):
-            raise RuntimeError("The Quantum-AI Keychain broker returned an invalid response.")
         return response
 
     def get_password(self, service: str, username: str) -> str | None:
