@@ -26,7 +26,12 @@ class XPCServiceSeparationContractTests(unittest.TestCase):
         self.assertIn("final class KeychainBroker: NSObject, QuantumAIKeychainBrokerProtocol", source)
         self.assertIn("NSXPCInterface(with: QuantumAIKeychainBrokerProtocol.self)", source)
         self.assertIn('Bundle.main.infoDictionary?["QuantumAITrustedClientRequirement"]', source)
-        self.assertIn("listener.setConnectionCodeSigningRequirement(requirement)", source)
+        self.assertIn("newConnection.setCodeSigningRequirement(trustedClientRequirement)", source)
+        self.assertNotIn("listener.setConnectionCodeSigningRequirement", source)
+        delegate_start = source.index("func listener(")
+        requirement_at = source.index("newConnection.setCodeSigningRequirement(trustedClientRequirement)", delegate_start)
+        resume_at = source.index("newConnection.resume()", delegate_start)
+        self.assertLess(requirement_at, resume_at)
         self.assertNotIn("issueFounderApproval", source)
         self.assertNotIn("authorizeRequest", source)
 
@@ -65,16 +70,33 @@ class XPCServiceSeparationContractTests(unittest.TestCase):
         self.assertIn('alert.addButton(withTitle: "Approve once")', host)
         self.assertIn('alert.addButton(withTitle: "Cancel")', host)
 
-    def test_release_app_group_does_not_change_embedded_xpc_bundle_identifiers(self):
+    def test_release_xpc_service_identifiers_remain_in_the_app_group_namespace(self):
         builder = self.read("scripts/build-quantum-ai-app.sh")
+        self.assertIn('SERVICE_BUNDLE_ID="${APP_GROUP_ID}.broker"', builder)
+        self.assertIn('KEYCHAIN_SERVICE_BUNDLE_ID="${APP_GROUP_ID}.keychain-broker"', builder)
         self.assertIn('SERVICE_BUNDLE_ID="${APP_BUNDLE_ID}.broker"', builder)
         self.assertIn('KEYCHAIN_SERVICE_BUNDLE_ID="${APP_BUNDLE_ID}.keychain-broker"', builder)
-        self.assertNotIn('SERVICE_BUNDLE_ID="${APP_GROUP_ID}.broker"', builder)
-        self.assertNotIn('KEYCHAIN_SERVICE_BUNDLE_ID="${APP_GROUP_ID}.keychain-broker"', builder)
-        self.assertIn('expected_approval = app_id + ".broker"', builder)
-        self.assertIn('expected_keychain = app_id + ".keychain-broker"', builder)
-        self.assertIn('assert app["QuantumAIServiceName"] == expected_approval', builder)
-        self.assertIn('assert app["QuantumAIKeychainServiceName"] == expected_keychain', builder)
+        self.assertIn("verify_quantum_ai_app_bundle.py", builder)
+
+    def test_approval_broker_checks_each_incoming_connection_before_resume(self):
+        source = self.read("macos/CallerIsolationPrototype/BrokerService.swift")
+        self.assertIn("init(trustedClientRequirement: String)", source)
+        self.assertIn("newConnection.setCodeSigningRequirement(trustedClientRequirement)", source)
+        self.assertNotIn("listener.setConnectionCodeSigningRequirement", source)
+        start = source.index("func listener(")
+        check = source.index("newConnection.setCodeSigningRequirement(trustedClientRequirement)", start)
+        resume = source.index("newConnection.resume()", start)
+        self.assertLess(check, resume)
+
+    def test_keychain_broker_checks_each_incoming_connection_before_resume(self):
+        source = self.read("macos/CallerIsolationPrototype/KeychainBrokerService.swift")
+        self.assertIn("init(trustedClientRequirement: String)", source)
+        self.assertIn("newConnection.setCodeSigningRequirement(trustedClientRequirement)", source)
+        self.assertNotIn("listener.setConnectionCodeSigningRequirement", source)
+        start = source.index("func listener(")
+        check = source.index("newConnection.setCodeSigningRequirement(trustedClientRequirement)", start)
+        resume = source.index("newConnection.resume()", start)
+        self.assertLess(check, resume)
 
     def test_app_group_entitlement_is_limited_to_host_and_backend(self):
         builder = self.read("scripts/build-quantum-ai-app.sh")
