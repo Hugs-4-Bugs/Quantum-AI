@@ -151,6 +151,9 @@ class XPCServiceSeparationContractTests(unittest.TestCase):
         proxy = self.read("src/quantum_ai/mac_keychain_proxy.py")
         self.assertIn('os.environ.get("QUANTUM_AI_KEYCHAIN_XPC_SERVICE_NAME", "")', proxy)
         self.assertIn('os.environ.get("QUANTUM_AI_XPC_TRUSTED_KEYCHAIN_BROKER_REQUIREMENT", "")', proxy)
+        self.assertIn("stderr=subprocess.PIPE", proxy)
+        self.assertIn("Signed Keychain helper exited with status", proxy)
+        self.assertIn("Signed Keychain helper exceeded", proxy)
         self.assertNotIn('os.environ.get("QUANTUM_AI_XPC_SERVICE_NAME", "")', proxy)
         self.assertNotIn('os.environ.get("QUANTUM_AI_XPC_TRUSTED_BROKER_REQUIREMENT", "")', proxy)
 
@@ -187,6 +190,9 @@ class XPCServiceSeparationContractTests(unittest.TestCase):
         self.assertNotIn("set_password(", entrypoint)
         self.assertNotIn("delete_password(", entrypoint)
         self.assertIn("validateQuantumAIProcessChain(", helper)
+        self.assertIn("process chain accepted; connecting to helper-only XPC service", helper)
+        self.assertIn("XPC connection error:", helper)
+        self.assertIn("XPC Keychain request timed out after 8 seconds", helper)
         self.assertIn("NSXPCInterface(with: QuantumAIKeychainBrokerProtocol.self)", helper)
         self.assertIn("PASS: signed Keychain helper reached the helper-only XPC broker", entrypoint)
 
