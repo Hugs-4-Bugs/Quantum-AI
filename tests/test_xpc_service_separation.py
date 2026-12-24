@@ -65,6 +65,17 @@ class XPCServiceSeparationContractTests(unittest.TestCase):
         self.assertIn('alert.addButton(withTitle: "Approve once")', host)
         self.assertIn('alert.addButton(withTitle: "Cancel")', host)
 
+    def test_release_app_group_does_not_change_embedded_xpc_bundle_identifiers(self):
+        builder = self.read("scripts/build-quantum-ai-app.sh")
+        self.assertIn('SERVICE_BUNDLE_ID="${APP_BUNDLE_ID}.broker"', builder)
+        self.assertIn('KEYCHAIN_SERVICE_BUNDLE_ID="${APP_BUNDLE_ID}.keychain-broker"', builder)
+        self.assertNotIn('SERVICE_BUNDLE_ID="${APP_GROUP_ID}.broker"', builder)
+        self.assertNotIn('KEYCHAIN_SERVICE_BUNDLE_ID="${APP_GROUP_ID}.keychain-broker"', builder)
+        self.assertIn('expected_approval = app_id + ".broker"', builder)
+        self.assertIn('expected_keychain = app_id + ".keychain-broker"', builder)
+        self.assertIn('assert app["QuantumAIServiceName"] == expected_approval', builder)
+        self.assertIn('assert app["QuantumAIKeychainServiceName"] == expected_keychain', builder)
+
     def test_app_group_entitlement_is_limited_to_host_and_backend(self):
         builder = self.read("scripts/build-quantum-ai-app.sh")
         self.assertIn("quantum-ai-host-backend.entitlements.plist", builder)
