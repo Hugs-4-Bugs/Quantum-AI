@@ -7,7 +7,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from verify_quantum_ai_app_bundle import expected_contract, verify_bundle_metadata, write_bundle_metadata
+from verify_quantum_ai_app_bundle import expected_contract, main as verify_main, verify_bundle_metadata, write_bundle_metadata
 
 
 class QuantumAIAppBundleMetadataTests(unittest.TestCase):
@@ -109,6 +109,39 @@ class QuantumAIAppBundleMetadataTests(unittest.TestCase):
 
         with self.assertRaisesRegex(ValueError, "QuantumAITrustedClientRequirement"):
             verify_bundle_metadata(app, approval, keychain, "release", team, group)
+
+    def test_verify_only_release_cli_accepts_team_pinned_metadata_without_mutating_signed_plists(self):
+        team = "4VLYZ6PAG2"
+        group = f"{team}.com.paragonel.quantumai"
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            app_path = root / "Info.plist"
+            approval_path = root / "broker-Info.plist"
+            keychain_path = root / "keychain-Info.plist"
+            write_bundle_metadata(app_path, approval_path, keychain_path, "release", team, group)
+            paths = (app_path, approval_path, keychain_path)
+            before = tuple(path.read_bytes() for path in paths)
+
+            result = verify_main([
+                "--verify-only",
+                str(app_path),
+                str(approval_path),
+                str(keychain_path),
+                "release",
+                team,
+                group,
+            ])
+
+            self.assertEqual(result, 0)
+            self.assertEqual(tuple(path.read_bytes() for path in paths), before)
+
+    def test_build_script_uses_mode_aware_verifier_after_codesigning(self):
+        builder = (ROOT / "scripts" / "build-quantum-ai-app.sh").read_text(encoding="utf-8")
+        verification = builder.split('echo "[7/7] Verify bundle structure and embedded backend"', 1)[1]
+        self.assertIn('verify_quantum_ai_app_bundle.py', verification)
+        self.assertIn('--verify-only', verification)
+        self.assertNotIn('expected_approval = app_id + ".broker"', verification)
+        self.assertNotIn('assert approval["QuantumAITrustedClientRequirement"]', verification)
 
     def test_release_rejects_keychain_broker_that_trusts_the_host(self):
         team = "4VLYZ6PAG2"
