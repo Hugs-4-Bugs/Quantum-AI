@@ -1,4 +1,4 @@
-# 2026-12-24 — correction to PR #138 diagnosis; broker SIGSEGV and release verifier fix (PR #139 OPEN)
+# 2026-12-24 — correction to PR #138 diagnosis; broker SIGSEGV and release verifier fix (PR #139 MERGED)
 
 This entry supersedes the PR #138 explanation immediately below. The App Group service prefix was not itself the cause of the broker crash.
 
@@ -7,7 +7,7 @@ This entry supersedes the PR #138 explanation immediately below. The App Group s
 - PR #139 replaces the listener-wide requirement call in both approval and Keychain brokers with Apple's documented server-side pattern: set the expected code-signing requirement on each incoming `NSXPCConnection` in the listener delegate before calling `resume()`. The approval broker still trusts only the native host; the Keychain broker still trusts only the signed Keychain helper.
 - The founder's first PR #139 staging build produced a signed bundle whose displayed XPC IDs and signature verified, but the build script stopped at its Python metadata assertion. The assertion expected the development/validation requirement string and rejected the valid Team-ID-pinned release requirement. PR #139 moves this into a mode-aware verifier and tests both release and validation metadata; no staged bundle has been accepted or launched.
 - The five pre-existing app bundles and the staging bundle remain untouched. Their LaunchServices cleanup/consolidation is not authorized until a corrected app passes founder-Mac startup and both XPC paths. No databases, App Group content, Keychain items, reports, Docker resources or browser profiles were modified.
-- PR #139 exact-head Foundation, WKWebView/XPC and macOS bundle CI are pending. Founder-Mac confirmation remains mandatory. Issue #119 stays OPEN; Phase 1 is not complete.
+- PR #139 merged as `f4c7a9fabc5f6a7c3aceb81133adbad34cd4dfd1`. Exact PR-head Foundation, WKWebView/XPC, single-app bundle, caller-isolation and GitGuardian checks passed; all four required post-merge workflows also passed on the merge commit. Founder-Mac confirmation remains mandatory. Issue #119 stays OPEN; Phase 1 is not complete.
 
 # 2026-12-24 — release XPC service identity correction (PR #138 OPEN)
 
