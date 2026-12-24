@@ -1,11 +1,13 @@
 from pathlib import Path
+import plistlib
 import sys
+import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from verify_quantum_ai_app_bundle import expected_contract, verify_bundle_metadata
+from verify_quantum_ai_app_bundle import expected_contract, verify_bundle_metadata, write_bundle_metadata
 
 
 class QuantumAIAppBundleMetadataTests(unittest.TestCase):
@@ -38,6 +40,42 @@ class QuantumAIAppBundleMetadataTests(unittest.TestCase):
             "QuantumAITrustedClientRequirement": expected["keychain_client_requirement"],
         }
         return app, approval, keychain
+
+    def test_release_writer_creates_team_pinned_app_and_xpc_plists(self):
+        team = "4VLYZ6PAG2"
+        group = f"{team}.com.paragonel.quantumai"
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            app_path = root / "Info.plist"
+            approval_path = root / "broker-Info.plist"
+            keychain_path = root / "keychain-Info.plist"
+
+            write_bundle_metadata(app_path, approval_path, keychain_path, "release", team, group)
+
+            app, approval, keychain = [
+                plistlib.loads(path.read_bytes())
+                for path in (app_path, approval_path, keychain_path)
+            ]
+            verify_bundle_metadata(app, approval, keychain, "release", team, group)
+            self.assertEqual(app["QuantumAIServiceName"], f"{group}.broker")
+            self.assertEqual(approval["CFBundleIdentifier"], f"{group}.broker")
+            self.assertEqual(keychain["CFBundleIdentifier"], f"{group}.keychain-broker")
+
+    def test_validation_writer_creates_app_scoped_xpc_plists(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            app_path = root / "Info.plist"
+            approval_path = root / "broker-Info.plist"
+            keychain_path = root / "keychain-Info.plist"
+
+            write_bundle_metadata(app_path, approval_path, keychain_path, "validation", "", "")
+
+            app, approval, keychain = [
+                plistlib.loads(path.read_bytes())
+                for path in (app_path, approval_path, keychain_path)
+            ]
+            verify_bundle_metadata(app, approval, keychain, "validation", "", "")
+            self.assertEqual(app["QuantumAIServiceName"], "com.paragonel.quantumai.broker")
 
     def test_validation_bundle_uses_app_scoped_service_ids_and_requirements(self):
         app, approval, keychain = self.make_metadata("validation")
