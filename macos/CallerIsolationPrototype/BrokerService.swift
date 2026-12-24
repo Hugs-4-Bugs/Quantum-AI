@@ -209,11 +209,20 @@ final class Broker: NSObject, QuantumXPCBrokerProtocol {
 
 final class ListenerDelegate: NSObject, NSXPCListenerDelegate {
     private let broker = Broker()
+    private let trustedClientRequirement: String
+
+    init(trustedClientRequirement: String) {
+        self.trustedClientRequirement = trustedClientRequirement
+        super.init()
+    }
 
     func listener(
         _ listener: NSXPCListener,
         shouldAcceptNewConnection newConnection: NSXPCConnection
     ) -> Bool {
+        // Apply the peer requirement to each accepted connection before it is
+        // resumed. This is Apple's documented server-side NSXPC pattern.
+        newConnection.setCodeSigningRequirement(trustedClientRequirement)
         newConnection.exportedInterface = NSXPCInterface(with: QuantumXPCBrokerProtocol.self)
         newConnection.exportedObject = broker
         newConnection.invalidationHandler = {}
@@ -251,8 +260,7 @@ struct BrokerServiceMain {
                 listener = NSXPCListener.service()
                 trustedClientRequirement = requirement
             }
-            listener.setConnectionCodeSigningRequirement(trustedClientRequirement)
-            let delegate = ListenerDelegate()
+            let delegate = ListenerDelegate(trustedClientRequirement: trustedClientRequirement)
             listener.delegate = delegate
             listener.resume()
             withExtendedLifetime(delegate) {
