@@ -918,7 +918,7 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
             guard process.isRunning else { return }
             process.terminate()
             try? FileManager.default.removeItem(at: probeRoot)
-            fputs("Keychain XPC helper probe timed out after 20 seconds.\\n", stderr)
+            fputs("Keychain XPC helper probe timed out after 20 seconds; backend/helper did not exit.\\n", stderr)
             exit(124)
         }
     }
