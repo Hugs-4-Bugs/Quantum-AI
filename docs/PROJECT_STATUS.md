@@ -1,3 +1,12 @@
+# 2026-12-24 — release XPC service identity correction (PR #138 OPEN)
+
+- Founder-Mac v5 launch failed before dashboard startup with `NSCocoaErrorDomain:4097` ("Couldn't communicate with a helper application"). Unified logs show the host attempted the approval broker service named `4VLYZ6PAG2.com.paragonel.quantumai.broker`; the app's own `CFBundleIdentifier` is `com.paragonel.quantumai`. The broker process was briefly spawned, then the connection was interrupted.
+- Source review found a release-only packaging defect: `build-quantum-ai-app.sh` derived embedded XPC service bundle identifiers from `APP_GROUP_ID` when release mode was enabled. App Group container identity and XPC/LaunchServices bundle identity are separate namespaces. Validation CI used no App Group identifier, so it did not exercise this release-only branch.
+- PR #138 keeps both embedded service identifiers stable under the actual host app identifier (`com.paragonel.quantumai.broker` and `com.paragonel.quantumai.keychain-broker`) regardless of App Group ID, and adds generated-plist consistency checks plus a regression test.
+- This packaging mismatch is a strong source-supported explanation for the 4097 failure, but it is not yet confirmed on the founder Mac. Rebuild and launch the exact installed bundle after merge to verify.
+- The v5 bundle was built at `~/Applications/Quantum-AI-local-release-v5/Quantum-AI.app`, not at the conventional single path `~/Applications/Quantum-AI.app`. Multiple version-named build folders can create multiple same-named LaunchServices entries. No old bundle or data has been deleted; inventory all copies before consolidating.
+- PR #137 fixed the separate authenticated-session connection lifecycle. PR #138 addresses the subsequent service-resolution/identity failure. Issue #119 and founder-Mac Phase 1 acceptance remain OPEN.
+
 # 2026-12-24 — production dashboard XPC session lifecycle correction (PR #137 OPEN)
 
 - The founder's v4 app opened a blank native window and then exited. Source-path analysis found a concrete lifecycle defect consistent with that symptom: production startup created an in-memory broker session on one `NSXPCConnection`, invalidated it after receiving the public key, then attached the bridge to a new connection. Broker session keys are process-memory-only, so launchd may retire the broker between connections; the replacement process cannot recognize the previous session ID and the dashboard intentionally terminates on `session_not_found`.

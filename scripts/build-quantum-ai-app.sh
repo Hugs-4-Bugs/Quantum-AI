@@ -69,13 +69,11 @@ else
   SIGNING_IDENTITY="-"
 fi
 
-if [[ -n "$APP_GROUP_ID" ]]; then
-  SERVICE_BUNDLE_ID="${APP_GROUP_ID}.broker"
-  KEYCHAIN_SERVICE_BUNDLE_ID="${APP_GROUP_ID}.keychain-broker"
-else
-  SERVICE_BUNDLE_ID="${APP_BUNDLE_ID}.broker"
-  KEYCHAIN_SERVICE_BUNDLE_ID="${APP_BUNDLE_ID}.keychain-broker"
-fi
+# XPC service bundle identifiers are children of the host app's bundle ID.
+# The App Group identifier is a separate security/storage namespace and must
+# never change LaunchServices/XPC service identity in a signed release build.
+SERVICE_BUNDLE_ID="${APP_BUNDLE_ID}.broker"
+KEYCHAIN_SERVICE_BUNDLE_ID="${APP_BUNDLE_ID}.keychain-broker"
 SERVICE_NAME="$SERVICE_BUNDLE_ID"
 KEYCHAIN_SERVICE_NAME="$KEYCHAIN_SERVICE_BUNDLE_ID"
 
@@ -308,6 +306,24 @@ fi
 
 echo "[7/7] Verify bundle structure and embedded backend"
 plutil -lint "$CONTENTS/Info.plist" "$XPC_PATH/Contents/Info.plist" "$KEYCHAIN_XPC_PATH/Contents/Info.plist"
+python3 - "$CONTENTS/Info.plist" "$XPC_PATH/Contents/Info.plist" "$KEYCHAIN_XPC_PATH/Contents/Info.plist" <<'PY'
+import plistlib
+import sys
+
+app, approval, keychain = [
+    plistlib.load(open(path, "rb")) for path in sys.argv[1:]
+]
+app_id = app["CFBundleIdentifier"]
+expected_approval = app_id + ".broker"
+expected_keychain = app_id + ".keychain-broker"
+assert app["QuantumAIServiceName"] == expected_approval
+assert app["QuantumAIKeychainServiceName"] == expected_keychain
+assert approval["CFBundleIdentifier"] == expected_approval
+assert keychain["CFBundleIdentifier"] == expected_keychain
+assert approval["QuantumAITrustedClientRequirement"] == f'identifier "{app_id}"'
+assert keychain["QuantumAITrustedClientRequirement"] == f'identifier "{app_id}.keychain-client"'
+print("PASS: embedded XPC service bundle IDs are stable children of the host app ID.")
+PY
 codesign --verify --deep --strict --verbose=2 "$APP_PATH"
 "$CONTENTS/Helpers/QuantumAIBackend" --help >/dev/null
 
