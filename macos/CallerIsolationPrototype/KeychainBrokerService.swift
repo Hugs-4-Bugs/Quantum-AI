@@ -144,11 +144,20 @@ final class KeychainBroker: NSObject, QuantumAIKeychainBrokerProtocol {
 
 final class KeychainListenerDelegate: NSObject, NSXPCListenerDelegate {
     private let broker = KeychainBroker()
+    private let trustedClientRequirement: String
+
+    init(trustedClientRequirement: String) {
+        self.trustedClientRequirement = trustedClientRequirement
+        super.init()
+    }
 
     func listener(
         _ listener: NSXPCListener,
         shouldAcceptNewConnection newConnection: NSXPCConnection
     ) -> Bool {
+        // Apply the helper identity requirement to this connection before it
+        // is resumed; the approval broker does not trust this helper.
+        newConnection.setCodeSigningRequirement(trustedClientRequirement)
         newConnection.exportedInterface = NSXPCInterface(with: QuantumAIKeychainBrokerProtocol.self)
         newConnection.exportedObject = broker
         newConnection.invalidationHandler = {}
@@ -174,8 +183,7 @@ struct QuantumAIKeychainBrokerMain {
             fail("signed Keychain XPC service bundle has no trusted-helper code requirement", code: 78)
         }
         let listener = NSXPCListener.service()
-        listener.setConnectionCodeSigningRequirement(requirement)
-        let delegate = KeychainListenerDelegate()
+        let delegate = KeychainListenerDelegate(trustedClientRequirement: requirement)
         listener.delegate = delegate
         listener.resume()
         withExtendedLifetime(delegate) {
