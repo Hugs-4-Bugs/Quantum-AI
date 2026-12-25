@@ -834,7 +834,7 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
               !backendRequirement.isEmpty, backendRequirement != "UNCONFIGURED",
               let helperRequirement = info["QuantumAITrustedKeychainClientRequirement"] as? String,
               !helperRequirement.isEmpty, helperRequirement != "UNCONFIGURED" else {
-            fputs("Keychain XPC probe failed: sealed helper/broker trust metadata is incomplete.\\n", stderr)
+            fputs("Keychain XPC probe failed: sealed helper/broker trust metadata is incomplete.\n", stderr)
             exit(1)
         }
 
@@ -847,7 +847,7 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
         )
         guard FileManager.default.isExecutableFile(atPath: backend.path),
               FileManager.default.isExecutableFile(atPath: helper.path) else {
-            fputs("Keychain XPC probe failed: bundled backend/helper is missing.\\n", stderr)
+            fputs("Keychain XPC probe failed: bundled backend/helper is missing.\n", stderr)
             exit(1)
         }
 
@@ -863,7 +863,7 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
                 attributes: [.posixPermissions: 0o700]
             )
         } catch {
-            fputs("Keychain XPC probe failed: could not create private temporary directory.\\n", stderr)
+            fputs("Keychain XPC probe failed: could not create private temporary directory.\n", stderr)
             exit(1)
         }
 
@@ -878,7 +878,7 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
               let output = try? FileHandle(forWritingTo: outputURL),
               let errors = try? FileHandle(forWritingTo: errorURL) else {
             try? FileManager.default.removeItem(at: probeRoot)
-            fputs("Keychain XPC probe failed: could not create private diagnostic files.\\n", stderr)
+            fputs("Keychain XPC probe failed: could not create private diagnostic files.\n", stderr)
             exit(1)
         }
 
@@ -910,7 +910,7 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
                 try? FileManager.default.removeItem(at: probeRoot)
                 guard child.terminationStatus == 0,
                       outputText.contains("PASS: signed Keychain helper reached the helper-only XPC broker") else {
-                    fputs("Keychain XPC helper probe failed (exit=\\(child.terminationStatus)): \\(errorText.prefix(2_000))\\n", stderr)
+                    fputs("Keychain XPC helper probe failed (exit=\(child.terminationStatus)): \(errorText.prefix(2_000))\n", stderr)
                     exit(1)
                 }
                 print("PASS: host launched the bundled backend; its signed helper validated the host/backend process chain and reached the helper-only Keychain XPC broker.")
@@ -925,7 +925,7 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
             try? output.close()
             try? errors.close()
             try? FileManager.default.removeItem(at: probeRoot)
-            fputs("Keychain XPC probe failed: could not launch bundled backend (\\(type(of: error))).\\n", stderr)
+            fputs("Keychain XPC probe failed: could not launch bundled backend (\(type(of: error))).\n", stderr)
             exit(1)
         }
 
@@ -935,7 +935,7 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
             try? output.close()
             try? errors.close()
             try? FileManager.default.removeItem(at: probeRoot)
-            fputs("Keychain XPC helper probe timed out after 20 seconds.\\n", stderr)
+            fputs("Keychain XPC helper probe timed out after 20 seconds.\n", stderr)
             exit(124)
         }
     }
