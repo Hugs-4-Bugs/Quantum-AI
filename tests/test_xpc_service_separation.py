@@ -244,7 +244,7 @@ class XPCServiceSeparationContractTests(unittest.TestCase):
         source = self.read("macos/KeychainClient/KeychainClient.swift")
         self.assertIn(r"process chain.\n", source)
         self.assertIn(r"helper-only XPC service.\n", source)
-        self.assertIn(r"XPC connection error: \\(String(describing: error)).\n", source)
+        self.assertIn(r"XPC connection error: \(String(describing: error)).\n", source)
         self.assertNotIn(r"process chain.\\n", source)
         self.assertNotIn(r"helper-only XPC service.\\n", source)
         self.assertNotIn(r"error)).\\n", source)
