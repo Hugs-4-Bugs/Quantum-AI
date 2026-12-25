@@ -115,7 +115,7 @@ struct QuantumAIKeychainClientMain {
         let keychainService = CommandLine.arguments[7]
         let account = CommandLine.arguments[8]
 
-        fputs("Quantum-AI Keychain client: validating signed host/backend/helper process chain.\\n", stderr)
+        fputs("Quantum-AI Keychain client: validating signed host/backend/helper process chain.\n", stderr)
         guard validateQuantumAIProcessChain(
             backendRequirement: backendRequirement,
             hostRequirement: hostRequirement,
@@ -138,7 +138,7 @@ struct QuantumAIKeychainClientMain {
             value = nil
         }
 
-        fputs("Quantum-AI Keychain client: process chain accepted; connecting to helper-only XPC service.\\n", stderr)
+        fputs("Quantum-AI Keychain client: process chain accepted; connecting to helper-only XPC service.\n", stderr)
         let connection = NSXPCConnection(serviceName: serviceName)
         if #available(macOS 13.0, *) {
             connection.setCodeSigningRequirement(brokerRequirement)
@@ -158,7 +158,7 @@ struct QuantumAIKeychainClientMain {
             semaphore.signal()
         }
         let proxy = connection.remoteObjectProxyWithErrorHandler { error in
-            fputs("Quantum-AI Keychain client: XPC connection error: \\(String(describing: error)).\\n", stderr)
+            fputs("Quantum-AI Keychain client: XPC connection error: \(String(describing: error)).\n", stderr)
             finish(["ok": false, "error": "xpc_connection_failed"])
         } as? QuantumAIKeychainBrokerProtocol
         guard let proxy else {
