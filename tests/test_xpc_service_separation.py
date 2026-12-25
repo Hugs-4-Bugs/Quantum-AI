@@ -237,7 +237,7 @@ class XPCServiceSeparationContractTests(unittest.TestCase):
     def test_keychain_probe_does_not_block_on_pipe_eof_after_backend_exit(self):
         host = self.read("macos/DashboardHostPrototype/DashboardHost.swift")
         start = host.index("private func runBundledKeychainXPCProbe()")
-        end = host.index("\\n    }\\n}\\n\\n@main\\nstruct DashboardHostMain", start)
+        end = host.index("\n    }\n}\n\n@main\nstruct DashboardHostMain", start)
         probe = host[start:end]
         self.assertIn('appendingPathComponent("stdout.log")', probe)
         self.assertIn('appendingPathComponent("stderr.log")', probe)
