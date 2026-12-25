@@ -240,5 +240,15 @@ class XPCServiceSeparationContractTests(unittest.TestCase):
         self.assertIn('sources: ["KeychainBrokerService.swift"]', package)
 
 
+    def test_keychain_helper_diagnostics_use_swift_interpolation_and_newline_escapes(self):
+        source = self.read("macos/KeychainClient/KeychainClient.swift")
+        self.assertIn(r"process chain.\n", source)
+        self.assertIn(r"helper-only XPC service.\n", source)
+        self.assertIn(r"XPC connection error: \(String(describing: error)).\n", source)
+        self.assertNotIn(r"process chain.\\n", source)
+        self.assertNotIn(r"helper-only XPC service.\\n", source)
+        self.assertNotIn(r"error)).\\n", source)
+
+
 if __name__ == "__main__":
     unittest.main()
