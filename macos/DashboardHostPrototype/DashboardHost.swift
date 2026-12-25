@@ -867,12 +867,25 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
             exit(1)
         }
 
+        // Use files inside the 0700 probe directory instead of pipes. A child
+        // process (or a descendant retaining an inherited pipe descriptor) can
+        // otherwise keep readDataToEndOfFile() blocked after the backend exits.
+        // The directory is private and the files are explicitly owner-only.
+        let outputURL = probeRoot.appendingPathComponent("stdout.log")
+        let errorURL = probeRoot.appendingPathComponent("stderr.log")
+        guard FileManager.default.createFile(atPath: outputURL.path, contents: nil, attributes: [.posixPermissions: 0o600]),
+              FileManager.default.createFile(atPath: errorURL.path, contents: nil, attributes: [.posixPermissions: 0o600]),
+              let output = try? FileHandle(forWritingTo: outputURL),
+              let errors = try? FileHandle(forWritingTo: errorURL) else {
+            try? FileManager.default.removeItem(at: probeRoot)
+            fputs("Keychain XPC probe failed: could not create private diagnostic files.\\n", stderr)
+            exit(1)
+        }
+
         let process = Process()
         process.executableURL = backend
         process.arguments = ["--internal-keychain-health-probe"]
         process.standardInput = FileHandle.nullDevice
-        let output = Pipe()
-        let errors = Pipe()
         process.standardOutput = output
         process.standardError = errors
         process.environment = [
@@ -889,15 +902,15 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
         ]
 
         process.terminationHandler = { child in
-            let standardOutput = output.fileHandleForReading.readDataToEndOfFile()
-            let standardError = errors.fileHandleForReading.readDataToEndOfFile()
-            let outputText = String(data: standardOutput, encoding: .utf8) ?? ""
-            let errorText = String(data: standardError, encoding: .utf8) ?? ""
+            try? output.close()
+            try? errors.close()
+            let outputText = (try? String(contentsOf: outputURL, encoding: .utf8)) ?? ""
+            let errorText = (try? String(contentsOf: errorURL, encoding: .utf8)) ?? ""
             DispatchQueue.main.async {
                 try? FileManager.default.removeItem(at: probeRoot)
                 guard child.terminationStatus == 0,
                       outputText.contains("PASS: signed Keychain helper reached the helper-only XPC broker") else {
-                    fputs("Keychain XPC helper probe failed (exit=\(child.terminationStatus)): \(errorText.prefix(2_000))\n", stderr)
+                    fputs("Keychain XPC helper probe failed (exit=\\(child.terminationStatus)): \\(errorText.prefix(2_000))\\n", stderr)
                     exit(1)
                 }
                 print("PASS: host launched the bundled backend; its signed helper validated the host/backend process chain and reached the helper-only Keychain XPC broker.")
@@ -909,14 +922,18 @@ final class DashboardHostApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
         do {
             try process.run()
         } catch {
+            try? output.close()
+            try? errors.close()
             try? FileManager.default.removeItem(at: probeRoot)
-            fputs("Keychain XPC probe failed: could not launch bundled backend (\(type(of: error))).\\n", stderr)
+            fputs("Keychain XPC probe failed: could not launch bundled backend (\\(type(of: error))).\\n", stderr)
             exit(1)
         }
 
         DispatchQueue.main.asyncAfter(deadline: .now() + 20) {
             guard process.isRunning else { return }
             process.terminate()
+            try? output.close()
+            try? errors.close()
             try? FileManager.default.removeItem(at: probeRoot)
             fputs("Keychain XPC helper probe timed out after 20 seconds.\\n", stderr)
             exit(124)
