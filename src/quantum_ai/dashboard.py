@@ -1224,37 +1224,41 @@ class LocalDashboardServer:
     def _integration_status(self):
         import copy
         import time
+
+        # Serialize cache misses as well as cache hits: concurrent poll requests
+        # must not fan out into simultaneous Keychain reads.
         with self._integration_status_lock:
             now = time.monotonic()
             if self._integration_status_cache is not None and now - self._integration_status_cache_at < 30:
                 return copy.deepcopy(self._integration_status_cache)
+
             from .mail_intelligence import mailbox_credential_is_configured, mailbox_settings_from_vault
-        from .google_oauth import google_connection_status
-        try:
-            settings = mailbox_settings_from_vault()
-        except Exception:
-            settings = {"mailbox": self.mailbox, "username": self.mailbox}
-        mail_saved = mailbox_credential_is_configured(self.mailbox)
-        mail_connect_status = dict(self._mail_connect_status)
-        if mail_connect_status.get("status") == "not_checked":
-            mail_connect_status["status"] = "credential_saved" if mail_saved else "not_connected"
-        mail = {
-            "provider": "Hostinger IMAP",
-            "mailbox": self.mailbox,
-            "username": settings.get("username", self.mailbox) if settings.get("mailbox") == self.mailbox else self.mailbox,
-            "credential_saved": mail_saved,
-            **mail_connect_status,
-        }
-        google = {**google_connection_status(), **self._google_connect_status}
-        if google.get("connected") and google.get("status") == "not_checked":
-            google["status"] = "connected"
-        if not google.get("connected") and google.get("status") == "not_checked":
-            google["status"] = "not_connected"
-        google.setdefault("provider", "Google Calendar")
-        status = {"mail": mail, "google_calendar": google}
-        self._integration_status_cache = copy.deepcopy(status)
-        self._integration_status_cache_at = time.monotonic()
-        return status
+            from .google_oauth import google_connection_status
+            try:
+                settings = mailbox_settings_from_vault()
+            except Exception:
+                settings = {"mailbox": self.mailbox, "username": self.mailbox}
+            mail_saved = mailbox_credential_is_configured(self.mailbox)
+            mail_connect_status = dict(self._mail_connect_status)
+            if mail_connect_status.get("status") == "not_checked":
+                mail_connect_status["status"] = "credential_saved" if mail_saved else "not_connected"
+            mail = {
+                "provider": "Hostinger IMAP",
+                "mailbox": self.mailbox,
+                "username": settings.get("username", self.mailbox) if settings.get("mailbox") == self.mailbox else self.mailbox,
+                "credential_saved": mail_saved,
+                **mail_connect_status,
+            }
+            google = {**google_connection_status(), **self._google_connect_status}
+            if google.get("connected") and google.get("status") == "not_checked":
+                google["status"] = "connected"
+            if not google.get("connected") and google.get("status") == "not_checked":
+                google["status"] = "not_connected"
+            google.setdefault("provider", "Google Calendar")
+            status = {"mail": mail, "google_calendar": google}
+            self._integration_status_cache = copy.deepcopy(status)
+            self._integration_status_cache_at = time.monotonic()
+            return status
 
     def _run_hostinger_connection_check(self):
         try:
