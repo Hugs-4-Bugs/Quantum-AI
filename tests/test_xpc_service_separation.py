@@ -234,5 +234,20 @@ class XPCServiceSeparationContractTests(unittest.TestCase):
         self.assertIn('sources: ["KeychainBrokerService.swift"]', package)
 
 
+    def test_keychain_probe_does_not_block_on_pipe_eof_after_backend_exit(self):
+        host = self.read("macos/DashboardHostPrototype/DashboardHost.swift")
+        start = host.index("private func runBundledKeychainXPCProbe()")
+        end = host.index("\n    }\n}\n\n@main\nstruct DashboardHostMain", start)
+        probe = host[start:end]
+        self.assertIn('appendingPathComponent("stdout.log")', probe)
+        self.assertIn('appendingPathComponent("stderr.log")', probe)
+        self.assertIn('.posixPermissions: 0o600', probe)
+        self.assertIn('process.standardOutput = output', probe)
+        self.assertIn('process.standardError = errors', probe)
+        probe_code = "\\n".join(line.split("//", 1)[0] for line in probe.splitlines())
+        self.assertNotIn('readDataToEndOfFile()', probe_code)
+        self.assertIn('DispatchQueue.main.asyncAfter(deadline: .now() + 20)', probe)
+
+
 if __name__ == "__main__":
     unittest.main()
