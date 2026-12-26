@@ -785,6 +785,31 @@ class DashboardSnapshotTests(unittest.TestCase):
         for secret_field in ("password", "client_secret", "access_token", "refresh_token"):
             self.assertNotIn(secret_field, rendered)
 
+    def test_integration_status_cache_avoids_repeated_keychain_reads_and_returns_copies(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch("quantum_ai.mail_intelligence.mailbox_settings_from_vault",
+                       return_value={"mailbox": "ops@example.com", "username": "ops-user"}) as settings:
+                with patch("quantum_ai.mail_intelligence.mailbox_credential_is_configured", return_value=True) as credential:
+                    with patch("quantum_ai.google_oauth.google_connection_status",
+                               return_value={"connected": True, "email": "founder@example.com"}) as google:
+                        server = LocalDashboardServer(
+                            mail_monitor=FakeMonitor(), calendar_db_path=Path(tmp) / "calendar.sqlite3",
+                            reports_dir=Path(tmp) / "reports", mailbox="ops@example.com",
+                        )
+                        first = server._integration_status()
+                        first["mail"]["mailbox"] = "mutated-by-caller"
+                        second = server._integration_status()
+                        self.assertEqual(second["mail"]["mailbox"], "ops@example.com")
+                        settings.assert_called_once()
+                        credential.assert_called_once()
+                        google.assert_called_once()
+                        server._invalidate_integration_status_cache()
+                        server._integration_status()
+                        self.assertEqual(settings.call_count, 2)
+                        self.assertEqual(credential.call_count, 2)
+                        self.assertEqual(google.call_count, 2)
+
     def test_google_connection_status_reads_keyring_but_never_returns_tokens(self):
         import json
         from unittest.mock import patch
