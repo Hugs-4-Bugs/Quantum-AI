@@ -1146,6 +1146,10 @@ class LocalDashboardServer:
         self._google_connect_lock = threading.Lock()
         self._mail_connect_status = {"status": "not_checked"}
         self._google_connect_status = {"status": "not_checked"}
+        # Browser polling must not repeatedly invoke macOS Keychain.
+        self._integration_status_cache = None
+        self._integration_status_cache_at = 0.0
+        self._integration_status_lock = threading.Lock()
         self._sync_status = {"status": "idle", "updated_at": None, "sources": {}}
         try:
             interval = int(os.environ.get("QUANTUM_DASHBOARD_SYNC_INTERVAL_SECONDS", "300"))
@@ -1212,31 +1216,49 @@ class LocalDashboardServer:
         except Exception:
             return False
 
+    def _invalidate_integration_status_cache(self):
+        with self._integration_status_lock:
+            self._integration_status_cache = None
+            self._integration_status_cache_at = 0.0
+
     def _integration_status(self):
-        from .mail_intelligence import mailbox_credential_is_configured, mailbox_settings_from_vault
-        from .google_oauth import google_connection_status
-        try:
-            settings = mailbox_settings_from_vault()
-        except Exception:
-            settings = {"mailbox": self.mailbox, "username": self.mailbox}
-        mail_saved = mailbox_credential_is_configured(self.mailbox)
-        mail_connect_status = dict(self._mail_connect_status)
-        if mail_connect_status.get("status") == "not_checked":
-            mail_connect_status["status"] = "credential_saved" if mail_saved else "not_connected"
-        mail = {
-            "provider": "Hostinger IMAP",
-            "mailbox": self.mailbox,
-            "username": settings.get("username", self.mailbox) if settings.get("mailbox") == self.mailbox else self.mailbox,
-            "credential_saved": mail_saved,
-            **mail_connect_status,
-        }
-        google = {**google_connection_status(), **self._google_connect_status}
-        if google.get("connected") and google.get("status") == "not_checked":
-            google["status"] = "connected"
-        if not google.get("connected") and google.get("status") == "not_checked":
-            google["status"] = "not_connected"
-        google.setdefault("provider", "Google Calendar")
-        return {"mail": mail, "google_calendar": google}
+        import copy
+        import time
+
+        # Serialize cache misses as well as cache hits: concurrent poll requests
+        # must not fan out into simultaneous Keychain reads.
+        with self._integration_status_lock:
+            now = time.monotonic()
+            if self._integration_status_cache is not None and now - self._integration_status_cache_at < 30:
+                return copy.deepcopy(self._integration_status_cache)
+
+            from .mail_intelligence import mailbox_credential_is_configured, mailbox_settings_from_vault
+            from .google_oauth import google_connection_status
+            try:
+                settings = mailbox_settings_from_vault()
+            except Exception:
+                settings = {"mailbox": self.mailbox, "username": self.mailbox}
+            mail_saved = mailbox_credential_is_configured(self.mailbox)
+            mail_connect_status = dict(self._mail_connect_status)
+            if mail_connect_status.get("status") == "not_checked":
+                mail_connect_status["status"] = "credential_saved" if mail_saved else "not_connected"
+            mail = {
+                "provider": "Hostinger IMAP",
+                "mailbox": self.mailbox,
+                "username": settings.get("username", self.mailbox) if settings.get("mailbox") == self.mailbox else self.mailbox,
+                "credential_saved": mail_saved,
+                **mail_connect_status,
+            }
+            google = {**google_connection_status(), **self._google_connect_status}
+            if google.get("connected") and google.get("status") == "not_checked":
+                google["status"] = "connected"
+            if not google.get("connected") and google.get("status") == "not_checked":
+                google["status"] = "not_connected"
+            google.setdefault("provider", "Google Calendar")
+            status = {"mail": mail, "google_calendar": google}
+            self._integration_status_cache = copy.deepcopy(status)
+            self._integration_status_cache_at = time.monotonic()
+            return status
 
     def _run_hostinger_connection_check(self):
         try:
@@ -1268,6 +1290,7 @@ class LocalDashboardServer:
                 "message": "Hostinger connection test failed; inspect local redacted logs.",
             }
         finally:
+            self._invalidate_integration_status_cache()
             self._integration_connect_lock.release()
 
     def _run_google_connection(self, client_id, client_secret):
@@ -1296,6 +1319,7 @@ class LocalDashboardServer:
                 "message": "Google authorization did not complete; inspect local application status.",
             }
         finally:
+            self._invalidate_integration_status_cache()
             self._google_connect_lock.release()
 
     def _sync_sources(self, scope="all"):
@@ -1725,6 +1749,7 @@ class LocalDashboardServer:
                             return
                         outer.mailbox = mailbox.strip()
                         outer._mail_connect_status = {"status": "connecting", "message": "Read-only IMAPS test and initial backfill started."}
+                        outer._invalidate_integration_status_cache()
                         if not outer._integration_connect_lock.acquire(blocking=False):
                             outer._mail_connect_status = {"status": "saved", "message": "Credential saved; another mailbox sync is already running."}
                             self._json_response(202, {"ok": True, "status": "saved"})
@@ -1748,6 +1773,7 @@ class LocalDashboardServer:
                             self._json_response(503, {"ok": False, "error": "Could not remove local mailbox credential ("+type(exc).__name__+")."})
                             return
                         outer._mail_connect_status = {"status": "disconnected", "credential_saved": False}
+                        outer._invalidate_integration_status_cache()
                         self._json_response(200, {"ok": True, "status": "disconnected"})
                         return
                     if path == "/api/integrations/google/connect":
@@ -1767,6 +1793,7 @@ class LocalDashboardServer:
                             self._json_response(409, {"ok": False, "error": "A Google authorization attempt is already running."})
                             return
                         outer._google_connect_status = {"status": "connecting", "connected": False, "message": "Complete Google consent in the browser window."}
+                        outer._invalidate_integration_status_cache()
                         threading.Thread(
                             target=outer._run_google_connection, args=(client_id, client_secret),
                             name="quantum-ai-google-connect", daemon=True,
