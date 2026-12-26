@@ -810,6 +810,63 @@ class DashboardSnapshotTests(unittest.TestCase):
                         self.assertEqual(credential.call_count, 2)
                         self.assertEqual(google.call_count, 2)
 
+    def test_integration_status_serializes_concurrent_cache_misses(self):
+        import threading
+        import time
+        from unittest.mock import patch
+
+        with tempfile.TemporaryDirectory() as tmp:
+            server = LocalDashboardServer(
+                mail_monitor=FakeMonitor(), calendar_db_path=Path(tmp) / "calendar.sqlite3",
+                reports_dir=Path(tmp) / "reports", mailbox="ops@example.com",
+            )
+            entered = threading.Event()
+            release = threading.Event()
+            calls = {"settings": 0, "credential": 0, "google": 0}
+
+            def settings():
+                calls["settings"] += 1
+                entered.set()
+                if not release.wait(timeout=2):
+                    raise RuntimeError("test did not release the first cache miss")
+                return {"mailbox": "ops@example.com", "username": "ops-user"}
+
+            def credential(_mailbox):
+                calls["credential"] += 1
+                return True
+
+            def google():
+                calls["google"] += 1
+                return {"connected": True, "email": "founder@example.com"}
+
+            results = []
+            errors = []
+
+            def read_status():
+                try:
+                    results.append(server._integration_status())
+                except Exception as exc:
+                    errors.append(exc)
+
+            with patch("quantum_ai.mail_intelligence.mailbox_settings_from_vault", side_effect=settings), \
+                 patch("quantum_ai.mail_intelligence.mailbox_credential_is_configured", side_effect=credential), \
+                 patch("quantum_ai.google_oauth.google_connection_status", side_effect=google):
+                first = threading.Thread(target=read_status)
+                second = threading.Thread(target=read_status)
+                first.start()
+                self.assertTrue(entered.wait(timeout=2), "first cache miss did not reach Keychain lookup")
+                second.start()
+                time.sleep(0.05)
+                release.set()
+                first.join(timeout=2)
+                second.join(timeout=2)
+
+            self.assertFalse(first.is_alive())
+            self.assertFalse(second.is_alive())
+            self.assertEqual(errors, [])
+            self.assertEqual(len(results), 2)
+            self.assertEqual(calls, {"settings": 1, "credential": 1, "google": 1})
+
     def test_google_connection_status_reads_keyring_but_never_returns_tokens(self):
         import json
         from unittest.mock import patch
