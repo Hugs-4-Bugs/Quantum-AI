@@ -244,7 +244,8 @@ class XPCServiceSeparationContractTests(unittest.TestCase):
         self.assertIn('.posixPermissions: 0o600', probe)
         self.assertIn('process.standardOutput = output', probe)
         self.assertIn('process.standardError = errors', probe)
-        self.assertNotIn('readDataToEndOfFile()', probe)
+        probe_code = "\\n".join(line.split("//", 1)[0] for line in probe.splitlines())
+        self.assertNotIn('readDataToEndOfFile()', probe_code)
         self.assertIn('DispatchQueue.main.asyncAfter(deadline: .now() + 20)', probe)
 
 
